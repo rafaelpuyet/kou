@@ -105,6 +105,10 @@ export async function runRoutineModel(
       messages.push({ role: "assistant", content: result.result });
     }
     messages.push({ role: "user", content: ROUTINE_LOG_HINT });
+    // Every tool stays declared so the run's cached prefix still matches; only the log can act.
+    const logTools = Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, name === "routine"
+      ? tool
+      : { ...tool, execute: async () => ({ error: "Only `routine log` is available now." }) } as Tool]));
     await withFallback({
       observe: deps.observe,
       primary: result.model,
@@ -115,7 +119,7 @@ export async function runRoutineModel(
         model: deps.createProviderFor(m).model,
         system,
         messages,
-        tools: { routine: routineTool },
+        tools: logTools,
         ...(attempt.isFallback && fallbackReasoning !== undefined ? { reasoning: fallbackReasoning } : reasoning !== undefined ? { reasoning } : {}),
         ...(deps.dataDir !== undefined ? {
           onModelCall: (request) => {

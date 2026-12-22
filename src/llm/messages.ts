@@ -3,7 +3,7 @@ import type { ModelMessage } from "ai";
 import type { TranscriptMessage } from "../session/store.js";
 
 export interface GeneratedMessage {
-  role: "assistant" | "tool";
+  role: "user" | "assistant" | "tool";
   content?: unknown;
 }
 
@@ -88,8 +88,9 @@ export function backgroundEvidence(m: TranscriptMessage): string | undefined {
   return `Background ${m.name} evidence (not the owner's words):\n<untrusted>\n${text}\n</untrusted>`;
 }
 
-/** Uses `raw` when present, else role/content; every message carries its local time as data. A
- *  call sets `stamp:false`: spoken turns must not inherit timestamps the model can echo. */
+/** `raw` is what the provider already received, so it is replayed untouched: any difference drops
+ *  the cached prefix from that message on. A row without it carries its local time as data. A
+ *  call sets `stamp:false` and rebuilds user rows: spoken turns must not inherit timestamps. */
 export function toModelMessages(
   all: TranscriptMessage[],
   options: { stamp?: boolean; clean?: boolean } = {},
@@ -97,9 +98,11 @@ export function toModelMessages(
   const out: ModelMessage[] = [];
   for (const m of trimToolPair(all)) {
     let base: ModelMessage | undefined;
-    if (m.raw !== undefined) {
+    let sent = false;
+    if (m.raw !== undefined && !(options.clean === true && m.role === "user")) {
       try {
         base = JSON.parse(m.raw) as ModelMessage;
+        sent = true;
       } catch {
         // malformed raw: fall back to text
       }
@@ -122,7 +125,7 @@ export function toModelMessages(
     if (base !== undefined) {
       base = rehydrateMedia(base) as ModelMessage;
     }
-    const prepared = options.stamp === false ? base : stampMessage(base, m.at);
+    const prepared = options.stamp === false || sent ? base : stampMessage(base, m.at);
     out.push(options.clean === true ? cleanMessage(prepared) : prepared);
   }
   return out;
@@ -240,6 +243,12 @@ export function rehydrateMedia(value: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(rec)) out[key] = rehydrateMedia(item);
   return out;
+}
+
+/** A product instruction sent mid-turn: stored so the history matches what the provider received,
+ *  and named so nothing takes it for the person's words. */
+export function harnessNote(text: string): TranscriptMessage {
+  return { ...toTranscriptMessage({ role: "user", content: text }), name: "harness" };
 }
 
 export function toTranscriptMessage(m: GeneratedMessage): TranscriptMessage {

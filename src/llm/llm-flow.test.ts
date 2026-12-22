@@ -55,7 +55,7 @@ describe("the conversation the model receives", () => {
     ]);
   });
 
-  it("rebuilds the transcript: kept tail, raw first, stamps, no orphan tool row and background reports", () => {
+  it("rebuilds the transcript: kept tail, raw untouched, stamps, no orphan tool row and background reports", () => {
     const raw = JSON.stringify({ role: "assistant", content: "from-raw" });
     const msgs: TranscriptMessage[] = [
       { role: "tool", content: "orphan" }, { role: "user", content: "old", at: "2026-10-07T12:00:00.000Z" },
@@ -63,7 +63,7 @@ describe("the conversation the model receives", () => {
     ];
     assert.deepEqual(trimToolPair(msgs).map((m) => m.role), ["user", "assistant", "user"]);
     const out = toModelMessages(msgs);
-    assert.deepEqual([out.length, /^\[.+\] old$/.test(String(out[0]?.content)), /^\[.+\] from-raw$/.test(String(out[1]?.content)), out[2]?.content], [3, true, true, "no-time"]);
+    assert.deepEqual([out.length, /^\[.+\] old$/.test(String(out[0]?.content)), out[1]?.content === "from-raw", out[2]?.content], [3, true, true, "no-time"]);
     const call = (id: string): TranscriptMessage => ({ role: "assistant", content: "", raw: JSON.stringify({ role: "assistant", content: [{ type: "tool-call", toolCallId: id, toolName: "read", input: {} }] }) });
     const recovered = toModelMessages([call("lost"), { role: "tool", content: "broken" }, call("kept"),
       { role: "tool", content: "", raw: JSON.stringify({ role: "tool", content: [{ type: "tool-result", toolCallId: "kept" }] }) }]);

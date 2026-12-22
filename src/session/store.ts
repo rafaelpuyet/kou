@@ -116,6 +116,23 @@ export async function recordTurn(
   await appendMessages(dataDir, agentId, messages);
 }
 
+/** Keeps the exact message the model received for a stored user row, so later turns replay it. */
+export async function saveSentUserMessage(
+  dataDir: string,
+  agentId: string,
+  content: string,
+  raw: string,
+): Promise<void> {
+  assertSegment(agentId, "agentId");
+  await migrateLegacy(dataDir);
+  withDb(dataDir, (db) => {
+    db.prepare(
+      `UPDATE messages SET raw = ? WHERE id =
+        (SELECT MAX(id) FROM messages WHERE agent = ? AND role = 'user' AND content = ?)`,
+    ).run(raw, agentId, content);
+  });
+}
+
 /** One transaction: a crash between the writes used to leave the new body with the old cursor.
  * MAX with the stored value, so a later compaction can never rewind the cursor. */
 export async function saveSummary(

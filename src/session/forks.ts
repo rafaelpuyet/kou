@@ -1,5 +1,5 @@
 import { stepCountIs, streamText } from "ai";
-import { collectOnce, resolveLoopTimeout, watchModelResult } from "../llm/loop.js";
+import { collectOnce, declaredTools, resolveLoopTimeout, watchModelResult } from "../llm/loop.js";
 import { backgroundEvidence, toModelMessages as replay, toTranscriptMessage } from "../llm/messages.js";
 import type { LanguageModel, ModelMessage, Tool } from "ai";
 import type { TranscriptMessage } from "./store.js";
@@ -134,7 +134,7 @@ export async function fork(
       messages: opts.prefix === undefined ? messages : [...opts.prefix, ...messages],
       tools: opts.prefix === undefined || opts.activeTools === undefined
         ? opts.activeTools
-        : Object.fromEntries(Object.entries(opts.activeTools).map(([name, tool]) => [name, { ...tool, execute: undefined }])),
+        : declaredTools(opts.activeTools),
       ...(opts.prefix !== undefined && opts.activeTools !== undefined ? { toolChoice: "none" } : {}),
       ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
       onStepFinish: async (step) => {

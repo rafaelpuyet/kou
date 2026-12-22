@@ -1,11 +1,10 @@
 // Turn continuation and wrap-up: bounded extra rounds and empty-text nudges.
-import type { LanguageModel, LanguageModelCallStartEvent, ModelMessage } from "ai";
+import type { LanguageModel, LanguageModelCallStartEvent, ModelMessage, ToolSet } from "ai";
 import { processEnv } from "../../env.js";
 import type { LoopContext } from "../../gateway/index.js";
 import { log } from "../../logger.js";
-import { runContinue, runWrapUp } from "../../llm/loop.js";
+import { runWrapUp } from "../../llm/loop.js";
 import { toTranscriptMessage } from "../../llm/messages.js";
-import type { GeneratedMessage } from "../../llm/messages.js";
 import type { CompactionContext } from "../../session/compaction.js";
 import type { TranscriptMessage } from "../../session/index.js";
 import type { SendRef } from "../../tools/send-message.js";
@@ -14,11 +13,12 @@ import { turnClosed } from "../../tools/run-scope.js";
 /** Persists one batch the moment it is produced: the runner owns the session. */
 export type Report = (messages: TranscriptMessage[]) => Promise<void>;
 
-/** Iteration cap hit: one toolless summary call before returning control. */
+/** Iteration cap hit: one summary call that cannot act before returning control. */
 export async function maybeWrapUp(
   model: LanguageModel,
   convo: ModelMessage[],
   systemPrompt: string,
+  tools: ToolSet,
   ctx: Pick<LoopContext, "signal" | "onPhase" | "onActivity">,
   report: Report,
   onModelCall: (request: LanguageModelCallStartEvent) => void,
@@ -28,7 +28,7 @@ export async function maybeWrapUp(
   let text = "The turn reached its round limit.";
   try {
     const summary = (await runWrapUp({
-      model, messages: convo, system: systemPrompt, abortSignal: ctx.signal,
+      model, messages: convo, system: systemPrompt, tools, abortSignal: ctx.signal,
       onPhase: ctx.onPhase, onActivity: ctx.onActivity, onModelCall,
       ...(reasoning !== undefined ? { reasoning } : {}),
     })).trim();
@@ -41,42 +41,18 @@ export async function maybeWrapUp(
   return text;
 }
 
-/** Empty text after tool work: nudge the model to continue. */
-export async function maybeContinueIfEmpty(
-  model: LanguageModel,
-  convo: ModelMessage[],
-  systemPrompt: string,
-  ctx: Pick<LoopContext, "signal" | "onPhase" | "onActivity">,
-  textSoFar: string,
-  report: Report,
-  onModelCall: (request: LanguageModelCallStartEvent) => void,
-  reasoning?: CompactionContext["reasoning"],
-): Promise<string> {
-  const cont = await runContinue({
-    model,
-    messages: convo,
-    system: systemPrompt,
-    abortSignal: ctx.signal,
-    onPhase: ctx.onPhase,
-    onActivity: ctx.onActivity,
-    onModelCall,
-    ...(reasoning !== undefined ? { reasoning } : {}),
-  });
-  const t = cont.text.trim();
-  if (t === "") return textSoFar;
-  await report(cont.messages.map((msg) => toTranscriptMessage(msg as unknown as GeneratedMessage)));
-  return t;
-}
-
 /** Cap on rounds for a model that never attempts delivery. */
 export const MAX_CONTINUATIONS = 10;
 
-/** Added to the system prompt when a model call retries a cut attempt: the retry carries the
+/** Appended to the conversation when a model call retries a cut attempt: the retry carries the
  * generated context, so no work is replayed and nothing already received is re-emitted. */
 export const RETRY_CONTINUE_INSTRUCTION =
   "A previous attempt of this turn was cut off by the model service. Everything already delivered and " +
   "done is in the conversation above: continue from where it stopped, and do not send a message the " +
   "person already received.";
+
+export const RETRY_WORKER_INSTRUCTION =
+  "Continue from the previous attempt's work and return your final result to the parent agent.";
 
 /** Spellings that mean "no cap": mirrors KOU_MAX_ITERATIONS. */
 const NO_CAP_CONTINUATIONS = new Set(["none", "null", "unlimited", "infinite", "infinity", "inf", "∞"]);

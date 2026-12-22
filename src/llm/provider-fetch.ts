@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { currentRunScope } from "../tools/run-scope.js";
 import { resolveCredential } from "./credentials.js";
 import {
@@ -32,30 +32,30 @@ export function relaySessionId(now: number = Date.now()): string {
     relaySeq = 0;
   }
   relaySeq += 1;
-  const inverted = ~(BigInt(now) * 0x1000n + BigInt(relaySeq));
+  return formatRelayId(BigInt(now) * 0x1000n + BigInt(relaySeq), randomBytes(14));
+}
+
+function formatRelayId(stamp: bigint, bytes: Uint8Array): string {
+  const inverted = ~stamp;
   let hex = "";
   for (let i = 0; i < 6; i++) {
     hex += Number((inverted >> BigInt(40 - 8 * i)) & 0xffn)
       .toString(16)
       .padStart(2, "0");
   }
-  const bytes = randomBytes(14);
   let tail = "";
   for (const byte of bytes) tail += BASE62[byte % 62];
   return `ses_${hex}${tail}`;
 }
 
-/** The relay keys its prefix cache on session identity. Keep one id per logical context so the
- *  frozen prompt actually hits that cache; the map is reconstructible and never persisted. */
-const relaySessions = new Map<string, string>();
+const RELAY_EPOCH = Date.UTC(2026, 0, 1);
 
-function relaySessionFor(key: string): string {
-  let id = relaySessions.get(key);
-  if (id === undefined) {
-    id = relaySessionId();
-    relaySessions.set(key, id);
-  }
-  return id;
+/** The relay keys its prefix cache on session identity. The id is derived from the logical context
+ *  and the account credential, so it survives a restart with nothing persisted. */
+function relaySessionFor(key: string, credential: string): string {
+  const digest = createHmac("sha256", credential).update(key).digest();
+  const stamp = BigInt(RELAY_EPOCH + (digest.readUInt32BE(0) % 86_400_000)) * 0x1000n + 1n;
+  return formatRelayId(stamp, digest.subarray(4, 18));
 }
 
 function sessionKey(): string | undefined {
@@ -101,7 +101,9 @@ export function opencodeFetch(
     };
     set("x-opencode-client", "cli");
     const key = sessionKey();
-    set("x-opencode-session", key === undefined ? directSession : relaySessionFor(key));
+    set("x-opencode-session", key === undefined
+      ? directSession
+      : relaySessionFor(key, merged.get("authorization") ?? merged.get("x-api-key") ?? ""));
     set("x-opencode-project", "global");
     set("user-agent", "opencode/latest/2.0.28/cli");
     // The relay answers only an event-stream request; the fold below turns it back into JSON.

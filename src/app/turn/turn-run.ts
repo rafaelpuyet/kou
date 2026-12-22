@@ -5,7 +5,7 @@ import type { LoopContext, LoopResult } from "../../gateway/index.js";
 import { log } from "../../logger.js";
 import { withFallback } from "../../llm/fallback.js";
 import { resolveMaxIterations, MAX_ITERATIONS_DEFAULT } from "../../llm/loop.js";
-import { formatStamp, toModelMessages, toTranscriptMessage } from "../../llm/messages.js";
+import { formatStamp, sanitizeValue, toModelMessages, toTranscriptMessage } from "../../llm/messages.js";
 import { stripUnsupportedMedia } from "../../llm/model-media.js";
 import { currentProviderSessionKey } from "../../llm/provider-fetch.js";
 import type { GeneratedMessage } from "../../llm/messages.js";
@@ -13,7 +13,7 @@ import { resumeMessages } from "../../llm/resume.js";
 import { ContentFilterError } from "../../llm/truncation.js";
 import { estimateMessagesTokens, tailStartByTokens, tokenTailBudget } from "../../session/compaction.js";
 import type { SummaryModelContext } from "../../session/compaction.js";
-import { defaultSessionId, getOrCreateMeta, loadSummaryBody, loadTranscriptFrom, touchSession } from "../../session/index.js";
+import { defaultSessionId, getOrCreateMeta, loadSummaryBody, loadTranscriptFrom, saveSentUserMessage, touchSession } from "../../session/index.js";
 import type { TranscriptMessage } from "../../session/index.js";
 import { lastContactAt, openingWhen } from "../../temporal.js";
 import { stripSilentMessages } from "../../tools/send-message.js";
@@ -82,11 +82,13 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       fromTurn = Math.max(0, pre.cursor);
     }
     let pending = await loadTranscriptFrom(dataDir, agentId, fromTurn);
+    let storedUser: string | undefined;
     // The user's message is the last pending entry; drop it so the prompt does not carry it twice.
     if (ctx.userMessageStored === true && pending.length > 0) {
       const last = pending[pending.length - 1];
       if (last !== undefined && last.role === "user" && last.content === (ctx.storedUserText ?? text)) {
         pending = pending.slice(0, -1);
+        storedUser = last.content;
       }
     }
     // Compaction owns the bound: the prompt is not capped by a fixed entry count (the old
@@ -148,6 +150,8 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
         .map((message) => toTranscriptMessage(message as unknown as GeneratedMessage));
       if (appended.length > 0) await report(appended);
       primary = { system: primary.system, messages: rebuilt };
+    } else if (storedUser !== undefined && ctx.call !== true) {
+      await saveSentUserMessage(dataDir, agentId, storedUser, JSON.stringify(sanitizeValue(primary.messages.at(-1))));
     }
     const state: AttemptState = {
       attemptMessages: primary.messages,

@@ -195,6 +195,14 @@ function boundTool(name: string, rawTool: ToolSet[string], ms: number): ToolSet[
   } as ToolSet[string];
 }
 
+/** The same declarations with nothing to run: the tools open the cached prefix, so a call that must
+ *  not act still sends them. */
+export function declaredTools(tools: ToolSet): ToolSet {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, tool]) => [name, { ...tool, execute: undefined }]),
+  ) as ToolSet;
+}
+
 export function boundTools(tools: ToolSet | undefined, ms: number): ToolSet | undefined {
   if (tools === undefined) return undefined;
   return Object.fromEntries(

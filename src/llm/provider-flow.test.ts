@@ -104,6 +104,15 @@ describe("the request to OpenCode's gateway", () => {
       ids.push(cap.seen[4]!.headers["x-opencode-session"]!);
       assert.equal(ids[0], ids[1], "the same chat keeps its identity across requests");
       assert.equal(new Set(ids).size, 4, "chat, routine and worker each get their own identity");
+      const chatId = (authorization: string) => withRunScope({ ...base, chatSessionId: "chat-1" }, async () => {
+        const fresh = opencodeFetch("https://opencode.ai/zen/v1")!;
+        await fresh("https://opencode.ai/zen/v1/chat/completions", { method: "POST", headers: { authorization }, body: '{"stream":true}' });
+        return cap.seen.at(-1)!.headers["x-opencode-session"]!;
+      });
+      const stable = await chatId("Bearer synthetic-a");
+      assert.match(stable, /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/);
+      assert.equal(stable, "ses_484a0de24ffejPnKCD7YMuMgI3", "a pinned value: a restart must not change the identity");
+      assert.notEqual(await chatId("Bearer synthetic-b"), stable, "each account has its own identities");
     } finally {
       cap.restore();
     }

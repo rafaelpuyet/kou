@@ -79,7 +79,7 @@ describe("the structured routine log", () => {
       assert.deepEqual(read.entries.map((entry) => entry.status), ["success", "failed"]);
     }));
 
-  it("asks once for the missing log with only the routine tool and keeps the delivery intact", () =>
+  it("asks once for the missing log over the same request and keeps the delivery intact", () =>
     withDir("kou-log-hint-", async (dir) => {
       await saveRoutineJobs(dir, [routineRecord({ name: "watch", prompt: "Check the report." })]);
       const prompts: unknown[][] = [], toolSets: string[][] = [];
@@ -90,15 +90,17 @@ describe("the structured routine log", () => {
           prompts.push(prompt as unknown[]);
           toolSets.push((tools ?? []).map((entry) => entry.name));
           if (calls === 1) return { stream: toolCallStream("send_message", { text: "Report ready." }) };
+          if (calls === 2) return { stream: toolCallStream("send_message", { text: "Again." }) };
           return { stream: toolCallStream("routine", { action: "log", name: "watch", status: "success", summary: "Report delivered." }) };
         },
       });
       const { outcome, delivered, calls: modelCalls } = await runWithModel(dir, model);
       assert.equal(outcome.ok, true, outcome.error);
-      assert.deepEqual([modelCalls, toolSets[0]?.includes("send_message"), toolSets[1]], [2, true, ["routine"]], "one main run plus one hint call that exposes only the routine tool");
+      assert.deepEqual([modelCalls, toolSets[0]?.includes("send_message"), toolSets[1]], [3, true, toolSets[0]], "the hint declares the run's tools, so its cached prefix still matches");
+      assert.deepEqual(prompts[1]!.slice(0, prompts[0]!.length), prompts[0], "the hint extends the run's request");
       const hint = prompts[1]!.at(-1) as { role: string };
       assert.deepEqual([hint.role, /Call `routine log` now with your own name/.test(JSON.stringify(hint)), /Report ready\./.test(JSON.stringify(prompts[1]))], ["user", true, true], "the hint still sees the closed turn");
-      assert.deepEqual(delivered, ["Report ready."], "the message is delivered once");
+      assert.deepEqual(delivered, ["Report ready."], "only the log can act during the hint");
       assert.deepEqual([latestRoutineSession(dir, "watch")?.report?.status, latestRoutineSession(dir, "watch")?.report?.summary], ["success", "Report delivered."]);
       const [execution] = await readExecutions(dir, 1, "watch");
       assert.deepEqual([execution?.ok, execution?.result, execution?.summary], [true, "delivered", "Report delivered."]);

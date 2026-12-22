@@ -48,7 +48,7 @@ describe("turn flow", () => {
       withDir("kou-flow-rounds-", async (dir) => {
         await appendMessages(dir, "kou", [{ role: "assistant", content: "PRIOR" }]);
         const model = new MockLanguageModelV3({
-          doStream: async ({ prompt, tools }) => {
+          doStream: async ({ prompt, toolChoice }) => {
             const last = JSON.stringify(prompt.at(-1));
             switch (model.doStreamCalls.length) {
               case 1: return { stream: toolCallStream("inspect", {}) };
@@ -59,7 +59,7 @@ describe("turn flow", () => {
                 return { stream: toolCallStream("inspect", {}) };
               default:
                 assert.match(last, /maximum number of tool-calling iterations/);
-                assert.equal(tools?.length ?? 0, 0);
+                assert.deepEqual(toolChoice, { type: "none" }, "the summary call cannot act");
                 return { stream: textStream("private summary") };
             }
           },

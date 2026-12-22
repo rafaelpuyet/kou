@@ -120,11 +120,17 @@ per-profile config overlay, override or env var, and model selection is handled 
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
    schemas against `compactionThreshold` (0.8 of the context window by default). This is the
    fallback for a session that still needs compaction at the start of a turn.
+   **Append-only requests** — what the provider already received is never rewritten, so its prefix
+   cache keeps matching. A user row stores in `raw` the exact message sent (time stamp, `[msg:N]`
+   tag, quoted reply) and later turns replay `raw` untouched. Retry and continuation notes are
+   appended to the conversation as rows named `harness`, hidden from the visible chat; follow-up
+   calls that must not act declare the same tools with `toolChoice: "none"`. The gateway session
+   id is derived from the logical context and the account credential, so it survives a restart.
 5. **Stream** — `streamOnce` (ai-sdk `streamText`) with the toolset. Every tool call passes through
    `gated()` → `Policy.check` (deny by default) → approval when interactive.
 6. **Wrap-up** — the turn has a shared budget of 500 model rounds. `KOU_MAX_ITERATIONS` can lower it.
    Each started model call spends one round across streams, retries, fallback and continuations.
-   If the cap stops the turn, one final toolless call saves a private summary outside that budget.
+   If the cap stops the turn, one final call that cannot act saves a private summary outside that budget.
    If that call fails, the transcript records the limit. A completed delivery or explicit silence
    can still close the turn on the last round.
 7. **Delivery** — plain model text is **private**. The model calls `send_message` once with

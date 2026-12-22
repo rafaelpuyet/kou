@@ -8,6 +8,7 @@ import { updateViewContext } from "../tools/run-scope.js";
 import { INVALID_JSON } from "../tools/send-message.js";
 import {
   boundTools,
+  declaredTools,
   EMPTY_TOOL_RESPONSE_NUDGE,
   MAX_ITERATIONS_SUMMARY_REQUEST,
   resolveLoopTimeout,
@@ -137,11 +138,12 @@ async function drainStream(
   return { text, messages, finishReason, outputTokens };
 }
 
-/** Toolless summary call after the iteration cap; streamed. */
+/** Summary call that cannot act, after the iteration cap; streamed. */
 export async function runWrapUp(opts: {
   model: GenerateOpts["model"];
   messages: ModelMessage[];
   system?: string;
+  tools?: ToolSet;
   abortSignal?: AbortSignal;
   onPhase?: LoopOptions["onPhase"];
   onActivity?: LoopContext["onActivity"];
@@ -151,6 +153,7 @@ export async function runWrapUp(opts: {
   const result = streamOnce({
     model: opts.model,
     messages: [...opts.messages, { role: "user", content: MAX_ITERATIONS_SUMMARY_REQUEST }],
+    ...(opts.tools !== undefined ? { tools: declaredTools(opts.tools), toolChoice: "none" as const } : {}),
     ...(opts.system !== undefined ? { system: opts.system } : {}),
     ...(opts.abortSignal !== undefined ? { abortSignal: opts.abortSignal } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
@@ -171,27 +174,18 @@ export async function runContinue(opts: {
   onPhase?: LoopOptions["onPhase"];
   onActivity?: LoopContext["onActivity"];
   onModelCall?: LoopOptions["onModelCall"];
-  onToolStart?: LoopOptions["onToolStart"];
-  onToolEnd?: LoopOptions["onToolEnd"];
   nudge?: string;
-  /** Force this tool to be called (e.g. `send_message`) so delivery can't be skipped. */
-  forceTool?: string;
   reasoning?: GenerateOpts["reasoning"];
 }): Promise<{ text: string; messages: ModelMessage[]; finishReason: string; outputTokens: number }> {
   const result = streamOnce({
     model: opts.model,
     messages: [...opts.messages, { role: "user", content: opts.nudge ?? EMPTY_TOOL_RESPONSE_NUDGE }],
     ...(opts.system !== undefined ? { system: opts.system } : {}),
-    ...(opts.tools !== undefined ? { tools: opts.tools } : {}),
-    ...(opts.forceTool !== undefined && opts.tools !== undefined
-      ? { toolChoice: { type: "tool" as const, toolName: opts.forceTool } }
-      : {}),
+    ...(opts.tools !== undefined ? { tools: declaredTools(opts.tools), toolChoice: "none" as const } : {}),
     ...(opts.abortSignal !== undefined ? { abortSignal: opts.abortSignal } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
     onPhase: opts.onPhase,
     onModelCall: opts.onModelCall,
-    ...(opts.onToolStart !== undefined ? { onToolStart: opts.onToolStart } : {}),
-    ...(opts.onToolEnd !== undefined ? { onToolEnd: opts.onToolEnd } : {}),
   });
   return drainStream(result, opts.onActivity);
 }
