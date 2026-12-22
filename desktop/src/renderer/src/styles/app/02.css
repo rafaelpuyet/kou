@@ -106,7 +106,7 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--pop-shadow);
   transform-origin: top left;
   animation: kou-menu-in var(--motion-menu) var(--motion-settle);
 }
@@ -187,7 +187,7 @@
   border-radius: var(--radius-xl);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--dialog-shadow);
   animation: kou-pop-in var(--motion-panel) var(--motion-settle);
 }
 
@@ -266,14 +266,14 @@
   background: var(--action);
   color: var(--action-ink);
   font-size: var(--text-ui);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--pop-shadow);
   pointer-events: auto;
   animation: kou-toast-in var(--motion-arrival) var(--motion-settle);
 }
 
 .toast-error {
   background: var(--risk);
-  color: #fff;
+  color: var(--action-ink);
 }
 
 .toast-close {
@@ -328,6 +328,7 @@
 .screen {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
   background:
     radial-gradient(ellipse 70% 40% at 100% -4%, var(--ambient-warm), transparent 70%),
     radial-gradient(ellipse 60% 45% at 0% 106%, var(--ambient-cool), transparent 72%),

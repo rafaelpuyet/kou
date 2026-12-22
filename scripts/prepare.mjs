@@ -10,13 +10,15 @@ const root = process.cwd();
 const marker = `node${process.versions.node.split(".")[0]}-${process.platform}-${process.arch}`;
 const stamp = join(root, "node_modules", ".kou-platform");
 
-if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === marker) process.exit(0);
+// A source checkout does not carry the protocol build, and building it needs the dev dependencies.
+const needsBuild = !existsSync(join(root, "packages", "protocol", "dist", "index.js"));
+
+if (!needsBuild && existsSync(stamp) && readFileSync(stamp, "utf8").trim() === marker) process.exit(0);
 
 process.stdout.write(`[deps] installing dependencies for ${marker}\n`);
-execFileSync("npm", ["ci", "--omit=dev"], {
-  cwd: root,
-  stdio: "inherit",
-  shell: process.platform === "win32",
-});
+const npm = (...args) =>
+  execFileSync("npm", args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
+npm("ci", ...(needsBuild ? [] : ["--omit=dev"]));
+if (needsBuild) npm("run", "build", "-w", "@kou/protocol");
 mkdirSync(join(root, "node_modules"), { recursive: true });
 writeFileSync(stamp, `${marker}\n`);

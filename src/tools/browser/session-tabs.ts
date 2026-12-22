@@ -1,7 +1,7 @@
 import { ensurePage } from "./session-lifecycle.js";
 import { closeBrowserIfIdle } from "./session-pages.js";
 import { persist } from "./session-persist.js";
-import { clean, clearProtectionForPage, meta as pageMeta } from "./session-protection.js";
+import { clean, clearProtectionForPage, meta as pageMeta, releasePage } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { FIRST_OPEN_TIMEOUT_MS, MAIN_RUN, OPEN_TIMEOUT_MS, WEB_URL_RE } from "./types.js";
 
@@ -16,7 +16,7 @@ export async function createTab(
   ctx.active.set(runKey, id);
   ctx.refs.delete(runKey);
   persist(ctx);
-  if (url !== undefined) await navigate(ctx, url, runKey);
+  if (url !== undefined) await navigate(ctx, url, id);
   const meta = await pageMeta(ctx, page);
   return { id, ...meta };
 }
@@ -33,9 +33,10 @@ export async function listTabs(
   return Promise.all(
     ids.map(async (id) => ({
       id,
-      url: clean(ctx, ctx.pages.get(id)?.page.url() ?? ""),
+      url: clean(ctx, ctx.pages.get(id)?.page, ctx.pages.get(id)?.page.url() ?? ""),
       title: clean(
         ctx,
+        ctx.pages.get(id)?.page,
         (await ctx.pages
           .get(id)
           ?.page.title()
@@ -106,8 +107,10 @@ export async function navigate(
   const page = await ensurePage(ctx, key);
   ctx.refs.delete(key);
   const timeout = ctx.hasOpened ? OPEN_TIMEOUT_MS : FIRST_OPEN_TIMEOUT_MS;
+  const from = page.url();
   const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout });
   ctx.hasOpened = true;
+  releasePage(ctx, page, from);
   clearProtectionForPage(ctx, page);
   persist(ctx);
   return { ...(await pageMeta(ctx, page)), status: res?.status() ?? null };

@@ -1,7 +1,7 @@
 // Background provisioning for the local semantic search models: the default Qwen3
 // embedder and reranker. Nothing blocks server startup and nothing touches the network
 // in tests (injected seams or NODE_TEST_CONTEXT guard).
-import { getModelCacheDir, isModelCached, type LocalModelStatus } from "../../local-model.js";
+import { getModelCacheDir, isModelCached, type LocalModelStatus } from "../../local-runtime/model.js";
 import { DEFAULT_EMBEDDING_MODEL, warmEmbedder } from "./embedder.js";
 import { DEFAULT_RERANKER_MODEL, warmReranker } from "./reranker.js";
 

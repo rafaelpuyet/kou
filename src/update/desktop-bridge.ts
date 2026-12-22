@@ -12,7 +12,7 @@ export interface DesktopBridgeUpdate {
   apply: () => Promise<UpdateStatus>;
 }
 
-export function createDesktopBridgeUpdate(dataDir: string): DesktopBridgeUpdate {
+export function createDesktopBridgeUpdate(dataDir: string, isBusy: () => boolean = () => false): DesktopBridgeUpdate {
   const dir = join(dataDir, "update");
   const statusFile = join(dir, "status.json");
   const requestFile = join(dir, "request.json");
@@ -33,7 +33,7 @@ export function createDesktopBridgeUpdate(dataDir: string): DesktopBridgeUpdate 
     return idle();
   };
   return {
-    status: async () => readStatus(),
+    status: async () => ({ ...readStatus(), busy: isBusy() }),
     apply: async () => {
       const status = readStatus();
       if (!status.available) throw new Error("No update is available.");

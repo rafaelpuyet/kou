@@ -14,15 +14,16 @@ export function chatFromHistoryPage(
     const item = historyItem(message);
     if (item) items.push(item);
   }
-  if (options.keepLive) {
-    const keys = new Set(items.map((item) => item.key));
-    for (const item of previous.items) {
-      if (!item.key.startsWith("local-") && !keys.has(item.key)) items.push(item);
-    }
+  const arrivedLater = (id: number) => page.epoch === previous.epoch && id > page.cursor;
+  const keys = new Set(items.map((item) => item.key));
+  for (const item of previous.items) {
+    if (item.key.startsWith("local-") || keys.has(item.key)) continue;
+    if (options.keepLive || arrivedLater(item.id)) items.push(item);
   }
+  const received = new Set(items.map((item) => (item.kind === "user" ? item.uploadId : undefined)));
   const pendingLocal = previous.items.filter(
     (item): item is UserMessageItem =>
-      item.kind === "user" && item.key.startsWith("local-") && item.state !== "failed",
+      item.kind === "user" && item.key.startsWith("local-") && !received.has(item.uploadId),
   );
   const approvals: ApprovalItem[] = page.approvals.map((event) => ({
     key: event.requestId,
@@ -35,7 +36,7 @@ export function chatFromHistoryPage(
     cursor: page.cursor,
     before: page.before,
     items: sortItems([...items, ...pendingLocal]),
-    approvals,
+    approvals: [...approvals, ...previous.approvals.filter((item) => arrivedLater(item.event.id))],
     subagents: page.subagents?.items ?? previous.subagents,
     status: "ready",
     error: null,

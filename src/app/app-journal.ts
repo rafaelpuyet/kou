@@ -7,7 +7,7 @@ import type { TranscriptMessage } from "../session/index.js";
 import { withProviderSessionKey, withUsageOrigin } from "../tools/run-scope.js";
 import { log } from "../logger.js";
 import type { AppBase } from "./app-bootstrap.js";
-import type { ModelsSubsystem } from "./app-models.js";
+import type { ModelsSubsystem } from "./models/app-models.js";
 
 export function createJournal({ base, models }: { base: AppBase; models: ModelsSubsystem }) {
   const { dataDir, memoryOpts } = base;

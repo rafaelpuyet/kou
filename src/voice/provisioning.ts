@@ -5,7 +5,7 @@ import { DEFAULT_STT_MODEL, resolveLocalSttModel, warmAsr } from "./transcribe.j
 import { phononAssetsCached, warmPhonon, type PhononTarget } from "./phonon-runtime.js";
 import { DEFAULT_SPEECH_LANGUAGE } from "./speak-types.js";
 import { isCohereCached } from "./cohere-runtime.js";
-import type { LocalModelState, LocalModelStatus } from "../local-model.js";
+import type { LocalModelState, LocalModelStatus } from "../local-runtime/model.js";
 
 export type { LocalModelState, LocalModelStatus };
 

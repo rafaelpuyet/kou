@@ -8,7 +8,7 @@ import {
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import { applySettings, readSettings, type SettingsDeps } from "../app/settings.js";
+import { applySettings, readSettings, type SettingsDeps } from "../app/settings/settings.js";
 import { DeviceStore } from "./push/devices.js";
 import { EventQueue } from "./push/queue.js";
 import { PushChannel, type PushOptions } from "./push/channel.js";

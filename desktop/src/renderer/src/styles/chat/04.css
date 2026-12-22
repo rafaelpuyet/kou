@@ -89,6 +89,17 @@
   gap: 10px;
 }
 
+.question-field {
+  display: grid;
+  gap: 10px;
+}
+
+.question-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--air-sm);
+}
+
 .question-card.is-closed {
   opacity: 0.86;
 }
@@ -182,7 +193,7 @@
 }
 
 .question-input::placeholder {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .question-input:focus-visible {

@@ -2,6 +2,8 @@
 // that keep the tree whole when a model saves what it read or drops what it depends on.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { runExecute, ungatedTools, withDir } from "../testing/toolkit.js";
 
 const POLICY = {
@@ -52,6 +54,8 @@ describe("manual", () => {
       const read = (await runExecute(tools["manual_read"], { id: candidate!.id })) as { complete: boolean; documents: string[]; text: string };
       assert.deepEqual([read.complete, read.documents], [true, ["S-REFUND", "P-PRICE"]]);
       assert.match(read.text, /minus one class/);
+      const file = join(dir, "manual", "docs", "s-refund.md");
+      await writeFile(file, (await readFile(file, "utf8")).replaceAll("\n", "\r\n"));
       const raw = (await runExecute(tools["manual_read"], { id: "S-REFUND", raw: true })) as { version: number; body: string };
       assert.deepEqual([raw.version, /Count the unused classes/.test(raw.body)], [1, true]);
     }));

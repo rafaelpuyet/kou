@@ -1,4 +1,6 @@
 .routines-screen,
+.tasks-screen,
+.integrations-screen,
 .profile-screen {
   background: var(--paper-canvas);
 }
@@ -296,8 +298,8 @@
 .identity-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: var(--air-xxl);
-  align-items: start;
+  gap: var(--air-xl);
+  align-items: stretch;
 }
 
 .identity-accounts:only-child {
@@ -322,11 +324,7 @@
 }
 
 .identity-provider {
-  padding: var(--air-md) var(--air-lg);
-  border-radius: var(--radius-lg);
   gap: var(--air-md);
-  background: var(--surface);
-  box-shadow: var(--lift-shadow);
   overflow-wrap: anywhere;
 }
 
@@ -346,10 +344,6 @@
   flex-wrap: wrap;
   gap: var(--air-md);
   min-width: 0;
-  padding: var(--air-md) var(--air-lg);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--lift-shadow);
 }
 
 .profile-model-card .input {
@@ -384,24 +378,4 @@
   background: transparent;
   color: var(--text);
   outline: none;
-}
-
-.inventory-group h4 {
-  margin: 0 0 var(--air-xs);
-  font-size: var(--text-ui);
-  font-weight: 600;
-}
-
-.inventory-item {
-  display: flex;
-  align-items: center;
-  gap: var(--air-sm);
-  padding: var(--air-md) 0;
-  border-bottom: 1px solid var(--hair);
-  font-size: var(--text-ui);
-}
-
-.inventory-item span {
-  flex: 1;
-  overflow-wrap: anywhere;
 }

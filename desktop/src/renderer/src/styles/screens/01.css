@@ -45,7 +45,7 @@
 
 .chip.is-muted {
   color: var(--text-3);
-  background: var(--gap);
+  background: var(--soft-action);
 }
 
 .spinner {

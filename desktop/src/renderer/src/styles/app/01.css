@@ -353,7 +353,7 @@
 .textarea,
 .select {
   width: 100%;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-box);
@@ -369,6 +369,15 @@
   resize: vertical;
   min-height: 84px;
   line-height: 1.45;
+}
+
+select:is(.input, .select) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  text-overflow: ellipsis;
 }
 
 .input:focus,

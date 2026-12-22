@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createRecordTool } from "./tool.js";
 import { getSet } from "./store.js";
-import { createTodoTool } from "../tools/todo.js";
-import { loadTodoItems } from "../tools/todo-store.js";
+import { createTodoTool } from "../tools/todo/todo.js";
+import { loadTodoItems } from "../tools/todo/todo-store.js";
 import { runExecute } from "../testing/toolkit.js";
 import { withDir } from "../testing/tmp.js";
 

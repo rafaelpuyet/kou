@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { runExecFile } from "../tools/context.js";
+import { runExecFile } from "../tools/context/context.js";
 import { openAiEndpoint } from "./openai-compatible.js";
 import { residentPhonon } from "./phonon-resident.js";
 import type { PhononRequest, PhononRunner } from "./phonon-runtime.js";

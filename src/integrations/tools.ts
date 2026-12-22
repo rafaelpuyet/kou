@@ -1,8 +1,8 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import type { ToolContext } from "../tools/context.js";
-import { gated } from "../tools/context.js";
+import type { ToolContext } from "../tools/context/context.js";
+import { gated } from "../tools/context/context.js";
 import { GoogleIntegrationError, type GoogleService } from "./google.js";
 
 const GMAIL_BODY_LIMIT = 8000;
@@ -223,12 +223,13 @@ async function gmailRead(google: GoogleService, id: string): Promise<Record<stri
 async function calendarEvents(
   google: GoogleService,
   input: { timeMin?: string; timeMax?: string; calendarId?: string; maxResults?: number },
-): Promise<{ events: CalendarEventSummary[] }> {
+): Promise<{ events: CalendarEventSummary[]; truncated?: true }> {
   const now = google.now();
   const parseTime = (raw: string | undefined, name: string): number | undefined => {
     const value = (raw ?? "").trim();
     if (value === "") return undefined;
-    const parsed = Date.parse(value);
+    // A bare date is a local day; Date.parse alone reads it as midnight UTC.
+    const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
     if (!Number.isFinite(parsed)) {
       throw new Error(`calendar ${name} must be a valid ISO 8601 date`);
     }
@@ -278,7 +279,7 @@ async function calendarEvents(
     if (Array.isArray(item["attendees"])) event.attendees = item["attendees"].length;
     events.push(event);
   }
-  return { events };
+  return { events, ...(str(data["nextPageToken"]) !== "" ? { truncated: true as const } : {}) };
 }
 
 export function createGoogleTools(ctx: ToolContext, google: GoogleService): Record<string, Tool> {
@@ -326,12 +327,12 @@ export function createGoogleTools(ctx: ToolContext, google: GoogleService): Reco
     description:
       "Read-only Google Calendar access for the connected Google account. `events` lists events in " +
       "a time range (default now to seven days ahead) with summary, start, end, location, a truncated " +
-      "description and attendee count. It never creates, edits or deletes events.",
+      "description and attendee count; `truncated` means more events exist in the range. It never creates, edits or deletes events.",
     inputSchema: zodSchema(
       z.object({
         action: z.enum(["events"]).optional().describe("events: list calendar events (default)."),
-        timeMin: z.string().optional().describe("events: ISO 8601 start. Default now."),
-        timeMax: z.string().optional().describe("events: ISO 8601 end. Default seven days after start."),
+        timeMin: z.string().optional().describe("events: ISO 8601 start. A bare date is local midnight. Default now."),
+        timeMax: z.string().optional().describe("events: ISO 8601 end, exclusive. Default seven days after start."),
         calendarId: z.string().optional().describe("events: calendar id. Default primary."),
         maxResults: z.number().int().min(1).max(50).optional().describe("events: 1..50, default 20."),
       }),

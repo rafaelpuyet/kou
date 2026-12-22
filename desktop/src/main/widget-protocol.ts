@@ -7,16 +7,6 @@ const WIDGET_ID = /^[a-z0-9-]{1,80}$/;
 const MAX_DOCUMENT_CHARS = 400_000;
 const documents = new Map<string, string>();
 
-/** Registers the widget scheme before app ready so each widget gets its own origin and CSP. */
-export function registerWidgetScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: WIDGET_SCHEME,
-      privileges: { standard: true, secure: true, supportFetchAPI: false, corsEnabled: false },
-    },
-  ]);
-}
-
 export function registerWidgetDocument(id: string, html: string): boolean {
   if (!WIDGET_ID.test(id) || typeof html !== "string" || html.length > MAX_DOCUMENT_CHARS) return false;
   documents.set(id, html);
@@ -33,6 +23,7 @@ export function widgetDocumentCount(): number {
 
 /** Serves registered widget documents with their own strict CSP, never touching the parent renderer. */
 export function handleWidgetProtocol(): void {
+  releaseWidgetProtocol();
   protocol.handle(WIDGET_SCHEME, (request) => {
     try {
       const url = new URL(request.url);
@@ -52,4 +43,8 @@ export function handleWidgetProtocol(): void {
       return new Response("Bad request", { status: 400 });
     }
   });
+}
+
+export function releaseWidgetProtocol(): void {
+  if (protocol.isProtocolHandled(WIDGET_SCHEME)) protocol.unhandle(WIDGET_SCHEME);
 }

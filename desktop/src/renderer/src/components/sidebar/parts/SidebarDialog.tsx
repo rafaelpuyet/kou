@@ -3,7 +3,9 @@
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
-  const { activeSessions, confirmDelete, dialog, dialogBusy, dialogError, nameInput, nameRef, setDialog, setDialogError, setNameInput, submitName, t } = props;
+  const { activeSessions, confirmDelete, deleted, dialog, dialogBusy, dialogError, nameInput, nameRef, setDialog, setDialogError, setNameInput, submitName, t } = props;
+
+  const onlySession = dialog?.kind === "delete" && activeSessions.length <= 1;
 
   return (
     <>
@@ -15,15 +17,22 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
         aria-modal="true"
         aria-labelledby="session-dialog-title"
       >
-        {dialog.kind === "delete" ? (
+        {dialog.kind === "delete" || dialog.kind === "purge" ? (
           <>
             <h2 id="session-dialog-title" className="dialog-title">
-              {t("sessions.deleteTitle")}
+              {t(dialog.kind === "purge" ? "sessions.purgeTitle" : "sessions.deleteTitle")}
             </h2>
             <p className="dialog-body">
-              {t("sessions.deleteConfirm", { name: dialog.session.name })}
+              {t(
+                dialog.kind === "purge"
+                  ? "sessions.purgeConfirm"
+                  : deleted
+                    ? "sessions.deleteConfirmRecoverable"
+                    : "sessions.deleteConfirm",
+                { name: dialog.session.name },
+              )}
             </p>
-            {activeSessions.length <= 1 ? (
+            {onlySession ? (
               <p className="error-text" role="alert">
                 {t("sessions.lastHint")}
               </p>
@@ -46,10 +55,10 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
                 type="button"
                 className="btn btn-danger"
                 onClick={() => void confirmDelete()}
-                disabled={dialogBusy || activeSessions.length <= 1}
+                disabled={dialogBusy || onlySession}
               >
                 {dialogBusy ? <span className="spinner" aria-hidden="true" /> : null}
-                {t("common.delete")}
+                {t(dialog.kind === "purge" ? "sessions.purge" : "common.delete")}
               </button>
             </div>
           </>

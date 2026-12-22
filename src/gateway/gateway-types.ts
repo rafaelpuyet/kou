@@ -9,7 +9,7 @@ import type {
 // Gateway: one turn at a time per conversation; a new message aborts the running turn.
 import type { TranscriptMessage } from "../session/index.js";
 import type { Channel, ChannelDelivery, DeliveryBubble, Incoming, ProgressEvent, TurnPhase } from "./channel.js";
-import type { PreApprover } from "../tools/context.js";
+import type { PreApprover } from "../tools/context/context.js";
 import type { AskOutcome, AskQuestion } from "../tools/ask-user.js";
 import type { DeliveryButton } from "../tools/send-message.js";
 import type { CompactionJob } from "../agent/preflight.js";
@@ -26,6 +26,8 @@ export interface LoopContext {
   profile?: string;
   onProgress?: (p: ProgressEvent) => void;
   onPhase?: (phase: TurnPhase, toolName?: string) => void;
+  /** Each part the model streams: a long answer is not an idle turn. */
+  onActivity?: () => void;
   /** Each batch of turn messages, reported as it is produced so it persists before the close. */
   onMessages?: (messages: TranscriptMessage[]) => void | Promise<void>;
   afterClose?: (compact: CompactionJob) => void;

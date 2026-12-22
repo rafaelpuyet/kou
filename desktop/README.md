@@ -120,8 +120,11 @@ asks to be updated on the host instead.
 - `tests/e2e/shell.spec.ts`: empty shell in light/dark at 1440 and 900, checks CSP isolation and
   design tokens.
 - `tests/e2e/real.spec.ts`: boots a throwaway harness from a temp folder (reusing the repo
-  `node_modules`), pairs through local onboarding, sends a chat message, relaunches with the
+  `node_modules`; it needs port 8788 free), pairs through local onboarding, sends a chat message, relaunches with the
   same profile, and pairs through remote onboarding.
+- `tests/e2e/update-in-place.spec.ts`: links the Electron runtime into a temp folder as a packaged
+  install, applies signed updates from a local feed and checks that the new main code answers in the
+  same window and process, and that a broken build goes back to the previous one.
 - `tests/e2e/packaged.spec.ts`: opt-in (`KOU_PACKAGED_E2E=1`, after `npm run dist:win`) test of
   the NSIS installer: points the install registry key at a temp sandbox, runs
   `Kou-Setup-<version>.exe` silently (`/S`, bypassing the Perseus splash), checks the installed
@@ -181,9 +184,11 @@ On first launch the app also registers autostart under
 Updates happen inside the app, never by extracting a zip or running a script: `DesktopUpdater`
 reads `kou-update.json` from GitHub Releases, downloads the `-update.zip` payload in the
 background, verifies its SHA-256 and size, extracts it into `%APPDATA%\Kou\updates\<version>`,
-stops the local server, swaps `resources\app` and `resources\server` with `.prev` backups, starts
-the new server and reloads the window; any failure restores the previous folders and restarts
-the old server. First installs and reinstalls use `Kou-Setup-<version>.exe`. Uninstalling keeps
+stops the local server, swaps `resources\app` and `resources\server` with `.prev` backups, replaces
+the running main code (`src/main/runtime.ts`) in the same process and window, starts the new server
+and reloads the window; any failure restores the previous folders, main code and server. The app is
+never relaunched. `src/main/index.ts` and the Electron runtime are not replaced in place; see
+`docs/releases.md`. First installs and reinstalls use `Kou-Setup-<version>.exe`. Uninstalling keeps
 `%APPDATA%\Kou` and `%LOCALAPPDATA%\kou\server`.
 
 ## Storage

@@ -16,6 +16,8 @@ export interface WindowControllerDeps {
 export class WindowController {
   private mainWindow: BrowserWindow | null = null;
   private statePath = "";
+  private saveTimer: NodeJS.Timeout | null = null;
+  private listeners: Array<() => void> = [];
 
   constructor(private readonly deps: WindowControllerDeps) {}
 
@@ -25,6 +27,21 @@ export class WindowController {
 
   setStatePath(path: string): void {
     this.statePath = path;
+  }
+
+  /** Takes over a window created by another build of the runtime. */
+  adopt(win: BrowserWindow): void {
+    this.mainWindow = win;
+    this.attach(win);
+  }
+
+  /** Stops managing the window without closing it. */
+  release(): BrowserWindow | null {
+    const win = this.mainWindow;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    for (const remove of this.listeners.splice(0)) remove();
+    this.mainWindow = null;
+    return win && !win.isDestroyed() ? win : null;
   }
 
   show(): void {
@@ -112,62 +129,11 @@ export class WindowController {
       });
     }
     if (bounds.maximized) this.mainWindow.maximize();
-    this.mainWindow.on("show", () => this.deps.refreshTray());
-    this.mainWindow.on("restore", () => this.deps.refreshTray());
-    this.mainWindow.on("minimize", () => this.deps.refreshTray());
-
     this.mainWindow.once("ready-to-show", () => {
       if (!process.argv.includes("--tray")) this.mainWindow?.show();
     });
 
-    this.mainWindow.on("close", (event) => {
-      if (this.deps.state.quitting) return;
-      if (this.deps.getPrefs().closeToTray) {
-        event.preventDefault();
-        this.saveBounds();
-        this.mainWindow?.hide();
-        return;
-      }
-      this.saveBounds();
-      this.deps.state.quitting = true;
-    });
-
-    this.mainWindow.on("closed", () => {
-      this.mainWindow = null;
-    });
-
-    let saveTimer: NodeJS.Timeout | null = null;
-    const scheduleSave = () => {
-      if (saveTimer) clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => this.saveBounds(), 400);
-    };
-    const notifyWindowState = () => {
-      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-        this.deps.broadcast({ type: "window-state", maximized: this.mainWindow.isMaximized() });
-      }
-    };
-    this.mainWindow.on("resize", scheduleSave);
-    this.mainWindow.on("move", scheduleSave);
-    this.mainWindow.on("maximize", () => {
-      scheduleSave();
-      notifyWindowState();
-    });
-    this.mainWindow.on("unmaximize", () => {
-      scheduleSave();
-      notifyWindowState();
-    });
-
-    this.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-      return { action: "deny" };
-    });
-    this.mainWindow.webContents.on("will-navigate", (event, url) => {
-      const current = this.mainWindow?.webContents.getURL() ?? "";
-      if (url !== current) {
-        event.preventDefault();
-        if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-      }
-    });
+    this.attach(this.mainWindow);
 
     const previewHash = process.env.KOU_PREVIEW?.trim();
     if (this.deps.isDev && process.env.ELECTRON_RENDERER_URL) {
@@ -179,5 +145,62 @@ export class WindowController {
         previewHash ? { hash: previewHash } : undefined,
       );
     }
+  }
+
+  private attach(win: BrowserWindow): void {
+    const listen = (target: NodeJS.EventEmitter, event: string, listener: (...args: any[]) => void) => {
+      target.on(event, listener);
+      this.listeners.push(() => target.removeListener(event, listener));
+    };
+    const on = listen.bind(null, win);
+    on("show", () => this.deps.refreshTray());
+    on("restore", () => this.deps.refreshTray());
+    on("minimize", () => this.deps.refreshTray());
+
+    on("close", (event: Electron.Event) => {
+      if (this.deps.state.quitting) return;
+      if (this.deps.getPrefs().closeToTray) {
+        event.preventDefault();
+        this.saveBounds();
+        win.hide();
+        return;
+      }
+      this.saveBounds();
+      this.deps.state.quitting = true;
+    });
+
+    on("closed", () => {
+      this.mainWindow = null;
+    });
+
+    const scheduleSave = () => {
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.saveBounds(), 400);
+    };
+    const notifyWindowState = () => {
+      this.deps.broadcast({ type: "window-state", maximized: win.isMaximized() });
+    };
+    on("resize", scheduleSave);
+    on("move", scheduleSave);
+    on("maximize", () => {
+      scheduleSave();
+      notifyWindowState();
+    });
+    on("unmaximize", () => {
+      scheduleSave();
+      notifyWindowState();
+    });
+
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: "deny" };
+    });
+    listen(win.webContents, "will-navigate", (event: Electron.Event, url: string) => {
+      const current = win.webContents.getURL();
+      if (url !== current) {
+        event.preventDefault();
+        if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+      }
+    });
   }
 }

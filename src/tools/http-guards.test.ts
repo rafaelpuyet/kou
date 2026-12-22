@@ -2,7 +2,7 @@
 // announced length, and a redirect that never carries the credential cross-origin.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fetchPublic, readCapped } from "./context.js";
+import { fetchPublic, readCapped } from "./context/context.js";
 
 const plain = (body: string): Response =>
   new Response(body, { status: 200, headers: { "content-type": "text/plain" } });

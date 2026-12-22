@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { TodoRequestSchema, UploadQuerySchema } from "@kou/protocol";
 import { readUserAttachment } from "../../session/conversation.js";
 import { mediaType } from "../../media-type.js";
-import { listTodoItems, loadTodoItems } from "../../tools/todo-store.js";
+import { listTodoItems, loadTodoItems } from "../../tools/todo/todo-store.js";
 import type { PushChannelContext } from "./context.js";
 import type { PushAttachment, PushTodo } from "./queue.js";
 import { sanitizeTodo } from "./events.js";
@@ -147,6 +147,10 @@ export async function handleMediaRoutes(
       return true;
     }
     const caption = (query.data.caption ?? "").trim();
+    if (caption.length > MAX_TEXT) {
+      json(res, 413, { error: `the message exceeds ${MAX_TEXT} characters` });
+      return true;
+    }
     const { uploadId, replyTo, sessionId: requestedSession, todo: todoRaw } = query.data;
     const sessionId = sessionForRoute(ctx, res, requestedSession);
     if (sessionId === undefined) return true;

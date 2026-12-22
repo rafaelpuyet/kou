@@ -8,8 +8,8 @@ import type { SttProvider, TranscribeRuntimeSettings } from "../voice/transcribe
 import type { VoiceSettings } from "../voice/speak.js";
 import { VoiceProvisioner } from "../voice/provisioning.js";
 import { log } from "../logger.js";
-import { readSttChoice, readVoiceChoice, writeSttChoice, writeVoiceChoice } from "./settings-store.js";
-import type { SttChoice, VoiceChoice } from "./settings-store.js";
+import { readSttChoice, readVoiceChoice, writeSttChoice, writeVoiceChoice } from "./settings/settings-store.js";
+import type { SttChoice, VoiceChoice } from "./settings/settings-store.js";
 import type { AppBase } from "./app-bootstrap.js";
 
 const LEGACY_VOICE_STYLE = /^[FM][1-5]$/;

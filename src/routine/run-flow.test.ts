@@ -8,13 +8,13 @@ import type { McpCatalogEntry } from "../mcp/tools.js";
 import { activityPathFor, localDate } from "../memory/journal.js";
 import { readConversation } from "../session/conversation.js";
 import { appendMessages, defaultSessionId, loadTranscript } from "../session/index.js";
-import { setupRoutine } from "../app/routine.js";
+import { setupRoutine } from "../app/routine/routine.js";
 import { CHAT_SESSION_ID, EPHEMERAL_SESSION_ID } from "../app/config.js";
 import { RoutineRegistry } from "./registry.js";
 import { readExecutions } from "./executions.js";
 import { loadRoutineJobs, saveRoutineJobs } from "./store.js";
 import { SILENT_TOKEN } from "../tools/send-message.js";
-import { createTodoTool } from "../tools/todo.js";
+import { createTodoTool } from "../tools/todo/todo.js";
 import { activeRoutineSession, saveRoutineSession } from "./sessions.js";
 
 describe("waking and running", () => {

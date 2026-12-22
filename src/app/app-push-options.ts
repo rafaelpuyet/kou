@@ -1,4 +1,4 @@
-import type { PushOptions } from "../gateway/index.js";
+import type { Gateway, PushOptions } from "../gateway/index.js";
 import { activeSubagents } from "../subagents/delegate-task.js";
 import { transcribeAudio } from "../voice/transcribe.js";
 import { createVoiceHandlers } from "../voice/voice-api.js";
@@ -14,17 +14,17 @@ import {
 import { loadRoutineJobs } from "../routine/store.js";
 import type { RoutineJobRecord } from "../routine/store.js";
 import type { RoutineRegistry } from "../routine/registry.js";
-import { routineAgenda } from "./routine.js";
-import { readSettings, applySettings } from "./settings.js";
+import { routineAgenda } from "./routine/routine.js";
+import { readSettings, applySettings } from "./settings/settings.js";
 import { configFilePath } from "../config/index.js";
-import { createCatalogHandlers } from "./app-catalog.js";
+import { createCatalogHandlers } from "./models/app-catalog.js";
 import { createDictationHandlers } from "./app-dictation.js";
 import type { AppBase } from "./app-bootstrap.js";
-import type { ModelsSubsystem } from "./app-models.js";
+import type { ModelsSubsystem } from "./models/app-models.js";
 import type { VoiceSubsystem } from "./app-voice.js";
 import type { MemorySubsystem } from "./app-memory.js";
 import type { Tools } from "./app-tools.js";
-import type { LiveSettings } from "./app-live-settings.js";
+import type { LiveSettings } from "./settings/app-live-settings.js";
 import type { UpdateWiring } from "./app-update.js";
 import type { McpWiring } from "./app-mcp.js";
 
@@ -40,6 +40,7 @@ export interface PushOptionsDeps {
   rawConfig: unknown;
   routineSyncRef: { fn?: (records: RoutineJobRecord[]) => void };
   getRoutine: () => RoutineRegistry;
+  gatewayRef: { current?: Gateway };
 }
 
 export function createPushOptions(deps: PushOptionsDeps): PushOptions {
@@ -55,6 +56,7 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
     rawConfig,
     routineSyncRef,
     getRoutine,
+    gatewayRef,
   } = deps;
   const { dataDir, google } = base;
   const catalogHandlers = createCatalogHandlers({ base, models });
@@ -70,6 +72,7 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
       status: (force) => updateService.status(force === true),
       apply: () => updateService.apply(),
     },
+    stopSession: async (id) => gatewayRef.current?.stopSession(id),
     onSessionsChanged: async () => {
       routineSyncRef.fn?.(await loadRoutineJobs(dataDir));
     },

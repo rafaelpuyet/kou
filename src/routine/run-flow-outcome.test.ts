@@ -5,10 +5,10 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fakeSession, LOGIN_FIELDS, platform, routineDeps, routineRecord, routineSetupDeps, routineTool, runTool, seedLogin, until, withDir, withVaultKey } from "../testing/toolkit.js";
-import type { BrowserHandoffHub } from "../tools/browser-handoff.js";
+import type { BrowserHandoffHub } from "../tools/browser/browser-handoff.js";
 import { isGone } from "../testing/pid.js";
 import { createSession, defaultSessionId, deleteSession, loadTranscript } from "../session/index.js";
-import { createRoutineNotify, setupRoutine } from "../app/routine.js";
+import { createRoutineNotify, setupRoutine } from "../app/routine/routine.js";
 import type { TurnError } from "../gateway/turn-error.js";
 import { CHAT_SESSION_ID } from "../app/config.js";
 import { runRoutineTick, syncRoutineRegistry, type RoutineRunnerDeps } from "./runner.js";
@@ -149,10 +149,6 @@ describe("the output", () => {
         assert.deepEqual([outcome.ok, outcome.failureKind, reason.test(outcome.error ?? "")], [false, kind, true], name);
         const [execution] = await readExecutions(dir, 1, name);
         assert.deepEqual([execution?.ok, execution?.failureKind, execution?.error], [false, kind, outcome.error]);
-        if (name === "script") {
-          const interrupted = activeRoutineSession(dir, name);
-          if (interrupted !== undefined) saveRoutineSession(dir, { ...interrupted, phase: "complete" });
-        }
         const manualRun = await runTool(manual, { action: "run", name });
         assert.deepEqual([manualRun["ok"], manualRun["error"]], [false, outcome.error]);
         const { history } = await runTool(routineTool(dir), { action: "get_state", name }) as { history: Array<{ result: string }> };

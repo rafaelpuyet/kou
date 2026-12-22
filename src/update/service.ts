@@ -123,9 +123,11 @@ export class UpdateService {
         headers: { accept: "application/json" },
       });
       if (!response.ok) throw new Error(`The update feed responded with status ${response.status}.`);
-      const parsed = UpdateManifestSchema.safeParse(await response.json());
+      // The signature covers the manifest as published, including fields this version does not know.
+      const published = (await response.json()) as Record<string, unknown>;
+      const parsed = UpdateManifestSchema.safeParse(published);
       if (!parsed.success) throw new Error("The update feed returned an invalid manifest.");
-      if (!verifyManifestSignature(parsed.data as unknown as Record<string, unknown>, this.updatePublicKey)) {
+      if (!verifyManifestSignature(published, this.updatePublicKey)) {
         throw new Error("The update manifest signature is invalid.");
       }
       this.manifest = parsed.data;

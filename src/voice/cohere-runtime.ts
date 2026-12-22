@@ -1,11 +1,12 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, statSync } from "node:fs";
-import { rename, rm, stat } from "node:fs/promises";
+import { readFile, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { getModelCacheDir } from "../local-model.js";
+import { getModelCacheDir } from "../local-runtime/model.js";
 import {
   COHERE_LOCAL_MODELS,
   LLAMA_RELEASE,
@@ -113,12 +114,38 @@ async function download(
   });
   try {
     await pipeline(body, createWriteStream(part));
-    if (loaded === 0) throw new Error(`local Cohere STT download returned no data: ${url}`);
+    if (loaded !== expectedBytes) {
+      throw new Error(`local Cohere STT download got ${loaded} bytes, expected ${expectedBytes}: ${url}`);
+    }
     await rename(part, dest);
   } catch (err) {
     await rm(part, { force: true });
     throw err;
   }
+}
+
+async function installRuntime(
+  model: string,
+  release: RuntimeRelease,
+  onProgress?: (fraction: number) => void,
+): Promise<string> {
+  const binDir = binDirFor(model, release);
+  const archivePath = join(modelDir(model), release.archive);
+  try {
+    await download(archiveUrl(release.archive), archivePath, release.archiveBytes, onProgress);
+    const digest = createHash("sha256").update(await readFile(archivePath)).digest("hex");
+    if (digest !== release.sha256) {
+      throw new Error(`local Cohere STT runtime checksum mismatch for ${release.archive}`);
+    }
+    extract(archivePath, binDir, process.platform);
+  } finally {
+    await rm(archivePath, { force: true });
+  }
+  const binary = join(binDir, release.binary);
+  if (!existsSync(binary)) {
+    throw new Error(`local Cohere STT: ${release.binary} is missing from ${release.archive}`);
+  }
+  return binary;
 }
 
 function extract(archive: string, dir: string, platform: NodeJS.Platform): void {
@@ -127,7 +154,7 @@ function extract(archive: string, dir: string, platform: NodeJS.Platform): void 
   const command = platform === "win32" && existsSync(systemTar) ? systemTar : "tar";
   const args = archive.endsWith(".zip")
     ? ["-xf", archive, "-C", dir]
-    : ["-xzf", archive, "-C", dir];
+    : ["-xzf", archive, "-C", dir, "--strip-components=1"];
   const result = spawnSync(command, args, { encoding: "utf8" });
   if (result.status !== 0) {
     const detail = (result.stderr || result.error?.message || "tar failed").trim();
@@ -186,19 +213,7 @@ export async function ensureRuntime(
   release: RuntimeRelease,
   onProgress?: (fraction: number) => void,
 ): Promise<string> {
-  const cached = existingBinary(release);
-  if (cached !== undefined) return cached;
-  const dir = modelDir(model);
-  const binDir = binDirFor(model, release);
-  const archivePath = join(dir, release.archive);
-  await download(archiveUrl(release.archive), archivePath, release.archiveBytes, onProgress);
-  extract(archivePath, binDir, process.platform);
-  await rm(archivePath, { force: true });
-  const binary = join(binDir, release.binary);
-  if (!existsSync(binary)) {
-    throw new Error(`local Cohere STT: ${release.binary} is missing from ${release.archive}`);
-  }
-  return binary;
+  return existingBinary(release) ?? installRuntime(model, release, onProgress);
 }
 
 async function pickRuntime(model: string): Promise<RuntimeVariant> {
@@ -221,32 +236,20 @@ async function downloadFiles(
   model: string,
   onProgress?: (fraction: number) => void,
 ): Promise<void> {
-  const platform = process.platform;
   const spec = modelSpec(model);
   const dir = modelDir(model);
   const variant = await pickRuntime(model);
-  const release = runtimeRelease(platform, variant);
+  const release = runtimeRelease(process.platform, variant);
   const modelPath = join(dir, spec.decoder);
   const mmprojPath = join(dir, spec.mmproj);
-  const hfBase = `https://huggingface.co/${spec.repo}/resolve/main`;
+  const hfBase = `https://huggingface.co/${spec.repo}/resolve/${spec.revision}`;
   const totalBytes = release.archiveBytes + spec.decoderBytes + spec.mmprojBytes;
   let done = 0;
   const report = (fraction: number, bytes: number): void => {
     onProgress?.((done + fraction * bytes) / totalBytes);
   };
 
-  if (existingBinary(release) === undefined) {
-    const binDir = binDirFor(model, release);
-    const archivePath = join(dir, release.archive);
-    await download(archiveUrl(release.archive), archivePath, release.archiveBytes, (fraction) =>
-      report(fraction, release.archiveBytes),
-    );
-    extract(archivePath, binDir, platform);
-    await rm(archivePath, { force: true });
-    if (!existsSync(join(binDir, release.binary))) {
-      throw new Error(`local Cohere STT: ${release.binary} is missing from ${release.archive}`);
-    }
-  }
+  await ensureRuntime(model, release, (fraction) => report(fraction, release.archiveBytes));
   done += release.archiveBytes;
   report(0, 0);
 

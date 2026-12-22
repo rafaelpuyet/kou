@@ -9,7 +9,7 @@ import type { Embedder } from "./embedder.js";
 import { chunkId, chunkText, splitSections } from "./chunker.js";
 import { isExcludedDir } from "./paths.js";
 import { log } from "../../logger.js";
-import { execFts5 } from "../../fts5.js";
+import { execFts5 } from "../../storage/fts5.js";
 import { sha256Hex } from "../../hash.js";
 
 interface MemoryFileEntry {

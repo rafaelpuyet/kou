@@ -6,6 +6,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { describe, it } from "node:test";
 import { withDir, withEnv, withVaultKey } from "../testing/toolkit.js";
+import { sealRaw } from "./crypto.js";
 import {
   VaultError,
   addCredential,
@@ -108,6 +109,29 @@ describe("the PIN vault", () => {
       }),
     ));
 
+  it("keeps credentials saved during a PIN change and undoes a change cut before the new PIN was stored", () =>
+    withEnv({ KOU_VAULT_KEY: undefined }, () =>
+      withDir("kou-vault-cut-", async (dir) => {
+        await createPin(dir, "123456");
+        const first = await addCredential(dir, LOGIN);
+        const [, during] = await Promise.all([changePin(dir, "123456", "999999"), addCredential(dir, { ...LOGIN, password: "during" })]);
+        assert.deepEqual([await loginPassword(dir, first.id), await loginPassword(dir, during.id)], ["s3cret", "during"]);
+
+        const [credentials, pin] = [await readFile(vaultFile(dir), "utf-8"), await readFile(pinFile(dir), "utf-8")];
+        await changePin(dir, "999999", "111111");
+        await writeFile(pinFile(dir), pin);
+        await writeFile(`${vaultFile(dir)}.bak`, credentials);
+        lockVault(dir);
+        await unlockVault(dir, "999999");
+        assert.equal(await loginPassword(dir, first.id), "s3cret");
+        assert.equal(existsSync(`${vaultFile(dir)}.bak`), false);
+
+        await writeFile(`${vaultFile(dir)}.bak`, "[]");
+        await unlockVault(dir, "999999");
+        assert.equal(await readFile(vaultFile(dir), "utf-8"), credentials, "a readable vault is never replaced");
+      }),
+    ));
+
   it("persists increasing lockout delays and resets them on a successful unlock", () =>
     withEnv({ KOU_VAULT_KEY: undefined }, () =>
       withDir("kou-vault-lockout-", async (dir) => {
@@ -180,6 +204,10 @@ describe("the PIN vault", () => {
         assert.equal(existsSync(pepperFile(dir)), false, "the new pepper is rolled back");
         await rm(pinFile(dir), { recursive: true, force: true });
 
+        // Cut after the credentials were sealed with a PIN key that was never stored.
+        await writeFile(`${vaultFile(dir)}.bak`, legacyRaw);
+        const sealed = sealRaw(Buffer.alloc(32, 7), "lost");
+        await writeFile(vaultFile(dir), JSON.stringify([{ ...legacy[0], password: sealed, identifier: sealed, domain: sealed }]));
         const migrated = await createPin(dir, "123456");
         assert.deepEqual([migrated.hasPin, migrated.unlocked, migrated.legacy], [true, true, false]);
         assert.equal(existsSync(`${vaultFile(dir)}.bak`), false);

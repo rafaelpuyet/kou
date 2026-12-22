@@ -1,7 +1,7 @@
 import { zodSchema, type Tool } from "ai";
 import { z } from "zod";
 import type { ModelCapabilities } from "../llm/provider.js";
-import type { PreApprover } from "../tools/context.js";
+import type { PreApprover } from "../tools/context/context.js";
 import type { GoalReviewFn } from "./goal.js";
 import type { AgentSession } from "./sessions.js";
 import type { SubagentOutcome } from "./pool.js";

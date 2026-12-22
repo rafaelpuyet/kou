@@ -17,12 +17,26 @@ import { fileURLToPath } from "node:url";
 
 export const RESTART_CODE = 75;
 
-/** Entry file to run: the current release in the code volume, or the folder's own source. */
+function versionOf(root) {
+  try {
+    return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version.split(".").map(Number);
+  } catch {
+    return [0, 0, 0];
+  }
+}
+
+function isNewer(left, right) {
+  const index = left.findIndex((part, at) => part !== right[at]);
+  return index !== -1 && left[index] > right[index];
+}
+
+/** Entry file to run: the code volume's release, unless the folder's own source is newer. */
 export function resolveEntry(appRoot, env = process.env) {
   const codeDir = (env.KOU_CODE_DIR ?? "").trim();
   if (codeDir !== "" && resolve(codeDir) !== resolve(appRoot)) {
     const current = join(resolve(codeDir), "current", "src", "index.ts");
-    if (existsSync(current)) return current;
+    const release = join(resolve(codeDir), "current");
+    if (existsSync(current) && !isNewer(versionOf(appRoot), versionOf(release))) return current;
   }
   return join(resolve(appRoot), "src", "index.ts");
 }

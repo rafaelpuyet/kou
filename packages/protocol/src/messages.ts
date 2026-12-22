@@ -104,6 +104,36 @@ export const DeleteSessionResponseSchema = z.looseObject({
 });
 export type DeleteSessionResponse = z.infer<typeof DeleteSessionResponseSchema>;
 
+export const DeletedSessionSchema = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  deletedAt: z.string(),
+  /** When it is erased for good. */
+  purgeAt: z.string(),
+});
+export type DeletedSession = z.infer<typeof DeletedSessionSchema>;
+
+export const DeletedSessionsResponseSchema = z.looseObject({
+  sessions: z.array(DeletedSessionSchema),
+});
+export type DeletedSessionsResponse = z.infer<typeof DeletedSessionsResponseSchema>;
+
+export const RestoreSessionRequestSchema = DeleteSessionRequestSchema;
+export type RestoreSessionRequest = z.infer<typeof RestoreSessionRequestSchema>;
+
+export const RestoreSessionResponseSchema = z.looseObject({
+  session: SessionSchema,
+});
+export type RestoreSessionResponse = z.infer<typeof RestoreSessionResponseSchema>;
+
+export const PurgeSessionRequestSchema = DeleteSessionRequestSchema;
+export type PurgeSessionRequest = z.infer<typeof PurgeSessionRequestSchema>;
+
+export const PurgeSessionResponseSchema = z.looseObject({
+  purged: z.string(),
+});
+export type PurgeSessionResponse = z.infer<typeof PurgeSessionResponseSchema>;
+
 export const UploadResponseSchema = z.looseObject({
   ok: z.literal(true),
   path: z.string(),

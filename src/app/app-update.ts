@@ -21,7 +21,7 @@ export function createUpdateWiring({
   // (defined below); both are reached through these refs so the service can be built now.
   const feedUrl = resolveUpdateFeedUrl();
   return process.env["KOU_DESKTOP_HOST"] === "1"
-    ? createDesktopBridgeUpdate(dataDir)
+    ? createDesktopBridgeUpdate(dataDir, isGatewayBusy)
     : (() => {
         const install = createServerInstall({
           dataDir,

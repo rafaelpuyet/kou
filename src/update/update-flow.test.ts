@@ -7,7 +7,6 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { withDir } from "../testing/toolkit.js";
-import { UpdateManifestSchema } from "@kou/protocol";
 import { DeviceStore } from "../gateway/push/devices.js";
 import { EventQueue } from "../gateway/push/queue.js";
 import { PushChannel, type PushOptions } from "../gateway/push/channel.js";
@@ -25,8 +24,7 @@ const MANIFEST = {
 };
 
 function signed(manifest: Record<string, unknown>): string {
-  const normalized = UpdateManifestSchema.parse(manifest);
-  return JSON.stringify({ ...normalized, signature: sign(null, Buffer.from(JSON.stringify(normalized)), TEST_KEYS.privateKey).toString("base64") });
+  return JSON.stringify({ ...manifest, signature: sign(null, Buffer.from(JSON.stringify(manifest)), TEST_KEYS.privateKey).toString("base64") });
 }
 
 const auth = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
@@ -65,7 +63,7 @@ describe("update flow", () => {
         current: "1.0.0", feedUrl: FEED, updatePublicKey: TEST_PUBLIC_KEY,
         fetchImpl: async () => {
           fetches += 1;
-          return new Response(signed(MANIFEST), { status: 200 });
+          return new Response(signed({ fieldFromALaterRelease: true, ...MANIFEST }), { status: 200 });
         },
         apply: () => {
           applied += 1;
@@ -116,10 +114,10 @@ describe("update flow", () => {
     await withDir("kou-update-bridge-", async (dir) => {
       mkdirSync(join(dir, "update"), { recursive: true });
       writeFileSync(join(dir, "update", "status.json"), JSON.stringify({ current: "1.0.0", latest: "99.0.0", available: true, canUpdate: true, state: "ready" }));
-      const bridge = createDesktopBridgeUpdate(dir);
+      const bridge = createDesktopBridgeUpdate(dir, () => true);
       await withRig(dir, { status: (force) => bridge.status(force === true), apply: () => bridge.apply() }, async (r) => {
         const status = await statusOf(r.base, r.token);
-        assert.deepEqual([status["available"], status["state"]], [true, "ready"]);
+        assert.deepEqual([status["available"], status["state"], status["busy"]], [true, "ready", true]);
         assert.deepEqual(await stateOf(await trigger(r.base, r.token)), [202, "applying"]);
         assert.ok(existsSync(join(dir, "update", "request.json")));
       });

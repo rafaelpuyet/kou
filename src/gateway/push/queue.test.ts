@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, readFileSync, renameSync, mkdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, readFileSync, renameSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { eventFile } from "./event-store.js";
 import { withDir } from "../../testing/toolkit.js";
 import { EventQueue } from "./queue.js";
+import { tmpDir } from "../../testing/tmp.js";
 
 describe("the event queue", () => {
   it("pages old steps after restart, preserving late reactions and isolating sessions", () =>
@@ -25,7 +25,7 @@ describe("the event queue", () => {
       assert.equal(again.cursor(),2502);
     }));
   it("keeps every event across restarts, repairs an interrupted write and keeps the cursor on a failed persist", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-queue-"));
+    const dir = tmpDir("kou-queue-");
     const file = join(dir, "queue.json");
 
     const old = Date.now() - 400 * 24 * 60 * 60 * 1000;
@@ -55,7 +55,7 @@ describe("the event queue", () => {
   });
 
   it("reads the old array format and preserves the original during migration", () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-queue-legacy-"));
+    const dir = tmpDir("kou-queue-legacy-");
     const file = join(dir, "queue.json");
     writeFileSync(file, JSON.stringify({ nextId: 5, events: [{ id: 1, kind: "message", at: Date.now(), text: "before" }] }));
 

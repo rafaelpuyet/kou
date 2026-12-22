@@ -38,6 +38,8 @@ export interface PushOptions {
   resolveSession?: (id?: string) => string;
   /** Readable session name attached to push notifications so the phone can title them. */
   sessionName?: (id: string) => string | undefined;
+  /** Ends the work in flight of a session that was just deleted. */
+  stopSession?: (id: string) => Promise<void>;
   /** Called after a session is created, renamed or deleted so other registries resync. */
   onSessionsChanged?: () => void | Promise<void>;
   /** Printed in the pairing payload; the phone stores whatever it was given. */

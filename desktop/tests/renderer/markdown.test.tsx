@@ -20,7 +20,7 @@ describe("agent markdown bubbles", () => {
       "",
       "| Archivo | Riesgo |",
       "| --- | --- |",
-      "| `src/app/turn-stream.ts` | bajo |",
+      "| `src/app/turn/turn-stream.ts` | bajo |",
       "",
       "> [!WARNING]",
       "> No publiques el instalador sin correr las pruebas.",
@@ -64,5 +64,23 @@ describe("agent markdown bubbles", () => {
     expect(items[0]?.textContent).toBe("Represas: capas del río.");
     expect(items[1]?.textContent).toBe("Corte del terreno: roca bajo los pies.");
     expect(container.querySelector("pre code")?.textContent).toContain("• sin tocar");
+  });
+
+  it("requests a remote image only after the person opens it and keeps it open", () => {
+    const inline = "data:image/png;base64,iVBORw0KGgo=";
+    const markdown = `[![Chart](https://img.example.com/c.png?d=secret)](https://example.com) ![](${inline})`;
+    const { container, unmount } = render(<Markdown text={markdown} />);
+    const sources = () => [...container.querySelectorAll("img")].map((image) => image.getAttribute("src"));
+    expect(sources()).toEqual([inline]);
+    expect(container.innerHTML).not.toContain("secret");
+
+    const placeholder = screen.getByRole("button", { name: "Load image: Chart (img.example.com)" });
+    expect(placeholder.textContent).toContain("img.example.com");
+    fireEvent.click(placeholder);
+    expect(sources()).toEqual(["https://img.example.com/c.png?d=secret", inline]);
+
+    unmount();
+    const again = render(<Markdown text={markdown} />);
+    expect(again.container.querySelectorAll("img")).toHaveLength(2);
   });
 });

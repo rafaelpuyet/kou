@@ -1,4 +1,5 @@
 import { translateNow } from "../../i18n";
+import { apiErrorText } from "../../lib/serverText";
 import { ApiError, TimeoutError, defaultTimeouts, type ApiOptions, type ApiTimeouts, type RequestOptions } from "./errors";
 
 export class KouApiBase {
@@ -72,7 +73,7 @@ export class KouApiBase {
       // Body was not JSON; keep the status text.
     }
     if (response.status === 401) this.trip();
-    throw new ApiError(response.status, message, details);
+    throw new ApiError(response.status, apiErrorText(response.status, message, details.code), details);
   }
 
   protected async request(method: string, path: string, options: RequestOptions = {}): Promise<Response> {

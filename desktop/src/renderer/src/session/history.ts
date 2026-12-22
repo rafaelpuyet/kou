@@ -7,7 +7,7 @@ import { useSessionsStore } from "../store/sessions";
 import { apiFor } from "./actions";
 import { clearLocalOutbox, flushOutbox } from "./outbox";
 import { startSession } from "./runtime";
-import { activeSessionId, chatOf, keyOf, persistDrafts, persistOutbox, rejectCallbacksForSession, runtimes, sessionsOf, targetSessionId, updateChat, updateChatKey } from "./state";
+import { activeSessionId, chatOf, keyOf, persistDrafts, rejectCallbacksForSession, runtimes, sessionsOf, targetSessionId, updateChat, updateChatKey } from "./state";
 import type { Runtime } from "./state";
 
 export async function refreshSessionHistory(
@@ -18,7 +18,11 @@ export async function refreshSessionHistory(
   const key = keyOf(runtime.instanceId, sessionId);
   const wasLoaded = runtime.loaded.has(key);
   const page = await runtime.api.history({ limit: 100, sessionId, signal });
-  runtime.cursor = Math.max(runtime.cursor, page.cursor);
+  // The page cursor covers every session, but the page holds only this one.
+  if (!runtime.synced) {
+    runtime.cursor = page.cursor;
+    runtime.synced = true;
+  }
   runtime.epoch = runtime.epoch ?? page.epoch;
   runtime.loaded.add(key);
   updateChatKey(key, (chat) => chatFromHistoryPage(page, chat, { keepLive: !wasLoaded }));
@@ -118,9 +122,11 @@ export async function deleteSession(
   id: string,
 ): Promise<{ deleted: string; defaultId: string }> {
   const api = await apiFor(instanceId);
+  const wasActive = activeSessionId(instanceId) === id;
   const result = await api.deleteSession(id);
   const key = keyOf(instanceId, id);
   clearLocalOutbox(instanceId, id);
+  persistDrafts();
   useChatStore.getState().removeChat(key);
   useSessionsStore.getState().clearUnread(key);
   rejectCallbacksForSession(instanceId, id, new Error(translateNow("error.sessionDeleted")));
@@ -129,11 +135,9 @@ export async function deleteSession(
     runtime.loaded.delete(key);
     runtime.loading.delete(key);
   }
-  persistOutbox();
-  persistDrafts();
   const list = await refreshSessions(instanceId);
   const next = result.defaultId || list.find((item) => item.default)?.id || list[0]?.id || null;
-  if (next) selectSession(instanceId, next);
+  if (wasActive && next) selectSession(instanceId, next);
   return result;
 }
 

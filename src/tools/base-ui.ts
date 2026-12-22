@@ -4,8 +4,8 @@ import { z } from "zod";
 import { VISTA_RULES, validateView, viewFormat } from "../view/rules.js";
 import { NO_PERSON_NOTE } from "./ask-user.js";
 import { currentRunScope } from "./run-scope.js";
-import { gated } from "./context-approval.js";
-import type { ToolContext } from "./context-types.js";
+import { gated } from "./context/context-approval.js";
+import type { ToolContext } from "./context/context-types.js";
 
 export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool } {
   const field = z.strictObject({

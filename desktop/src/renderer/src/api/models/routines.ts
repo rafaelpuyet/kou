@@ -1,4 +1,4 @@
-import { asObject, instantString, list, str } from "./parse";
+import { asObject, instantString, list, str, toEpoch } from "./parse";
 
 export interface Routine {
   eventIntervalMs?: number;
@@ -19,6 +19,12 @@ export interface Session {
   createdAt: string;
   lastAt: string;
   modelProfile?: string;
+}
+
+export interface DeletedSession {
+  id: string;
+  name: string;
+  purgeAt: number;
 }
 
 export function parseRoutine(raw: unknown): Routine {
@@ -50,6 +56,13 @@ export function parseSession(raw: unknown): Session {
     lastAt: instantString(json.lastAt),
     ...(modelProfile ? { modelProfile } : {}),
   };
+}
+
+export function parseDeletedSessions(raw: unknown): DeletedSession[] {
+  return list(asObject(raw).sessions)
+    .map(asObject)
+    .map((json) => ({ id: str(json.id), name: str(json.name), purgeAt: toEpoch(json.purgeAt) }))
+    .filter((session) => session.id.length > 0);
 }
 
 export function parseSessionList(raw: unknown): Session[] {

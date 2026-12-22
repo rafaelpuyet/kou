@@ -102,6 +102,13 @@ describe("Google tools", () => {
       assert.equal(calendarUrl.searchParams.get("timeMin"), "2026-12-18T00:00:00.000Z");
       assert.equal(calendarUrl.searchParams.get("timeMax"), "2026-12-20T00:00:00.000Z");
 
+      assert.equal("truncated" in calendar, false);
+      state.nextPageToken = "more";
+      const partial = (await runExecute(tools["calendar"], { timeMin: "2026-12-18", timeMax: "2026-12-19" })) as { truncated?: boolean };
+      assert.equal(partial.truncated, true, "a cut list says so");
+      const day = new URL(state.calls.at(-1)!.url).searchParams;
+      assert.deepEqual([day.get("timeMin"), day.get("timeMax")], [new Date(2026, 11, 18), new Date(2026, 11, 19)].map((date) => date.toISOString()), "bare dates are local days");
+
       const text = JSON.stringify({ found, message, htmlMessage, calendar });
       assert.ok(!text.includes(ACCESS));
       assert.ok(!text.includes(REFRESH));

@@ -47,16 +47,17 @@ export function InstanceProfile() {
   const emblem = useEmblem(activeInstance && activeSession ? chatKey(activeInstance.id, activeSession.id) : "");
   return (
     <div className="screen profile-screen">
-      <div className="screen-header" inert={confirmUnlink}>
+      <div className="screen-header routines-header" inert={confirmUnlink}>
         <button
           type="button"
-          className="icon-btn"
+          className="btn btn-ghost btn-sm routines-back"
           aria-label={t("common.back")}
           onClick={() => setView("chat")}
         >
-          <Icon name="arrowLeft" size={20} />
+          <Icon name="arrowLeft" size={16} />
+          <span>{t("chat.tabChat")}</span>
         </button>
-        <h1 className="screen-title">{t("profile.title")}</h1>
+        <h1 className="screen-title agenda-instance">{t("profile.title")}</h1>
       </div>
 
       <div className="screen-body profile-body" inert={confirmUnlink}>
@@ -212,12 +213,11 @@ export function InstanceProfile() {
                 </section>
 
                 <div className="identity-columns">
-                  {defaultProfile ? (
+                  {defaultProfile && (defaultProfile.primary.provider || activeInstance.mode === "local") ? (
                     <section className="profile-section identity-agent">
                       <h3 className="section-title">
                         {t("settings.sectionAgent")}
                       </h3>
-                      {(defaultProfile.primary.provider || activeInstance.mode === "local") && (
                         <div className="identity-provider">
                           <ProviderLogo
                             provider={defaultProfile.primary.provider}
@@ -232,7 +232,6 @@ export function InstanceProfile() {
                             <ProviderManager id={activeInstance.id} refresh={() => setReloadKey((key) => key + 1)} />
                           )}
                         </div>
-                      )}
                     </section>
                   ) : null}
 

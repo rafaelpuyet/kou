@@ -8,7 +8,7 @@ export class KouApiRemote extends KouApiMedia {
     const response = await this.request("POST", "/answer", {
       json: { requestId, side, ...(signature ? { signature } : {}) },
     });
-    if (response.status !== 200 && response.status !== 404) await this.fail(response);
+    if (response.status !== 200) await this.fail(response);
   }
 
   async answerQuestion(id: number, answer: string | string[] | null): Promise<void> {

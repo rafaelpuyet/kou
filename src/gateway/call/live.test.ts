@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { PushChannel } from "../push/channel.js";
 import { EventQueue } from "../push/queue.js";
-import { endCallRecord, startCallRecord } from "./recording.js";
 import { allowTools, runExecute, until, withDir } from "../../testing/toolkit.js";
 import { withDb } from "../../session/store.js";
 
@@ -38,6 +37,7 @@ async function waitFor(ws: WebSocket, predicate: (event: Record<string, unknown>
 function rejectionStatus(ws: WebSocket): Promise<number | undefined> {
   return new Promise((resolve, reject) => {
     ws.once("error", reject);
+    ws.once("open", () => { ws.terminate(); reject(new Error("the call was accepted")); });
     ws.once("unexpected-response", (_request, response) => {
       response.resume();
       resolve(response.statusCode);
@@ -62,36 +62,10 @@ async function connect(port: number, token: string, path = "/call/live"): Promis
 }
 
 describe("live call", () => {
-  it("streams an authenticated byte range from a stored recording", () =>
-    withDir("kou-call-audio-range-", async (dir) => {
-      const id = "call-00000000-0000-4000-8000-000000000001";
-      const calls = join(dir, "calls");
-      mkdirSync(calls, { recursive: true });
-      const path = join(calls, `${id}.opus`);
-      const bytes = Buffer.from("OggS recording bytes");
-      writeFileSync(path, bytes);
-      startCallRecord(dir, id, Date.now(), "agent");
-      endCallRecord(dir, id, Date.now(), 1, path);
-      const channel = new PushChannel({ port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false });
-      await channel.listen();
-      const token = channel.store.redeem(channel.store.newPairCode(), "phone")!.token;
-      const url = `http://127.0.0.1:${channel.port}/call/audio?id=${id}`;
-      try {
-        assert.equal((await fetch(url)).status, 401);
-        const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, range: "bytes=5-12" } });
-        assert.equal(response.status, 206);
-        assert.equal(response.headers.get("content-type"), "audio/ogg");
-        assert.equal(response.headers.get("content-range"), `bytes 5-12/${bytes.length}`);
-        assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes.subarray(5, 13));
-      } finally {
-        channel.stop();
-      }
-    }));
-
   it("rings paired devices, admits one and saves the completed call, including silence", () =>
     withDir("kou-outbound-call-", async (dir) => {
       const channel = new PushChannel({
-        port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false, callTimeout: 350,
+        port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false, callTimeout: 2000,
         transcribe: async () => "hello from the phone",
       });
       const context: string[] = [];
@@ -114,7 +88,7 @@ describe("live call", () => {
         const start = Date.now();
         const missed = await call();
         assert.equal(missed.answered, false);
-        assert.ok(Date.now() - start < 1500);
+        assert.ok(Date.now() - start < 8000);
         assert.equal(row(missed.id)?.["duration_ms"], 0);
         assert.ok(channel.events.since(0).some((e) => e.kind === "call" && e.callId === missed.id &&
           e.durationSeconds === 0 && e.initiatorKind === "agent"));

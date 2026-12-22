@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import type { Dialog, Frame, Page } from "patchright";
 import { MASKED } from "./redaction.js";
 import { ensurePage } from "./session-lifecycle.js";
-import { fieldsFor, leaks, meta, reinforce } from "./session-protection.js";
+import { clean, fieldsFor, holdPage, leaks, meta, reinforce } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { MAIN_RUN, MAX_ACT_STEPS, type ActStep, type ActStepResult } from "./types.js";
 
@@ -34,10 +34,11 @@ export async function act(
     }
   }
   for (const result of results) {
-    if (result.value !== undefined && leaks(ctx, result.value)) {
+    if (result.value !== undefined && leaks(ctx, page, result.value)) {
       result.value = MASKED;
       result.protected = true;
     }
+    if (result.dialog !== undefined) result.dialog.message = clean(ctx, page, result.dialog.message);
   }
   await reinforce(ctx, page);
   return { ...(await meta(ctx, page)), steps: results };
@@ -104,6 +105,7 @@ async function runStep(
   key: string,
 ): Promise<ActStepResult> {
   if (step.do === "back") {
+    holdPage(ctx, page);
     await page.goBack();
     return { do: step.do, ok: true };
   }

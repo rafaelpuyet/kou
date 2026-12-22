@@ -342,7 +342,7 @@ export function applyFuzzyEdit(content: string, oldText: string, newText: string
 function applyFuzzyEditLf(content: string, oldText: string, newText: string): EditResult {
   // 1) exact
   const exact = findSubstring(content, oldText).length;
-  if (exact === 1) return { content: content.replace(oldText, newText), strategy: "exact" };
+  if (exact === 1) return { content: content.replace(oldText, () => newText), strategy: "exact" };
   if (exact > 1) throw new Error(`oldText appears ${exact} times (exact match); single match required`);
 
   // 2) ordered fuzzy cascade, from strict to loose.

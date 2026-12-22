@@ -2,6 +2,7 @@ import {
   assertSegment,
   defaultMeta,
   insertMessages,
+  isDeletedChat,
   migrateLegacy,
   normalizeMeta,
   withDb,
@@ -128,6 +129,7 @@ export async function saveSummary(
   await migrateLegacy(dataDir);
   opts?.signal?.throwIfAborted();
   withDb(dataDir, (db) => {
+    if (isDeletedChat(db, agentId)) return;
     db.exec("BEGIN");
     try {
       db.prepare(
@@ -178,6 +180,7 @@ export async function recordNotice(
   assertSegment(agentId, "agentId");
   await migrateLegacy(dataDir);
   withDb(dataDir, (db) => {
+    if (isDeletedChat(db, agentId)) return;
     db.prepare("INSERT INTO notices(agent, at, text) VALUES(?, ?, ?)").run(
       agentId,
       new Date().toISOString(),

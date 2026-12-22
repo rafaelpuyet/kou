@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { allowTools, CARD_FIELDS, LOGIN_FIELDS, executor, fakePage, fakeSession, policyFor, runExecute, runVault, seedCard, seedLogin, sendRef, ungatedTools, untrustedPayload, vaultCtx, withDir, withVaultKey, type TranscriptMessage } from "../testing/toolkit.js";
 import { NO_ANSWER_NOTE } from "./ask-user.js";
-import { browserLaunchOptions, createBrowserTool, type BrowserSession } from "./browser.js";
+import { browserLaunchOptions, createBrowserTool, type BrowserSession } from "./browser/browser.js";
 import { Policy } from "./policy.js";
 import { withRunScope } from "./run-scope.js";
 import { createSendMessageTool, type SendRef } from "./send-message.js";
@@ -123,7 +123,9 @@ describe("browser and vault", () => {
           calls.push(`page:${key ?? ""}`);
           return fakePage(key === "chat-1" ? LOGIN_FIELDS : []);
         },
-        registerProtection: () => undefined,
+        registerProtection: (_fields: unknown, values: Array<{ fieldType: string }>, _page: unknown, site: string) => {
+          calls.push(`protect:${site}:${values.map((item) => item.fieldType).join()}`);
+        },
       } as unknown as BrowserSession;
       const once = async () => "once" as const;
       const filled = await withRunScope(
@@ -136,7 +138,7 @@ describe("browser and vault", () => {
         () => runVault(vaultCtx(dir, once), session, { action: "fill", credentialId: id }),
       );
       assert.equal(other["error"], "domain mismatch: credential is not authorized for this page");
-      assert.deepEqual(calls, ["url:chat-1", "url:chat-1", "page:chat-1", "url:chat-2"], "vault reads and fills the run's own tab");
+      assert.deepEqual(calls, ["url:chat-1", "url:chat-1", "page:chat-1", "protect:example.test:identifier,password", "url:chat-2"], "vault reads and fills the run's own tab");
     })));
 
   it("asks manual approval for every vault fill and denies it without a valid answer", () =>

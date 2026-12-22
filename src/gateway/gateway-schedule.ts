@@ -5,7 +5,7 @@ import type { BeforeTurn } from "./gateway-types.js";
 import type { GatewayState } from "./gateway-state.js";
 import { resolveSessionId, slot } from "./gateway-state.js";
 import { begin } from "./gateway-begin.js";
-import { turnFailureReason } from "./gateway-notices.js";
+import { ServerShutdownInterrupt, turnFailureReason } from "./gateway-notices.js";
 
 /**
  * Queues a harness-injected turn (a subagent result): no aborting the turn in flight, no
@@ -17,7 +17,7 @@ export async function schedule(
   beforeTurn?: BeforeTurn,
   shouldStart?: () => Promise<boolean>,
 ): Promise<Outgoing> {
-  if (state.closed) throw new Error("[gateway] closed");
+  if (state.closed) throw new ServerShutdownInterrupt("[gateway] closed");
   const channel = state.channels.get(msg.channel);
   if (!channel) throw new Error(`[gateway] channel not registered: ${msg.channel}`);
   const sessionId = resolveSessionId(state, msg.sessionId);
@@ -25,7 +25,7 @@ export async function schedule(
   const currentSlot = slot(state, sessionId);
   const run = async (): Promise<Outgoing> => {
     while (currentSlot.inProgress !== undefined) await currentSlot.last;
-    if (state.closed) throw new Error("[gateway] closed");
+    if (state.closed) throw new ServerShutdownInterrupt("[gateway] closed");
     return begin(state, resolved, channel, beforeTurn, shouldStart);
   };
   const result = currentSlot.queueTail.then(run, run);

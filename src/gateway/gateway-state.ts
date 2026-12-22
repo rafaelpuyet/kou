@@ -9,7 +9,15 @@ import { ServerShutdownInterrupt } from "./gateway-notices.js";
 
 export const DEFAULT_QUESTION_TIMEOUT_MS = 1_800_000;
 
+/** A message whose turn has not written it to the transcript yet. */
+interface UnrecordedMessage {
+  message: TranscriptMessage;
+  stored: () => void;
+}
+
 export interface SessionSlot {
+  /** In arrival order; the next turn that gets to record writes them all. */
+  unrecorded: UnrecordedMessage[];
   inProgress?: AbortController;
   last: Promise<unknown>;
   /** Serializes harness-injected turns (subagent results) behind user turns of the session. */
@@ -58,10 +66,23 @@ export function resolveSessionId(state: GatewayState, id?: string): string {
 export function slot(state: GatewayState, sessionId: string): SessionSlot {
   let found = state.slots.get(sessionId);
   if (found === undefined) {
-    found = { last: Promise.resolve(), queueTail: Promise.resolve() };
+    found = { unrecorded: [], last: Promise.resolve(), queueTail: Promise.resolve() };
     state.slots.set(sessionId, found);
   }
   return found;
+}
+
+export async function recordWaiting(state: GatewayState, sessionId: string): Promise<void> {
+  const current = slot(state, sessionId);
+  const batch = current.unrecorded.splice(0);
+  if (batch.length === 0) return;
+  try {
+    await state.session?.recordTurn(batch.map((item) => item.message), sessionId);
+  } catch (err) {
+    current.unrecorded.unshift(...batch);
+    throw err;
+  }
+  for (const item of batch) item.stored();
 }
 
 export async function traceEvent(state: GatewayState, kind: string, detail: string): Promise<void> {
@@ -118,6 +139,19 @@ export function stopCheckpoint(state: GatewayState, sessionId?: string): void {
     state.activeCheckpoints.delete(sessionId);
     ctl.stop();
   }
+}
+
+/** The conversation was deleted: ends its running turn before the caller erases what it left. */
+export async function stopSession(state: GatewayState, sessionId: string): Promise<void> {
+  stopCheckpoint(state, sessionId);
+  state.compactions.cancel(sessionId);
+  const current = state.slots.get(sessionId);
+  if (current === undefined) return;
+  while (current.inProgress !== undefined) {
+    current.inProgress.abort(new Error("The conversation was deleted"));
+    await current.last;
+  }
+  for (const item of current.unrecorded.splice(0)) item.stored();
 }
 
 /** Aborts the in-flight turns (shutdown): without it SIGTERM waits on a turn that may never end. */

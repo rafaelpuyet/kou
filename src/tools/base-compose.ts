@@ -2,13 +2,13 @@ import type { Tool } from "ai";
 import { env } from "../env.js";
 import { createRoutineJobTool } from "../routine/tool.js";
 import { createRecordTool } from "../record/tool.js";
-import { createTodoTool } from "./todo.js";
+import { createTodoTool } from "./todo/todo.js";
 import { createSessionsTool } from "./sessions.js";
 import { assertWithinRoots } from "./paths.js";
 import { createTranscribeTool } from "../voice/transcribe.js";
 import { appendActivityReport, localDate } from "../memory/journal.js";
-import { createProcessManageTool } from "./process-tool.js";
-import { createBrowserTool } from "./browser.js";
+import { createProcessManageTool } from "./process/process-tool.js";
+import { createBrowserTool } from "./browser/browser.js";
 import { createComputerTool } from "./computer/index.js";
 import { createVaultTool } from "./vault.js";
 import { createCallTool } from "./call.js";
@@ -20,7 +20,7 @@ import { createBashTool } from "./base-shell.js";
 import { createUiTools } from "./base-ui.js";
 import { createSearchTools } from "./base-search.js";
 import { createDomainTools } from "./base-domain.js";
-import type { ToolContext } from "./context-types.js";
+import type { ToolContext } from "./context/context-types.js";
 
 export function createBaseTools(ctx: ToolContext): Record<string, Tool> {
   const readableRoots = ctx.readableRoots;

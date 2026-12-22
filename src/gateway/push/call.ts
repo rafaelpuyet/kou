@@ -27,7 +27,9 @@ export function ring(ctx: PushChannelContext, reason: string, context: string | 
       log.warn(`[call] voice warm failed: ${err instanceof Error ? err.message : String(err)}`),
     );
   }
-  return ctx.calls.request(reason, context, initiator, signal, owner, chatSessionId);
+  // Resolved once: the session may be deleted before the invitation ends.
+  const session = chatSessionId?.trim() ? sessionOf(ctx, chatSessionId) : undefined;
+  return ctx.calls.request(reason, context, initiator, signal, owner, session);
 }
 
 export function attachLive(ctx: PushChannelContext): void {
@@ -52,7 +54,7 @@ export function attachLive(ctx: PushChannelContext): void {
     onCall: ({ id, startedAt, endedAt, turns, audio, chatSessionId }) => {
       ctx.queue.push({
         kind: "call",
-        sessionId: sessionOf(ctx, chatSessionId),
+        sessionId: chatSessionId ?? sessionOf(ctx, undefined),
         callId: id,
         ...ctx.queue.callOrigin(id),
         audio,

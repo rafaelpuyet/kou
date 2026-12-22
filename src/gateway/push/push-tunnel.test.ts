@@ -1,5 +1,7 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { until, withDir } from "../../testing/toolkit.js";
 import { auth, post, rig } from "../push-test-helpers.js";
 import { runOpenTunnel } from "./tunnel.js";
@@ -139,3 +141,52 @@ it("starts the tunnel on boot when openTunnel is set and can disable it afterwar
     }
   });
 });
+
+it("keeps the choice made by hand across restarts, whatever the configured default says", () =>
+  withDir("kou-push-tunnel-choice-", async (dir) => {
+    const file = join(dir, "push", "remote-access.json");
+    let failing = false;
+    let boots = 0;
+    const boot = async (openTunnel: boolean, publicUrl?: string) => {
+      let runs = 0;
+      // Each boot pairs its own phone, outside the shared registry and its device limit.
+      const r = await rig(join(dir, `phones-${boots++}`), {
+        dataDir: dir, openTunnel, publicUrl,
+        runTunnel: async (_dataDir, _port, signal) => {
+          runs += 1;
+          if (failing) throw new Error("simulated connection failure");
+          await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+        },
+      });
+      r.channel.receive(async () => {});
+      await until(() => r.channel.store.currentCode() !== null);
+      const { enabled } = await (await fetch(`${r.base}/tunnel`, { headers: auth(r.token) })).json() as { enabled: boolean };
+      return { ...r, state: [enabled, runs] };
+    };
+    const restart = async (openTunnel: boolean, publicUrl?: string) => {
+      const r = await boot(openTunnel, publicUrl);
+      r.close();
+      return r.state;
+    };
+    const choose = async (enabled: boolean) => {
+      const r = await boot(!enabled);
+      assert.equal((await post(r.base, "/tunnel", { enabled }, r.token)).status, 200);
+      r.close();
+    };
+
+    assert.deepEqual([await restart(true), await restart(false)], [[true, 1], [false, 0]], "the default applies until someone chooses");
+    await choose(true);
+    failing = true;
+    assert.deepEqual(await restart(false), [true, 1]);
+    failing = false;
+    assert.deepEqual(await restart(false), [true, 1], "neither a stop nor a failed connection changes the choice");
+    assert.deepEqual(await restart(false, "http://kou.local:8788"), [false, 0]);
+    await choose(false);
+    assert.deepEqual(await restart(true), [false, 0]);
+
+    writeFileSync(file, "{broken");
+    assert.deepEqual(await restart(true), [false, 0], "an unreadable choice never opens the tunnel");
+    await choose(true);
+    assert.equal(readFileSync(`${file}.invalid.bak`, "utf8"), "{broken");
+    assert.deepEqual(await restart(false), [true, 1]);
+  }));

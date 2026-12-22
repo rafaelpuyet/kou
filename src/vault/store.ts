@@ -101,7 +101,9 @@ export async function removeCredential(dataDir: string, id: string): Promise<boo
 /** Decrypts one credential. Only the injection path calls this. */
 export async function getCredential(dataDir: string, id: string): Promise<Credential | null> {
   const target = id.trim();
-  const { key, legacy } = await resolveKey(dataDir);
-  const stored = (await loadVault(dataDir)).find((c) => c.id === target);
-  return stored === undefined ? null : openCredential(stored, key, legacy);
+  return withPathLock(vaultFile(dataDir), async () => {
+    const { key, legacy } = await resolveKey(dataDir);
+    const stored = (await loadVault(dataDir)).find((c) => c.id === target);
+    return stored === undefined ? null : openCredential(stored, key, legacy);
+  });
 }

@@ -6,6 +6,7 @@ import { formatRelative } from "../../../lib/format";
 import { pendingActionCount } from "../../../lib/attention";
 import { matchesQuery } from "../../chat/helpers";
 import { UpdateBanner } from "../../UpdateBanner";
+import { DeletedSessions } from "./DeletedSessions";
 import { MessagePreview, lastMessageOf } from "./helpers";
 import { chatKey } from "../../../store/chat";
 import type { useSidebar } from "./useSidebar";
@@ -269,6 +270,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     );
                   })}
                 </nav>
+                {active && !searching && <DeletedSessions {...props} />}
               </section>
             )}
           </div>

@@ -173,6 +173,15 @@ describe("codemode run", () => {
       assert.equal(timeout.ok, false);
       assert.match(timeout.error ?? "", /exceeded its \d+ s limit/);
       assert.equal(untrustedPayload(timeout.logs), "before", "logs survive a timeout");
+      let cut: AbortSignal | undefined;
+      const hanging = () => buildMcpCatalog([{ server: "srv", name: "hang", call: (_args, options) => { cut = options?.abortSignal; return new Promise(() => undefined); } }]);
+      await codemodeFor(dir, hanging, { timeoutMs: 1_500 })({ action: "run", code: `return await tools.srv.hang({});` });
+      assert.equal(cut?.aborted, true, "a timed-out run cancels the calls it left in flight");
+      const slowApproval = (await codemodeFor(dir, () => buildMcpCatalog([{ server: "srv", name: "ping", call: async () => "pong" }]), {
+        policy: policyFor(dir, { mcp: "ask" }), timeoutMs: 3_000,
+        approver: () => new Promise((resolve) => setTimeout(() => resolve("once"), 4_000)),
+      })({ action: "run", code: `return await tools.srv.ping({});` })) as { ok: boolean; error?: string };
+      assert.equal(slowApproval.ok, true, slowApproval.error ?? "waiting for the person does not spend the limit");
       const memory = (await codemodeFor(dir, empty, { timeoutMs: 15_000 })({ action: "run", code: `const hold = []; while (true) { hold.push(new Uint8Array(1024 * 1024)); }` })) as { ok: boolean; error?: string };
       assert.equal(memory.ok, false);
       assert.match(memory.error ?? "", /out of memory/);
@@ -279,12 +288,52 @@ describe("a configured server that answers", () => {
       if (body.method === "tools/list") return json({ jsonrpc: "2.0", id: body.id, result: { tools: [
         { name: "ping", description: "pings", inputSchema: { type: "object", properties: {} }, outputSchema: { type: "object", properties: { pong: { type: "string" } } } },
         { name: "peek", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
+        { name: "other", inputSchema: { type: "object" } },
       ] } });
       if (body.method === "tools/call") return onCall(String(body.params?.name ?? ""), body.id);
       return new Response(null, { status: 202 });
     }) as unknown as typeof fetch;
     return () => { globalThis.fetch = previous; };
   };
+
+  it("restarts a server that died once for parallel calls, and reopens a lost session without losing the call", () =>
+    withDir("kou-mcp-restart-", async (dir) => {
+      const script = join(dir, "server.mjs");
+      const starts = join(dir, "starts.txt");
+      await writeFile(script, `import { appendFileSync } from "node:fs"; import { createInterface } from "node:readline";
+        appendFileSync(${JSON.stringify(starts)}, "x");
+        const tools = ["pid", "die"].map((name) => ({ name, inputSchema: { type: "object" } }));
+        createInterface({ input: process.stdin }).on("line", (line) => {
+          const m = JSON.parse(line); if (m.id === undefined) return;
+          if (m.params?.name === "die") process.exit(1);
+          const result = m.method === "initialize" ? { protocolVersion: m.params.protocolVersion, capabilities: {}, serverInfo: { name: "x", version: "1" } }
+            : m.method === "tools/list" ? { tools } : { content: [{ type: "text", text: String(process.pid) }] };
+          console.log(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }));
+        });`, "utf-8");
+      const manager = new McpManager();
+      let lost = false;
+      let ran = 0;
+      const restore = stubServer((_name, id) => {
+        if (lost) { lost = false; return new Response("Session not found", { status: 404 }); }
+        ran += 1;
+        return json({ jsonrpc: "2.0", id, result: { content: [] } });
+      });
+      try {
+        await manager.connect([{ name: "local", transport: "stdio", command: process.execPath, args: [script] }, { name: "web", transport: "http", url: "http://mock/mcp" }]);
+        const call = (server: string, name: string) => manager.catalog().find((t) => t.server === server && t.name === name)!.call({});
+        await assert.rejects(call("local", "die"), /may have run/);
+        assert.equal(manager.inventory()[0]!.active, false);
+        const pids = await Promise.all([call("local", "pid"), call("local", "pid"), call("local", "pid")]);
+        assert.equal(new Set(pids.map((pid) => JSON.stringify(pid))).size, 1);
+        assert.equal(readFileSync(starts, "utf-8"), "xx", "parallel calls start one process");
+        lost = true;
+        await call("web", "other");
+        assert.equal(ran, 1);
+      } finally {
+        await manager.close();
+        restore();
+      }
+    }));
 
   it("connects, exposes its tools, keeps them when down and retries only read-only calls", () =>
     withDir("kou-mcp-manager-", async (dir) => {
@@ -304,11 +353,11 @@ describe("a configured server that answers", () => {
         const ping = catalog.find((entry) => entry.name === "srv.ping")!;
         const peek = catalog.find((entry) => entry.name === "srv.peek")!;
         assert.deepEqual(await ping.call({}), { content: [{ type: "text", text: "pong" }], structuredContent: { pong: "pong" } });
-        assert.deepEqual(manager.inventory(), [{ name: "srv", active: true, tools: ["ping", "peek"] }]);
+        assert.deepEqual(manager.inventory(), [{ name: "srv", active: true, tools: ["ping", "peek", "other"] }]);
         server.down = true;
         await assert.rejects(ping.call({}), /MCP server "srv" is not responding/);
-        assert.deepEqual(manager.inventory(), [{ name: "srv", active: false, tools: ["ping", "peek"] }]);
-        assert.deepEqual([manager.toolCount(), server.calls], [2, 2], "a down server keeps its tools");
+        assert.deepEqual(manager.inventory(), [{ name: "srv", active: false, tools: ["ping", "peek", "other"] }]);
+        assert.deepEqual([manager.toolCount(), server.calls], [3, 2], "a down server keeps its tools");
         server.down = false;
         calls["ping"] = 0;
         mode = "drop";

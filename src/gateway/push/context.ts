@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import type { WebSocketServer } from "ws";
 import type { ApprovalAnswer, ApprovalChoice } from "../../tools/policy.js";
-import type { BrowserHandoffHub } from "../../tools/browser-handoff.js";
+import type { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
 import type { Incoming } from "../channel.js";
 import type { CallInvites } from "../call/invites.js";
 import type { DeviceStore } from "./devices.js";

@@ -1,7 +1,11 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import { policyFor, runExecute, until, withDir } from "../../testing/toolkit.js";
+import { startChannels } from "../../app/app-gateway.js";
+import { loadTranscript, Session } from "../../session/index.js";
+import { createTurnCheckpointStore } from "../../session/turn-checkpoints.js";
 import { Gateway } from "../index.js";
+import type { LoopContext } from "../index.js";
 import { createSendMessageTool } from "../../tools/send-message.js";
 import { auth, post, rig } from "../push-test-helpers.js";
 
@@ -217,6 +221,86 @@ it("streams reactions to the incoming event id and restores the latest emoji on 
     }
   }));
 
+async function chat(dir: string, handle: (text: string, ctx: LoopContext) => Promise<string>) {
+  const r = await rig(dir, { dataDir: dir });
+  const gateway = new Gateway({
+    channels: [r.channel], handle,
+    session: new Session({ dataDir: dir, agentId: "kou" }),
+    turnStore: createTurnCheckpointStore(dir),
+  });
+  startChannels(gateway, [r.channel]);
+  gateway.resumeActiveTurns();
+  return {
+    ...r, gateway,
+    said: async () => (await loadTranscript(dir, "kou")).filter((m) => m.role === "user").map((m) => m.content),
+    undelivered: () => r.channel.events.pending().filter((event) => event.kind === "user").length,
+    stop: async () => {
+      gateway.close();
+      r.close();
+      gateway.abortInProgress();
+      await gateway.drain();
+    },
+  };
+}
+
+it("keeps both messages sent during a compaction, also when the server restarts before it ends", () =>
+  withDir("kou-push-superseded-", async (dir) => {
+    const ran: string[] = [];
+    const handle = async (text: string): Promise<string> => { ran.push(text.replace(/^\[msg:\d+\] /, "")); return "ok"; };
+    const sendDuringCompaction = async (app: Awaited<ReturnType<typeof chat>>, texts: string[]) => {
+      let release!: () => void;
+      let compacting = false;
+      app.gateway.compactAfterTurn("kou", (signal) => new Promise((resolve) => {
+        compacting = true;
+        release = resolve;
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      }));
+      await until(() => compacting);
+      for (const text of texts) assert.equal((await post(app.base, "/message", { text }, app.token)).status, 202);
+      return release;
+    };
+    const first = await chat(dir, handle);
+    (await sendDuringCompaction(first, ["one", "two"]))();
+    await until(() => ran.length === 1 && first.undelivered() === 0);
+    assert.deepEqual([ran, await first.said()], [["two"], ["one", "two"]]);
+    await sendDuringCompaction(first, ["three", "four"]);
+    await first.stop();
+    assert.deepEqual(ran, ["two"]);
+
+    const second = await chat(dir, handle);
+    try {
+      await until(() => ran.length === 2 && second.undelivered() === 0);
+      assert.deepEqual([ran, await second.said()], [["two", "four"], ["one", "two", "three", "four"]]);
+    } finally {
+      await second.stop();
+    }
+  }));
+
+it("runs an accepted answer once after a restart, along with the turn it was waiting for", () =>
+  withDir("kou-push-answer-restart-", async (dir) => {
+    const started: string[] = [];
+    const first = await chat(dir, async (text) => { started.push(text); return new Promise<string>(() => undefined); });
+    assert.equal((await post(first.base, "/message", { text: "long work" }, first.token)).status, 202);
+    await until(() => started.length === 1);
+    await first.channel.ask({ question: "Which one?" });
+    const question = first.channel.events.since(0).find((event) => event.kind === "question")!;
+    assert.equal((await post(first.base, "/answer", { id: question.id, answer: "blue" }, first.token)).status, 200);
+    await first.stop();
+
+    const resumed: string[] = [];
+    const second = await chat(dir, async (text) => { resumed.push(text); return "ok"; });
+    try {
+      await until(() => resumed.length === 2 && second.undelivered() === 0);
+      await second.gateway.drain();
+      assert.equal(resumed.length, 2);
+      assert.match(resumed[0] ?? "", /long work/);
+      assert.match(resumed[1] ?? "", /blue/);
+      assert.equal((await second.said()).length, 2);
+    } finally {
+      await second.stop();
+    }
+  }));
+
 it("rejects invalid targets and never acknowledges a failed durable write", () =>
   withDir("kou-push-accept-", async (dir) => {
     const r = await rig(dir, { dataDir: dir });
@@ -239,3 +323,23 @@ it("rejects invalid targets and never acknowledges a failed durable write", () =
       r.close();
     }
   }));
+
+it("takes a caption as long as a message with a file and refuses a longer one", async () => {
+  await withDir("kou-push-caption-", async (dir) => {
+    const r = await rig(dir, { dataDir: dir });
+    const seen: string[] = [];
+    r.channel.receive(async (incoming) => { seen.push(incoming.text); });
+    const upload = (caption: string) => fetch(`${r.base}/upload?name=file.txt&caption=${encodeURIComponent(caption)}`, {
+      method: "POST", headers: { ...auth(r.token), "content-type": "text/plain" }, body: "payload",
+    });
+    try {
+      const longest = "語".repeat(32_000);
+      assert.equal((await upload(longest)).status, 202);
+      await until(() => seen.length === 1);
+      assert.ok(seen[0]?.endsWith(longest));
+      assert.equal((await upload(`${longest}語`)).status, 413);
+    } finally {
+      r.close();
+    }
+  });
+});

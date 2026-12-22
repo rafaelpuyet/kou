@@ -48,7 +48,7 @@ function unquote(value: string): string {
 }
 
 export function parseDoc(raw: string, file: string): ManualDoc {
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw.replace(/^\uFEFF/, "").replaceAll("\r\n", "\n"));
   if (match === null) throw new Error(`manual document without front matter: ${file}`);
   const fields = new Map<string, string | string[]>();
   for (const line of match[1].split("\n")) {

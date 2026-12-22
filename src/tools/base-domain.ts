@@ -4,7 +4,7 @@ import { actionTool } from "./action-tool.js";
 import { createMemorySearchTool, searchQuery } from "../memory/search/tool.js";
 import { createMemoryTools } from "../memory/tools.js";
 import { createManualTools } from "../manual/tools.js";
-import type { ToolContext } from "./context-types.js";
+import type { ToolContext } from "./context/context-types.js";
 
 export function createDomainTools(ctx: ToolContext): { memory: Tool; manual: Tool } {
   const memoryTools = createMemoryTools(ctx);

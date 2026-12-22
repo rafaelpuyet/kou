@@ -170,14 +170,16 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
               ) : null}
               <div className="settings-readonly-row">
                 <span className="settings-readonly-label">{t("settings.serverUpdateState")}</span>
-                <span className="settings-readonly-value">{t(stateKey(status.state))}</span>
+                <span className="settings-readonly-value">
+                  {t(status.state === "idle" && !status.available ? "settings.upToDate" : stateKey(status.state))}
+                </span>
               </div>
               {status.notes ? <p className="section-hint">{status.notes}</p> : null}
               {status.available && status.canUpdate ? (
                 <div className="server-update-actions">
                   <button
                     type="button"
-                    className="settings-update-action"
+                    className="btn btn-primary btn-sm"
                     disabled={busy}
                     onClick={() => void applyUpdate()}
                   >
@@ -186,9 +188,7 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
                 </div>
               ) : status.available ? (
                 <p className="section-hint">{t("settings.serverUpdateUnavailable")}</p>
-              ) : (
-                <p className="section-hint">{t("settings.upToDate")}</p>
-              )}
+              ) : null}
               {status.state === "failed" ? (
                 <div className="notice-error" role="alert">
                   <span>

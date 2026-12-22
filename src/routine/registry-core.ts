@@ -15,7 +15,7 @@ import {
   type Schedule,
 } from "./registry-schedule.js";
 
-type JobResult = void | { skipReason: string } | { failed: RoutineFailureKind; error: string; summary?: string; exhausted?: boolean } | { result: RoutineResult; summary?: string };
+type JobResult = void | { skipReason: string } | { failed: RoutineFailureKind; error: string; summary?: string; exhausted?: boolean; occurrence?: Date } | { result: RoutineResult; summary?: string; occurrence?: Date };
 export type JobFn = (signal: AbortSignal, scheduledAt?: Date) => Promise<JobResult> | JobResult;
 
 export interface JobStatus {
@@ -253,7 +253,7 @@ export class RoutineRegistry {
         if (entry.nextRunAt.getTime() > now.getTime()) continue;
         const prerequisite = entry.after ? this.entries.get(entry.after) : undefined;
         if (prerequisite?.running) continue;
-        let scheduledAt = entry.nextRunAt;
+        let scheduledAt = computePreviousRunAt(entry.schedule, now) ?? entry.nextRunAt;
         if (entry.schedule.kind === "interval") {
           const ms = entry.schedule.ms;
           scheduledAt = new Date(now.getTime() - (now.getTime() - scheduledAt.getTime()) % ms);
@@ -329,7 +329,7 @@ export class RoutineRegistry {
     let skipReason: string | undefined;
     let failureKind: RoutineFailureKind | undefined;
     let summary: string | undefined;
-    let outcome: { result: RoutineResult; summary?: string } | undefined;
+    let outcome: { result: RoutineResult } | undefined;
     try {
       const result = blocked ? { skipReason: blocked } : await fn(controller.signal, scheduledAt);
       delete entry.lastError;
@@ -339,6 +339,7 @@ export class RoutineRegistry {
         delete entry.lastOk;
         return { name: entry.name, skipped: true, ok, skipReason };
       }
+      scheduledAt ??= result?.occurrence;
       if (result && "failed" in result) {
         ok = false;
         exhausted = result.exhausted === true;
@@ -349,8 +350,8 @@ export class RoutineRegistry {
         entry.lastError = error;
         return { name: entry.name, skipped: false, ok, failureKind, error };
       }
-      outcome = result || undefined;
-      summary = outcome?.summary;
+      outcome = result ? { result: result.result } : undefined;
+      summary = result?.summary;
       entry.lastOk = true;
       return { name: entry.name, skipped: false, ok: true };
     } catch (e: unknown) {

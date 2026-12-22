@@ -107,27 +107,24 @@ export function QuestionCard({
           </span>
         )}
       </div>
-      {pending && <button className="question-option" disabled={submitting || transcribing} onClick={() => void submit(null)}>{t("common.cancel")}</button>}
       {fields.length > 1 ? <>
         {fields.map((field, index) => {
           const update = (value: string) => setAnswers(current => current.map((old, i) => i === index ? value : old));
-          return <div key={index}>
+          return <div key={field.question} className="question-field">
             <div className="question-text">{index + 1}. {field.question}</div>
             {pending && <>
               <div className="question-options">
-                {field.options.map((option, i) => <button type="button" key={i}
+                {field.options.map((option) => <button type="button" key={option}
                   className={answers[index] === option ? "question-option is-selected" : "question-option"}
                   disabled={submitting} onClick={() => update(option)}>{option}</button>)}
               </div>
-              <div className="question-reply-wrap">
-                <input aria-label={field.question} disabled={submitting} value={answers[index] ?? ""}
-                  onChange={e => update(e.currentTarget.value)} />
+              <div className="question-reply">
+                <input className="question-input" aria-label={field.question} placeholder={t("chat.questionAnswer")}
+                  disabled={submitting} value={answers[index] ?? ""} onChange={e => update(e.currentTarget.value)} />
               </div>
             </>}
           </div>;
         })}
-        {pending && <button type="button" className="question-option" disabled={submitting || answers.some(a => !a.trim())}
-          onClick={() => void submit(answers.map(a => a.trim()))}>{t("chat.send")}</button>}
       </> : <>
       <div className="question-text">{question.text}</div>
 
@@ -244,6 +241,15 @@ export function QuestionCard({
       )}
 
       </>}
+      {pending && (
+        <div className="question-actions">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={submitting || transcribing}
+            onClick={() => void submit(null)}>{t("common.cancel")}</button>
+          {fields.length > 1 && <button type="button" className="btn btn-primary btn-sm"
+            disabled={submitting || answers.some(a => !a.trim())}
+            onClick={() => void submit(answers.map(a => a.trim()))}>{t("chat.send")}</button>}
+        </div>
+      )}
       {error && (
         <div className="error-text" role="alert">
           {error}

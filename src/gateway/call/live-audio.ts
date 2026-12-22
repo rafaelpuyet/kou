@@ -1,5 +1,5 @@
 import type { NonRealTimeVAD } from "@ricky0123/vad-node";
-import { loadLocalRuntimeModule } from "../../local-runtime.js";
+import { loadLocalRuntimeModule } from "../../local-runtime/runtime.js";
 
 /** Call microphone format: 16-bit little-endian PCM, mono, 16 kHz. */
 export const SAMPLE_RATE = 16_000;

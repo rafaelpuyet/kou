@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   accessSync,
   constants,
@@ -14,6 +13,7 @@ import {
 import { join, resolve } from "node:path";
 import { compareVersions, type UpdateManifest } from "@kou/protocol";
 import { log } from "../logger.js";
+import { lockHash } from "./lock-hash.js";
 import type { ApplyReporter } from "./service.js";
 
 /** Exit code that tells `scripts/serve.mjs` to start the server again right away. */
@@ -72,7 +72,7 @@ export type PendingUpdate = (PendingCodeVolume | PendingAppDir | { kind: "deskto
 
 function hashFileOrNull(path: string): string | null {
   try {
-    return createHash("sha256").update(readFileSync(path)).digest("hex");
+    return lockHash(readFileSync(path, "utf8"));
   } catch {
     return null;
   }

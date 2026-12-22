@@ -10,6 +10,7 @@ import type { PushChannelContext } from "./context.js";
 import { authorize, authorizeViewMedia, bearer, isHostAdminToken, issueTicket } from "./auth.js";
 import { GOOGLE_UNAVAILABLE, html, json, readBody, readRequest } from "./http.js";
 import { announcePairing, startTunnel, stopTunnel, tunnelStatus } from "./pairing.js";
+import { saveRemoteAccess } from "./tunnel.js";
 
 export async function handleHealth(
   ctx: PushChannelContext,
@@ -238,10 +239,13 @@ export async function handleServerAuthed(
       json(res, 409, { error: "A fixed public URL is configured; the tunnel cannot be toggled." });
       return true;
     }
+    const { dataDir } = ctx.opts;
     if (enabled) {
+      if (dataDir !== undefined) saveRemoteAccess(dataDir, true);
       startTunnel(ctx, );
     } else {
       stopTunnel(ctx, );
+      if (dataDir !== undefined) saveRemoteAccess(dataDir, false);
       announcePairing(ctx, );
     }
     json(res, 200, tunnelStatus(ctx, ));

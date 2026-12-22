@@ -40,7 +40,7 @@ else
 
   # Wait for CDP to be ready (up to 15s).
   for i in $(seq 1 30); do
-    if wget -qO /dev/null http://127.0.0.1:9222/json/version 2>/dev/null; then
+    if node -e 'fetch("http://127.0.0.1:9222/json/version").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'; then
       echo "Chromium CDP ready on :9222 (pid $CHROME_PID)"
       break
     fi

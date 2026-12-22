@@ -24,3 +24,25 @@
   flex: 1;
   min-width: 120px;
 }
+
+.markdown-image-remote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.markdown-image-host {
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}

@@ -7,7 +7,7 @@ import type { ToolResultPart } from "ai";
 import type { ModelCapabilities } from "../llm/provider.js";
 import { supportsModalityCapability, type MediaModality } from "../llm/model-media.js";
 import { readUserAttachments } from "../session/conversation.js";
-import { MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "./context.js";
+import { MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "./context/context.js";
 import { sniffImage, unsupportedForVision } from "./image-info.js";
 import { assertWithinRoots, pathFrom } from "./paths.js";
 

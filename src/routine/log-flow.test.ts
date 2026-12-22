@@ -14,7 +14,7 @@ import { formatStateForPrompt, loadState } from "./state.js";
 import { appendExecution, buildDreamingEvidence, readExecutions, recentResults } from "./executions.js";
 import { latestRoutineSession, type RoutineReport } from "./sessions.js";
 import { withRunScope } from "../tools/run-scope.js";
-import { setupRoutine } from "../app/routine.js";
+import { setupRoutine } from "../app/routine/routine.js";
 import { activityPathFor, localDate } from "../memory/journal.js";
 import { dreamingDate } from "../memory/dreaming.js";
 
@@ -28,10 +28,12 @@ const textStream = (text: string) => parts([
   { type: "text-delta", id: "t0", delta: text }, { type: "text-end", id: "t0" },
   { type: "finish", usage: USAGE, finishReason: { unified: "stop", raw: "stop" } },
 ]);
-const toolCallStream = (name: string, input: Record<string, unknown>) => parts([
+const toolCallStream = (name: string, ...inputs: Record<string, unknown>[]) => parts([
   { type: "stream-start", warnings: [] },
-  { type: "tool-input-start", id: "c1", toolName: name },
-  { type: "tool-call", toolCallId: "c1", toolName: name, input: JSON.stringify(input) },
+  ...inputs.flatMap((input, index) => [
+    { type: "tool-input-start", id: `c${index}`, toolName: name },
+    { type: "tool-call", toolCallId: `c${index}`, toolName: name, input: JSON.stringify(input) },
+  ]),
   { type: "finish", usage: USAGE, finishReason: { unified: "tool-calls", raw: "tool-calls" } },
 ]);
 
@@ -103,6 +105,19 @@ describe("the structured routine log", () => {
       assert.match(await readFile(journalFor(dir), "utf8"), /\[routine:watch\] Report delivered\./);
       const state = await loadState(dir, "watch");
       assert.deepEqual(state.entries.map((entry) => [entry.summary, entry.status]), [["Report delivered.", "success"]]);
+    }));
+
+  it("delivers every valid message of a run together and asks for all of them again when one is invalid", () =>
+    withDir("kou-routine-batch-", async (dir) => {
+      await saveRoutineJobs(dir, [routineRecord({ name: "watch", prompt: "Check the report." })]);
+      const steps = [
+        () => toolCallStream("send_message", { text: "Would leak." }, { text: "" }),
+        () => toolCallStream("send_message", { text: "First." }, { text: "Second." }),
+        () => toolCallStream("routine", { action: "log", name: "watch", status: "success", summary: "Done." }),
+      ];
+      const model = new MockLanguageModelV3({ doStream: async () => ({ stream: steps.shift()!() }) });
+      const { outcome, delivered } = await runWithModel(dir, model);
+      assert.deepEqual([outcome.ok, delivered, steps.length], [true, ["First.\n\nSecond."], 0]);
     }));
 
   it("records a task failure when the run has no log after the hint or logs a failure, and never delivers it", () =>

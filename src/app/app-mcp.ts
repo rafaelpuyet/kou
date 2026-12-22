@@ -15,24 +15,36 @@ export function createMcpWiring({ dataDir, rawConfig, mcp, mcpCatalog }: McpWiri
   // MCP: connect to configured servers and expose their tools through the codemode
   // catalog. `kou mcp restart` touches data/mcp.reload and this loop reconnects
   // without restarting kou; the catalog provider is live, so codemode sees it.
-  let reloading = false;
-  const loadMcp = async (): Promise<void> => {
-    if (reloading) return;
-    reloading = true;
-    try {
-      const configs = mergeMcpConfigs(mcpServerConfigs(rawConfig), mcpFileConfigs(dataDir));
-      await mcp.close();
-      if (configs.length === 0) {
-        log.info("[mcp] servers=none");
-        return;
-      }
-      await mcp.connect(configs);
-      log.info(
-        `[mcp] servers=${configs.map((c) => c.name).join(",")} tools=${mcpCatalog().map((entry) => entry.name).join(",") || "none"}`,
-      );
-    } finally {
-      reloading = false;
+  let loading: Promise<void> | undefined;
+  let requested = false;
+  const connectAll = async (): Promise<void> => {
+    const configs = mergeMcpConfigs(mcpServerConfigs(rawConfig), mcpFileConfigs(dataDir));
+    await mcp.close();
+    if (configs.length === 0) {
+      log.info("[mcp] servers=none");
+      return;
     }
+    await mcp.connect(configs);
+    log.info(
+      `[mcp] servers=${configs.map((c) => c.name).join(",")} tools=${mcpCatalog().map((entry) => entry.name).join(",") || "none"}`,
+    );
+  };
+  // The load in progress may have read the manifest before this change, so it runs once more.
+  const loadMcp = (): Promise<void> => {
+    requested = true;
+    loading ??= Promise.resolve().then(async () => {
+      try {
+        while (requested) {
+          requested = false;
+          await connectAll().catch((err: unknown) => {
+            if (!requested) throw err;
+          });
+        }
+      } finally {
+        loading = undefined;
+      }
+    });
+    return loading;
   };
   // MCP servers can take minutes to answer after a host reboot. They are not a
   // prerequisite for the gateway: connect in the background and register their
@@ -51,7 +63,7 @@ export function createMcpWiring({ dataDir, rawConfig, mcp, mcpCatalog }: McpWiri
     } catch {
       return;
     }
-    if (reloading || stamp === reloadStamp) return;
+    if (loading !== undefined || stamp === reloadStamp) return;
     reloadStamp = stamp;
     void loadMcp().catch((err: unknown) =>
       log.warn(`[mcp] reload failed: ${err instanceof Error ? err.message : String(err)}`),
@@ -60,7 +72,7 @@ export function createMcpWiring({ dataDir, rawConfig, mcp, mcpCatalog }: McpWiri
   mcpReloadTimer.unref();
   return {
     loadMcp,
-    isReloading: () => reloading,
+    isReloading: () => loading !== undefined,
     stop: () => clearInterval(mcpReloadTimer),
   };
 }

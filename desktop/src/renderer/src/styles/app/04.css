@@ -299,7 +299,7 @@
     transform: translateX(-102%);
     visibility: hidden;
     transition: transform var(--motion-panel) var(--motion-settle), visibility var(--motion-panel);
-    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--dialog-shadow);
   }
 
   .app-sidebar-wrap.is-open {
@@ -372,11 +372,10 @@
 
 .sidebar-session.has-unread .sidebar-session-name { font-weight: 700; }
 .sidebar-session.has-unread .sidebar-session-preview { color: var(--text); }
-.sidebar-session.needs-action .sidebar-unread { background: var(--accent); color: var(--kou-ink-on-clay); }
 .sidebar-session.is-working .sidebar-session-working {
   border-radius: var(--radius-box);
   padding-inline: var(--air-sm);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
 }
-.sidebar-tools button[aria-current="page"] { background: var(--soft-action); color: var(--accent); }
+.sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }

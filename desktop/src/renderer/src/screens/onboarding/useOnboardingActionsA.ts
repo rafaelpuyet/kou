@@ -321,7 +321,7 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
 
   function testReason(test: ConnectorTest): string {
     const model = test.model ? ` · ${test.model}` : "";
-    return `${test.error ?? t("onboarding.providerTestUnknown")}${model}`;
+    return `${test.error && test.error !== "test_failed" ? test.error : t("onboarding.providerTestUnknown")}${model}`;
   }
 
 

@@ -2,8 +2,8 @@ import { it } from "node:test";
 import { sign } from "node:crypto";
 import assert from "node:assert/strict";
 import { until, withDir } from "../../testing/toolkit.js";
-import { BrowserHandoffHub } from "../../tools/browser-handoff.js";
-import type { BrowserSession } from "../../tools/browser.js";
+import { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
+import type { BrowserSession } from "../../tools/browser/browser.js";
 import { deviceKey, enableNotifications, post, relayStub, rig } from "../push-test-helpers.js";
 
 it("notifies approvals and questions with safe extras and their resolution", () =>

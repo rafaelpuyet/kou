@@ -23,7 +23,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   width: 100%;
-  border-radius: var(--radius-lg);
   text-align: center;
 }
 
@@ -36,7 +35,6 @@
   place-content: center;
   padding: 6px;
   min-height: 32px;
-  border-radius: var(--radius-box);
 }
 
 .onboarding-screen .voice-heading {

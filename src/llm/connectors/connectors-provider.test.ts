@@ -55,6 +55,18 @@ describe("the provider entry in the installation", () => {
     }
   });
 
+  it("keeps a copy of an invalid providers.json before writing a new entry", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kou-providers-invalid-"));
+    try {
+      const broken = '{ "openai": { "baseURL": "https://example.com/v1" }, }';
+      await writeFile(join(dir, "providers.json"), broken);
+      assert.equal(persistProviderEntry("codex", dir).wrote, true);
+      assert.equal(await readFile(join(dir, "providers.json.invalid.bak"), "utf-8"), broken);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("stores imported source references under the data directory and re-registers them on a fresh boot", async () => {
     const dataDir = await mkdtemp(join(tmpdir(), "kou-connectors-data-"));
     const cwd = await mkdtemp(join(tmpdir(), "kou-connectors-cwd-"));

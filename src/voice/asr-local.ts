@@ -1,4 +1,4 @@
-import { ModelSlot } from "../model-ttl.js";
+import { ModelSlot } from "../local-runtime/model-ttl.js";
 import { COHERE_BIG_MODEL, COHERE_NANO_MODEL, holdCohereServer, isCohereLocalModel, loadCohereAsr } from "./cohere-local.js";
 import type { AudioDecoderSeams } from "./audio-decode.js";
 

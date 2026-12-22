@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Routine, Session } from "../api/models";
 import { Icon } from "../components/Icon";
 import {
-  describeSchedule,
+  scheduleText,
+  routineCron,
   featuredRoutine,
   normalizeSearch,
   routineNextMs,
@@ -97,30 +98,6 @@ function Agenda({ activeId }: { activeId: string | null }) {
     if (!offline) void load();
   }, [activeId, sessionsKey, offline]);
 
-  function scheduleText({ schedule, eventIntervalMs }: Routine): string {
-    if (eventIntervalMs) return t("routines.event");
-    const description = describeSchedule(schedule);
-    switch (description.kind) {
-      case "none":
-        return t("routines.scheduleNone");
-      case "daily": {
-        const time = formatClock(
-          new Date(2000, 0, 1, description.hour, description.minute).getTime(),
-          locale,
-        );
-        return t("routines.scheduleDaily", { time });
-      }
-      case "interval":
-        return t("routines.scheduleInterval", { minutes: description.minutes });
-      case "custom":
-        return t("routines.scheduleCustom");
-      case "raw": {
-        const first = description.text.charAt(0).toUpperCase();
-        return `${first}${description.text.slice(1)}`;
-      }
-    }
-  }
-
   function toggle(name: string) {
     setOpen((current) => {
       const next = new Set(current);
@@ -139,7 +116,7 @@ function Agenda({ activeId }: { activeId: string | null }) {
     const title = routineTitleFor(routine, t("routines.untitled"));
     const session = routineSessionName(routine, sessions, t("routines.system"), t("routines.unassigned"));
     return normalizeSearch(
-      `${title} ${routine.name} ${routine.prompt} ${session} ${scheduleText(routine)}`,
+      `${title} ${routine.name} ${routine.prompt} ${session} ${scheduleText(routine, t, locale)}`,
     ).includes(normalized);
   });
   const emblemFor = useEmblems();
@@ -328,7 +305,7 @@ function Agenda({ activeId }: { activeId: string | null }) {
                           {nextMs !== null ? (
                             <span className="routine-time">{formatClock(nextMs, locale)}</span>
                           ) : null}
-                          <span className="routine-pattern">{scheduleText(routine)}</span>
+                          <span className="routine-pattern">{scheduleText(routine, t, locale)}</span>
                         </span>
                         <span className="routine-chevron" aria-hidden="true">
                           <Icon name="chevronRight" size={20} />
@@ -355,12 +332,12 @@ function Agenda({ activeId }: { activeId: string | null }) {
                               <span className="routine-meta-label">
                                 {t("routines.detailSchedule")}
                               </span>
-                              <span className="routine-meta-value routine-code">
+                              <span className={`routine-meta-value${routineCron(routine.schedule) ? " routine-code" : ""}`}>
                                 {eventMs ? t("routines.poll", {
                                   interval: new Intl.NumberFormat(locale, {
                                     style: "unit", unit: eventMs % 60000 === 0 ? "minute" : "second",
                                   }).format(eventMs / (eventMs % 60000 === 0 ? 60000 : 1000)),
-                                }) : routine.schedule.trim() || t("routines.scheduleNone")}
+                                }) : routineCron(routine.schedule) ?? scheduleText(routine, t, locale)}
                               </span>
                             </div>
                             {routine.prompt.trim() ? (

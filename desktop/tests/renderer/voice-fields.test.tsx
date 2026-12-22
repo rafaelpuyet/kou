@@ -10,6 +10,8 @@ import type { VoiceModelsStatus } from "../../src/renderer/src/api/models";
 
 const voice = vi.hoisted(() => ({
   allowed: false,
+  cancelled: 0,
+  ready: Promise.resolve(),
   seconds: 0,
   recorders: [] as Array<{ options?: unknown; onPcm?: (samples: Int16Array) => void }>,
 }));
@@ -28,6 +30,7 @@ vi.mock("../../src/renderer/src/lib/voice", async (importOriginal) => {
       }
       async start(_onLevel?: unknown, onPcm?: (samples: Int16Array) => void): Promise<void> {
         this.onPcm = onPcm;
+        await voice.ready;
       }
       setPaused(): void {}
       get seconds(): number {
@@ -36,7 +39,9 @@ vi.mock("../../src/renderer/src/lib/voice", async (importOriginal) => {
       stop() {
         return { bytes: new Uint8Array([1]), seconds: 1, mime: "audio/wav", peaks: [] };
       }
-      cancel(): void {}
+      cancel(): void {
+        voice.cancelled += 1;
+      }
     },
   };
 });
@@ -218,5 +223,20 @@ describe("VoiceFields", () => {
     await waitFor(() => expect(screen.getByText("Recording… 0:02")).toBeTruthy());
     voice.seconds = 65.6;
     await waitFor(() => expect(screen.getByText("Recording… 1:05")).toBeTruthy());
+  });
+
+  it("releases the microphone when the screen closes while it is still opening", async () => {
+    voice.allowed = true;
+    voice.cancelled = 0;
+    let open = () => {};
+    voice.ready = new Promise((resolve) => {
+      open = resolve;
+    });
+    setup(DEFAULT_VOICE_DRAFT, { testStt: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "Test transcription" }));
+    await waitFor(() => expect(voice.recorders).toHaveLength(1));
+    cleanup();
+    open();
+    await waitFor(() => expect(voice.cancelled).toBe(1));
   });
 });

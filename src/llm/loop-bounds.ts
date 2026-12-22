@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { ToolSet } from "ai";
 import { env, processEnv } from "../env.js";
 import { assertTurnOpen, currentRunScope } from "../tools/run-scope.js";
@@ -60,6 +61,62 @@ export function resolveLoopTimeout(overrides: NodeJS.ProcessEnv = processEnv()):
   };
 }
 
+interface BoundCall {
+  signal: AbortSignal;
+  /** Runs a wait for a person outside the per-operation limit. */
+  untimed<T>(wait: () => Promise<T>): Promise<T>;
+}
+
+const boundCalls = new AsyncLocalStorage<BoundCall>();
+
+/** The bounded tool call this code runs in, if any. */
+export function currentBoundCall(): BoundCall | undefined {
+  return boundCalls.getStore();
+}
+
+/** Runs `run` as a bounded call: `currentBoundCall` inside it returns `call`. */
+export function runBoundCall<T>(call: BoundCall, run: () => T): T {
+  return boundCalls.run(call, run);
+}
+
+/** A deadline that stops while someone is being waited for, along with any deadline around it. */
+export function pausableLimit(ms: number, onExpire: () => void): {
+  untimed: BoundCall["untimed"];
+  pausedMs: () => number;
+  clear: () => void;
+} {
+  const outer = currentBoundCall();
+  let armedAt = Date.now();
+  let timer = setTimeout(onExpire, ms);
+  let remaining = ms;
+  let paused = 0;
+  let waits = 0;
+  let cleared = false;
+  return {
+    async untimed(wait) {
+      if (waits++ === 0) {
+        clearTimeout(timer);
+        remaining = Math.max(0, remaining - (Date.now() - armedAt));
+        armedAt = Date.now();
+      }
+      try {
+        return await (outer?.untimed(wait) ?? wait());
+      } finally {
+        if (--waits === 0) {
+          paused += Date.now() - armedAt;
+          armedAt = Date.now();
+          if (!cleared) timer = setTimeout(onExpire, remaining);
+        }
+      }
+    },
+    pausedMs: () => paused,
+    clear() {
+      cleared = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 /** Applies the per-operation cap without touching the tool's contract; a streaming tool keeps its AsyncIterable shape, the cap cuts the iteration. */
 function boundTool(name: string, rawTool: ToolSet[string], ms: number): ToolSet[string] {
   const execute = (rawTool as { execute?: unknown }).execute;
@@ -73,22 +130,22 @@ function boundTool(name: string, rawTool: ToolSet[string], ms: number): ToolSet[
     const forward = (): void => controller.abort(external?.reason);
     if (external?.aborted === true) forward();
     else external?.addEventListener("abort", forward, { once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const cleanup = (): void => {
-      clearTimeout(timer);
+      limit.clear();
       external?.removeEventListener("abort", forward);
     };
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        const err = new Error(`tool ${name} exceeded the ${ms} ms per-operation limit`);
-        controller.abort(err);
-        reject(err);
-      }, ms);
-    });
+    let expire!: (err: Error) => void;
+    const deadline = new Promise<never>((_, reject) => { expire = reject; });
     deadline.catch(() => undefined);
+    const limit = pausableLimit(ms, () => {
+      const err = new Error(`tool ${name} exceeded the ${ms} ms per-operation limit`);
+      controller.abort(err);
+      expire(err);
+    });
+    const call: BoundCall = { signal: controller.signal, untimed: limit.untimed };
     let result: unknown;
     try {
-      result = run(input, { ...options, abortSignal: controller.signal });
+      result = boundCalls.run(call, () => run(input, { ...options, abortSignal: controller.signal }));
     } catch (err) {
       cleanup();
       return Promise.reject(err);
@@ -99,7 +156,7 @@ function boundTool(name: string, rawTool: ToolSet[string], ms: number): ToolSet[
         let finished = false;
         try {
           while (true) {
-            const next = await Promise.race([iterator.next(), deadline]);
+            const next = await Promise.race([boundCalls.run(call, () => iterator.next()), deadline]);
             if (next.done === true) {
               finished = true;
               return;

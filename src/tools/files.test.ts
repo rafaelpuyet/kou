@@ -10,13 +10,13 @@ import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { untrustedPayload } from "../testing/untrusted.js";
 import { allowTools, baseTools, IS_WIN, runExecute, withDir, withEnv } from "../testing/toolkit.js";
-import { MAX_FILE_CHARS } from "./context.js";
+import { MAX_FILE_CHARS } from "./context/context.js";
 import { materializeImages } from "./images.js";
 import { Policy } from "./policy.js";
 import { withRunScope } from "./run-scope.js";
-import { runSearch } from "./search-engine.js";
-import { searchFiles } from "./search-files.js";
-import { setRipgrepForTests } from "./search-rg.js";
+import { runSearch } from "./search/search-engine.js";
+import { searchFiles } from "./search/search-files.js";
+import { setRipgrepForTests } from "./search/search-rg.js";
 
 class FakeRgChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -208,6 +208,18 @@ describe("writing and editing", () => {
       await writeFile(target, "a\r\nfoo\r\nb\r\n", "utf-8");
       await runExecute(tools["edit"], { path: "note.txt", oldText: "foo", newText: "one\ntwo" });
       assert.equal(await readFile(target, "utf-8"), "a\r\none\r\ntwo\r\nb\r\n");
+      await writeFile(target, "\uFEFFprice\r\nend\r\n", "utf-8");
+      await runExecute(tools["edit"], { path: "note.txt", oldText: " price ", newText: "a\nprice" });
+      await runExecute(tools["edit"], { path: "note.txt", oldText: "price", newText: "$& costs $$5" });
+      assert.equal(await readFile(target, "utf-8"), "\uFEFFa\r\n$& costs $$5\r\nend\r\n", "replacement text is literal and the BOM stays");
+      await runExecute(tools["write"], { path: "note.txt", content: "new\n" });
+      assert.equal(await readFile(target, "utf-8"), "\uFEFFnew\r\n");
+      const latin1 = Buffer.from("ma\u00f1ana foo\n", "latin1");
+      await writeFile(target, latin1);
+      await assert.rejects(runExecute(tools["edit"], { path: "note.txt", oldText: "foo", newText: "bar" }), /not valid UTF-8/);
+      await runExecute(tools["read"], { path: "note.txt" });
+      await assert.rejects(runExecute(tools["write"], { path: "note.txt", content: "bar" }), /not valid UTF-8/);
+      assert.deepEqual(await readFile(target), latin1);
       await assert.rejects(runExecute(tools["read"], { path: "ghost.txt" }), /ghost\.txt/);
       await assert.rejects(runExecute(tools["search_files"], { query: "x", path: "missing" }), /does not exist/);
     }));

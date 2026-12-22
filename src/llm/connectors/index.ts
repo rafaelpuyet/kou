@@ -2,9 +2,10 @@
 //
 // A connector that fails does not break the others or prevent startup: it is reported and we continue.
 
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { writeFileAtomicSync } from "../../atomic.js";
+import { readJsonObject, readJsonObjectToUpdate } from "../../storage/json-object.js";
 
 import { providerFor } from "./catalog.js";
 import { codexConnector } from "./codex.js";
@@ -101,24 +102,6 @@ export interface OriginSource {
 
 const SOURCE_STORE_FILE = "connector-sources.json";
 
-function readJsonRecord(path: string): Record<string, unknown> | undefined {
-  if (!existsSync(path)) return undefined;
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf-8")) as unknown;
-    if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
-      return raw as Record<string, unknown>;
-    }
-  } catch {
-    // Unreadable JSON is left untouched by the boot cleanup.
-  }
-  return undefined;
-}
-
-function readJsonObject(path: string): Record<string, unknown> {
-  // A broken file does not prevent writing the entry: it is rebuilt with what is there.
-  return readJsonRecord(path) ?? {};
-}
-
 /** Stores the provider entry in the installation, as data: that is what makes the next
  *  startup resolve `PROVIDER=codex` without the product shipping its own providers. The key does not
  *  enter here: the client stores it encrypted and provides it as an environment variable.
@@ -132,11 +115,10 @@ export function persistProviderEntry(
   const path = resolve(cwd, "providers.json");
   const entry = providerFor(provider);
   if (entry === undefined) return { wrote: false, path };
-  const data = readJsonObject(path);
   const { label: _label, ...fields } = entry;
   // The models the source already knew stay as data: they help pick the model when the
   // catalog does not answer, and they belong to the provider, not invented here.
-  data[provider] = {
+  const next = {
     ...fields,
     ...(models.length > 0 ? { models } : {}),
     ...(source === undefined
@@ -144,6 +126,7 @@ export function persistProviderEntry(
       : { source: { connector: source.connector, source: source.source } }),
   };
   try {
+    const data = { ...readJsonObjectToUpdate(path), [provider]: next };
     writeFileAtomicSync(path, `${JSON.stringify(data, null, 2)}\n`);
     return { wrote: true, path };
   } catch {
@@ -157,7 +140,7 @@ export function removeProviderEntry(
   cwd = process.cwd(),
 ): { removed: boolean; path: string } {
   const path = resolve(cwd, "providers.json");
-  const data = readJsonObject(path);
+  const data = readJsonObject(path) ?? {};
   if (!Object.hasOwn(data, provider)) return { removed: false, path };
   delete data[provider];
   try {
@@ -172,7 +155,7 @@ export function removeProviderEntry(
 export function persistedProviderSources(
   cwd = process.cwd(),
 ): Array<{ provider: string; connector: string; source: string }> {
-  const data = readJsonObject(resolve(cwd, "providers.json"));
+  const data = readJsonObject(resolve(cwd, "providers.json")) ?? {};
   const out: Array<{ provider: string; connector: string; source: string }> = [];
   for (const [provider, value] of Object.entries(data)) {
     if (provider === "$comment") continue;
@@ -192,8 +175,10 @@ function sourceStorePath(dataDir: string): string {
   return join(dataDir, SOURCE_STORE_FILE);
 }
 
-function readSourceStore(dataDir: string): Record<string, ProviderSourceRef> {
-  const data = readJsonObject(sourceStorePath(dataDir));
+function readSourceStore(
+  dataDir: string,
+  data = readJsonObject(sourceStorePath(dataDir)) ?? {},
+): Record<string, ProviderSourceRef> {
   const out: Record<string, ProviderSourceRef> = {};
   for (const [provider, value] of Object.entries(data)) {
     if (provider === "$comment" || provider.trim() === "") continue;
@@ -223,8 +208,8 @@ export function persistProviderSource(
   if (existing !== undefined && existing.connector === connector && existing.source === id) {
     return { wrote: true, path };
   }
-  const next = { ...current, [name]: { connector, source: id } };
   try {
+    const next = { ...readSourceStore(dataDir, readJsonObjectToUpdate(path)), [name]: { connector, source: id } };
     writeFileAtomicSync(path, `${JSON.stringify(next, null, 2)}\n`, 0o600);
     return { wrote: true, path };
   } catch {
@@ -310,7 +295,7 @@ export function pruneRemovedConnectorEntries(cwd: string, dataDir: string): stri
   ];
   const pending: Array<{ path: string; data: string; mode?: number }> = [];
   for (const file of files) {
-    const raw = readJsonRecord(file.path);
+    const raw = readJsonObject(file.path);
     if (raw === undefined) continue;
     const { next, changed } = removeRetiredEntries(raw, file.connectorOf);
     if (!changed) continue;

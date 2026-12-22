@@ -22,6 +22,7 @@ export function containsSecret(text: string, secrets: ReadonlySet<string>): bool
 
 export function redactSecrets(text: string, secrets: ReadonlySet<string>): string {
   let out = text;
-  for (const secret of secrets) out = out.split(secret).join(MASKED);
+  // Longest first: masking a short value inside a card number would leave the rest of it readable.
+  for (const secret of [...secrets].sort((a, b) => b.length - a.length)) out = out.split(secret).join(MASKED);
   return out;
 }

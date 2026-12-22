@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { policyFor, runExecute, routineSetupDeps, until, withDir } from "../testing/toolkit.js";
-import { setupRoutine } from "../app/routine.js";
+import { setupRoutine } from "../app/routine/routine.js";
 import { buildMcpCatalog } from "../mcp/tools.js";
 import { SILENT_TOKEN } from "../tools/send-message.js";
 import { activeRoutineSession, latestRoutineSession, listActiveRoutineSessions, notificationSession, saveRoutineSession } from "./sessions.js";

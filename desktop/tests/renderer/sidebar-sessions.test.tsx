@@ -10,10 +10,17 @@ import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
 const createSession = vi.fn<(instanceId: string, name: string) => Promise<Session>>();
 const deleteSession = vi.fn<(instanceId: string, id: string) => Promise<unknown>>();
+const deletedSessions = vi.fn();
+const restoreSession = vi.fn(async (_id: string) => undefined);
+const purgeSession = vi.fn(async (_id: string) => undefined);
 const renameInstance = vi.fn<(name: string) => Promise<string>>();
 
 vi.mock("../../src/renderer/src/session/manager", () => ({
-  apiFor: async () => ({ renameInstance }),
+  apiFor: async () => ({ renameInstance, deletedSessions, restoreSession, purgeSession }),
+  refreshSessions: async (instanceId: string) => {
+    const { byInstance, setSessions } = useSessionsStore.getState();
+    setSessions(instanceId, [...(byInstance[instanceId]?.list ?? [])]);
+  },
   createSession: (instanceId: string, name: string) => createSession(instanceId, name),
   deleteSession: (instanceId: string, id: string) => deleteSession(instanceId, id),
   openSessionById: vi.fn(),
@@ -59,6 +66,7 @@ function openModal() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  deletedSessions.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -267,6 +275,40 @@ describe("sidebar sessions", () => {
       expect(screen.getByText("A session with that name already exists.")).toBeTruthy(),
     );
     expect(createSession).toHaveBeenCalledWith("inst-1", "Kou");
+  });
+
+  it("restores or permanently deletes a recently deleted session", async () => {
+    setup([session("s-1", "Kou", true), session("s-2", "Work")]);
+    const purgeAt = Date.now() + 2.5 * 86_400_000;
+    deletedSessions.mockResolvedValue([{ id: "d-1", name: "Trip", purgeAt }, { id: "d-2", name: "Notes", purgeAt }]);
+    render(<Sidebar />);
+    expect((await screen.findByText("Recently deleted (2)")).parentElement?.textContent).toContain("3 days left");
+
+    deletedSessions.mockResolvedValue([{ id: "d-2", name: "Notes", purgeAt }]);
+    fireEvent.click(screen.getByRole("button", { name: "Restore Trip" }));
+    await screen.findByText("Recently deleted (1)");
+    expect(restoreSession).toHaveBeenCalledWith("d-1");
+
+    deletedSessions.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Notes now" }));
+    expect(purgeSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete now" }));
+    await waitFor(() => expect(screen.queryByText(/Recently deleted/)).toBeNull());
+    expect(purgeSession).toHaveBeenCalledWith("d-2");
+  });
+
+  it.each([
+    [null, "This can't be undone."],
+    [[], "restore it from Recently deleted for 7 days"],
+  ])("explains what deleting does when the server lists %j as deleted", async (list, text) => {
+    setup([session("s-1", "Kou", true), session("s-2", "Work")]);
+    deletedSessions.mockResolvedValue(list);
+    render(<Sidebar />);
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Work" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(screen.getByRole("dialog").textContent).toContain(text);
+    expect(screen.queryByText(/Recently deleted \(/)).toBeNull();
   });
 
   it("renames the profile from the instance menu", async () => {

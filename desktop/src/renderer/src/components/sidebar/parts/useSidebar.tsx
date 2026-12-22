@@ -17,7 +17,8 @@ import { pendingActionCount } from "../../../lib/attention";
 import { MessagePreview, lastMessageOf, type ContextMenuState, type SessionDialog, type SessionMenuState } from "./helpers";
 import { useSessionsStore } from "../../../store/sessions";
 import type { InstanceRecord } from "../../../../../shared/types";
-import type { Session } from "../../../api/models";
+import type { DeletedSession, Session } from "../../../api/models";
+import { useDeletedSessions } from "./useDeletedSessions";
 
 export function useSidebar({
   compact = false,
@@ -53,6 +54,7 @@ export function useSidebar({
   const [nameInput, setNameInput] = useState("");
   const [dialogError, setDialogError] = useState<MessageKey | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
+  const { deleted, purgeDeleted, restoreDeleted, restoring } = useDeletedSessions(activeId);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
 
@@ -122,7 +124,7 @@ export function useSidebar({
   }, [dialog, dialogBusy]);
 
   useEffect(() => {
-    if (dialog && dialog.kind !== "delete") nameRef.current?.focus();
+    if (dialog && dialog.kind !== "delete" && dialog.kind !== "purge") nameRef.current?.focus();
   }, [dialog]);
 
   const select = (id: string) => {
@@ -217,6 +219,12 @@ export function useSidebar({
     setDialog({ kind: "delete", session });
   };
 
+  const openPurge = (session: DeletedSession) => {
+    setDialogError(null);
+    setDialogBusy(false);
+    setDialog({ kind: "purge", session });
+  };
+
   const openInstanceRename = (instance: InstanceRecord) => {
     setMenu(null);
     setNameInput(instance.name);
@@ -226,7 +234,7 @@ export function useSidebar({
   };
 
   const submitName = async () => {
-    if (!dialog || dialog.kind === "delete" || dialogBusy) return;
+    if (!dialog || dialog.kind === "delete" || dialog.kind === "purge" || dialogBusy) return;
     if (dialog.kind === "instance") {
       const name = nameInput.trim();
       if (!name) return;
@@ -271,12 +279,13 @@ export function useSidebar({
   };
 
   const confirmDelete = async () => {
-    if (dialog?.kind !== "delete" || dialogBusy || !activeId) return;
-    if (activeSessions.length <= 1) return;
+    if ((dialog?.kind !== "delete" && dialog?.kind !== "purge") || dialogBusy || !activeId) return;
+    if (dialog.kind === "delete" && activeSessions.length <= 1) return;
     setDialogBusy(true);
     setDialogError(null);
     try {
-      await deleteSession(activeId, dialog.session.id);
+      if (dialog.kind === "purge") await purgeDeleted(dialog.session.id);
+      else await deleteSession(activeId, dialog.session.id);
       setDialog(null);
     } catch (error) {
       setDialogError(sessionErrorKey(error));
@@ -294,6 +303,7 @@ export function useSidebar({
     chats,
     collapsedId,
     compact,
+    deleted,
     locale,
     confirmDelete,
     confirmRef,
@@ -313,6 +323,9 @@ export function useSidebar({
     openCreate,
     openDelete,
     openInstanceRename,
+    openPurge,
+    restoreDeleted,
+    restoring,
     openProfile,
     openRename,
     openSettings,

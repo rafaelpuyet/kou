@@ -17,6 +17,7 @@ import type { PushAttachment, PushEvent, PushTodo } from "./queue.js";
 import { describeReplyEvent, isRetiredDraftApproval } from "./events.js";
 import { sessionOf } from "./session.js";
 import { SessionError } from "../../session/sessions.js";
+import { createTurnCheckpointStore } from "../../session/turn-checkpoints.js";
 
 /** One user, one conversation: the channel does not need to tell people apart. */
 const OWNER = "owner";
@@ -80,6 +81,13 @@ export function enqueueMessage(ctx: PushChannelContext, text: string, replyTo?: 
   }])[0] as Extract<PushEvent, { kind: "user" }>;
 }
 
+/** Messages whose turn resumes from its checkpoint: dispatching them too would run them twice. */
+export function checkpointedMessages(ctx: PushChannelContext): Set<string> {
+  const { dataDir } = ctx.opts;
+  return new Set(dataDir === undefined ? [] : createTurnCheckpointStore(dataDir).list("chat").map((turn) => turn.id));
+}
+
+/** A handler that throws left the message unrun: its dispatch stays pending for the next start. */
 export async function dispatchUserEvent(ctx: PushChannelContext, event: Extract<PushEvent, { kind: "user" }>): Promise<void> {
   if (ctx.handler === null) return;
   if (isRetiredDraftApproval(event)) {
@@ -108,9 +116,8 @@ export async function sendBubbles(ctx: PushChannelContext, out: Outgoing & { bub
   const sessionId = sessionOf(ctx, out.sessionId);
   const events = prepareDelivery(ctx, out.bubbles.map(bubble => ({ ...bubble, replyTo: out.replyTo, sessionId })));
   if (events.length === 0) return "failed";
-  for (const draft of events) {
-    const event = ctx.queue.push(draft);
-    if (event.text.trim() !== "") {
+  for (const event of ctx.queue.pushMany(events)) {
+    if ("text" in event && event.text.trim() !== "") {
       void ctx.notify?.notify(event.text, event.id, "message", {
         sessionId: event.sessionId ?? sessionId,
       });

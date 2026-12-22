@@ -125,7 +125,10 @@ export class EventStore {
   read<T>(fn: (db: DatabaseSync) => T): T {
     if (this.memory) return fn(this.memory);
     const db = new DatabaseSync(this.path!);
-    try { return fn(db); } finally { db.close(); }
+    try {
+      db.exec("PRAGMA busy_timeout = 5000");
+      return fn(db);
+    } finally { db.close(); }
   }
 
   write<T>(fn: (db: DatabaseSync) => T): T {

@@ -52,6 +52,14 @@ export function notifyFromEffect(
   }
 }
 
+const HISTORY_KINDS = new Set([
+  "user", "message", "notice", "error", "progress", "call", "question", "handoff", "view",
+]);
+
+/** A session's history can be newer than the shared poll cursor, which then repeats its events. */
+function inHistory(event: PushEvent, cursor: number): boolean {
+  return event.id <= cursor && HISTORY_KINDS.has(event.kind);
+}
 
 export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
   const { instanceId } = runtime;
@@ -67,12 +75,16 @@ export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
     const key = keyOf(instanceId, sid);
     let effects: EventEffects[] = [];
     updateChatKey(key, (current) => {
-      const applied = applyServerEvents(current, group);
+      const sameEpoch = current.epoch === runtime.epoch;
+      const applied = applyServerEvents(
+        current,
+        sameEpoch ? group.filter((event) => !inHistory(event, current.cursor)) : group,
+      );
       effects = applied.effects;
       const loaded = runtime.loaded.has(key);
       return {
         ...applied.chat,
-        cursor: Math.max(current.cursor, runtime.cursor),
+        cursor: sameEpoch ? Math.max(current.cursor, runtime.cursor) : runtime.cursor,
         epoch: runtime.epoch ?? current.epoch,
         status: loaded ? "ready" : current.status,
         error: loaded ? null : current.error,

@@ -256,4 +256,95 @@ describe("session list refresh from push events", () => {
       manager.stopSession(INSTANCE);
     }
   });
+
+  it("delivers other sessions' events after one history reloads, without repeating seen ones", async () => {
+    vi.stubGlobal("document", { hasFocus: () => false, hidden: false, querySelector: () => null });
+    const events: Array<{ id: number; kind: string; sessionId: string; text: string; at: number }> = [];
+    let offline = false;
+    let sessions = ["s1", "s2", "s3"];
+    const polled: number[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      const cursor = events.at(-1)?.id ?? 0;
+      switch (url.pathname) {
+        case "/sessions":
+          return jsonResponse({
+            sessions: sessions.map((id) => ({ id, name: id, default: id === "s1", createdAt: 1, lastAt: 1 })),
+          });
+        case "/sessions/delete":
+          sessions = ["s1", "s2"];
+          return jsonResponse({ deleted: "s3", defaultId: "s1" });
+        case "/history": {
+          const messages = events.filter((event) => event.sessionId === url.searchParams.get("sessionId"));
+          return jsonResponse({ messages, cursor, epoch: "e1" });
+        }
+        case "/pending": {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          if (offline) throw new TypeError("Network error");
+          const since = Number(url.searchParams.get("since"));
+          const fresh = events.filter((event) => event.id > since);
+          polled.push(...fresh.map((event) => event.id));
+          return jsonResponse({ cursor: fresh.at(-1)?.id ?? since, epoch: "e1", events: fresh });
+        }
+        default:
+          return jsonResponse({}, 404);
+      }
+    });
+    const chat = (id: string) => useChatStore.getState().getChat(chatKey(INSTANCE, id));
+    const manager = await import("../../src/renderer/src/session/manager");
+    try {
+      await manager.startSession(INSTANCE);
+      offline = true;
+      await until(() => chat("s1").status === "offline");
+      events.push(
+        { id: 1, kind: "message", sessionId: "s2", text: "for s2", at: 1 },
+        { id: 2, kind: "message", sessionId: "s1", text: "for s1", at: 2 },
+      );
+      await manager.reloadHistory(INSTANCE, "s1");
+      offline = false;
+      await until(() => polled.length > 0);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(polled).toEqual([1, 2]);
+      expect(chat("s1").items).toHaveLength(1);
+      expect(chat("s2").items).toMatchObject([{ text: "for s2" }]);
+      expect(useSessionsStore.getState().unread).toEqual({ [chatKey(INSTANCE, "s2")]: 1 });
+      expect(notificationsShow.mock.calls.map(([notice]) => notice.sessionId)).toEqual(["s2"]);
+
+      manager.selectSession(INSTANCE, "s2");
+      await manager.deleteSession(INSTANCE, "s3");
+      expect(useSessionsStore.getState().byInstance[INSTANCE]?.activeId).toBe("s2");
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
+
+  it("closes an approval that no longer exists without showing it as allowed", async () => {
+    vi.stubGlobal("fetch", async (input: string) => {
+      switch (new URL(input).pathname) {
+        case "/sessions":
+          return jsonResponse({ sessions: [{ id: "s1", name: "Kou", default: true, createdAt: 1, lastAt: 1 }] });
+        case "/history":
+          return jsonResponse({
+            messages: [],
+            approvals: [{ id: 1, requestId: "r1", text: "Run?", options: [{ id: "once", text: "Allow" }], expiresAt: Date.now() + 60_000 }],
+            cursor: 1,
+            epoch: "e1",
+          });
+        case "/answer":
+          return jsonResponse({ error: "that approval no longer exists", code: "approval_not_found" }, 404);
+        default:
+          return new Promise<Response>(() => {});
+      }
+    });
+    const manager = await import("../../src/renderer/src/session/manager");
+    try {
+      await manager.startSession(INSTANCE);
+      await manager.answerApproval(INSTANCE, "s1", "r1", "once");
+      const [approval] = useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).approvals;
+      expect(approval).toMatchObject({ expired: true, resolving: false, error: "This approval no longer exists." });
+      expect(approval?.resolvedSide ?? null).toBeNull();
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
 });

@@ -13,22 +13,23 @@ import type { RoutineJobRecord } from "./routine/store.js";
 import type { RoutineRegistry } from "./routine/registry.js";
 import { bootstrapApp } from "./app/app-bootstrap.js";
 import { createMemorySubsystem } from "./app/app-memory.js";
-import { createModelsSubsystem } from "./app/app-models.js";
+import { createModelsSubsystem } from "./app/models/app-models.js";
 import { createVoiceSubsystem } from "./app/app-voice.js";
 import { createJournal } from "./app/app-journal.js";
 import { registerTools } from "./app/app-tools.js";
 import { startCurator } from "./app/app-curator.js";
 import { createMcpWiring } from "./app/app-mcp.js";
 import { createSubagentWiring } from "./app/app-goal-review.js";
-import { createLiveSettings } from "./app/app-live-settings.js";
+import { createLiveSettings } from "./app/settings/app-live-settings.js";
 import { createUpdateWiring } from "./app/app-update.js";
 import { createAppChannels } from "./app/app-channels.js";
 import { createTurnHandlers } from "./app/app-turns.js";
 import { createGatewayWiring, startChannels } from "./app/app-gateway.js";
 import { setupPushRuntime } from "./app/app-push-runtime.js";
 import { startSubagentRuntime } from "./app/app-subagents.js";
-import { startRoutine } from "./app/app-routine-wiring.js";
+import { startRoutine } from "./app/routine/app-routine-wiring.js";
 import { createStopHandler } from "./app/app-lifecycle.js";
+import { startTrash } from "./trash/deleted-chats.js";
 
 interface App {
   registry: ToolRegistry;
@@ -144,6 +145,7 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
     rawConfig,
     routineSyncRef,
     getRoutine: () => routine,
+    gatewayRef,
     channelNames,
     ...(opts.channels !== undefined ? { optsChannels: opts.channels } : {}),
   });
@@ -210,6 +212,7 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
   // Recovery can deliver notices, write files or run a scheduled job before a client connects.
   // Commit the composed gateway and its schema before any of those effects.
   markUpdateHealthy(dataDir, PRODUCT_VERSION);
+  await startTrash(dataDir);
   review.resumePending();
   const subagents = await startSubagentRuntime({
     base,

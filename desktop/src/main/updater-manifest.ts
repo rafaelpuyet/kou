@@ -3,7 +3,7 @@
 // Any failure during apply restores the previous folders and restarts the old server.
 import { spawnSync } from "node:child_process";
 import { createPublicKey, verify } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { UpdateStatus } from "../shared/update";
 
@@ -50,6 +50,12 @@ export interface UpdateManifest {
 export interface UpdaterHooks {
   stopServer: (rollback?: boolean) => Promise<void>;
   startServer: () => Promise<boolean>;
+  /** Resolves once the local server has no turn in progress. */
+  waitForIdle?: () => Promise<void>;
+  /** Replaces the running main code with the swapped folder's, before its server starts. */
+  loadRuntime?: () => Promise<void>;
+  /** Goes back to the main code that was running before `loadRuntime`. */
+  restoreRuntime?: () => Promise<void>;
   reloadRenderer: () => void;
 }
 
@@ -132,6 +138,23 @@ export function extractZip(zip: string, dest: string): void {
     windowsHide: true,
   });
   if (result.status !== 0) throw new Error("The update package could not be extracted.");
+}
+
+/** Waits until the local server reports no turn in progress; an unreachable server has none. */
+export async function waitForServerIdle(dataDir: string, baseUrl: string): Promise<void> {
+  for (;;) {
+    try {
+      const token = readFileSync(join(dataDir, "push", "host-admin.token"), "utf8").trim();
+      const response = await fetch(`${baseUrl}/update`, {
+        headers: { "x-kou-host-token": token },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (((await response.json()) as UpdateStatus).busy !== true) return;
+    } catch {
+      return;
+    }
+    await new Promise((resume) => setTimeout(resume, 500));
+  }
 }
 
 /** Writes the update status where the local server reads it for `/update` (Android button). */

@@ -42,8 +42,8 @@ export async function find(
   }
   ctx.refs.set(key, map);
   for (const item of refs) {
-    const labelHit = leaks(ctx, item.label);
-    const valueHit = item.value !== undefined && leaks(ctx, item.value);
+    const labelHit = leaks(ctx, page, item.label);
+    const valueHit = item.value !== undefined && leaks(ctx, page, item.value);
     if (labelHit) item.label = "[protected]";
     if (valueHit || (item.protected === true && item.value !== undefined)) item.value = MASKED;
     if (labelHit || valueHit) item.protected = true;

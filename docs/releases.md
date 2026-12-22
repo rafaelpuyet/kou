@@ -85,8 +85,10 @@ working.
 ## How installed apps update
 
 - **Windows desktop**: checks the manifest at startup and every 15 minutes, downloads the update
-  payload in the background, swaps `resources/app` and `resources/server` with `.prev` backups
-  and rolls back if the new server does not start. User data stays in `%LOCALAPPDATA%\kou\server`
+  payload in the background, swaps `resources/app` and `resources/server` with `.prev` backups,
+  replaces the running main code and reloads the window without closing or relaunching the app,
+  and rolls back if the new main code or the new server does not start (see *What a desktop update
+  replaces*). User data stays in `%LOCALAPPDATA%\kou\server`
   and `%APPDATA%\Kou`. The first install or a manual reinstall uses `Kou-Setup-<version>.exe`:
   it shows the custom Perseus splash (dark card, logo, version, animated progress bar) instead
   of the stock NSIS pages while the installer extracts the payload with the bundled
@@ -99,12 +101,31 @@ working.
   back. Changes to dependencies (`package-lock.json`) or the Node floor are refused for manual
   update.
 - **Docker**: with the `kou-code` volume mounted at `/app/code`, the server installs the release
-  in the volume and the supervisor restarts on it without rebuilding the image. Dependency or
+  in the volume and the supervisor restarts on it without rebuilding the image. A newer image takes
+  over from an older release left in the volume. Dependency or
   runtime changes require a new image (`docker compose pull` or `docker compose up -d --build`).
   Persistent `./data`, `./skills` and `kou.config.json` are kept.
 - **Android**: the app updates through Play Store. Its update button asks the connected server
   to apply the server update; incompatible protocol changes raise `minAndroidVersionCode` so an
   older app blocks itself and asks to update.
+
+## What a desktop update replaces
+
+The payload holds only `app/` and `server/`. Applying it replaces, in the same process and window,
+the local server, the main process runtime (`out/main/runtime.js`: IPC, tray, shortcuts, capture,
+dictation and overlay windows, updater and server host), the preload script and the renderer.
+
+Three things keep their previous version:
+
+- **The Electron runtime** (`Kou.exe`) and the icons next to it are not in the payload. A release
+  that needs a newer Electron requires its `Kou-Setup-<version>.exe`; until then main code must
+  keep working on the Electron version already installed.
+- **The entry** (`out/main/index.js`: app identity, single-instance lock, scheme registration, quit
+  handling) is already installed but takes effect the next time the person opens Kou. A new runtime
+  therefore has to work with the entry of earlier releases (`src/main/runtime-contract.ts` only
+  grows).
+- **The main window's creation options** (frame, sandbox, background color) also apply on the next
+  start, because the existing window is kept.
 
 ## Startup and data recovery
 

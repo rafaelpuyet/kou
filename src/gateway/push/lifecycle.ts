@@ -1,13 +1,13 @@
 import { createServer } from "node:http";
-import type { IncomingMessage } from "node:http";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer } from "ws";
 import { log } from "../../logger.js";
 import { writeFileAtomicSync } from "../../atomic.js";
-import type { BrowserHandoffHub } from "../../tools/browser-handoff.js";
+import type { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
 import type { Incoming } from "../channel.js";
+import { dropWhenSilent, guardUpgrades, upgradeUrl } from "../live-socket.js";
 import type { PushChannelContext } from "./context.js";
 import { json, TooLarge } from "./http.js";
 import { consumeTicket } from "./auth.js";
@@ -16,10 +16,10 @@ import { attachLive, restoreCallHistory } from "./call.js";
 import { announcePairing, startTunnel } from "./pairing.js";
 import { hostAdminTokenPath } from "./devices.js";
 import { sessionOf } from "./session.js";
+import { remoteAccessEnabled } from "./tunnel.js";
 import { route } from "./route.js";
 import { seedHistory } from "./seed.js";
-import { dispatchUserEvent } from "./messages.js";
-import { createTurnCheckpointStore } from "../../session/turn-checkpoints.js";
+import { checkpointedMessages, dispatchUserEvent } from "./messages.js";
 import { resumeVoiceUploads } from "./voice-uploads.js";
 
 export function configureBrowserHandoff(ctx: PushChannelContext, hub: BrowserHandoffHub): void {
@@ -66,9 +66,9 @@ export function attachBrowserLive(ctx: PushChannelContext): void {
   ctx.browserLiveAttached = true;
   const wss = new WebSocketServer({ noServer: true });
   ctx.browserLive = wss;
-  server.on("upgrade", (req: IncomingMessage, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== "/browser/live") return;
+  server.on("upgrade", (req, socket, head) => {
+    const url = upgradeUrl(req);
+    if (url?.pathname !== "/browser/live") return;
     const header = req.headers.authorization ?? "";
     const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const ticket = (url.searchParams.get("ticket") ?? "").trim();
@@ -85,16 +85,20 @@ export function attachBrowserLive(ctx: PushChannelContext): void {
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      dropWhenSilent(ws);
       void hub.accept(ws, id);
     });
   });
 }
 
+/** `/upload` carries its caption in the URL, where MAX_TEXT characters can take nine bytes each. */
+const MAX_HEADER_BYTES = 512 * 1024;
+
 export async function listen(ctx: PushChannelContext): Promise<number> {
   if (ctx.server !== null) return ctx.bound;
   await restorePrompts(ctx, );
   restoreCallHistory(ctx, );
-  const server = createServer((req, res) => {
+  const server = createServer({ maxHeaderSize: MAX_HEADER_BYTES }, (req, res) => {
     void route(ctx, req, res).catch((err: unknown) => {
       if (err instanceof TooLarge) {
         if (!res.headersSent) json(res, err.status, { error: err.message });
@@ -106,6 +110,8 @@ export async function listen(ctx: PushChannelContext): Promise<number> {
       if (!res.headersSent) json(res, 500, { error: "internal" });
     });
   });
+  guardUpgrades(server, (path) =>
+    (path === "/call/live" && ctx.live !== null) || (path === "/browser/live" && ctx.browserLive !== null));
   await new Promise<void>((resolve) =>
     server.listen(ctx.opts.port ?? 8788, ctx.opts.host ?? "0.0.0.0", resolve),
   );
@@ -150,9 +156,7 @@ export async function start(ctx: PushChannelContext, signal: AbortSignal): Promi
   const waiting = ctx.queue.pending().filter((event) => event.kind === "user");
   if (waiting.length > 0) {
     // A checkpoint may have committed just before publishing the turn start.
-    const resumed = new Set(ctx.opts.dataDir
-      ? createTurnCheckpointStore(ctx.opts.dataDir).list("chat").map((turn) => turn.id)
-      : []);
+    const resumed = checkpointedMessages(ctx);
     for (const event of waiting) {
       if (resumed.has(`push-${event.id}`)) ctx.queue.dispatched(event.id);
       else void dispatchUserEvent(ctx, event).catch((err: unknown) => log.error("[push] message recovery failed", err));
@@ -174,7 +178,7 @@ export function stop(ctx: PushChannelContext): Promise<void> {
   ctx.lifecycle = undefined;
   ctx.tunnelAbort?.abort();
   ctx.tunnelAbort = undefined;
-  ctx.tunnelEnabled = ctx.opts.openTunnel === true && ctx.opts.publicUrl === undefined;
+  ctx.tunnelEnabled = remoteAccessEnabled(ctx.opts);
   ctx.publicUrl = ctx.opts.publicUrl;
   for (const entry of ctx.approvals.values()) entry.finish("interrupted", true);
   ctx.calls.stop();

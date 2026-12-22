@@ -7,11 +7,9 @@ import {
   hkdfSync,
 } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { NotifyService } from "./notify.js";
+import { tmpDir } from "../../testing/tmp.js";
 
 const INFO = "kou-notify-v1";
 const P256_SPKI = Buffer.from("3059301306072a8648ce3d020106082a8648ce3d030107034200", "hex");
@@ -60,7 +58,7 @@ describe("encrypted notifications", () => {
   after(() => server.close());
 
   it("registers the phone and sends an envelope only it can open", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-notify-"));
+    const dir = tmpDir("kou-notify-");
     const phone = newPhone();
     const service = new NotifyService(dir, { auth: (token) => (token === "device-token" ? { id: "device-1" } : null) }, relay);
 
@@ -99,7 +97,7 @@ describe("encrypted notifications", () => {
   });
 
   it("forgets a revoked or unregistered phone, deletes it from the relay and rejects a non-P-256 key", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-notify-revocado-"));
+    const dir = tmpDir("kou-notify-revocado-");
     const phone = newPhone();
     const first = new NotifyService(dir, { auth: () => ({ id: "device-1" }) }, relay);
     assert.equal(await first.register("device-token", "fcm-1", phone.raw), true);
@@ -110,7 +108,7 @@ describe("encrypted notifications", () => {
     const removal = seen.find((entry) => entry.method === "DELETE");
     assert.equal(removal?.path, `/v1/instances/instance-1/devices/${relayDeviceId}`);
 
-    const unregisterDir = mkdtempSync(join(tmpdir(), "kou-notify-unregister-"));
+    const unregisterDir = tmpDir("kou-notify-unregister-");
     const unregistering = new NotifyService(unregisterDir, { auth: () => ({ id: "device-1" }) }, relay);
     assert.equal(await unregistering.register("device-token", "fcm-1", phone.raw), true);
     const unregisterRelayId = String(seen.at(-1)?.path.split("/").at(-1));
@@ -122,7 +120,7 @@ describe("encrypted notifications", () => {
     assert.equal(seen.slice(before).filter((entry) => entry.path.endsWith("/wake")).length, 0, "an unregistered device is not woken again");
     await unregistering.unregister("missing-device");
 
-    const bad = new NotifyService(mkdtempSync(join(tmpdir(), "kou-notify-mala-")), { auth: () => ({ id: "device-1" }) }, relay);
+    const bad = new NotifyService(tmpDir("kou-notify-mala-"), { auth: () => ({ id: "device-1" }) }, relay);
     assert.equal(await bad.register("device-token", "fcm-1", "not-a-key"), false);
   });
 });

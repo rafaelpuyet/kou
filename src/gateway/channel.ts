@@ -1,6 +1,6 @@
 // Channel contract: the loop never knows which channel it is talking to.
 import type { NoticeCode, ProgressOutcome, TextParams } from "@kou/protocol";
-import type { PreApprovalRequest, PreApprover } from "../tools/context.js";
+import type { PreApprovalRequest, PreApprover } from "../tools/context/context.js";
 import type { ApprovalAnswer } from "../tools/policy.js";
 import type { AskOutcome, AskQuestion } from "../tools/ask-user.js";
 import type { TurnError } from "./turn-error.js";

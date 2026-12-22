@@ -6,8 +6,8 @@ import type { WebSocketServer } from "ws";
 import { log } from "../../logger.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import type { AskOutcome, AskQuestion } from "../../tools/ask-user.js";
-import type { PreApprovalRequest } from "../../tools/context.js";
-import type { BrowserHandoffHub } from "../../tools/browser-handoff.js";
+import type { PreApprovalRequest } from "../../tools/context/context.js";
+import type { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
 import type {
   Channel,
   ChannelErrorSource,
@@ -49,6 +49,7 @@ import {
 } from "./lifecycle.js";
 import { announcePairing } from "./pairing.js";
 import { sessionOf } from "./session.js";
+import { remoteAccessEnabled } from "./tunnel.js";
 
 function sameSubagents(
   left: Array<{ id: string; name: string }>,
@@ -89,7 +90,7 @@ export class PushChannel implements Channel {
       opts.instanceId ??
       (base === undefined ? randomUUID() : loadInstanceId(join(base, "push", "instance.json")));
     this.publicUrl = opts.publicUrl;
-    this.tunnelEnabled = opts.openTunnel === true && opts.publicUrl === undefined;
+    this.tunnelEnabled = remoteAccessEnabled(opts);
     this.instanceName = opts.name?.trim() || undefined;
     if (base !== undefined) {
       try {
@@ -125,7 +126,7 @@ export class PushChannel implements Channel {
           );
     this.calls = new CallInvites(
       (event) => {
-        const callSession = sessionOf(this.ctx, event.sessionId);
+        const callSession = event.sessionId ?? sessionOf(this.ctx, undefined);
         const saved = this.queue.push({ ...event, sessionId: callSession });
         if (event.kind === "call-request") {
           const origin = event.initiatorTitle ?? event.initiator;
@@ -319,5 +320,5 @@ export class PushChannel implements Channel {
 }
 
 export function createPushChannel(opts: PushOptions = {}): PushChannel {
-  return new PushChannel({ openTunnel: true, ...opts });
+  return new PushChannel(opts);
 }

@@ -81,10 +81,10 @@ export async function handleChatRoutes(
       json(res, 400, { error: "invalid error target" });
       return true;
     }
-    ctx.queue.push({
+    ctx.queue.pushMany([{
       kind: "retry", sessionId, userMessageId: target.id,
       ...(errorId !== undefined ? { errorId } : {}),
-    });
+    }]);
     json(res, 202, { ok: true });
     await dispatchUserEvent(ctx, target);
     return true;

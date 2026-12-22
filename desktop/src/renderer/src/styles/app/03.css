@@ -373,3 +373,21 @@
   text-align: left;
 }
 
+
+.sidebar-deleted {
+  margin: 8px 10px 0;
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}
+
+.sidebar-deleted summary {
+  cursor: pointer;
+}
+
+.sidebar-deleted li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  padding: 6px 0;
+}

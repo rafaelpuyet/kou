@@ -5,7 +5,7 @@ import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
 import type { Policy } from "../tools/policy.js";
-import { policyGate } from "../tools/gate.js";
+import { gated } from "../tools/context/context-approval.js";
 import { restoreArchivedSkill } from "./archive.js";
 import { skillDirsOf, type SkillsPath } from "./locate.js";
 import { assertSkillName, isValidSkillName } from "./name.js";
@@ -159,27 +159,25 @@ export function skillTool(skillsDir: SkillsPath, policy?: Policy, canReset = tru
       const input = (rawInput ?? {}) as { action?: string; name?: string; skill?: string };
       const action = input.action ?? "view";
       const name = (input.name ?? input.skill ?? "").trim();
+      const run = <T>(fn: () => Promise<T>): Promise<T> => policy === undefined
+        ? fn()
+        : gated(SKILL_TOOL, { dataDir: policy.dataDir, policy }, { action, ...(name !== "" ? { name } : {}) }, fn);
       if (action === "list") {
         const { listSkills } = await import("./manage.js");
-        return listSkills(skillsDir);
+        return run(() => listSkills(skillsDir));
       }
       if (name === "") {
         throw new Error("skill tool requires skill or name");
       }
       if (action === "reset") {
         if (!canReset) throw new Error("Reset is outside this skill tool's scope.");
-        const reset = async () => {
+        return run(async () => {
           const restored = await restoreProductSkill(skillsDir, name);
           if (restored === null) throw new Error(`no product skill '${name}' to reset`);
           return { name: restored.name, path: restored.path, reset: true };
-        };
-        if (policy) return policyGate(policy, "skill", { name }, reset);
-        return reset();
+        });
       }
-      if (policy) {
-        return policyGate(policy, "skill", { name }, async () => readSkill(skillsDir, name));
-      }
-      return readSkill(skillsDir, name);
+      return run(() => readSkill(skillsDir, name));
     },
   });
 }

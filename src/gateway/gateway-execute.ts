@@ -3,22 +3,23 @@ import type { TurnCheckpoint, TurnCheckpointController } from "../session/turn-c
 import type { TranscriptMessage } from "../session/index.js";
 import { isSilentText, stripSilentMessages } from "../tools/send-message.js";
 import type { DeliveryButton } from "../tools/send-message.js";
-import type { PreApprover } from "../tools/context.js";
+import type { PreApprover } from "../tools/context/context.js";
 import { AskDeadline, questionOptions, questionText } from "../tools/ask-user.js";
 import type { AskOutcome, AskQuestion } from "../tools/ask-user.js";
 import type { Channel, DeliveryBubble, Incoming, Outgoing, ProgressEvent } from "./channel.js";
 import type { TurnLiveness } from "./turn-liveness.js";
-import { SUBAGENT_MESSAGE_NAME } from "../subagents/delivery.js";
 import type { LoopContext, LoopResult, BeforeTurn } from "./gateway-types.js";
 import type { TurnMetrics } from "./gateway-metrics.js";
 import type { GatewayState } from "./gateway-state.js";
-import { fireReview, resolveSessionId, traceEvent } from "./gateway-state.js";
+import { fireReview, recordWaiting, resolveSessionId, traceEvent } from "./gateway-state.js";
 import { awaitAnswer, cancelPendingAsk } from "./gateway-ask.js";
 import { waitForTurn } from "./gateway-notices.js";
 
 export async function executeTurn(
   state: GatewayState,
   msg: Incoming,
+  userMessage: TranscriptMessage,
+  userMessageStored: boolean,
   channel: Channel,
   signal: AbortSignal,
   liveness: TurnLiveness,
@@ -59,19 +60,10 @@ export async function executeTurn(
           liveness.touch();
           chain = chain.then(() => (signal.aborted ? undefined : flush(msg.user, { ...p, sessionId }))).catch(() => undefined);
         };
-  const userMessage: TranscriptMessage = {
-    role: "user",
-    content: msg.text,
-    ...(msg.name !== undefined ? { name: msg.name } : {}),
-  };
-  // The tagged subagent result is already in the transcript. This only wakes the parent.
-  const resumed = resume !== undefined;
-  const userMessageStored = resumed ? resume.userMessageStored : msg.name !== SUBAGENT_MESSAGE_NAME;
-  if (!resumed && userMessageStored && beforeTurn === undefined) {
-    await waitForTurn(state.session?.recordTurn([userMessage], sessionId), signal);
-  }
+  // Includes the messages of earlier turns cut before they could record theirs.
+  await waitForTurn(recordWaiting(state, sessionId), signal);
   // Everything is stored as it is produced: the close only records how the turn ended.
-  const collected: TranscriptMessage[] = !resumed && userMessageStored ? [userMessage] : [];
+  const collected: TranscriptMessage[] = resume === undefined && userMessageStored ? [userMessage] : [];
   let loopReported = false;
   const appendTurn = async (batch: TranscriptMessage[]): Promise<void> => {
     signal.throwIfAborted();
@@ -213,6 +205,7 @@ export async function executeTurn(
       signal,
       sessionId,
       onPhase,
+      onActivity: () => liveness.touch(),
       setCallWaiting: (waiting) => {
         if (waiting) {
           if (nativeWaits++ === 0) liveness.pause();

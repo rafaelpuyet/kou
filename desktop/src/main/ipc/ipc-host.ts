@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, ipcMain } from "electron";
+import { app } from "electron";
 import type { HostConfig, McpAccess, McpAddInput } from "../../shared/types";
 import { LOCAL_SERVER_URL } from "../host";
 import { localizeMainErrorFor, mainMessages, mcpAccessDetail, resolveMainLanguage } from "../i18n";
@@ -10,7 +10,7 @@ import {
   parseMcpAddInput,
   parseMcpName,
 } from "../mcp";
-import { mcpError } from "./ipc-support";
+import { handle, mcpError } from "./ipc-support";
 import type { IpcContext } from "./ipc-types";
 
 /** Revokes a device through the local server's host admin token; the token never leaves main. */
@@ -77,28 +77,28 @@ export function registerHostHandlers(ctx: IpcContext): void {
       }
     };
 
-  ipcMain.handle("host:status", () => host.status());
-  ipcMain.handle("host:start", wrapped(() => host.start()));
-  ipcMain.handle("host:stop", wrapped(() => host.stop()));
-  ipcMain.handle("host:restart", wrapped(() => host.restart()));
-  ipcMain.handle("host:refresh", wrapped(() => host.refresh()));
-  ipcMain.handle("host:setEnabled", wrapped((_event: unknown, enabled: unknown) => host.setEnabled(enabled === true)));
-  ipcMain.handle("host:providers", () => host.providers());
-  ipcMain.handle(
+  handle("host:status", () => host.status());
+  handle("host:start", wrapped(() => host.start()));
+  handle("host:stop", wrapped(() => host.stop()));
+  handle("host:restart", wrapped(() => host.restart()));
+  handle("host:refresh", wrapped(() => host.refresh()));
+  handle("host:setEnabled", wrapped((_event: unknown, enabled: unknown) => host.setEnabled(enabled === true)));
+  handle("host:providers", () => host.providers());
+  handle(
     "host:switchProvider",
     wrapped((_event: unknown, next: HostConfig | number, current: Pick<HostConfig, "model" | "fallback">) =>
       host.switchProvider(next, current),
     ),
   );
-  ipcMain.handle("host:config", () => host.getConfig());
-  ipcMain.handle("host:saveConfig", trusted(wrapped((_event: unknown, config: HostConfig) => host.saveConfig(config))));
-  ipcMain.handle("host:removeProvider", trusted(wrapped((_event: unknown, slot: number) => host.removeProvider(slot))));
-  ipcMain.handle("host:clearActiveProvider", trusted(wrapped(() => host.clearActiveProvider())));
-  ipcMain.handle("host:waitForPairCode", (_event, timeoutMs: unknown) =>
+  handle("host:config", () => host.getConfig());
+  handle("host:saveConfig", trusted(wrapped((_event: unknown, config: HostConfig) => host.saveConfig(config))));
+  handle("host:removeProvider", trusted(wrapped((_event: unknown, slot: number) => host.removeProvider(slot))));
+  handle("host:clearActiveProvider", trusted(wrapped(() => host.clearActiveProvider())));
+  handle("host:waitForPairCode", (_event, timeoutMs: unknown) =>
     host.waitForPairCode(typeof timeoutMs === "number" ? timeoutMs : undefined),
   );
 
-  ipcMain.handle(
+  handle(
     "devices:revoke",
     trusted(
       wrapped(async (_event: unknown, raw: unknown) => {
@@ -108,7 +108,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
       }),
     ),
   );
-  ipcMain.handle("mcp:list", async (event) => {
+  handle("mcp:list", async (event) => {
     try {
       if (!isTrusted(event)) throw new Error("unavailable");
       return await mcp.list();
@@ -117,7 +117,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle("mcp:add", async (event, raw: unknown): Promise<boolean> => {
+  handle("mcp:add", async (event, raw: unknown): Promise<boolean> => {
     try {
       if (!isTrusted(event)) throw new Error("unavailable");
       let input: McpAddInput;
@@ -148,7 +148,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle("mcp:remove", async (event, raw: unknown): Promise<boolean> => {
+  handle("mcp:remove", async (event, raw: unknown): Promise<boolean> => {
     try {
       if (!isTrusted(event)) throw new Error("unavailable");
       let name: string;
@@ -169,7 +169,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle("mcp:reload", async (event) => {
+  handle("mcp:reload", async (event) => {
     try {
       if (!isTrusted(event)) throw new Error("unavailable");
       await mcp.reload();
@@ -178,7 +178,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle("mcp:access", async (event, raw: unknown): Promise<McpAccess> => {
+  handle("mcp:access", async (event, raw: unknown): Promise<McpAccess> => {
     try {
       if (!isTrusted(event)) throw new Error("unavailable");
       let name: string;
@@ -193,7 +193,7 @@ export function registerHostHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     "mcp:setAccess",
     async (event, rawName: unknown, rawAccess: unknown): Promise<boolean> => {
       try {

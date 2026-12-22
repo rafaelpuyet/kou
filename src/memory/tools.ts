@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withPathLock, writeFileAtomic } from "../atomic.js";
 import { invalidateFrozenSystem } from "../agent/system.js";
 import { sha256Hex } from "../hash.js";
-import { gated, MAX_FILE_CHARS, type ToolContext } from "../tools/context.js";
+import { gated, MAX_FILE_CHARS, type ToolContext } from "../tools/context/context.js";
 import { assertWritablePath, containsPath, resolveReal } from "../tools/paths.js";
 import { isExcludedDir, searchPathsFor } from "./search/paths.js";
 import { scrubMemoryContent, validateMemoryWrite } from "./watchdog.js";
@@ -89,7 +89,7 @@ export function createMemoryTools(ctx: ToolContext): Record<string, Tool> {
   const list = tool({
     description: "Browse Markdown memory notes by folder. The root also gives the current profile notes and journal path.",
     inputSchema: zodSchema(z.object({ path: z.string().optional() })),
-    execute: (input: { path?: string }) => gated("memory_list", ctx, input, async () => {
+    execute: (input: { path?: string }) => gated("memory", ctx, { ...input, action: "list" }, async () => {
       const key = keyPath(input.path ?? "");
       const dir = storagePath(key, "list");
       const entries = await readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
@@ -112,7 +112,7 @@ export function createMemoryTools(ctx: ToolContext): Record<string, Tool> {
   const read = tool({
     description: "Open a path from the memory tool. Linked notes are included once, with omissions reported. Set raw to get the stored Markdown and its version before editing.",
     inputSchema: zodSchema(z.object({ path: Path, raw: z.boolean().optional() })),
-    execute: (input: { path: string; raw?: boolean }) => gated("memory_read", ctx, input, async () => {
+    execute: (input: { path: string; raw?: boolean }) => gated("memory", ctx, { ...input, action: "read" }, async () => {
       const path = keyPath(input.path);
       const root = storagePath(path, "read");
       const content = await readFile(root, "utf-8");
@@ -173,7 +173,7 @@ export function createMemoryTools(ctx: ToolContext): Record<string, Tool> {
       version: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     })),
     execute: (input: { path: string; content: string; version?: string }, options?: { abortSignal?: AbortSignal }) =>
-      gated("memory_write", ctx, { path: input.path }, async () => {
+      gated("memory", ctx, { action: "write", path: input.path }, async () => {
         options?.abortSignal?.throwIfAborted();
         const path = keyPath(input.path);
         const abs = storagePath(path, "write");
@@ -208,7 +208,7 @@ export function createMemoryTools(ctx: ToolContext): Record<string, Tool> {
     description: "Moves a memory note to another path, keeping its content. The destination must not exist.",
     inputSchema: zodSchema(z.object({ path: Path, to: Path })),
     execute: (input: { path: string; to: string }, options?: { abortSignal?: AbortSignal }) =>
-      gated("memory_move", ctx, { path: input.path, to: input.to }, async () => {
+      gated("memory", ctx, { action: "move", path: input.path, to: input.to }, async () => {
         const from = storagePath(keyPath(input.path), "write");
         const to = storagePath(keyPath(input.to), "write");
         if (from === to) return { ok: true, path: input.path, moved: false };
@@ -229,7 +229,7 @@ export function createMemoryTools(ctx: ToolContext): Record<string, Tool> {
       version: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     })),
     execute: (input: { path: string; version?: string }) =>
-      gated("memory_delete", ctx, { path: input.path }, async () => {
+      gated("memory", ctx, { action: "delete", path: input.path }, async () => {
         const path = keyPath(input.path);
         const abs = storagePath(path, "write");
         return withPathLock(abs, async () => {

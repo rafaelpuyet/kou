@@ -4,12 +4,13 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { childEnv, CommandTimeoutError, gated, runExecFile } from "./context.js";
+import { childEnv, CommandTimeoutError, gated, runExecFile } from "./context/context.js";
 import { policyGate } from "./gate.js";
 import { APPROVAL_UNAVAILABLE_REASON, parseApprovalAnswer, Policy, policyOptionsFromConfig } from "./policy.js";
-import { ProcessRegistry } from "./process.js";
+import { ProcessRegistry } from "./process/process.js";
 import { createBaseTools } from "./registry.js";
-import { withNonInteractiveScope } from "./run-scope.js";
+import { withNonInteractiveScope, withRunScope } from "./run-scope.js";
+import { skillTool } from "../skills/index.js";
 import { auditLog, executor, expectBash, platform, policyFor, rejectionOf, runExecute, ungatedTools, withDir, withEnv } from "../testing/toolkit.js";
 import { isGone } from "../testing/pid.js";
 import { untrustedPayload } from "../testing/untrusted.js";
@@ -78,6 +79,29 @@ it("is permissive by default and honors configured tool and exec rules", () =>
     );
     assert.equal(new Policy({ dataDir: dir, toolRules: { vault: "deny" } }).check("vault", { action: "list" }).decision, "deny");
     assert.deepEqual(["once", "yes", "no", "always"].map(parseApprovalAnswer), ["once", "once", "no", "unrecognized"]);
+  }));
+
+it("applies memory, manual and skill rules to their actions, and still honors the old per-operation names", () =>
+  withDir("kou-domain-rules-", async (dir) => {
+    const policy = new Policy({ dataDir: dir, toolRules: { memory: { write: "deny" }, manual: "deny", memory_read: "deny", skill: "ask" } });
+    const tools = createBaseTools({ dataDir: dir, policy });
+    await assert.rejects(runExecute(tools["memory"], { action: "write", path: "a.md", content: "x" }), { status: "policy-blocked" });
+    await assert.rejects(runExecute(tools["memory"], { action: "read", path: "a.md" }), { status: "policy-blocked" });
+    await assert.rejects(runExecute(tools["manual"], { action: "list" }), { status: "policy-blocked" });
+    assert.deepEqual(((await runExecute(tools["memory"], { action: "list" })) as { notes: string[] }).notes, []);
+    const skills = skillTool(join(dir, "skills"), policy);
+    await assert.rejects(runExecute(skills, { action: "list" }), { status: "no-response" });
+    const asked: unknown[] = [];
+    const approver = async ({ args }: { args: unknown }) => { asked.push(args); return "once" as const; };
+    await withRunScope({ approver } as never, () => runExecute(skills, { action: "list" }));
+    assert.deepEqual(asked, [{ action: "list" }], "a person in the chat can approve a skill call");
+  }));
+
+it("reports a failing command's exit code and keeps accents", () =>
+  withDir("kou-exit-", async (dir) => {
+    const bash = ungatedTools(dir)["bash"];
+    const failed = (await runExecute(bash, shell(platform("echo café; exit 3", "Write-Output 'café'; exit 3")))) as { exit_code: number; stdout: string };
+    assert.deepEqual([failed.exit_code, failed.stdout.trim()], [3, "café"]);
   }));
 
 it("asks once on ask rules, refuses on no, and never wraps safe tool results", () =>

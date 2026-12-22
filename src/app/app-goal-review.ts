@@ -22,7 +22,7 @@ import type { SubagentOutcome } from "../subagents/pool.js";
 import { channelPreApprover } from "../gateway/channel.js";
 import type { Channel, PushChannel } from "../gateway/index.js";
 import type { AppBase } from "./app-bootstrap.js";
-import type { ModelsSubsystem } from "./app-models.js";
+import type { ModelsSubsystem } from "./models/app-models.js";
 import type { Tools } from "./app-tools.js";
 
 interface SubagentWiringDeps {

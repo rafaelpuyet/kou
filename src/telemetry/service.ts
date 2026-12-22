@@ -1,5 +1,5 @@
 import { log } from "../logger.js";
-import { readTelemetryState, writeTelemetryState, type TelemetryState } from "../app/settings-store.js";
+import { readTelemetryState, writeTelemetryState, type TelemetryState } from "../app/settings/settings-store.js";
 import { readUsageSince, type UsageEntry } from "../usage/ledger.js";
 import { PRODUCT_VERSION } from "../version.js";
 
@@ -113,6 +113,7 @@ export class TelemetryService {
   setEnabled(enabled: boolean): void {
     if (this.state.enabled === enabled) return;
     this.state = { ...this.state, enabled };
+    if (enabled) this.skipUsage();
     this.persist();
     if (enabled) void this.runOnce();
   }
@@ -178,8 +179,20 @@ export class TelemetryService {
     }
   }
 
+  /** Usage recorded while telemetry was off is never sent, not even after turning it back on. */
+  private skipUsage(): boolean {
+    const current = this.state.usageOffset ?? 0;
+    const usageOffset = readUsageSince(this.dataDir, current).nextOffset;
+    if (usageOffset === current) return false;
+    this.state = { ...this.state, usageOffset };
+    return true;
+  }
+
   runOnce(): Promise<void> {
-    if (!this.active()) return Promise.resolve();
+    if (!this.active()) {
+      if (!this.lifecycle.signal.aborted && this.skipUsage()) this.persist();
+      return Promise.resolve();
+    }
     if (this.pending !== undefined) return this.pending;
     let run: Promise<void>;
     run = this.execute().finally(() => {
@@ -204,6 +217,7 @@ export class TelemetryService {
       this.persist();
     }
 
+    if (!this.active()) return;
     const heartbeatAt = this.now().toISOString();
     const heartbeat = await this.post({
       type: "heartbeat",
@@ -218,7 +232,9 @@ export class TelemetryService {
       this.persist();
     }
 
-    const delta = readUsageSince(this.dataDir, this.state.usageOffset ?? 0);
+    if (!this.active()) return;
+    const offset = this.state.usageOffset;
+    const delta = readUsageSince(this.dataDir, offset ?? 0);
     if (delta.entries.length > 0) {
       const sent = await this.post({
         type: "usage",
@@ -228,7 +244,7 @@ export class TelemetryService {
         fromOffset: delta.startOffset,
         entries: aggregateUsage(delta.entries),
       });
-      if (sent) {
+      if (sent && this.state.usageOffset === offset) {
         this.state = { ...this.state, usageOffset: delta.nextOffset };
         this.persist();
       }

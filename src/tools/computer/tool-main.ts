@@ -1,7 +1,7 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
-import { gated } from "../context.js";
-import type { ToolContext } from "../context.js";
+import { gated } from "../context/context.js";
+import type { ToolContext } from "../context/context.js";
 import { mediaModelOutput, supportsModality, withMedia } from "../media.js";
 import { currentRunScope } from "../run-scope.js";
 import { encodePngBgra } from "./png.js";

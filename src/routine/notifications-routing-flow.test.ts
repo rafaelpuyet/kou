@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { policyFor, runExecute, routineSetupDeps, until, withDir } from "../testing/toolkit.js";
-import { setupRoutine } from "../app/routine.js";
+import { setupRoutine } from "../app/routine/routine.js";
 import { defaultSessionId } from "../session/index.js";
 import { createSession } from "../session/sessions.js";
 import { Gateway } from "../gateway/index.js";

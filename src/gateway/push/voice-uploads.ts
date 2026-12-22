@@ -15,7 +15,7 @@ import type { PushChannelContext } from "./context.js";
 import type { PushAttachment, PushTodo } from "./queue.js";
 import { sanitizeTodo } from "./events.js";
 import { sessionOf } from "./session.js";
-import { dispatchUserEvent, replyContext } from "./messages.js";
+import { checkpointedMessages, dispatchUserEvent, replyContext } from "./messages.js";
 
 export interface VoiceUpload {
   name: string;
@@ -138,7 +138,8 @@ export function processVoiceUpload(ctx: PushChannelContext, id: string): void {
         });
       }
       // After the turn starts it may perform actions. The queue surfaces interrupted turns.
-      if (!ctx.queue.hasStartedTurn(`push-${event.id}`)) await dispatchUserEvent(ctx, event);
+      const source = `push-${event.id}`;
+      if (!ctx.queue.hasStartedTurn(source) && !checkpointedMessages(ctx).has(source)) await dispatchUserEvent(ctx, event);
       rmSync(join(voiceUploadDir(ctx, ), `${id}.json`), { force: true });
     })
     .catch((error: unknown) => {

@@ -217,7 +217,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
               {updateStatus?.available ? (
                 <button
                   type="button"
-                  className="settings-update-action"
+                  className="btn btn-primary btn-sm"
                   disabled={
                     updateStatus.state !== "ready" || updateStorm || !updateStatus.canUpdate
                   }
@@ -232,7 +232,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
               ) : (
                 <button
                   type="button"
-                  className="settings-update-action"
+                  className="btn btn-soft btn-sm"
                   onClick={() => void checkUpdates()}
                 >
                   {updateStatus && updateStatus.latest !== null && !updateStatus.error

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { log } from "../logger.js";
 import { TurnCheckpointController } from "../session/turn-checkpoints.js";
 import type { TurnCheckpoint } from "../session/turn-checkpoints.js";
+import type { TranscriptMessage } from "../session/index.js";
 import type { CompactionJob } from "../agent/preflight.js";
 import { SUBAGENT_MESSAGE_NAME } from "../subagents/delivery.js";
 import type { Channel, Incoming, Outgoing, TurnPhase, TurnStatus } from "./channel.js";
@@ -14,6 +15,7 @@ import { compactAfterTurn, resolveSessionId, slot, traceEvent } from "./gateway-
 import { executeTurn } from "./gateway-execute.js";
 import {
   ServerShutdownInterrupt,
+  SupersededInterrupt,
   turnFailedNotice,
   turnFailureReason,
   turnInactivityNotice,
@@ -29,7 +31,7 @@ export async function begin(
   shouldStart?: () => Promise<boolean>,
   resume?: TurnCheckpoint,
 ): Promise<Outgoing> {
-  if (state.closed) throw new Error("[gateway] closed");
+  if (state.closed) throw new ServerShutdownInterrupt("[gateway] closed");
   const sessionId = resolveSessionId(state, msg.sessionId);
   if (msg.sessionId !== sessionId) msg = { ...msg, sessionId };
   const currentSlot = slot(state, sessionId);
@@ -38,6 +40,17 @@ export async function begin(
   currentSlot.inProgress = ctrl;
   const liveness = new TurnLiveness({ onTimeout: (err) => ctrl.abort(err) });
   const turnId = resume?.turnId ?? randomUUID();
+  // The tagged subagent result is already in the transcript. This only wakes the parent.
+  const userMessageStored = resume?.userMessageStored ?? msg.name !== SUBAGENT_MESSAGE_NAME;
+  const userMessage: TranscriptMessage = {
+    role: "user",
+    content: msg.text,
+    ...(msg.name !== undefined ? { name: msg.name } : {}),
+  };
+  let stored: Promise<void> | undefined;
+  if (resume === undefined && userMessageStored && beforeTurn === undefined) {
+    stored = new Promise((resolve) => currentSlot.unrecorded.push({ message: userMessage, stored: resolve }));
+  }
   // A live call (voice) never leaves a checkpoint: it is cut on shutdown and stays chat.
   const eligible = msg.channel !== "call" && msg.voice === undefined && msg.name !== "voice";
   const checkpoint =
@@ -59,7 +72,7 @@ export async function begin(
             ...(msg.replyContent !== undefined ? { replyContent: msg.replyContent } : {}),
             ...(msg.todo !== undefined ? { todo: msg.todo } : {}),
             ...(msg.name !== undefined ? { name: msg.name } : {}),
-            userMessageStored: msg.name !== SUBAGENT_MESSAGE_NAME,
+            userMessageStored,
             calls: [],
           },
         );
@@ -96,6 +109,9 @@ export async function begin(
     phaseDetail = detail;
     publish({ turnId, state: "running", phase, ...(detail !== undefined ? { detail } : {}) });
   };
+  const dropUnrecorded = (): void => {
+    currentSlot.unrecorded = currentSlot.unrecorded.filter((item) => item.message !== userMessage);
+  };
   const run = async (): Promise<Outgoing> => {
     let status: TurnStatus = { turnId, state: "done" };
     let skipped = false;
@@ -110,9 +126,10 @@ export async function begin(
       signal.throwIfAborted();
       if (shouldStart !== undefined && !await waitForTurn(shouldStart(), signal)) {
         skipped = true;
+        dropUnrecorded();
         return { user: msg.user, channel: msg.channel, text: "", sessionId };
       }
-      const { outgoing, end } = await executeTurn(state, msg, channel, signal, liveness, onPhase,
+      const { outgoing, end } = await executeTurn(state, msg, userMessage, userMessageStored, channel, signal, liveness, onPhase,
         (job) => { compact = job; }, () => publish({ turnId, state: "started", phase, sourceMessage: msg.id }),
         beforeTurn, metrics, checkpoint, resume);
       signal.throwIfAborted();
@@ -123,6 +140,8 @@ export async function begin(
       return outgoing;
     } catch (err) {
       const cause = signal.aborted ? signal.reason : err;
+      if (cause instanceof SupersededInterrupt && msg.name === undefined) cause.stored = stored;
+      else dropUnrecorded();
       if (metrics !== undefined) metrics.reason = isTurnInterrupted(signal) ? "interrupted" : "failed";
       status = { turnId, state: "failed", reason: turnFailureReason(cause) };
       // An orderly shutdown keeps the checkpoint: the turn resumes on the next boot, so the

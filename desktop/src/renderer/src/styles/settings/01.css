@@ -338,7 +338,7 @@
 
 .settings-screen .settings-card :is(.input, .select) {
   border-radius: var(--radius-box);
-  background: var(--paper-canvas);
+  background-color: var(--paper-canvas);
   border-color: var(--border);
 }
 

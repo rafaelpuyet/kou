@@ -36,6 +36,7 @@ export interface RoutineReport {
 export interface RoutineSession {
   scheduledAt?: string;
   modelFailures?: number;
+  deliveryFailures?: number;
   retryAt?: number;
   report?: RoutineReport;
   id: string;

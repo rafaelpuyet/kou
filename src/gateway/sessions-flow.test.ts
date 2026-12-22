@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { describe, it } from "node:test";
-import { withDir } from "../testing/toolkit.js";
+import { until, withDir } from "../testing/toolkit.js";
 import { Session, createSession, defaultSessionId, ensureSessions, loadTranscript, resolveSessionId } from "../session/index.js";
 import { loadRoutineJobs, routineJobsFile } from "../routine/store.js";
 import { Gateway } from "./gateway.js";
@@ -90,6 +90,92 @@ describe("chat sessions", () => {
         assert.deepEqual(pending.events.map((event) => event.kind), Array(5).fill("sessions-changed"),
           "every session mutation announces the change so connected apps reload the list");
         assert.equal(((await (await r.get("/sessions")).json()) as { sessions: unknown[] }).sessions.length, 1);
+      } finally {
+        r.close();
+      }
+    }));
+
+  it("ends the ringing invitation of a session deleted meanwhile", () =>
+    withDir("kou-sessions-ringing-", async (dir) => {
+      ensureSessions(dir);
+      const r = await rig(dir, undefined, { callTimeout: 300 });
+      try {
+        r.channel.configureCall({ turn: async () => "", speak: async () => new Uint8Array() });
+        const { id } = createSession(dir, "Work");
+        const call = r.channel.ring("Decision due", undefined, "agent", undefined, undefined, id);
+        await until(() => r.channel.events.since(0).some((event) => event.kind === "call-request"));
+        assert.equal((await r.post("/sessions/delete", { id })).status, 200);
+        assert.equal((await call).answered, false);
+        assert.ok(r.channel.events.since(0).some((event) => event.kind === "call-request-done"));
+        assert.deepEqual(await (await r.get("/call/status")).json(), { available: true, busy: false, ringing: false });
+      } finally {
+        r.close();
+      }
+    }));
+
+  it("stops the running turn of a deleted chat and leaves none of its content behind", () =>
+    withDir("kou-sessions-delete-", async (dir) => {
+      ensureSessions(dir);
+      const { id } = createSession(dir, "Private");
+      const session = new Session({ dataDir: dir, agentId: "kou" });
+      const ref: { gateway?: Gateway } = {};
+      const r = await rig(dir, undefined, { stopSession: async (gone: string) => ref.gateway?.stopSession(gone) });
+      const started: string[] = [];
+      let aborted = false;
+      const gateway = ref.gateway = new Gateway({
+        channels: [r.channel], session, resolveSession: (wanted) => resolveSessionId(dir, wanted),
+        handle: async (text, ctx) => {
+          started.push(text);
+          await ctx.deliver?.("secret answer");
+          await new Promise<void>((resolve) => ctx.signal.addEventListener("abort", () => resolve(), { once: true }));
+          aborted = true;
+          await session.recordTurn([{ role: "assistant", content: "secret late" }], id);
+          return "done";
+        },
+      });
+      try {
+        r.channel.receive(async (incoming) => { await gateway.incoming(incoming).catch(() => undefined); });
+        assert.equal((await r.post("/message", { text: "secret question", sessionId: id })).status, 202);
+        await until(() => r.channel.events.since(0).some((event) => event.kind === "message"));
+        const queued = assert.rejects(gateway.schedule({ id: "sub", user: "owner", channel: "push", text: "result", sessionId: id, name: "delegate_task" }));
+        assert.equal((await r.post("/sessions/delete", { id })).status, 200);
+        await queued;
+        await gateway.drain();
+        assert.equal(aborted, true);
+        assert.equal(started.length, 1, "a queued turn of the deleted chat never starts");
+        assert.deepEqual(r.channel.events.since(0).map((event) => event.kind), ["sessions-changed"]);
+        assert.deepEqual(r.channel.events.pending(), []);
+        assert.deepEqual(await loadTranscript(dir, id), []);
+      } finally {
+        gateway.close();
+        gateway.abortInProgress();
+        await gateway.drain();
+        r.close();
+      }
+    }));
+
+  it("keeps a deleted chat recoverable without handing its events to the next default", () =>
+    withDir("kou-sessions-delete-default-", async (dir) => {
+      ensureSessions(dir);
+      createSession(dir, "Next");
+      const r = await rig(dir);
+      try {
+        r.channel.events.push({ kind: "message", text: "old secret" });
+        assert.equal((await r.post("/sessions/delete", { id: "kou" })).status, 200);
+        const history = async (query = "") =>
+          ((await (await r.get(`/history${query}`)).json()) as { messages: Array<{ text: string }> }).messages.map((m) => m.text);
+        assert.deepEqual(await history(), []);
+        const deleted = async () => (await (await r.get("/sessions/deleted")).json()) as { sessions: Array<{ id: string; name: string }> };
+        assert.deepEqual((await deleted()).sessions.map(({ id, name }) => [id, name]), [["kou", "Kou"]]);
+        const restored = await r.post("/sessions/restore", { id: "kou" });
+        assert.equal(((await restored.json()) as { session: { id: string } }).session.id, "kou");
+        assert.deepEqual(await history("?sessionId=kou"), ["old secret"]);
+        assert.deepEqual(await (await r.post("/sessions/restore", { id: "kou" })).json(), { error: "not_found" });
+        assert.equal((await r.post("/sessions/delete", { id: "kou" })).status, 200);
+        assert.deepEqual(await (await r.post("/sessions/purge", { id: "kou" })).json(), { purged: "kou" });
+        assert.equal((await r.post("/sessions/purge", { id: "kou" })).status, 404);
+        assert.deepEqual((await deleted()).sessions, []);
+        assert.equal((await fetch(`${r.base}/sessions/deleted`)).status, 401);
       } finally {
         r.close();
       }

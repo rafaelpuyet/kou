@@ -3,7 +3,7 @@
 // the codemode catalog. Connection failures are isolated per server: a server
 // that is down keeps its tools and answers with a readable error.
 import { log } from "../logger.js";
-import { childEnv } from "../tools/context.js";
+import { childEnv } from "../tools/context/context.js";
 import type { McpToolDescriptor } from "./tools.js";
 import type { McpServerConfig } from "./config.js";
 
@@ -43,6 +43,8 @@ interface McpServerState {
   cfg: McpServerConfig;
   client?: McpClientLike;
   close?: () => Promise<void>;
+  /** Shared by parallel calls, so a server is never started twice. */
+  connecting?: Promise<void>;
   /** Last successfully discovered tools. Kept when a later connection fails so a
    * server that goes down does not make its tools disappear from the agent. */
   catalog: McpToolDescriptor[];
@@ -66,6 +68,12 @@ function isConnectionError(err: unknown): boolean {
   return err instanceof TypeError;
 }
 
+/** A restarted HTTP server answers 404 to a session it no longer knows: the call did not run. */
+function isSessionLost(err: unknown): boolean {
+  const e = err as { name?: unknown; code?: unknown } | null;
+  return e?.name !== "McpError" && e?.code === 404;
+}
+
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -87,7 +95,7 @@ export class McpManager {
     for (const cfg of configs) {
       const state = this.stateFor(cfg);
       try {
-        await this.connectWithRetry(state);
+        await this.connectShared(state);
         log.info(`[mcp] ${cfg.name}: connected (${state.catalog.length} tools)`);
       } catch (err) {
         const kept = state.catalog.length;
@@ -168,7 +176,13 @@ export class McpManager {
       connected = true;
       const listed = await client.listTools(undefined, { timeout: CONNECT_TIMEOUT_MS });
       const previousClose = state.close;
-      state.client = client as unknown as McpClientLike;
+      const current = client as unknown as McpClientLike;
+      client.onclose = () => {
+        if (state.client !== current) return;
+        state.client = undefined;
+        state.close = undefined;
+      };
+      state.client = current;
       state.close = () => client.close();
       state.catalog = (listed.tools ?? []).map((t) => ({
         server: cfg.name,
@@ -187,6 +201,13 @@ export class McpManager {
       if (connected) await client.close().catch(() => undefined);
       throw err;
     }
+  }
+
+  private connectShared(state: McpServerState): Promise<void> {
+    state.connecting ??= this.connectWithRetry(state).finally(() => {
+      state.connecting = undefined;
+    });
+    return state.connecting;
   }
 
   /** Retries a connection once on a transport failure; a server error is not
@@ -213,7 +234,7 @@ export class McpManager {
   private async ensureClient(state: McpServerState): Promise<McpClientLike> {
     if (state.client !== undefined) return state.client;
     try {
-      await this.connectWithRetry(state);
+      await this.connectShared(state);
     } catch (err) {
       throw new Error(unreachable(state.cfg.name, err));
     }
@@ -239,11 +260,12 @@ export class McpManager {
       return await client.callTool({ name: tool, arguments: args }, undefined, requestOptions);
     } catch (err) {
       if (aborted()) throw err;
-      if (!isConnectionError(err)) throw err;
-      await this.dropClient(state);
+      const sessionLost = isSessionLost(err);
+      if (!sessionLost && !isConnectionError(err)) throw err;
+      await this.dropClient(state, client);
       // Retrying a tool that may have already run would run it twice: only a declared
-      // read-only call is safe to repeat.
-      if (!readOnly) {
+      // read-only call, or one the server refused without running, is safe to repeat.
+      if (!readOnly && !sessionLost) {
         throw new Error(
           `MCP server "${server}" is not responding (${describe(err)}) while running "${tool}". ` +
             "It was not retried because the tool is not declared read-only: it may have run, " +
@@ -255,7 +277,7 @@ export class McpManager {
         return await reconnected.callTool({ name: tool, arguments: args }, undefined, requestOptions);
       } catch (retryErr) {
         if (isConnectionError(retryErr) && !aborted()) {
-          await this.dropClient(state);
+          await this.dropClient(state, reconnected);
           throw new Error(unreachable(server, retryErr));
         }
         throw retryErr;
@@ -263,7 +285,9 @@ export class McpManager {
     }
   }
 
-  private async dropClient(state: McpServerState): Promise<void> {
+  private async dropClient(state: McpServerState, failed: McpClientLike): Promise<void> {
+    // A parallel call may have reconnected already; its client stays.
+    if (state.client !== failed) return;
     const close = state.close;
     state.client = undefined;
     state.close = undefined;

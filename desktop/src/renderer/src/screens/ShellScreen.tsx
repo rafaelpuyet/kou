@@ -5,7 +5,7 @@ export function WelcomeFace({ working = false }: { working?: boolean }) {
   return (
     <div className="welcome-face" aria-hidden="true">
       <svg aria-hidden="true" viewBox="-32 -32 96 96" fill="none" stroke="currentColor">
-        {[1.3, 1.65, 2.1, 2.65, 3.3, 4].map((scale) => (
+        {[1.3, 1.65, 2.1, 2.65, 3.3].map((scale) => (
           <circle cx="16" cy="16" r={scale * 14} key={scale} opacity={0.38 / scale} />
         ))}
       </svg>

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { PRODUCT_VERSION } from "../version.js";
 import { withDir } from "../testing/tmp.js";
 import { until, withEnv } from "../testing/toolkit.js";
@@ -17,8 +19,8 @@ import { PushChannel } from "../gateway/push/channel.js";
 import { EventQueue } from "../gateway/push/queue.js";
 import type { Gateway } from "../gateway/index.js";
 import { composeApp } from "../app.js";
-import { LOCK_FILE, acquireInstanceLock } from "./lock.js";
-import { createModelsSubsystem } from "./app-models.js";
+import { acquireInstanceLock } from "./lock.js";
+import { createModelsSubsystem } from "./models/app-models.js";
 import { defaults } from "../config/schema.js";
 import { CHAT_SESSION_ID, NO_MODEL_CONFIGURED } from "./config.js";
 import { log } from "../logger.js";
@@ -31,10 +33,15 @@ describe("start flow: the daemon boots", () => {
       assert.throws(() => acquireInstanceLock(dir), /already running on this data folder/, "one daemon per folder");
       release();
       acquireInstanceLock(dir)();
-      await writeFile(join(dir, LOCK_FILE), JSON.stringify({ pid: 999999, startedAt: "2020-01-01T00:00:00Z" }), "utf-8");
-      const taken = acquireInstanceLock(dir);
-      assert.equal(typeof taken, "function", "a lock left by a process that is gone does not block the boot");
-      taken();
+      const lock = new URL("./lock.ts", import.meta.url).href;
+      const other = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e",
+        `(await import(${JSON.stringify(lock)})).acquireInstanceLock(${JSON.stringify(dir)}); console.log("held"); setInterval(() => {}, 1000);`,
+      ], { stdio: ["ignore", "pipe", "inherit"] });
+      await once(other.stdout, "data");
+      assert.throws(() => acquireInstanceLock(dir), /already running on this data folder/, "another process holds it");
+      other.kill("SIGKILL");
+      await once(other, "exit");
+      acquireInstanceLock(dir)();
     }));
 
   it("starts without a model, keeps history and pending subagent results, and fails the turn clearly", () =>

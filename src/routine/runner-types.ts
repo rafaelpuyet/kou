@@ -21,6 +21,8 @@ export interface RoutineRunnerTick {
   failureKind?: RoutineFailureKind;
   modelSkipped?: boolean;
   summary?: string;
+  /** Occurrence a resent result belongs to, so the resend does not count as a newer one. */
+  scheduledAt?: Date;
 }
 
 export interface RoutineExecuteOptions {
@@ -57,6 +59,8 @@ export interface RoutineRunnerDeps {
   readConfig?: RoutineSkillConfigReader;
   execute?: (job: RoutineJobRecord, userMessage: string, opts?: RoutineExecuteOptions) => Promise<string>;
   notify?: (text: string, target?: RoutineDeliveryTarget) => Promise<RoutineNotification | void>;
+  /** Repeats a delivery that failed on the persisted retry schedule; rejects when shutdown cuts the wait. */
+  retryDelivery?: (session: RoutineSession, send: () => Promise<boolean>) => Promise<boolean>;
   /** The failure that left the person without what they expected, with the same event as a turn
    * failed: the app draws it as a card. Absent, the failure stays only in the log. */
   reportError?: (error: TurnError) => Promise<void> | void;
@@ -66,6 +70,8 @@ export interface RoutineRunnerDeps {
   policy?: Policy;
   scriptTimeoutMs?: number;
   now?: () => string;
+  /** True once shutdown began: a run failing then was interrupted and resumes on the next start. */
+  stopping?: () => boolean;
   trace?: (kind: string, detail: string) => Promise<void> | void;
 }
 

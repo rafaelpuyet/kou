@@ -1,18 +1,18 @@
 import { appendEvent, recordTurn } from "../session/index.js";
 import { readConversation, type ConversationEntry } from "../session/conversation.js";
-import { truncate } from "../tools/context.js";
+import { truncate } from "../tools/context/context.js";
 import { isSilentText } from "../tools/send-message.js";
 import type { ChannelDelivery } from "../gateway/channel.js";
 import { log } from "../logger.js";
 import { transcriptWhen } from "../temporal.js";
-import { buildRoutineUserMessage, ROUTINE_CHAT_LIMIT, routineEmptyOutputReason, routineSessionDestination, routineSkillConfigReader, routineSkillResolver, resolveRoutineSkills } from "./jobs.js";
+import { buildRoutineUserMessage, effectiveRoutineProfile, ROUTINE_CHAT_LIMIT, routineEmptyOutputReason, routineSessionDestination, routineSkillConfigReader, routineSkillResolver, resolveRoutineSkills } from "./jobs.js";
 import type { RoutineView } from "./jobs.js";
 import { loadState, formatStateForPrompt } from "./state.js";
 import type { JobFn } from "./registry.js";
-import type { RoutineJobRecord } from "./store.js";
+import { loadRoutineJobs, type RoutineJobRecord } from "./store.js";
 import { DREAMING_NAME } from "./defaults.js";
 import { NO_MODEL_CONFIGURED } from "../app/config.js";
-import { beginRoutineSession, notificationSession, saveRoutineSession } from "./sessions.js";
+import { beginRoutineSession, saveRoutineSession } from "./sessions.js";
 import { buildDreamingEvidence, type RoutineFailureKind } from "./executions.js";
 import { defaultScriptRunner, authorizedScriptRunner, parseWakeGate, type RoutineScriptResult } from "./script-runner.js";
 import { getMainModel, recoverableRoutineSession, routineFailure } from "./runner-helpers.js";
@@ -32,10 +32,7 @@ export async function runRoutineTick(
   const startedAt = new Date();
   const name = job.name ?? "";
   const persist = deps.recoverSessions && name !== "";
-  const previous = !persist ? undefined : opts?.notification
-    ? notificationSession(deps.dataDir, name, opts.notification)
-    : recoverableRoutineSession(deps.dataDir, job);
-  const prior = previous?.phase === "complete" ? undefined : previous;
+  const prior = persist ? recoverableRoutineSession(deps.dataDir, job, opts?.notification) : undefined;
   const dreaming = job.system === true && name === DREAMING_NAME;
   const upgradeDreaming = dreaming && prior !== undefined && (
     (prior.definition !== undefined && prior.definition.prompt !== job.prompt)
@@ -68,7 +65,7 @@ export async function runRoutineTick(
   /** A run failure is not delivered: it stays in the routine log and in the
    * agent conversation, which is who can investigate it. Nobody asked for it then, so
    * it does not take the thread; a delivery that did not go out is another case and does notify. */
-  const fail = async (message: string, failureKind: RoutineFailureKind = "runtime"): Promise<RoutineRunnerTick> => {
+  const fail = async (message: string, failureKind: RoutineFailureKind | "delivery" | "waiting" = "runtime"): Promise<RoutineRunnerTick> => {
     let text = message;
     if (!(await mirror("Failed", text))) text += `\n${name} could not record the notice`;
     try {
@@ -78,14 +75,15 @@ export async function runRoutineTick(
       log.error(`[routine] ${text}`);
     }
     if (failureKind === "task" && session) session.report = { ...session.report, status: "failed" };
-    if (manual || failureKind === "task") complete();
+    const retried = job.schedule.kind === "once" || opts?.notification !== undefined;
+    if (manual || failureKind === "task" || (failureKind !== "waiting" && !retried && !deps.stopping?.())) complete();
     const summary = session?.report?.summary;
-    return { ok: false, silent: false, message: text, delivered: false, failureKind, ...((session?.modelFailures ?? 0) >= 3 ? { exhausted: true } : {}), ...(summary !== undefined ? { summary } : {}) };
+    return { ok: false, silent: false, message: text, delivered: false, failureKind: failureKind === "task" ? "task" : "runtime", ...((session?.modelFailures ?? 0) >= 3 ? { exhausted: true } : {}), ...(summary !== undefined ? { summary } : {}) };
   };
 
   const deliver = async (body: string, outcome?: "skipped", view?: RoutineView): Promise<RoutineRunnerTick> => {
     const result = await route(body, outcome, view);
-    if (session?.report?.summary) result.summary = session.report.summary;
+    if (session?.report?.summary) result.summary ??= session.report.summary;
     return result;
   };
 
@@ -108,29 +106,44 @@ export async function runRoutineTick(
       complete();
       return { ok: true, silent: true, message: "", delivered: false };
     }
-    let status: ChannelDelivery = "failed";
-    let deliveryError: string | undefined;
-    try {
-      if (notifier !== undefined) {
-        if (session !== undefined) { session.phase = "delivering"; session.output = body; save(); }
-        const notification = await notifier(body, { sessionId: destination, ...(view !== undefined ? { view } : {}) });
-        status = notification?.status ?? "delivered";
-        deliveryError = notification?.error;
-        if ((job.message !== undefined || job.view !== undefined) && status === "failed" && session !== undefined) {
-          session.phase = "output";
-          save();
-        }
+    let status = "failed" as ChannelDelivery;
+    let deliveryError = undefined as string | undefined;
+    let deleted = false;
+    const send = async (): Promise<boolean> => {
+      if ((session?.deliveryFailures ?? 0) > 0) {
+        deleted = !(await loadRoutineJobs(deps.dataDir)).some((saved) => saved.name === name);
+        if (deleted) return true;
       }
-    } catch (err) {
-      deliveryError = err instanceof Error ? err.message : String(err);
-    }
+      try {
+        if (session !== undefined) { session.phase = "delivering"; session.output = body; save(); }
+        const notification = await notifier?.(body, { sessionId: destination, ...(view !== undefined ? { view } : {}) });
+        status = notifier === undefined ? "failed" : notification?.status ?? "delivered";
+        deliveryError = notification?.error;
+      } catch (err) {
+        status = "failed";
+        deliveryError = err instanceof Error ? err.message : String(err);
+      }
+      // Nothing went out, so the saved result can be sent again as it is.
+      if (status === "failed" && session !== undefined) { session.phase = "output"; save(); }
+      return status !== "failed";
+    };
+    // A notification case has its own queue with its own retries.
+    if (deps.retryDelivery !== undefined && session !== undefined && opts?.notification === undefined) {
+      await deps.retryDelivery(session, send).catch((err: unknown) => {
+        deliveryError ??= err instanceof Error ? err.message : String(err);
+      });
+    } else await send();
 
+    if (deleted) {
+      complete();
+      return { ok: true, silent: true, message: "", delivered: false };
+    }
     // The message did not go out and the person was waiting: it is reported with the turn error
     // chat, the same one a failed turn uses, and it stays in the log.
     if (status === "failed") {
       const detail = `${name} delivery failed: ${deliveryError ?? "no delivery confirmed"}`;
-      await deps.reportError?.(routineFailure(detail));
-      return fail(detail);
+      if (!deps.stopping?.()) await deps.reportError?.(routineFailure(detail));
+      return { ...(await fail(detail, "delivery")), summary: body };
     }
 
     const delivered = status === "delivered";
@@ -168,7 +181,8 @@ export async function runRoutineTick(
   };
 
   if (prior?.phase === "output" && prior.output !== undefined) {
-    return job.view !== undefined ? deliver(job.view.title, undefined, job.view) : deliver(prior.output);
+    const resent = await (job.view !== undefined ? deliver(job.view.title, undefined, job.view) : deliver(prior.output));
+    return prior.scheduledAt !== undefined ? { ...resent, scheduledAt: new Date(prior.scheduledAt) } : resent;
   }
   const uncertainScript = prior?.phase === "script_running";
   const uncertainDelivery = prior?.phase === "delivering";
@@ -185,10 +199,12 @@ export async function runRoutineTick(
   }
   const isAgentJob = job.noAgent !== true || uncertainScript || uncertainDelivery || prior?.scriptFailed === true;
   if (isAgentJob) {
-    const modelError = deps.getModelError?.(job.profile) ?? (job.profile === undefined && getMainModel(deps) === "" ? NO_MODEL_CONFIGURED : undefined);
+    const profile = effectiveRoutineProfile(deps.dataDir, job);
+    const modelError = deps.getModelError?.(profile) ?? (profile === undefined && getMainModel(deps) === "" ? NO_MODEL_CONFIGURED : undefined);
     if (modelError !== undefined) {
       const skipReason = `${name} did not run: ${modelError}`;
-      if (session !== undefined) return { ...(await fail(skipReason)), skipReason };
+      // An interrupted agent run keeps its progress until a model can continue it.
+      if (session !== undefined) return { ...(await fail(skipReason, job.noAgent === true || session.phase === "new" ? "runtime" : "waiting")), skipReason };
       return { ...(await deliver(skipReason, "skipped")), skipReason };
     }
   }
@@ -349,19 +365,15 @@ export function tickResult(r: RoutineRunnerTick) {
   return "silent";
 }
 
-/** Throw on failure so the registry records ok=false + lastError (no silent errors). */
 export function routineJobFn(job: RoutineJobRecord, deps: RoutineRunnerDeps): JobFn {
   return async (signal, scheduledAt) => {
     const r = await runRoutineTick(job, deps, { signal, ...(scheduledAt !== undefined ? { scheduledAt } : {}) });
     if (r.skipReason !== undefined) return { skipReason: r.skipReason };
+    const { summary, scheduledAt: occurrence } = r;
     if (!r.ok && !r.delivered && !r.queued) {
-      if (r.exhausted) return { failed: "runtime", error: r.message, exhausted: true };
-      if (r.failureKind === "task") {
-        return { failed: "task", error: r.message, ...(r.summary !== undefined ? { summary: r.summary } : {}) };
-      }
-      throw new Error(r.message);
+      return { failed: r.failureKind ?? "runtime", error: r.message, exhausted: r.exhausted, summary, occurrence };
     }
-    return { result: tickResult(r), summary: r.summary };
+    return { result: tickResult(r), summary, occurrence };
   };
 }
 

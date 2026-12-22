@@ -52,6 +52,14 @@ function withInbox<T>(dataDir: string, job: NotificationInboxJob, fn: (db: Datab
   return withDb(dataDir, (db) => fn(db, inbox));
 }
 
+/** Erases what a routine's source collected; used when its deleted chat is erased for good. */
+export function deleteNotificationInbox(dataDir: string, job: NotificationInboxJob): void {
+  withInbox(dataDir, job, (db, inbox) => {
+    for (const table of ["notification_events", "notification_cases"]) db.prepare(`DELETE FROM ${table} WHERE inbox = ?`).run(inbox);
+    db.prepare("DELETE FROM notification_inboxes WHERE id = ?").run(inbox);
+  });
+}
+
 export function parseNotificationBatch(stdout: string): NotificationBatch {
   if (Buffer.byteLength(stdout, "utf8") > MAX_BATCH_BYTES) {
     throw new Error("Notification script output exceeds 512 KiB");

@@ -13,7 +13,7 @@ import {
   vaultKey,
   vaultKeyConfigured,
 } from "./crypto.js";
-import { loadVault, saveVault } from "./file.js";
+import { loadVault, recoverVaultBackup, saveVault } from "./file.js";
 import {
   assertPinFormat,
   loadPin,
@@ -54,6 +54,7 @@ export async function unlockVault(dataDir: string, pin: string, now = Date.now()
   assertPinFormat(pin);
   return withPathLock(lockoutFile(dataDir), async () => {
     const verified = await verifyPinLocked(dataDir, pin, now);
+    await withPathLock(vaultFile(dataDir), () => recoverVaultBackup(dataDir, verified.key, false));
     await writeLockout(dataDir, { failures: 0, lockedUntil: 0 });
     setUnlockedKey(dataDir, verified.key);
     return vaultStatus(dataDir, now);
@@ -62,12 +63,14 @@ export async function unlockVault(dataDir: string, pin: string, now = Date.now()
 
 export async function createPin(dataDir: string, pin: string): Promise<VaultStatus> {
   assertPinFormat(pin);
-  return withPathLock(pinFile(dataDir), async () => {
+  // The vault lock is held until the new key is in use: a credential saved meanwhile would be lost.
+  return withPathLock(pinFile(dataDir), () => withPathLock(vaultFile(dataDir), async () => {
     const existingPin = await loadPin(dataDir);
     if (existingPin !== null) {
       throw new VaultError(409, "pin_already_set", "a PIN is already set; change it instead");
     }
     const path = vaultFile(dataDir);
+    if (vaultKeyConfigured()) await recoverVaultBackup(dataDir, vaultKey(), true);
     let legacyRaw: string | null = null;
     try {
       legacyRaw = await readFile(path, "utf-8");
@@ -149,7 +152,7 @@ export async function createPin(dataDir: string, pin: string): Promise<VaultStat
     await writeLockout(dataDir, { failures: 0, lockedUntil: 0 });
     setUnlockedKey(dataDir, key);
     return vaultStatus(dataDir);
-  });
+  }));
 }
 
 export async function changePin(
@@ -161,8 +164,9 @@ export async function changePin(
   assertPinFormat(currentPin);
   assertPinFormat(newPin);
   return withPathLock(lockoutFile(dataDir), () =>
-    withPathLock(pinFile(dataDir), async () => {
+    withPathLock(pinFile(dataDir), () => withPathLock(vaultFile(dataDir), async () => {
       const verified = await verifyPinLocked(dataDir, currentPin, now);
+      await recoverVaultBackup(dataDir, verified.key, false);
       const loaded = await loadPin(dataDir);
       if (loaded === null) throw new VaultError(409, "pin_not_set", "no PIN is set; create one in Settings");
       const pepper = await readPepper(dataDir);
@@ -215,6 +219,6 @@ export async function changePin(
       await writeLockout(dataDir, { failures: 0, lockedUntil: 0 });
       setUnlockedKey(dataDir, newKey);
       return vaultStatus(dataDir);
-    }),
+    })),
   );
 }

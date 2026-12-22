@@ -1,6 +1,6 @@
 import type { Tool } from "ai";
-import type { ToolContext } from "./context-types.js";
-import { gated } from "./context-approval.js";
+import type { ToolContext } from "./context/context-types.js";
+import { gated } from "./context/context-approval.js";
 
 export interface BoundPath {
   validate: () => void;

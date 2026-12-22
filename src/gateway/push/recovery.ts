@@ -112,6 +112,7 @@ export function configureApprovalRecovery(opts: RecoveryOptions): void {
             await channel.send({
               user: ctx.user,
               channel: channel.name,
+              sessionId,
               notice: true,
               text: `Approval ${requestId}: ${detail}`,
               noticeCode: "approval.failed",

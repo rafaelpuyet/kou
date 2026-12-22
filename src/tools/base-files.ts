@@ -24,10 +24,10 @@ import {
 import { mediaType } from "../media-type.js";
 import { bindPath } from "./base-helpers.js";
 import type { BoundPath } from "./base-helpers.js";
-import { gated } from "./context-approval.js";
-import { MAX_FILE_CHARS, MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "./context-limits.js";
-import { truncate } from "./context-text.js";
-import type { ToolContext } from "./context-types.js";
+import { gated } from "./context/context-approval.js";
+import { MAX_FILE_CHARS, MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "./context/context-limits.js";
+import { truncate } from "./context/context-text.js";
+import type { ToolContext } from "./context/context-types.js";
 
 /** Reads audio for `transcribe`. The bytes leave the machine for the STT provider. */
 export async function readAudioFor(ctx: ToolContext, path: string): Promise<Uint8Array> {
@@ -38,6 +38,20 @@ export async function readAudioFor(ctx: ToolContext, path: string): Promise<Uint
 /** Folded on Windows: `C:\F` and `c:\f` are the same file. */
 function fileKey(abs: string): string {
   return process.platform === "win32" ? abs.toLowerCase() : abs;
+}
+
+/** Text about to be rewritten. Decoding bytes that are not UTF-8 would replace them for good. */
+async function readForRewrite(abs: string, path: string): Promise<string> {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readFile(abs));
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+    throw new Error(`file is not valid UTF-8: ${path}; it was left untouched. Convert it to UTF-8 first, or change it with a tool that knows its encoding`);
+  }
+}
+
+function keepBom(previous: string, next: string): string {
+  return previous.startsWith("\uFEFF") && !next.startsWith("\uFEFF") ? `\uFEFF${next}` : next;
 }
 
 export function createFileTools(ctx: ToolContext): {
@@ -157,7 +171,7 @@ export function createFileTools(ctx: ToolContext): {
                 `file already exists: ${input.path}; read it first, merge your changes, then write again`,
               );
             }
-            previous = await readFile(abs, "utf-8");
+            previous = await readForRewrite(abs, input.path);
             if (sha256Hex(previous) !== readHash) {
               throw new Error(
                 `file changed on disk since it was read: ${input.path}; read it again, merge your changes, then write again`,
@@ -166,12 +180,12 @@ export function createFileTools(ctx: ToolContext): {
           }
           // A new file takes the environment's ending; replacing one keeps the ending it had.
           const eol = detectLineEnding(previous ?? "", environmentLineEnding());
-          const content = withLineEnding(input.content, eol);
+          const content = keepBom(previous ?? "", withLineEnding(input.content, eol));
           await mkdir(resolve(abs, ".."), { recursive: true });
           const memoryDir = ctx.memoryDir ?? ctx.dataDir;
           validateMemoryWrite(abs, memoryDir, content, ctx.memoryLimits);
           // Atomic replace: a crash or a full disk mid-write must not truncate the file.
-          await writeFileAtomic(abs, content);
+          await writeFileAtomic(abs, content, existing === null ? undefined : existing.mode & 0o777);
           if (skillWriteTarget(abs, ctx.skillsDir)) invalidateFrozenSystem(ctx.dataDir);
           readFiles.set(fileKey(abs), sha256Hex(content));
           return {
@@ -202,22 +216,23 @@ export function createFileTools(ctx: ToolContext): {
         return withPathLock(fileKey(abs), async () => {
           options?.abortSignal?.throwIfAborted();
           path.validate();
-          const content = await readFile(abs, "utf-8");
+          const content = await readForRewrite(abs, input.path);
           if (ctx.requireFreshReadForEdit && readFiles.get(fileKey(abs)) !== sha256Hex(content)) {
             throw new Error(`read the current version of ${input.path} before editing it`);
           }
           const r = applyFuzzyEdit(content, input.oldText, input.newText);
+          const next = keepBom(content, r.content);
           if (r.noChange === true) {
             // Nothing changed on disk, so the bytes just read are still current.
             readFiles.set(fileKey(abs), sha256Hex(content));
             return { path: input.path, ok: true, strategy: r.strategy, no_change: true };
           }
           const memoryDir = ctx.memoryDir ?? ctx.dataDir;
-          validateMemoryWrite(abs, memoryDir, r.content, ctx.memoryLimits);
+          validateMemoryWrite(abs, memoryDir, next, ctx.memoryLimits);
           // Refresh the hash: the change on disk was ours, so a later write passes.
-          await writeFileAtomic(abs, r.content);
+          await writeFileAtomic(abs, next, (await stat(abs)).mode & 0o777);
           if (skillWriteTarget(abs, ctx.skillsDir)) invalidateFrozenSystem(ctx.dataDir);
-          readFiles.set(fileKey(abs), sha256Hex(r.content));
+          readFiles.set(fileKey(abs), sha256Hex(next));
           return { path: input.path, ok: true, strategy: r.strategy };
         });
       }, { path: path.validate });

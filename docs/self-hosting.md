@@ -7,11 +7,12 @@ Use a machine that stays on if you want Kou to work while your laptop sleeps. Li
 ```sh
 cp .env.example .env
 cp kou.config.example.json kou.config.json
+mkdir -p data
 docker compose up --build -d
 docker compose exec kou kou pair
 ```
 
-Keep the configuration file writable. Pair a client with the code, then configure a model in the app.
+The container runs as user 1000. If your user has a different id, run `sudo chown -R 1000:1000 data skills kou.config.json` first. Keep the configuration file writable. Pair a client with the code, then configure a model in the app.
 
 ## Node.js and server administration
 

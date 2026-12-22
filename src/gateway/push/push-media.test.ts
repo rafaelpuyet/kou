@@ -1,5 +1,6 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { until, withDir } from "../../testing/toolkit.js";
@@ -279,6 +280,12 @@ it("three marked photos travel in one message as a gallery", async () => {
     assert.equal(await r.channel.sendBubbles({ ...out, bubbles: [{ text: "", media: paths }, { text: "", media: [missing] }] }), "failed");
     assert.equal(r.channel.events.since(0).some(event => event.kind === "message"), false);
     assert.deepEqual(readdirSync(join(dir, "inbox")), []);
+    const store = new DatabaseSync(join(dir, "queue.sqlite"));
+    store.exec("CREATE TRIGGER full BEFORE INSERT ON events WHEN NEW.body LIKE '%two%' BEGIN SELECT RAISE(ABORT,'disk full'); END");
+    await assert.rejects(r.channel.sendBubbles({ ...out, bubbles: [{ text: "one" }, { text: "two" }] }), /disk full/);
+    store.exec("DROP TRIGGER full");
+    store.close();
+    assert.equal(r.channel.events.since(0).some(event => event.kind === "message"), false, "a storage error never leaves half a delivery");
     const text = ["mirá", ...paths.map((p) => `MEDIA:${p}`)].join(String.fromCharCode(10));
     await r.channel.send({ user: "owner", channel: "push", text });
 
@@ -335,41 +342,6 @@ it("the file the phone sent comes back as it was, and nothing else on disk does"
     r.close();
   });
 });
-it("streams a call as transcript, text deltas and one WAV per sentence", () =>
-  withDir("kou-push-call-", async (dir) => {
-    const r = await rig(dir, { dataDir: dir, transcribe: async () => "hola, ¿cómo estás?" });
-    const spoken: string[] = [];
-    r.channel.configureCall({
-      turn: async (_text, run) => {
-        run.onTextDelta("Hola. ");
-        run.onTextDelta("Te escucho. ");
-        return "Hola. Te escucho.";
-      },
-      speak: async (sentence) => {
-        spoken.push(sentence);
-        return new Uint8Array([82, 73, 70, 70]);
-      },
-    });
-    const res = await fetch(`${r.base}/call?name=llamada.m4a`, {
-      method: "POST",
-      headers: { ...auth(r.token), "content-type": "audio/mp4" },
-      body: new Uint8Array([1, 2, 3]),
-    });
-    assert.equal(res.status, 200);
-    const events = (await res.text())
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line) as { type: string; text?: string; delta?: string; data?: string });
-    assert.deepEqual(
-      events.map((e) => e.type),
-      ["transcript", "text", "text", "audio", "audio", "done"],
-      "the transcript, the deltas and the voice arrive in order",
-    );
-    assert.deepEqual(spoken, ["Hola.", "Te escucho."], "one sentence per voice chunk");
-    assert.equal(events.at(-1)?.text, "Hola. Te escucho.");
-    assert.equal(Buffer.from(events.find((e) => e.type === "audio")?.data ?? "", "base64").length, 4);
-    r.close();
-  }));
 it("lists pending tasks with the session that owns them", () =>
   withDir("kou-push-todos-", async (dir) => {
     mkdirSync(join(dir, "todo"), { recursive: true });

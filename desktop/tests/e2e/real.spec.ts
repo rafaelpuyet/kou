@@ -13,10 +13,12 @@ import {
   waitForHealth,
   waitForPairCode,
 } from "./harness";
+import { assertLocalPortFree } from "./packaged-helpers";
 
 let harnessDir = "";
 
-test.beforeAll(() => {
+test.beforeAll(async () => {
+  await assertLocalPortFree();
   harnessDir = createHarnessDir();
 });
 

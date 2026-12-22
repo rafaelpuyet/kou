@@ -106,11 +106,13 @@ export type {
   VaultCredentialInput
 } from "./models/vault";
 export {
+  parseDeletedSessions,
   parseRoutine,
   parseSession,
   parseSessionList
 } from "./models/routines";
 export type {
+  DeletedSession,
   Routine,
   Session
 } from "./models/routines";

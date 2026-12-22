@@ -6,10 +6,11 @@ import {
   isModelCached,
   localOnnxDeviceFor,
   modelNotice,
-} from "../../local-model.js";
-import { loadLocalRuntimeModule } from "../../local-runtime.js";
+  purgeCorruptModelCache,
+} from "../../local-runtime/model.js";
+import { loadLocalRuntimeModule } from "../../local-runtime/runtime.js";
 import { log } from "../../logger.js";
-import { ModelSlot } from "../../model-ttl.js";
+import { ModelSlot } from "../../local-runtime/model-ttl.js";
 
 export interface Embedder {
   readonly name: string;
@@ -154,6 +155,7 @@ async function loadFeatureExtraction(
     "@huggingface/transformers",
   );
   applyModelCache(env);
+  await purgeCorruptModelCache(env.cacheDir, model);
   const notice = modelNotice(model, sizeHintMb, isModelCached(env.cacheDir, model), onProgress);
   const load = async (device: "auto" | "cpu"): Promise<FeatureExtractionPipeline> =>
     (await pipeline("feature-extraction", model, {

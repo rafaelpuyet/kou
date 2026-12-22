@@ -9,7 +9,7 @@ import { ensureInternalRoutineJobs, loadRoutineJobs, seedDefaultRoutineJobs, typ
 import { nextRunAt, RoutineRegistry } from "./registry.js";
 import { syncRoutineRegistry } from "./runner.js";
 import { appendExecution, readExecutions } from "./executions.js";
-import { routineAgenda } from "../app/routine.js";
+import { routineAgenda } from "../app/routine/routine.js";
 import { withRunScope } from "../tools/run-scope.js";
 import { assertWithinRoots } from "../tools/paths.js";
 import { defaultSessionId } from "../session/index.js";

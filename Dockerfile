@@ -56,8 +56,11 @@ COPY --chown=node:node scripts/serve.mjs scripts/restore-database.mjs ./scripts/
 # here so a new version runs without rebuilding the image), writable by `node`.
 RUN mkdir -p /app/data /app/code && chown node:node /app /app/data /app/code
 VOLUME ["/app/data", "/app/code"]
-# The same command for the person and for the agent inside the container.
-RUN printf '#!/bin/sh\nexec node --import tsx /app/src/cli.ts "$@"\n' > /usr/local/bin/kou \
+# The same command for the person and for the agent inside the container. It runs the same
+# release as the server: an older one cannot open an upgraded database.
+RUN printf '%s\n' '#!/bin/sh' \
+  'entry=$(node --input-type=module -e "import { resolveEntry } from \"/app/scripts/serve.mjs\"; console.log(resolveEntry(\"/app\"))" 2>/dev/null)' \
+  'exec node --import tsx "${entry%index.ts}cli.ts" "$@"' > /usr/local/bin/kou \
  && chmod +x /usr/local/bin/kou
 USER node
 

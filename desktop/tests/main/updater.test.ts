@@ -88,12 +88,18 @@ describe("desktop updater", () => {
         writeFileSync(join(dest, "server", "version.txt"), "new-server");
       },
       hooks: {
+        waitForIdle: async () => {
+          events.push("idle");
+        },
         stopServer: async () => {
           events.push("stop");
         },
         startServer: async () => {
           events.push("start");
           return true;
+        },
+        loadRuntime: async () => {
+          events.push("load");
         },
         reloadRenderer: () => {
           events.push("reload");
@@ -115,7 +121,7 @@ describe("desktop updater", () => {
     expect(existsSync(join(resourcesDir, "app.prev"))).toBe(false);
     expect(existsSync(join(resourcesDir, "server.prev"))).toBe(false);
     expect(existsSync(join(userDataDir, "updates"))).toBe(false);
-    expect(events).toEqual(["stop", "start", "reload"]);
+    expect(events).toEqual(["idle", "stop", "load", "start", "reload"]);
     expect(calls).toContain(
       "https://updates.kouagent.dev/download/v2.0.0/Kou-2.0.0-update.zip",
     );
@@ -221,6 +227,33 @@ describe("desktop updater", () => {
     expect(readFileSync(join(resourcesDir, "app", "version.txt"), "utf8")).toBe("old-app");
     expect(readFileSync(join(resourcesDir, "server", "version.txt"), "utf8")).toBe("old-server");
     expect(existsSync(join(resourcesDir, "app.prev"))).toBe(false);
+  });
+
+  it("replaces a downloaded release when a newer one is published before applying", async () => {
+    const { userDataDir, resourcesDir, dataDir } = setup();
+    const { bytes, sha256 } = payload();
+    let version = "2.0.0";
+    const updater = new DesktopUpdater({
+      version: "1.0.0",
+      userDataDir,
+      resourcesDir,
+      dataDir,
+      fetchImpl: ((input: string) => feedFor(version, { sha256, size: bytes.length }, bytes).fetchImpl(input)) as typeof fetch,
+      updatePublicKey: TEST_PUBLIC_KEY,
+      extract: (_zip, dest) => {
+        for (const name of ["app", "server"]) {
+          mkdirSync(join(dest, name), { recursive: true });
+          writeFileSync(join(dest, name, "version.txt"), version);
+        }
+      },
+      hooks: { stopServer: async () => undefined, startServer: async () => true, reloadRenderer: () => undefined },
+    });
+    await updater.status();
+    await expect.poll(async () => (await updater.status()).state).toBe("ready");
+    version = "3.0.0";
+    await updater.status(true);
+    expect((await updater.apply()).current).toBe("3.0.0");
+    expect(readFileSync(join(resourcesDir, "app", "version.txt"), "utf8")).toBe("3.0.0");
   });
 
   it("does not offer applying in development builds without a packaged resources folder", async () => {

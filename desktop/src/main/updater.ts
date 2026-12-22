@@ -10,6 +10,9 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import type { UpdateStatus } from "../shared/update";
 import {
   compareVersions,
@@ -26,7 +29,7 @@ import {
   type UpdaterOptions,
 } from "./updater-manifest";
 
-export { DEFAULT_UPDATE_FEED_URL, writeBridgeStatus } from "./updater-manifest";
+export { DEFAULT_UPDATE_FEED_URL, waitForServerIdle, writeBridgeStatus } from "./updater-manifest";
 export type { UpdaterHooks, UpdaterOptions } from "./updater-manifest";
 
 export class DesktopUpdater {
@@ -47,10 +50,10 @@ export class DesktopUpdater {
   private error: string | undefined;
   private errorCode: string | undefined;
   private state: UpdateStatus["state"] = "idle";
-  private downloaded = false;
+  private busy = false;
+  private downloadedVersion: string | null = null;
   private downloadTask: Promise<void> | null = null;
   private applyTask: Promise<UpdateStatus> | null = null;
-  private lastRequest = "";
   private checkTimer: NodeJS.Timeout | null = null;
   private requestTimer: NodeJS.Timeout | null = null;
 
@@ -78,9 +81,7 @@ export class DesktopUpdater {
 
   start(): void {
     void this.status().catch(() => undefined);
-    this.checkTimer = setInterval(() => {
-      void this.status().catch(() => undefined);
-    }, this.ttlMs);
+    this.checkTimer = setInterval(() => void this.status().catch(() => undefined), this.ttlMs);
     if (this.dataDir !== null) {
       this.requestTimer = setInterval(() => this.pollRequest(), 1000);
     }
@@ -126,9 +127,10 @@ export class DesktopUpdater {
       this.errorCode = undefined;
       this.checkedAt = this.now();
       if (compareVersions(manifest.version, this.current) > 0 && manifest.desktop !== undefined && this.canApply()) {
-        if (this.downloaded && this.state !== "applying") {
+        const ready = this.downloadedVersion === manifest.version;
+        if (ready && this.state !== "applying") {
           this.state = "ready";
-        } else if (!this.downloaded && this.downloadTask === null && this.state !== "applying") {
+        } else if (!ready && this.downloadTask === null && this.state !== "applying") {
           this.startDownload(manifest);
         }
       } else if (this.state !== "applying" && this.state !== "downloading") {
@@ -199,26 +201,19 @@ export class DesktopUpdater {
           if (!response.ok || response.body === null) {
             throw new Error(`The update download responded with status ${response.status}.`);
           }
-          const reader = response.body.getReader();
           const hash = createHash("sha256");
-          const out = createWriteStream(zipPath);
           let bytes = 0;
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              const buffer = Buffer.from(value);
-              hash.update(buffer);
-              bytes += buffer.length;
-              if (!out.write(buffer)) {
-                await new Promise<void>((resolve) => out.once("drain", () => resolve()));
+          await pipeline(
+            Readable.fromWeb(response.body as WebReadableStream<Uint8Array>),
+            async function* (source: AsyncIterable<Uint8Array>) {
+              for await (const chunk of source) {
+                hash.update(chunk);
+                bytes += chunk.length;
+                yield chunk;
               }
-            }
-          } finally {
-            await new Promise<void>((resolve, reject) => {
-              out.end((err?: Error | null) => (err ? reject(err) : resolve()));
-            });
-          }
+            },
+            createWriteStream(zipPath),
+          );
           if (bytes !== asset.size || hash.digest("hex") !== asset.sha256) {
             throw new Error("The update download failed verification.");
           }
@@ -227,7 +222,7 @@ export class DesktopUpdater {
             throw new Error("The update package is incomplete.");
           }
           rmSync(zipPath, { force: true });
-          this.downloaded = true;
+          this.downloadedVersion = manifest.version;
           this.state = "ready";
           this.error = undefined;
           this.errorCode = undefined;
@@ -236,16 +231,12 @@ export class DesktopUpdater {
         }
       } catch (err) {
         rmSync(dir, { recursive: true, force: true });
-        this.downloaded = false;
+        this.downloadedVersion = null;
         this.state = "failed";
-        this.error =
-          err instanceof Error && err.name === "AbortError"
-            ? "The update download timed out."
-            : err instanceof Error
-              ? err.message
-              : String(err);
-        this.errorCode =
-          err instanceof Error && err.name === "AbortError"
+        const timedOut = err instanceof Error && err.name === "AbortError";
+        const message = err instanceof Error ? err.message : String(err);
+        this.error = timedOut ? "The update download timed out." : message;
+        this.errorCode = timedOut
             ? "download-timeout"
             : this.error === "The update download failed verification."
               ? "download-verification"
@@ -256,7 +247,10 @@ export class DesktopUpdater {
                   : undefined;
       } finally {
         this.downloadTask = null;
-        this.emit();
+        const latest = this.manifest;
+        // A newer release was published while this one was downloading.
+        if (latest !== null && latest.version !== manifest.version) this.startDownload(latest);
+        else this.emit();
       }
     })();
   }
@@ -268,7 +262,7 @@ export class DesktopUpdater {
     }
     if (this.downloadTask !== null) await this.downloadTask;
     if (
-      !this.downloaded ||
+      this.downloadedVersion !== manifest.version ||
       !this.canApply() ||
       this.resourcesDir === null ||
       this.hooks === undefined ||
@@ -281,6 +275,10 @@ export class DesktopUpdater {
     const stageDir = join(this.updateDir(manifest.version), "staged");
     this.state = "applying";
     this.error = undefined;
+    this.busy = hooks.waitForIdle !== undefined;
+    this.emit();
+    await hooks.waitForIdle?.();
+    this.busy = false;
     this.emit();
     let marker: string | undefined;
     let committed = false;
@@ -305,12 +303,12 @@ export class DesktopUpdater {
         writeFileSync(path, JSON.stringify({ kind: "desktop", version: manifest.version }), { flag: "wx" });
         marker = path;
       }
-      const healthy = await hooks.startServer();
-      if (!healthy) throw new Error("The updated server did not start.");
+      await hooks.loadRuntime?.();
+      if (!(await hooks.startServer())) throw new Error("The updated server did not start.");
       committed = true;
       if (marker) rmSync(marker, { force: true });
       this.current = manifest.version;
-      this.downloaded = false;
+      this.downloadedVersion = null;
       this.state = "idle";
       this.error = undefined;
       this.errorCode = undefined;
@@ -326,9 +324,12 @@ export class DesktopUpdater {
     } catch (err) {
       if (committed) throw err;
       this.state = "failed";
+      // The swap consumed the staged files: the next check downloads them again.
+      this.downloadedVersion = null;
       await hooks.stopServer(true);
       // A server that has committed startup can already have accepted new work.
-      if (!marker || existsSync(marker)) {
+      const undo = !marker || existsSync(marker);
+      if (undo) {
         if (marker && this.dataDir) {
           const pending = JSON.parse(readFileSync(marker, "utf8"));
           if (pending.databaseBackup) restoreDatabase(this.dataDir, pending.databaseBackup);
@@ -339,8 +340,10 @@ export class DesktopUpdater {
           if (item.hadPrevious) renameSync(target + ".prev", target);
         }
         if (marker) rmSync(marker);
+        await hooks.restoreRuntime?.();
       }
       await hooks.startServer().catch(() => false);
+      if (!undo) hooks.reloadRenderer();
       this.error = err instanceof Error ? err.message : String(err);
       this.errorCode =
         this.error === "No update is available."
@@ -363,11 +366,12 @@ export class DesktopUpdater {
     let raw = "";
     try {
       raw = readFileSync(file, "utf8");
+      // One request, one update: a leftover file must not install a later release on its own.
+      rmSync(file, { force: true });
     } catch {
       return;
     }
-    if (raw === "" || raw === this.lastRequest) return;
-    this.lastRequest = raw;
+    if (raw === "") return;
     const latest = this.manifest?.version ?? null;
     if (latest === null || compareVersions(latest, this.current) <= 0) return;
     void this.apply().catch(() => undefined);
@@ -383,6 +387,7 @@ export class DesktopUpdater {
       ...(this.manifest?.notes !== undefined ? { notes: this.manifest.notes } : {}),
       canUpdate: available && this.canApply() && this.manifest?.desktop !== undefined,
       state: this.state,
+      ...(this.busy ? { busy: true } : {}),
       ...(this.error !== undefined ? { error: this.error } : {}),
       ...(this.errorCode !== undefined ? { errorCode: this.errorCode } : {}),
       ...(this.checkedAt > 0 ? { checkedAt: new Date(this.checkedAt).toISOString() } : {}),

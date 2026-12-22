@@ -2,7 +2,7 @@ import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { messageText, useChatStore } from "../../../store/chat";
-import type { Session } from "../../../api/models";
+import type { DeletedSession, Session } from "../../../api/models";
 import type { InstanceRecord } from "../../../../../shared/types";
 
 export interface ContextMenuState {
@@ -22,6 +22,7 @@ export type SessionDialog =
   | { kind: "create" }
   | { kind: "rename"; session: Session }
   | { kind: "delete"; session: Session }
+  | { kind: "purge"; session: DeletedSession }
   | { kind: "instance"; instance: InstanceRecord };
 
 export function lastMessageOf(key: string | undefined): { text: string; at: number } | null {

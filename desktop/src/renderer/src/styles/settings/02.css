@@ -57,25 +57,6 @@
   background: transparent;
 }
 
-.settings-update-action {
-  flex: none;
-  padding: 7px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-box);
-  background: var(--action);
-  color: var(--action-ink);
-  font: inherit;
-  font-size: var(--text-meta);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.settings-update-action:disabled {
-  background: var(--soft-action);
-  color: var(--text-2);
-  cursor: default;
-}
-
 .settings-update-error {
   color: var(--risk);
 }
@@ -116,7 +97,6 @@
 }
 
 .settings-speech .segmented {
-  border-radius: var(--radius-lg);
   width: 100%;
 }
 
@@ -124,7 +104,6 @@
   padding-inline: var(--air-sm);
   flex: 1 0 auto;
   text-align: center;
-  border-radius: var(--radius-box);
 }
 
 .settings-speech .voice-test-row {

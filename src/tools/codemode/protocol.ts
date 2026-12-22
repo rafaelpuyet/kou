@@ -19,4 +19,4 @@ export type CodemodeWorkerMessage =
   | { type: "done"; ok: true; resultJson: string }
   | { type: "done"; ok: false; error?: string; timeout?: true };
 
-export type CodemodeHostMessage = { type: "hostResult"; id: number; json: string };
+export type CodemodeHostMessage = { type: "hostResult"; id: number; json: string; pausedMs: number };

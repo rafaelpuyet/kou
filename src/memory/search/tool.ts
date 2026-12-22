@@ -3,8 +3,8 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import { gated } from "../../tools/context.js";
-import type { ToolContext } from "../../tools/context.js";
+import { gated } from "../../tools/context/context.js";
+import type { ToolContext } from "../../tools/context/context.js";
 import { clip, oneLine } from "../../text.js";
 import { searchPathsFor } from "./paths.js";
 import { searchMemory } from "./retrieve.js";
@@ -46,7 +46,7 @@ export function createMemorySearchTool(ctx: ToolContext): Tool {
       "the better the result. Open the returned path with memory (action read) for the full note and its references.",
     inputSchema: zodSchema(searchQuery),
     execute: async (input: SearchQuery) =>
-      gated("memory_search", ctx, input, async () => {
+      gated("memory", ctx, { ...input, action: "search" }, async () => {
         const search = searchInputs(input);
         const paths = searchPathsFor(ctx.dataDir, ctx.memoryOpts);
         const hits = await searchMemory({

@@ -1,3 +1,23 @@
+.inventory-group h4 {
+  margin: 0 0 var(--air-xs);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.inventory-item {
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  padding: var(--air-md) 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--text-ui);
+}
+
+.inventory-item span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
 
 .inventory-item small {
   color: var(--text-3);

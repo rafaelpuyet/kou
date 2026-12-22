@@ -2,7 +2,7 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { until, withDir } from "../../testing/toolkit.js";
-import { gated, type ToolContext } from "../../tools/context.js";
+import { gated, type ToolContext } from "../../tools/context/context.js";
 import { Policy } from "../../tools/policy.js";
 import { Gateway } from "../index.js";
 import type { PushEvent } from "./queue.js";

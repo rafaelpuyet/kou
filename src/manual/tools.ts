@@ -1,7 +1,7 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import { gated, type ToolContext } from "../tools/context.js";
+import { gated, type ToolContext } from "../tools/context/context.js";
 import { withPathLock } from "../atomic.js";
 import { createManualSearchTool } from "./search.js";
 import {
@@ -39,7 +39,7 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
       z.object({ path: z.string().max(200).optional().describe("Route inside the manual (default: the root)") }),
     ),
     execute: (input: { path?: string }) =>
-      gated("manual_list", ctx, input, async () => {
+      gated("manual", ctx, { ...input, action: "list" }, async () => {
         const docs = await loadDocs(ctx.dataDir);
         const at = segments(input.path ?? "").join(" > ");
         const depth = at === "" ? 0 : segments(at).length;
@@ -70,7 +70,7 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
           documents,
           total: docs.size,
           ...(folders.size === 0 && at === "" && docs.size === 0
-            ? { note: "the manual is empty: write the first document with manual_write" }
+            ? { note: "the manual is empty: write the first document with manual (action write)" }
             : {}),
         };
       }),
@@ -88,7 +88,7 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
       }),
     ),
     execute: (input: { id: string; raw?: boolean }) =>
-      gated("manual_read", ctx, input, async () => {
+      gated("manual", ctx, { ...input, action: "read" }, async () => {
         const docs = await loadDocs(ctx.dataDir);
         const doc = docs.get(input.id);
         if (doc === undefined) throw new Error(`no document ${input.id}`);
@@ -157,9 +157,9 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
       allowDrop?: string[];
     }) =>
       gated(
-        "manual_write",
+        "manual",
         ctx,
-        { id: input.id, route: input.route },
+        { action: "write", id: input.id, route: input.route },
         async () =>
           withPathLock(manualDir(ctx.dataDir), async () => {
             const docs = await loadDocs(ctx.dataDir);
@@ -199,9 +199,9 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
     ),
     execute: (input: { id: string; route: string; version?: number }) =>
       gated(
-        "manual_move",
+        "manual",
         ctx,
-        { id: input.id, route: input.route },
+        { action: "move", id: input.id, route: input.route },
         async () =>
           withPathLock(manualDir(ctx.dataDir), async () => {
             const docs = await loadDocs(ctx.dataDir);
@@ -232,9 +232,9 @@ export function createManualTools(ctx: ToolContext): Record<string, Tool> {
     ),
     execute: (input: { id: string; version?: number }) =>
       gated(
-        "manual_delete",
+        "manual",
         ctx,
-        { id: input.id },
+        { action: "delete", id: input.id },
         async () =>
           withPathLock(manualDir(ctx.dataDir), async () => {
             const docs = await loadDocs(ctx.dataDir);

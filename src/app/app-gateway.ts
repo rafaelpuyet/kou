@@ -1,5 +1,5 @@
 import { log } from "../logger.js";
-import { Gateway, readGatewayConfig } from "../gateway/index.js";
+import { Gateway, readGatewayConfig, ServerShutdownInterrupt } from "../gateway/index.js";
 import type { Channel, LoopContext } from "../gateway/index.js";
 import { appendEvent, resolveSessionId } from "../session/index.js";
 import type { Session, TranscriptMessage } from "../session/index.js";
@@ -56,6 +56,7 @@ export function startChannels(gateway: Gateway, channels: Channel[]): void {
       try {
         await gateway.incoming(incoming);
       } catch (err: unknown) {
+        if (err instanceof ServerShutdownInterrupt) throw err;
         const msg = err instanceof Error ? err.message : String(err);
         if (!/interrupted/.test(msg)) log.error(`[${c.name}] loop error: ${msg}`);
       }

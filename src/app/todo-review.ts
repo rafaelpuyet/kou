@@ -9,11 +9,11 @@ import { getSession } from "../session/index.js";
 import type { Policy } from "../tools/policy.js";
 import { withRunScope } from "../tools/run-scope.js";
 import { createRoutineSendTool, type SendRef } from "../tools/send-message.js";
-import { TODO_REVIEW_OWNER_PREFIX } from "../tools/todo.js";
-import { TODO_FOLLOWUP_MESSAGE_NAME } from "../tools/todo-followup.js";
-import { runRoutineModel } from "./routine-model.js";
-import type { RoutineModelChoice } from "./routine-types.js";
-import type { ProviderFor } from "./turn.js";
+import { TODO_REVIEW_OWNER_PREFIX } from "../tools/todo/todo.js";
+import { TODO_FOLLOWUP_MESSAGE_NAME } from "../tools/todo/todo-followup.js";
+import { runRoutineModel } from "./routine/routine-model.js";
+import type { RoutineModelChoice } from "./routine/routine-types.js";
+import type { ProviderFor } from "./turn/turn.js";
 
 export interface TodoReviewResult {
   delivered: boolean;

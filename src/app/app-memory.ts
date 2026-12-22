@@ -3,8 +3,8 @@ import { DEFAULT_RERANKER_MODEL, SwitchableReranker, rerankerFromConfig, resilie
 import { MemoryProvisioner } from "../memory/search/provisioning.js";
 import { log } from "../logger.js";
 import { safeLane } from "./config.js";
-import { readSearchChoice, writeSearchChoice } from "./settings-store.js";
-import type { SearchChoice } from "./settings-store.js";
+import { readSearchChoice, writeSearchChoice } from "./settings/settings-store.js";
+import type { SearchChoice } from "./settings/settings-store.js";
 import type { AppBase } from "./app-bootstrap.js";
 
 export function createMemorySubsystem({ config, dataDir, state, provisioningEnabled }: AppBase) {

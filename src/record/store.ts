@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { loadTodoItems } from "../tools/todo-store.js";
+import { loadTodoItems } from "../tools/todo/todo-store.js";
 import {
   MAX_TEXT,
   MAX_TITLE,

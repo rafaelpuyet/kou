@@ -3,12 +3,18 @@ import { settingsEs } from "./settings";
 import { profileEs } from "./profile";
 import { welcomeEs } from "./welcome";
 import { vaultEs } from "./vault";
-import { messagesAEs } from "./messages-a";
-import { messagesBEs } from "./messages-b";
-import { messagesCEs } from "./messages-c";
-import { messagesDEs } from "./messages-d";
-import { messagesEEs } from "./messages-e";
-import { messagesFEs } from "./messages-f";
+import { approvalsEs } from "./approvals";
+import { callEs } from "./call";
+import { captureEs } from "./capture";
+import { chatEs } from "./chat";
+import { chatMediaEs } from "./chat-media";
+import { commonEs } from "./common";
+import { onboardingEs } from "./onboarding";
+import { routinesEs } from "./routines";
+import { sessionsEs } from "./sessions";
+import { settingsAppEs } from "./settings-app";
+import { settingsModelsEs } from "./settings-models";
+import { settingsVoiceEs } from "./settings-voice";
 import type { Catalog } from "./en";
 
 export const es: Catalog = {
@@ -17,10 +23,16 @@ export const es: Catalog = {
   ...profileEs,
   ...welcomeEs,
   ...vaultEs,
-  ...messagesAEs,
-  ...messagesBEs,
-  ...messagesCEs,
-  ...messagesDEs,
-  ...messagesEEs,
-  ...messagesFEs,
+  ...approvalsEs,
+  ...callEs,
+  ...captureEs,
+  ...chatEs,
+  ...chatMediaEs,
+  ...commonEs,
+  ...onboardingEs,
+  ...routinesEs,
+  ...sessionsEs,
+  ...settingsAppEs,
+  ...settingsModelsEs,
+  ...settingsVoiceEs,
 };

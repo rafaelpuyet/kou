@@ -1,7 +1,7 @@
 // Full-text session search: FTS5 (node:sqlite) with bm25. FTS5 ships in node:sqlite from Node
 // 22.16, so there is no second code path to keep in sync.
 import type { DatabaseSync } from "node:sqlite";
-import { execFts5 } from "../fts5.js";
+import { execFts5 } from "../storage/fts5.js";
 import { withDb, migrateLegacy } from "./store.js";
 
 interface SessionSearchResult {

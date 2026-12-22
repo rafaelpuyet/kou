@@ -134,8 +134,10 @@ try {
     const result = runNpm(args, label === "desktop build" ? desktopRoot : kouRoot);
     if (result.status !== 0) throw new Error(`${label} failed with exit code ${result.status ?? "unknown"}`);
   }
-  if (!existsSync(join(desktopRoot, "out", "main", "index.js"))) {
-    throw new Error("desktop build did not produce out/main/index.js");
+  for (const file of ["index.js", "runtime.js"]) {
+    if (!existsSync(join(desktopRoot, "out", "main", file))) {
+      throw new Error(`desktop build did not produce out/main/${file}`);
+    }
   }
 
   // Server folder copied to resources/server: compiled harness + production dependencies.
@@ -283,6 +285,7 @@ try {
   for (const required of [
     "app/package.json",
     "app/out/main/index.js",
+    "app/out/main/runtime.js",
     "app/out/preload/index.cjs",
     "app/out/renderer/index.html",
     "server/KouServer.exe",

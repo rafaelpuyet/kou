@@ -247,10 +247,9 @@
 }
 
 .routines-header .screen-title {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
-  color: var(--text-2);
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
 }
 
 .routines-search {

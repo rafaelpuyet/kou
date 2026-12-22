@@ -9,6 +9,9 @@ import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { MockLanguageModelV3, convertArrayToReadableStream } from "ai/test";
 import { withDir } from "../testing/tmp.js";
+import { gated } from "../tools/context/context.js";
+import type { ApprovalAnswer } from "../tools/policy.js";
+import { Policy } from "../tools/policy.js";
 import { boundTools, runContinue, runOnce, runWrapUp, watchModelStream } from "./loop.js";
 import { retryBackoffMs, withFallback } from "./fallback.js";
 import type { FallbackAttempt } from "./fallback.js";
@@ -174,6 +177,49 @@ describe("cutting the turn, and the reasons", () => {
     await assert.rejects(iterator.next(), /per-operation limit/);
     assert.equal(returned, true);
   });
+
+  it("leaves the approval wait out of the tool limit and never runs a call cut while it waited", () =>
+    withDir("kou-llm-approval-limit-", async (dir) => {
+      const policy = new Policy({ dataDir: dir, toolRules: { bash: "ask" } });
+      let answer!: (side: ApprovalAnswer) => void;
+      let asked!: () => void;
+      const approver = () => {
+        asked();
+        return new Promise<ApprovalAnswer>((resolve) => { answer = resolve; });
+      };
+      let runs = 0;
+      const start = async (work: () => Promise<string>, abortSignal?: AbortSignal) => {
+        const waiting = new Promise<void>((resolve) => { asked = resolve; });
+        const tools = boundTools({
+          bash: { description: "", inputSchema: zodSchema(z.object({})),
+            execute: () => gated("bash", { dataDir: dir, policy, approver }, { command: "echo" }, async () => { runs += 1; return work(); }) },
+        } as never, 300)!;
+        const result = Promise.resolve(tools["bash"]!.execute!({}, { toolCallId: "c1", messages: [], context: undefined, abortSignal }));
+        result.catch(() => undefined);
+        await waiting;
+        return result;
+      };
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      const slow = start(async () => "done");
+      await wait(500);
+      answer("once");
+      assert.match(JSON.stringify(await slow), /done/);
+
+      const stuck = start(() => new Promise<never>(() => undefined));
+      await wait(50);
+      answer("once");
+      await assert.rejects(stuck, /per-operation limit/, "the limit still covers the work after the approval");
+      assert.equal(runs, 2);
+
+      const controller = new AbortController();
+      const cut = start(async () => "done", controller.signal);
+      await wait(50);
+      controller.abort();
+      answer("once");
+      await assert.rejects(cut, /interrupted/);
+      assert.equal(runs, 2);
+    }));
 
   it("reports the remaining step allowance after a question pauses the step timer", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout", "Date"] });

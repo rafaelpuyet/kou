@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { runCli } from "./cli.js";
+import { tmpDir } from "./testing/tmp.js";
 
 describe("kou pair", () => {
   it("prints the current code, URL and QR from config or the persisted tunnel", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-pair-"));
+    const dir = tmpDir("kou-cli-pair-");
     mkdirSync(join(dir, "push"), { recursive: true });
     const code = "ABCD2345";
     writeFileSync(
@@ -37,9 +37,9 @@ describe("kou pair", () => {
   });
 
   it("fails clearly when there is no current code or it expired", async () => {
-    const missingDir = mkdtempSync(join(tmpdir(), "kou-cli-pair-missing-"));
+    const missingDir = tmpDir("kou-cli-pair-missing-");
     await assert.rejects(() => runCli(["pair"], missingDir), /No current pairing code/);
-    const expiredDir = mkdtempSync(join(tmpdir(), "kou-cli-pair-expired-"));
+    const expiredDir = tmpDir("kou-cli-pair-expired-");
     mkdirSync(join(expiredDir, "push"), { recursive: true });
     writeFileSync(
       join(expiredDir, "push", "devices.json"),
@@ -52,7 +52,7 @@ describe("kou pair", () => {
 
 describe("kou mcp", () => {
   it("adds, lists and removes local and remote servers from the manifest", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-"));
+    const dir = tmpDir("kou-cli-");
     assert.match(await runCli(["mcp", "add", "whatsapp", "--command", "node", "--args", "/app/server.js"], dir), /saved/);
     const saved = JSON.parse(readFileSync(join(dir, "mcp.json"), "utf8")) as {
       mcpServers: Record<string, { command: string; args: string[] }>;
@@ -66,13 +66,13 @@ describe("kou mcp", () => {
   });
 
   it("writes the marker that reloads MCP in the live process", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-reload-"));
+    const dir = tmpDir("kou-cli-reload-");
     assert.match(await runCli(["mcp", "restart"], dir), /reloading/);
     assert.equal(existsSync(join(dir, "mcp.reload")), true);
   });
 
   it("refuses to overwrite a corrupt manifest", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-corrupt-"));
+    const dir = tmpDir("kou-cli-corrupt-");
     writeFileSync(join(dir, "mcp.json"), "{ not json", "utf8");
     await assert.rejects(
       () => runCli(["mcp", "add", "x", "--url", "https://example.test/mcp"], dir),
@@ -84,7 +84,7 @@ describe("kou mcp", () => {
 
 describe("kou devices", () => {
   it("lists paired devices and revokes one through the local host token", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-devices-"));
+    const dir = tmpDir("kou-cli-devices-");
     mkdirSync(join(dir, "push"), { recursive: true });
     const devices = [
       { id: "aaaa11", name: "Desktop", tokenHash: "x", publicKey: null, createdAt: 1_700_000_000_000, lastSeen: null, revokedAt: null },
@@ -136,7 +136,7 @@ describe("kou devices", () => {
   });
 
   it("fails clearly without a running server token or when the server rejects the revoke", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kou-cli-devices-missing-"));
+    const dir = tmpDir("kou-cli-devices-missing-");
     await assert.rejects(() => runCli(["devices", "revoke", "aaaa11"], dir), /local server is not running/i);
     mkdirSync(join(dir, "push"), { recursive: true });
     writeFileSync(join(dir, "push", "host-admin.token"), "host-secret\n", "utf8");

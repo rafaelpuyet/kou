@@ -8,7 +8,7 @@ import type { UsageOrigin } from "../usage/ledger.js";
 import type { SendRef } from "./send-message.js";
 import type { AskRef } from "./ask-user.js";
 import type { ReactRef } from "./send-message.js";
-import type { ApprovalRecovery, PreApprover } from "./context.js";
+import type { ApprovalRecovery, PreApprover } from "./context/context.js";
 import type { ApprovalChoice } from "./policy.js";
 import type { ModelCapabilities } from "../llm/provider.js";
 import { ToolBlockedError } from "./gate.js";

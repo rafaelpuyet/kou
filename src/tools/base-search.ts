@@ -5,11 +5,11 @@ import { listSessions } from "../subagents/sessions.js";
 import { searchTranscript } from "../session/search.js";
 import { searchChat } from "../session/chat-search.js";
 import { defaultSessionId } from "../session/sessions.js";
-import { runSearch } from "./search-engine.js";
+import { runSearch } from "./search/search-engine.js";
 import { currentRunScope } from "./run-scope.js";
-import { gated } from "./context-approval.js";
+import { gated } from "./context/context-approval.js";
 import type { BoundPath } from "./base-helpers.js";
-import type { ToolContext } from "./context-types.js";
+import type { ToolContext } from "./context/context-types.js";
 
 export function createSearchTools(
   ctx: ToolContext,

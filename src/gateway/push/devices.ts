@@ -1,10 +1,11 @@
-import { createHash, createPublicKey, randomBytes, randomInt, verify } from "node:crypto";
+import { createHash, randomBytes, randomInt, verify } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { log } from "../../logger.js";
 import { ensureMigrations, PAIR_LIMITS_SCHEMA, PUSH_SCHEMA } from "../../storage/migrations.js";
 import { MAX_PAIR_ATTEMPTS, PAIR_WINDOW_MS } from "./http.js";
+import { devicePublicKey, normalizePublicKey } from "./device-key.js";
 
 // Who may talk to this instance. A token per device, stored hashed: what is on disk cannot be
 // replayed. Revoking takes effect on the next request, not on the next restart.
@@ -59,19 +60,6 @@ export type PairAttemptResult =
 
 function hash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
-}
-
-const ED25519_SPKI = Buffer.from("302a300506032b6570032100", "hex");
-
-/** A raw Ed25519 key (32 bytes) in base64; anything else is not a device key. */
-function normalizePublicKey(value: unknown): string | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  try {
-    const raw = Buffer.from(value, "base64");
-    return raw.length === 32 ? raw.toString("base64") : null;
-  } catch {
-    return null;
-  }
 }
 
 export class DeviceStore {
@@ -346,11 +334,7 @@ export class DeviceStore {
       const device = this.deviceForToken(db, token);
       if (device?.publicKey === null || device?.publicKey === undefined) return false;
       try {
-        const key = createPublicKey({
-          key: Buffer.concat([ED25519_SPKI, Buffer.from(device.publicKey, "base64")]),
-          format: "der",
-          type: "spki",
-        });
+        const key = devicePublicKey(device.publicKey);
         return verify(null, Buffer.from(challenge, "utf8"), key, Buffer.from(signature, "base64"));
       } catch {
         return false;

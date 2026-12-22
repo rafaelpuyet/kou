@@ -2,8 +2,12 @@
 // The limits are the point: formats, fallback chains, and local models with TTL eviction.
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { configureModelCache } from "../local-runtime/model.js";
+import { ensureRuntime } from "./cohere-runtime.js";
 import { clearAsrSlots, transcribeAudio, transcribeLocal } from "./transcribe.js";
 import type { AsrLoader } from "./transcribe.js";
 import { splitAudioForTranscription } from "./audio-chunks.js";
@@ -187,3 +191,24 @@ describe("chunking long audio for transcription", () => {
     assert.ok(m4aUploads.every((item) => item.name === "call.wav" && item.size > 0 && item.size <= 20 * 1024 * 1024));
   });
 });
+
+it("installs a verified nested runtime archive and rejects an altered one", () =>
+  withDir("kou-stt-runtime-", async (dir) => {
+    configureModelCache(dir);
+    await mkdir(join(dir, "llama-test"));
+    await writeFile(join(dir, "llama-test", "llama-server"), "binary");
+    assert.equal(spawnSync("tar", ["-czf", "runtime.tar.gz", "llama-test"], { cwd: dir }).status, 0);
+    const bytes = await readFile(join(dir, "runtime.tar.gz"));
+    const release = {
+      archive: "runtime.tar.gz", binary: "llama-server", dir: "llama-test", archiveBytes: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => new Response(new Uint8Array(bytes));
+    try {
+      await assert.rejects(ensureRuntime(COHERE_NANO_MODEL, { ...release, sha256: "0" }), /checksum mismatch/);
+      assert.equal(await readFile(await ensureRuntime(COHERE_NANO_MODEL, release), "utf8"), "binary");
+    } finally {
+      globalThis.fetch = original;
+    }
+  }));

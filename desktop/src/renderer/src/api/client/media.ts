@@ -1,4 +1,5 @@
 import { translateNow } from "../../i18n";
+import { apiErrorText } from "../../lib/serverText";
 import { ApiError, TimeoutError, UploadCancelled } from "./errors";
 import { KouApiChat } from "./chat";
 import type { TodoSummary } from "../models";
@@ -111,7 +112,7 @@ export class KouApiMedia extends KouApiChat {
           // Keep status text.
         }
         if (xhr.status === 401) this.trip();
-        reject(new ApiError(xhr.status, message));
+        reject(new ApiError(xhr.status, apiErrorText(xhr.status, message)));
       };
       xhr.onerror = () => {
         if (settled) return;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { withDir } from "../testing/toolkit.js";
@@ -185,6 +185,28 @@ describe("anonymous telemetry", () => {
       assert.equal(saved.lastHeartbeatAt, NOW.toISOString());
       assert.ok(saved.usageOffset > 0);
       assert.equal(JSON.stringify(saved).includes("session"), false);
+    });
+  });
+
+  it("never sends usage recorded while off and stays off when its file cannot be read", async () => {
+    await withDir("kou-telemetry-off-", async (dir) => {
+      const { calls, impl } = fakeFetch();
+      const service = new TelemetryService({ dataDir: dir, env: { KOU_TELEMETRY_URL: URL }, fetchImpl: impl });
+      service.setEnabled(false);
+      appendUsage(dir, entry("acme", "while-off", { inputTokens: 12 }));
+      service.setEnabled(true);
+      await service.runOnce();
+      appendUsage(dir, entry("acme", "while-on", { inputTokens: 3 }));
+      await service.runOnce();
+      const usage = calls.filter((call) => call.payload["type"] === "usage");
+      assert.deepEqual(usage.flatMap((call) => (call.payload["entries"] as Array<{ model: string }>).map((e) => e.model)), ["while-on"]);
+      assert.match(readFileSync(join(dir, "usage.jsonl"), "utf8"), /while-off/, "the local ledger keeps everything");
+
+      writeFileSync(join(dir, "telemetry.json"), "");
+      const sent = calls.length;
+      const reopened = new TelemetryService({ dataDir: dir, env: { KOU_TELEMETRY_URL: URL }, fetchImpl: impl });
+      await reopened.runOnce();
+      assert.deepEqual([reopened.enabled, calls.length], [false, sent]);
     });
   });
 

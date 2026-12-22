@@ -13,7 +13,7 @@ import {
   waitForCdp,
 } from "./launch.js";
 import { loadSavedTabs, persist } from "./session-persist.js";
-import { clearProtectionForPage } from "./session-protection.js";
+import { clearProtectionForPage, trackFilledTab } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import {
   DEFAULT_TIMEOUT_MS,
@@ -82,6 +82,7 @@ export function attachPage(ctx: SessionContext, page: Page): void {
   // the page-side state, the old fields must stop covering and closing the new page.
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
+    trackFilledTab(ctx, page);
     persist(ctx);
     void page
       .evaluate((key) => {
@@ -199,7 +200,7 @@ function pruneDormant(ctx: SessionContext, now: number): void {
 
 /** Closes the managed browser when it has no live pages left; it relaunches on next use. */
 export async function closeBrowserIfIdle(ctx: SessionContext): Promise<void> {
-  if (ctx.persistMuted || ctx.opening > 0 || ctx.pages.size > 0 || ctx.browser === undefined) return;
+  if (ctx.persistMuted || ctx.opening.size > 0 || ctx.pages.size > 0 || ctx.browser === undefined) return;
   if (ctx.opts.cdpEndpoint !== undefined) return;
   const browser = ctx.browser;
   const child = ctx.child;

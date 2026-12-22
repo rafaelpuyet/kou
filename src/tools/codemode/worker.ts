@@ -103,9 +103,10 @@ async function main(): Promise<void> {
   runtime.setMaxStackSize(input.stackLimitBytes);
   // The clock covers only the model's code: WASM load and bootstrap do not spend the limit.
   let deadline = Number.POSITIVE_INFINITY;
+  let pausedMs = 0;
   let interrupted = false;
   runtime.setInterruptHandler(() => {
-    if (Date.now() > deadline) {
+    if (Date.now() > deadline + pausedMs) {
       interrupted = true;
       return true;
     }
@@ -202,6 +203,7 @@ async function main(): Promise<void> {
     const deferred = pending.get(message.id);
     if (deferred === undefined) return;
     pending.delete(message.id);
+    pausedMs = message.pausedMs;
     const value = ctx.newString(message.json);
     deferred.resolve(value);
     value.dispose();

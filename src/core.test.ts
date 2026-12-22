@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { writeFileAtomic, writeFileAtomicSync, withPathLock } from "./atomic.js";
 // @ts-expect-error: ".ts" for node --test; tsc NodeNext requires ".js"
 import { redact } from "./logger.ts";
-import { isModelCached, modelNotice, onnxFileComplete, purgeCorruptModelCache } from "./local-model.js";
+import { isModelCached, modelNotice, onnxFileComplete, purgeCorruptModelCache } from "./local-runtime/model.js";
+import { ModelSlot } from "./local-runtime/model-ttl.js";
 import { lastNoticeAt, recordNotice, recordTurn } from "./session/store.js";
 import { lastContactAt, lastSentAt, openingWhen, transcriptWhen } from "./temporal.js";
 import { withDir } from "./testing/tmp.js";
@@ -103,6 +104,16 @@ describe("local models", () => {
       console.info = original;
     }
   });
+  it("shares one load that outlasts the idle time", async () => {
+    const slot = new ModelSlot<object>("slow", 5);
+    let loads = 0;
+    const load = async () => { loads += 1; await new Promise((resolve) => setTimeout(resolve, 40)); return {}; };
+    const first = slot.get(load);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await Promise.all([first, slot.get(load)]);
+    assert.equal(loads, 1);
+    slot.evict();
+  });
   it("drops a cached model when a weights or json file is truncated", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kou-cache-"));
     try {
@@ -115,8 +126,10 @@ describe("local models", () => {
       writeFileSync(join(modelDir, "config.json"), '{"model_type":"whisper"}');
       assert.equal(await purgeCorruptModelCache(dir, "Xenova/whisper-base"), false);
       assert.ok(existsSync(modelDir), "valid cache is kept");
+      assert.equal(isModelCached(dir, "Xenova/whisper-base"), true);
       writeFileSync(onnxPath, validOnnx.subarray(0, validOnnx.length - 1));
-      assert.equal(await onnxFileComplete(onnxPath), false);
+      assert.equal(onnxFileComplete(onnxPath), false);
+      assert.equal(isModelCached(dir, "Xenova/whisper-base"), false, "an interrupted download is not ready");
       assert.equal(await purgeCorruptModelCache(dir, "Xenova/whisper-base"), true);
       assert.equal(existsSync(modelDir), false, "truncated model is purged");
       mkdirSync(join(modelDir, "onnx"), { recursive: true });

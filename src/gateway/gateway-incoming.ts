@@ -5,9 +5,19 @@ import type { GatewayState } from "./gateway-state.js";
 import { resolveSessionId, slot, stopCheckpoint, traceEvent } from "./gateway-state.js";
 import { resolvePendingAsk } from "./gateway-ask.js";
 import { begin } from "./gateway-begin.js";
-import { interrupted } from "./gateway-notices.js";
+import { SupersededInterrupt } from "./gateway-notices.js";
 
 export async function incoming(state: GatewayState, msg: Incoming): Promise<Outgoing> {
+  try {
+    return await receive(state, msg);
+  } catch (err) {
+    // The caller drops its durable copy when this settles, so the message must be stored first.
+    if (err instanceof SupersededInterrupt) await err.stored;
+    throw err;
+  }
+}
+
+async function receive(state: GatewayState, msg: Incoming): Promise<Outgoing> {
   if (msg.clarificationId !== undefined) return schedule(state, msg);
   const channelName = msg.channel;
   const msgText = msg.text;
@@ -43,6 +53,6 @@ export async function incoming(state: GatewayState, msg: Incoming): Promise<Outg
   }
   // The abort reason names the interrupt, so the loop tells it from a provider failure.
   stopCheckpoint(state, sessionId);
-  slot(state, sessionId).inProgress?.abort(interrupted());
+  slot(state, sessionId).inProgress?.abort(new SupersededInterrupt());
   return begin(state, { ...resolved, text: msgText, user: msgUser, channel: channelName }, channel);
 }

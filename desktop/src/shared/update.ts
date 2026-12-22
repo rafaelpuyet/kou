@@ -7,6 +7,8 @@ export interface UpdateStatus {
   notes?: string;
   canUpdate: boolean;
   state: UpdateState;
+  /** Applying waits for the turn in progress. */
+  busy?: boolean;
   error?: string;
   errorCode?: string;
   checkedAt?: string;

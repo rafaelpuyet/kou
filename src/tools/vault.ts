@@ -4,14 +4,14 @@ import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
 import { detectFields } from "../vault/detector.js";
-import { injectCredential, planInjection } from "../vault/inject.js";
+import { injectCredential, valueForField } from "../vault/inject.js";
 import { applyProtection } from "../vault/protection.js";
 import { extractBaseDomain, getCredential, loadVault, vaultLockedMessage } from "../vault/store.js";
 import type { StoredCredential } from "../vault/types.js";
-import { browserRunKey } from "./browser.js";
-import { gated } from "./context.js";
-import type { ToolContext } from "./context.js";
-import type { BrowserSession } from "./browser.js";
+import { browserRunKey } from "./browser/browser.js";
+import { gated } from "./context/context.js";
+import type { ToolContext } from "./context/context.js";
+import type { BrowserSession } from "./browser/browser.js";
 
 const VaultAction = z.enum(["list", "fill"]);
 
@@ -59,9 +59,12 @@ async function injectIntoPage(ctx: ToolContext, session: BrowserSession, credent
   const fields = await detectFields(page, ctx.classifyFields, credential.type);
   if (fields.length === 0) return { error: "no credential fields detected on this page" };
   await applyProtection(page, fields);
-  const items = planInjection(credential, fields);
+  const values = fields.flatMap((field) => {
+    const value = valueForField(credential, field);
+    return value === null ? [] : [{ value, fieldType: field.fieldType }];
+  });
   const result = await injectCredential(page, credential, fields);
-  session.registerProtection(fields, result.fieldsInjected > 0 ? items.map((item) => item.value) : [], page);
+  session.registerProtection(fields, result.fieldsInjected > 0 ? values : [], page, extractBaseDomain(credential.domain));
   return {
     status: "filled",
     fieldsInjected: result.fieldsInjected,

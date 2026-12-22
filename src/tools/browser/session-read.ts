@@ -1,9 +1,9 @@
 import { processEnv } from "../../env.js";
-import { truncate } from "../context.js";
-import { searchInPage } from "../browser-search.js";
-import type { SearchOptions, SearchOutcome } from "../browser-search.js";
+import { truncate } from "../context/context.js";
+import { searchInPage } from "./browser-search.js";
+import type { SearchOptions, SearchOutcome } from "./browser-search.js";
 import { ensurePage } from "./session-lifecycle.js";
-import { leaks, meta, reinforce } from "./session-protection.js";
+import { leaks, meta, reinforce, releasePage } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { MAIN_RUN, MAX_EXTRACT_CHARS } from "./types.js";
 
@@ -21,7 +21,7 @@ export async function read(
       ? await page.innerText("body").catch(() => "")
       : await main.innerText().catch(() => "")) ?? ""
   ).trim();
-  const leaked = leaks(ctx, text);
+  const leaked = leaks(ctx, page, text);
   await reinforce(ctx, page);
   if (leaked) {
     return {
@@ -46,12 +46,14 @@ export async function search(
   key = MAIN_RUN,
 ): Promise<SearchOutcome> {
   const page = await ensurePage(ctx, key);
-  return searchInPage(page, query, {
+  const from = page.url();
+  const outcome = await searchInPage(page, query, {
     ...options,
     mode: ctx.opts.cdpEndpoint !== undefined ? "cdp" : "headless",
-    market: options.market ?? processEnv()["KOU_SEARCH_MARKET"]?.trim() ?? "cl-CL",
     order: options.order ?? processEnv()["KOU_SEARCH_ORDER"]?.trim() ?? "",
   });
+  releasePage(ctx, page, from);
+  return outcome;
 }
 
 export async function screenshot(
@@ -75,7 +77,7 @@ export async function evaluate(
   // biome-ignore lint/security/noGlobalEval: the page JS escape hatch is intentional.
   const value = await page.evaluate((source) => globalThis.eval(source), js, { isolatedContext: false });
   const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
-  const leaked = leaks(ctx, text);
+  const leaked = leaks(ctx, page, text);
   await reinforce(ctx, page);
   if (leaked) {
     return {

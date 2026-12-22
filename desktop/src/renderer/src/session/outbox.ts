@@ -4,6 +4,7 @@ import { translateNow } from "../i18n";
 import type { TodoSummary } from "../api/models";
 import { isUploadId, newUploadId } from "../components/chat/helpers";
 import { emptyChat } from "../store/chat";
+import { useSessionsStore } from "../store/sessions";
 import type { OutboxItem, OutboxUpload, UserMessageItem } from "../store/chat";
 import { activeSessionId, chatOf, deliveryCallbacks, deliveryKey, keyOf, optimisticItem, persistDrafts, persistOutbox, rejectCallbacksForSession, runtimes, sessionsOf, settleDelivery, targetSessionId, updateChat } from "./state";
 
@@ -18,7 +19,10 @@ function stageMessage(instanceId: string, sessionId: string, item: OutboxItem): 
     settleDelivery(instanceId, sessionId, item.localId, new Error(error));
   };
   if (!item.upload) {
-    if (!persistOutbox()) return failed();
+    if (!persistOutbox()) {
+      failed();
+      return;
+    }
     void flushOutbox(instanceId, sessionId);
     return;
   }
@@ -151,8 +155,7 @@ export async function flushOutbox(instanceId: string, sessionId?: string): Promi
   if (!sid) return;
   const key = keyOf(instanceId, sid);
   if (runtime.flushing.has(key)) return;
-  const chat = chatOf(instanceId, sid);
-  if (chat.status !== "ready") return;
+  if (!runtime.restored || useSessionsStore.getState().byInstance[instanceId]?.status !== "ready") return;
   runtime.flushing.add(key);
   try {
     while (!runtime.controller.signal.aborted) {

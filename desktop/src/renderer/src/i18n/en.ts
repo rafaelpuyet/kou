@@ -3,24 +3,36 @@ import { settingsEn } from "./settings";
 import { profileEn } from "./profile";
 import { welcomeEn } from "./welcome";
 import { vaultEn } from "./vault";
-import { messagesAEn } from "./messages-a";
-import { messagesBEn } from "./messages-b";
-import { messagesCEn } from "./messages-c";
-import { messagesDEn } from "./messages-d";
-import { messagesEEn } from "./messages-e";
-import { messagesFEn } from "./messages-f";
+import { approvalsEn } from "./approvals";
+import { callEn } from "./call";
+import { captureEn } from "./capture";
+import { chatEn } from "./chat";
+import { chatMediaEn } from "./chat-media";
+import { commonEn } from "./common";
+import { onboardingEn } from "./onboarding";
+import { routinesEn } from "./routines";
+import { sessionsEn } from "./sessions";
+import { settingsAppEn } from "./settings-app";
+import { settingsModelsEn } from "./settings-models";
+import { settingsVoiceEn } from "./settings-voice";
 export const en = {
   ...inventoryEn,
   ...settingsEn,
   ...profileEn,
   ...welcomeEn,
   ...vaultEn,
-  ...messagesAEn,
-  ...messagesBEn,
-  ...messagesCEn,
-  ...messagesDEn,
-  ...messagesEEn,
-  ...messagesFEn,
+  ...approvalsEn,
+  ...callEn,
+  ...captureEn,
+  ...chatEn,
+  ...chatMediaEn,
+  ...commonEn,
+  ...onboardingEn,
+  ...routinesEn,
+  ...sessionsEn,
+  ...settingsAppEn,
+  ...settingsModelsEn,
+  ...settingsVoiceEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

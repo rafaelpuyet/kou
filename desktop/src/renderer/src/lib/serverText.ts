@@ -120,6 +120,31 @@ export function approvalErrorText(code: string | null | undefined, fallback: str
   return key ? translateNow(key) : fallback;
 }
 
+const API_ERROR_KEYS: Record<string, MessageKey> = {
+  ...APPROVAL_ERROR_KEYS,
+  unauthorized: "error.401",
+  internal: "error.requestFailed",
+  already_linked: "error.alreadyLinked",
+  full: "error.deviceLimit",
+  delivery_id_conflict: "error.deliveryConflict",
+  import_failed: "onboarding.providerImportFailed",
+  wrong_pin: "vault.wrongPin",
+  invalid_pin_format: "vault.pinFormat",
+  pin_not_set: "vault.pinNotSet",
+  vault_pin_not_set: "vault.pinNotSet",
+  pin_already_set: "vault.pinAlreadySet",
+  vault_locked: "vault.locked",
+  vault_corrupt: "vault.corrupt",
+  invalid_field: "approval.error.invalidRequest",
+  invalid_type: "approval.error.invalidRequest",
+};
+
+/** Some routes send their stable code in `error` instead of `code`. */
+export function apiErrorText(status: number, error: string, code = ""): string {
+  const key = API_ERROR_KEYS[code] ?? API_ERROR_KEYS[error] ?? (status === 413 ? "error.tooLarge" : null);
+  return key ? translateNow(key) : error;
+}
+
 const UPDATE_ERROR_KEYS: Record<string, MessageKey> = {
   "feed-status": "update.error.feedStatus",
   "invalid-manifest": "update.error.invalidManifest",

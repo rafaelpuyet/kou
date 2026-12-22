@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CallBlock } from "../../src/renderer/src/components/chat/CallBlock";
 import { ProfileScreen } from "../../src/renderer/src/screens/ProfileScreen";
-import { RoutinesScreen } from "../../src/renderer/src/screens/RoutinesScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
@@ -23,25 +21,6 @@ const defaultProfile = {
 
 vi.mock("../../src/renderer/src/session/manager", () => ({
   apiFor: async () => ({
-    routines: async () => [
-      {
-        name: "Inbox",
-        prompt: "Review mail",
-        schedule: "events",
-        eventIntervalMs: 30000,
-        next: "",
-        paused: false,
-      },
-      { name: "Weather", prompt: "Read the forecast", schedule: "Monday", next: "", paused: false },
-      {
-        name: "Agenda",
-        prompt: "Read my calendar",
-        schedule: "Tuesday",
-        next: "",
-        sessionId: "s",
-        paused: true,
-      },
-    ],
     connectors: async () => [],
     modelProfiles,
     setModelProfiles,
@@ -227,28 +206,6 @@ it.each(["saved", "active"])(
   },
 );
 
-it("shows event polling separately from scheduled runs", async () => {
-  render(<RoutinesScreen />);
-  fireEvent.click(await screen.findByRole("button", { name: /Inbox/ }));
-  expect(screen.getByText("By event")).toBeTruthy();
-  expect(screen.getByText(/Checks every 30/)).toBeTruthy();
-});
-
-it("combines routine filters with session search, opens the detail and recovers from no matches", async () => {
-  render(<RoutinesScreen />);
-  fireEvent.click(await screen.findByRole("button", { name: "Paused 1" }));
-  expect(screen.queryByText("Weather")).toBeNull();
-  const search = screen.getByRole("searchbox");
-  fireEvent.change(search, { target: { value: "viaje" } });
-  const agenda = screen.getByRole("button", { name: /Agenda/ });
-  fireEvent.click(agenda);
-  expect(agenda.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByText("Read my calendar")).toBeTruthy();
-  fireEvent.change(search, { target: { value: "unknown" } });
-  fireEvent.click(screen.getByText("Clear filters"));
-  expect(screen.getByText("Weather")).toBeTruthy();
-});
-
 it("chooses the session model profile, edits profiles and protects the local profile", async () => {
   modelProfiles.mockResolvedValue([
     defaultProfile,
@@ -422,39 +379,4 @@ it("self-revokes remote profiles before removing them and ignores revocation fai
   await useAppStore.getState().removeInstance("local");
   expect(revokeSelf).not.toHaveBeenCalled();
   expect(remove).toHaveBeenCalledWith("local");
-});
-
-it("searches a past transcript without downloading the recording", () => {
-  const turns = ["Coffee", "Tea"].map((text, at) => ({
-    text,
-    at,
-    role: "user",
-    tool: "",
-    detail: "",
-  }));
-  render(
-    <CallBlock
-      activeId="desk"
-      item={{
-        kind: "call",
-        key: "log",
-        id: 8,
-        at: 1,
-        durationSeconds: 11,
-        turns,
-        callId: "",
-        audio: "",
-        originKind: "",
-        originTitle: "",
-      }}
-    />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: /Call ·/ }));
-  const dialog = screen.getByRole("region");
-  expect(dialog.textContent).toContain("Coffee");
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "tea" } });
-  expect(dialog.textContent).not.toContain("Coffee");
-  expect(dialog.textContent).toContain("Tea");
-  fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
-  expect(screen.queryByRole("region")).toBeNull();
 });

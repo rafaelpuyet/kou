@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import { sign } from "node:crypto";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { join } from "node:path";
+import { WebSocket } from "ws";
 import { until, withDir } from "../testing/toolkit.js";
 import { PushChannel } from "./push/channel.js";
 import { createChannels } from "./index.js";
@@ -10,11 +13,11 @@ import { MIN_ANDROID_VERSION_CODE } from "../update/compat.js";
 import { auth, deviceKey, post, rig } from "./push-test-helpers.js";
 
 describe("push channel", () => {
-  it("pairs through the default tunnel and respects manual or disabled remote access", async () => {
+  it("keeps remote access off until it is enabled and pairs through the enabled address", async () => {
     await withDir("kou-push-remote-", async (dir) => {
       const hosted = "https://instance.example.test";
       const lan = "http://kou.local:8788";
-      for (const [push, expected] of [[{}, hosted], [{ publicUrl: lan }, lan], [{ openTunnel: false }, null]] as const) {
+      for (const [push, expected] of [[{ openTunnel: true }, hosted], [{ publicUrl: lan }, lan], [{}, null]] as const) {
         let tunnel: AbortSignal | undefined;
         let advertised = false;
         const [channel] = createChannels(["push"], {
@@ -46,6 +49,46 @@ describe("push channel", () => {
           channel.stop();
         }
         if (tunnel !== undefined) assert.ok(tunnel.aborted);
+      }
+    });
+  });
+  it("survives malformed upgrades from strangers and frees the call of a phone that vanished", async (t) => {
+    await withDir("kou-push-upgrade-", async (dir) => {
+      const r = await rig(dir);
+      r.channel.configureCall({ turn: async () => "", speak: async () => new Uint8Array() });
+      try {
+        for (const path of ["//", "/unknown"]) {
+          const socket = connect(r.channel.port, "127.0.0.1");
+          socket.on("error", () => undefined);
+          socket.resume();
+          await once(socket, "connect");
+          socket.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+          await once(socket, "close");
+        }
+        t.mock.timers.enable({ apis: ["setInterval"] });
+        const open = async (autoPong: boolean) => {
+          const ws = new WebSocket(`ws://127.0.0.1:${r.channel.port}/call/live`, { headers: auth(r.token), autoPong });
+          await once(ws, "open");
+          return ws;
+        };
+        const busy = async () => (await (await fetch(`${r.base}/call/status`, { headers: auth(r.token) })).json() as { busy: boolean }).busy;
+        const healthy = await open(true);
+        for (let i = 0; i < 3; i++) {
+          const pinged = once(healthy, "ping");
+          t.mock.timers.tick(15_000);
+          await pinged;
+          await busy();
+        }
+        assert.equal(await busy(), true, "a phone that answers keeps its call");
+        healthy.close();
+        while (await busy());
+        const gone = await open(false);
+        const dropped = once(gone, "close");
+        t.mock.timers.tick(30_000);
+        await dropped;
+        while (await busy());
+      } finally {
+        r.close();
       }
     });
   });

@@ -2,9 +2,10 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { Tool } from "ai";
-import { gated, withoutUntrustedMarking } from "../context.js";
-import type { ToolContext } from "../context.js";
+import { gated, withoutUntrustedMarking } from "../context/context.js";
+import type { ToolContext } from "../context/context.js";
 import { snapshotRunScope } from "../run-scope.js";
+import { pausableLimit, runBoundCall } from "../../llm/loop-bounds.js";
 import {
   CODEMODE_CORE_TOOL_NAMES,
   CODEMODE_MAX_CONCURRENCY,
@@ -125,7 +126,6 @@ export async function runInWorker(
 
   const { outcome, logs } = await new Promise<{ outcome: RawOutcome; logs: string }>((resolve) => {
     let settled = false;
-    let timer: NodeJS.Timeout | undefined;
     let onAbort: (() => void) | undefined;
     const logsLines: string[] = [];
     let logChars = 0;
@@ -149,11 +149,12 @@ export async function runInWorker(
     function finish(result: RawOutcome): void {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      limit.clear();
       if (turnSignal !== undefined && onAbort !== undefined) {
         turnSignal.removeEventListener("abort", onAbort);
       }
       queue.length = 0;
+      if (!result.ok) controller.abort();
       void worker.terminate().catch(() => undefined);
       resolve({ outcome: result, logs: joinLogs(logsLines, logsTruncated) });
     }
@@ -243,7 +244,7 @@ export async function runInWorker(
           }
           let response: { ok: boolean; value?: unknown; error?: string };
           try {
-            response = await executeRequest(request);
+            response = await runBoundCall(boundCall, () => executeRequest(request));
           } catch (err) {
             response = { ok: false, error: describeError(err) };
           }
@@ -264,7 +265,7 @@ export async function runInWorker(
                 error: `Tool result is too large (${bytes} bytes > ${CODEMODE_MAX_RESULT_BYTES} bytes). Request less data or narrow the query.`,
               });
             }
-            worker.postMessage({ type: "hostResult", id, json } satisfies CodemodeHostMessage);
+            worker.postMessage({ type: "hostResult", id, json, pausedMs: limit.pausedMs() } satisfies CodemodeHostMessage);
           }
           active -= 1;
           pumpQueue();
@@ -275,9 +276,10 @@ export async function runInWorker(
 
     // The deadline starts when the worker is created, so a worker that never reports ready
     // still times out instead of hanging the call forever.
-    timer = setTimeout(() => {
+    const limit = pausableLimit(timeoutMs, () => {
       finish({ ok: false, timeout: true, error: timeoutMessage });
-    }, timeoutMs);
+    });
+    const boundCall = { signal: controller.signal, untimed: limit.untimed };
 
     worker.on("message", (message: CodemodeWorkerMessage) => {
       if (message.type === "ready") {
@@ -303,7 +305,6 @@ export async function runInWorker(
     });
 
     onAbort = () => {
-      controller.abort();
       finish({ ok: false, aborted: true, error: "The operation was aborted" });
     };
     if (turnSignal !== undefined) {

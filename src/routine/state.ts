@@ -100,6 +100,19 @@ export async function clearState(dataDir: string, name: string): Promise<void> {
   await withPathLock(stateFilePath(dataDir, name), () => writeState(dataDir, name, { entries: [] }));
 }
 
+export async function readRawState(dataDir: string, name: string): Promise<string | undefined> {
+  return readFile(stateFilePath(dataDir, name), "utf-8").catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return undefined;
+    throw err;
+  });
+}
+
+export async function restoreRawState(dataDir: string, name: string, raw: string): Promise<void> {
+  const path = stateFilePath(dataDir, name);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFileAtomic(path, raw);
+}
+
 export async function deleteState(dataDir: string, name: string): Promise<void> {
   const path = stateFilePath(dataDir, name);
   await rm(path, { force: true });

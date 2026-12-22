@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import {
   aggregateFailures,
   attemptProviders,
@@ -54,6 +54,8 @@ export async function testSynthesize(
       ok: false,
       error: `could not read the synthesized audio (${err instanceof Error ? err.message : String(err)})`,
     };
+  } finally {
+    await rm(outcome.result.path, { force: true }).catch(() => undefined);
   }
 }
 
@@ -100,6 +102,8 @@ export async function synthesizeVoiceBytes(
         reason: "provider-failed",
         message: `could not prepare WAV audio from ${provider} (${(err instanceof Error ? err.message : String(err)).slice(0, 300)})`,
       });
+    } finally {
+      await rm(outcome.result.path, { force: true }).catch(() => undefined);
     }
   }
   throw new Error(aggregateFailures(failures).message);

@@ -5,11 +5,11 @@ import type { Tool } from "ai";
 import { z } from "zod";
 import { assertWithinRoots, pathFrom } from "./paths.js";
 import { bindPath } from "./base-helpers.js";
-import { CommandTimeoutError, runExecFile } from "./context-exec.js";
-import { gated } from "./context-approval.js";
-import { DEFAULT_EXEC_TIMEOUT_MS, MAX_EXEC_TIMEOUT_MS } from "./context-limits.js";
-import { truncate } from "./context-text.js";
-import type { ToolContext } from "./context-types.js";
+import { CommandTimeoutError, runExecFile, systemShell } from "./context/context-exec.js";
+import { gated } from "./context/context-approval.js";
+import { DEFAULT_EXEC_TIMEOUT_MS, MAX_EXEC_TIMEOUT_MS } from "./context/context-limits.js";
+import { truncate } from "./context/context-text.js";
+import type { ToolContext } from "./context/context-types.js";
 
 export function createBashTool(ctx: ToolContext): Tool {
   const execTimeoutDefault = Math.min(DEFAULT_EXEC_TIMEOUT_MS, MAX_EXEC_TIMEOUT_MS);
@@ -64,10 +64,8 @@ export function createBashTool(ctx: ToolContext): Tool {
             };
           }
           const timeoutMs = Math.min(input.timeoutMs ?? execTimeoutDefault, MAX_EXEC_TIMEOUT_MS);
-          const isWin = process.platform === "win32";
-          const shell = isWin ? "powershell.exe" : "bash";
-          const shellArgs = isWin ? ["-NoProfile", "-NonInteractive", "-Command", command] : ["-c", command];
-          let out: { stdout: string; stderr: string };
+          const { shell, args: shellArgs } = systemShell(command);
+          let out: Awaited<ReturnType<typeof runExecFile>>;
           try {
             // The turn's signal goes to the child, or the cut only stops the harness and
             // the command runs to its limit.
@@ -85,6 +83,7 @@ export function createBashTool(ctx: ToolContext): Tool {
           return {
             shell,
             command,
+            exit_code: out.exitCode,
             stdout: truncate(out.stdout, 50_000),
             stderr: truncate(out.stderr, 50_000),
           };

@@ -1,9 +1,9 @@
 import { streamText, tool, zodSchema, type Tool } from "ai";
 import { z } from "zod";
 import { collectOnce } from "../../llm/loop.js";
-import { HANDOFF_MAX_WORDS, handoffWordCount } from "../browser-handoff.js";
-import { gated } from "../context.js";
-import type { ToolContext } from "../context.js";
+import { HANDOFF_MAX_WORDS, handoffWordCount } from "./browser-handoff.js";
+import { gated } from "../context/context.js";
+import type { ToolContext } from "../context/context.js";
 import { mediaModelOutput, supportsModality, withMedia } from "../media.js";
 import { currentRunScope } from "../run-scope.js";
 import { browserRunKey, type BrowserSession } from "./session.js";
@@ -164,7 +164,7 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
                 return {
                   action: "read",
                   tab: tab.id,
-                  ...(await session.read(input.maxChars ?? MAX_EXTRACT_CHARS, runKey)),
+                  ...(await session.read(input.maxChars ?? MAX_EXTRACT_CHARS, tab.id)),
                 };
               }
               return {
@@ -181,8 +181,8 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
                 for (const url of urls) {
                   if (total >= 40_000) break;
                   try {
-                    await session.newTab(runKey, url);
-                    const page = await session.read(Math.min(8_000, 40_000 - total), runKey);
+                    const tab = await session.newTab(runKey, url);
+                    const page = await session.read(Math.min(8_000, 40_000 - total), tab.id);
                     if (page.text.trim() === "") continue;
                     pages.push({ url: page.url, title: page.title, text: page.text });
                     total += page.text.length;
@@ -196,9 +196,10 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
                   "brief",
                 );
               }
-              if (input.url !== undefined && input.url.trim() !== "")
-                await session.newTab(runKey, input.url);
-              const page = await session.read(20_000, runKey);
+              const target = input.url !== undefined && input.url.trim() !== ""
+                ? (await session.newTab(runKey, input.url)).id
+                : runKey;
+              const page = await session.read(20_000, target);
               return await answer(input.question ?? "Summarize the page.", [page], "page");
             }
             case "find": {

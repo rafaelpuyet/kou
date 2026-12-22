@@ -60,6 +60,7 @@ export async function answerApproval(
   } catch (error) {
     const message = error instanceof Error ? error.message : translateNow("error.requestFailed");
     const errorCode = error instanceof ApiError ? error.code || null : null;
+    const closed = errorCode === "approval_not_found" || errorCode === "approval_expired";
     const retryAfterSeconds = error instanceof ApiError ? (error.retryAfterSeconds ?? null) : null;
     const lockoutUntil =
       error instanceof ApiError
@@ -72,6 +73,7 @@ export async function answerApproval(
           ? {
               ...item,
               resolving: false,
+              expired: closed || item.expired,
               error: message,
               errorCode,
               retryAfterSeconds,

@@ -33,7 +33,7 @@ export function App() {
     activeId ? (state.byInstance[activeId]?.activeId ?? null) : null,
   );
   const clearSessionUnread = useSessionsStore((state) => state.clearUnread);
-  const updateStorm = useUpdateStore((state) => state.storm);
+  const updateStorm = useUpdateStore((state) => state.storm && state.status?.busy !== true);
   const updateVersion = useUpdateStore((state) => state.status?.latest ?? "");
 
   useEffect(() => {

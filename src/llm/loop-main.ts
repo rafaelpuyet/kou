@@ -5,6 +5,7 @@ import type { LanguageModelCallStartEvent, ModelMessage, ToolSet } from "ai";
 import { isSilentToolProgress, toolProgress } from "../agent/tool-preview.js";
 import type { LoopContext } from "../gateway/gateway.js";
 import { updateViewContext } from "../tools/run-scope.js";
+import { INVALID_JSON } from "../tools/send-message.js";
 import {
   boundTools,
   EMPTY_TOOL_RESPONSE_NUDGE,
@@ -25,6 +26,10 @@ export function watchModelResult<T extends { stream: unknown }>(
   return result;
 }
 type GenerateOpts = Parameters<typeof streamText>[0];
+
+/** A delivery with broken JSON still reaches its tool, which then rejects the whole batch it came in. */
+const repairToolCall: GenerateOpts["repairToolCall"] = async ({ toolCall }) =>
+  toolCall.toolName === "send_message" ? { ...toolCall, input: JSON.stringify({ [INVALID_JSON]: toolCall.input }) } : null;
 
 interface LoopOptions {
   model: GenerateOpts["model"];
@@ -82,6 +87,7 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
     stopWhen: opts.stopWhen ?? stepCountIs(resolveMaxIterations()),
     // `maxRetries: 0`: the shared chain owns the retries.
     maxRetries: 0,
+    repairToolCall,
     onLanguageModelCallStart: (request) => {
       if (opts.tools?.["widget"]) updateViewContext(request.messages);
       opts.onModelCall?.(request);
@@ -101,12 +107,14 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
 /** Drains a streamed result the way generateText would, throwing on provider error parts; shared by the rescue calls. */
 async function drainStream(
   result: ReturnType<typeof streamText>,
+  onActivity?: () => void,
 ): Promise<{ text: string; messages: ModelMessage[]; finishReason: string; outputTokens: number }> {
   let text = "";
   let outputTokens = 0;
   let error: unknown = null;
   try {
     for await (const part of result.stream) {
+      onActivity?.();
       const p = part as { type: string; text?: string; error?: unknown; usage?: { outputTokens?: number } };
       if (p.type === "finish-step") outputTokens += p.usage?.outputTokens ?? 0;
       if (p.type === "text-delta" && typeof p.text === "string") text += p.text;
@@ -136,6 +144,7 @@ export async function runWrapUp(opts: {
   system?: string;
   abortSignal?: AbortSignal;
   onPhase?: LoopOptions["onPhase"];
+  onActivity?: LoopContext["onActivity"];
   onModelCall?: LoopOptions["onModelCall"];
   reasoning?: GenerateOpts["reasoning"];
 }): Promise<string> {
@@ -149,7 +158,7 @@ export async function runWrapUp(opts: {
     onModelCall: opts.onModelCall,
     stopWhen: stepCountIs(1),
   });
-  return (await drainStream(result)).text;
+  return (await drainStream(result, opts.onActivity)).text;
 }
 
 /** Follow-up when the model returned empty text after tool work. Streamed, same watchdog reason. */
@@ -160,6 +169,7 @@ export async function runContinue(opts: {
   tools?: ToolSet;
   abortSignal?: AbortSignal;
   onPhase?: LoopOptions["onPhase"];
+  onActivity?: LoopContext["onActivity"];
   onModelCall?: LoopOptions["onModelCall"];
   onToolStart?: LoopOptions["onToolStart"];
   onToolEnd?: LoopOptions["onToolEnd"];
@@ -183,7 +193,7 @@ export async function runContinue(opts: {
     ...(opts.onToolStart !== undefined ? { onToolStart: opts.onToolStart } : {}),
     ...(opts.onToolEnd !== undefined ? { onToolEnd: opts.onToolEnd } : {}),
   });
-  return drainStream(result);
+  return drainStream(result, opts.onActivity);
 }
 
 export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
@@ -203,6 +213,7 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
     // No SDK watchdogs: kou owns them (watchModelStream), because the SDK's reset on reasoning
     // deltas would never cut a call that only emits those. Same maxRetries reason as runOnce.
     maxRetries: 0,
+    repairToolCall,
     ...(opts.toolChoice !== undefined ? { toolChoice: opts.toolChoice } : {}),
     ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),

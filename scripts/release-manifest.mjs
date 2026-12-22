@@ -3,6 +3,7 @@
 // the server self-update package (plus the dependency lock hash and Node floor it needs).
 import { verifyManifestSignature } from "../src/update/signature.ts";
 import { verifySignature } from "../desktop/src/main/updater-manifest.ts";
+import { lockHash } from "../src/update/lock-hash.ts";
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -68,7 +69,7 @@ if (options.server === null) fail("--server <server tarball> is required");
 const server = asset(options.server);
 const lockPath = join(kouRoot, "package-lock.json");
 if (!existsSync(lockPath)) fail("package-lock.json is missing");
-server.depsHash = sha256File(lockPath);
+server.depsHash = lockHash(readFileSync(lockPath, "utf8"));
 server.node = nodeFloor();
 
 const manifest = {

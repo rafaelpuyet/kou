@@ -8,12 +8,12 @@ import { messageText, toTranscriptMessage } from "../llm/messages.js";
 import type { GeneratedMessage } from "../llm/messages.js";
 import type { TranscriptMessage } from "../session/store.js";
 import { MAX_ATTACHMENT_BYTES, type ChannelDelivery, type DeliveryBubble } from "../gateway/channel.js";
-import { gated } from "./context.js";
+import { gated } from "./context/context.js";
 import { recordTurn } from "../session/store.js";
 import { defaultSessionId } from "../session/sessions.js";
 import { redact } from "../logger.js";
 import { currentRunScope, snapshotRunScope } from "./run-scope.js";
-import type { ToolContext } from "./context.js";
+import type { ToolContext } from "./context/context.js";
 
 export const SILENT_TOKEN = "[SILENT]";
 
@@ -38,10 +38,8 @@ function parseGenerated(raw: string | undefined): GeneratedMessage | undefined {
   if (raw === undefined || raw === "") return undefined;
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (typeof parsed !== "object" || parsed === null) return undefined;
-    const role = (parsed as { role?: unknown })["role"];
-    if (role !== "assistant" && role !== "tool") return undefined;
-    return parsed as GeneratedMessage;
+    const role = (parsed as { role?: unknown } | null)?.role;
+    return role === "assistant" || role === "tool" ? parsed as GeneratedMessage : undefined;
   } catch {
     return undefined;
   }
@@ -84,8 +82,7 @@ export function stripSilentMessages(messages: TranscriptMessage[]): TranscriptMe
       const hasToolCall = parts.some((p) => p["type"] === "tool-call");
       if (!hasToolCall) {
         const text = parsed === undefined ? m.content : messageText(parsed);
-        if (isSilentText(text)) continue;
-        out.push(m);
+        if (!isSilentText(text)) out.push(m);
         continue;
       }
       const kept = parts.filter((p) => !(p["type"] === "tool-call" && silentIds.has(String(p["toolCallId"]))));
@@ -245,24 +242,26 @@ export function createSendMessageTool(ctx: ToolContext, ref: SendRef): Tool {
   return deliveryTool(ctx, ref);
 }
 
-type RunScope = ReturnType<typeof currentRunScope>;
-type ScopeSnapshot = ReturnType<typeof snapshotRunScope>;
-type PendingCall = { ctx: ToolContext; input: unknown; worker: boolean; scope: RunScope; inScope: ScopeSnapshot; resolve: (result: SendResult) => void; reject: (err: unknown) => void };
+type PendingCall = { ctx: ToolContext; input: unknown; worker: boolean; scope: ReturnType<typeof currentRunScope>; inScope: ReturnType<typeof snapshotRunScope>; resolve: (result: SendResult) => void; reject: (err: unknown) => void };
 type Batch = { calls: PendingCall[]; barrier: Promise<void>; release: () => void };
 const batches = new WeakMap<SendRef, Batch>();
-const NOTHING_DELIVERED = "Batch rejected: nothing was delivered. Rewrite with exactly one valid send_message call.";
-async function prepareCall(call: PendingCall): Promise<{ ok: true; result: ValidDelivery } | { ok: false; failure: ValidationFailure }> {
+/** Field that carries the raw arguments of a call whose JSON could not be parsed. */
+export const INVALID_JSON = "invalidJson";
+const NOTHING_DELIVERED = "Batch rejected: nothing was delivered. Send every message again in the correct format, never mixed with [SILENT].";
+const NOT_SENT = "Not delivered: an earlier message in the batch failed. Send only the ones that were not delivered.";
+async function prepareCall({ ctx, input, worker, scope }: PendingCall): Promise<DeliveryValidation> {
   try {
-    const result = await validateDelivery(call.worker ? { kind: "message", ...(call.input as object) } : call.input, call.ctx.dataDir);
-    if ("reason" in result) return { ok: false, failure: result };
-    if (call.worker && ("emoji" in result || ("bubbles" in result && (
+    if (INVALID_JSON in ((input ?? {}) as object)) return { reason: "The arguments are not valid JSON." };
+    const result = await validateDelivery(worker ? { kind: "message", ...(input as object) } : input, ctx.dataDir);
+    if (worker && ("emoji" in result || ("bubbles" in result && (
       result.replyTo || result.bubbles.length !== 1 || result.bubbles[0]!.media?.length
-    )))) {
-      return { ok: false, failure: { reason: "A routine finishes with one text or [SILENT]." } };
+    )))) return { reason: "A routine finishes with one text or [SILENT]." };
+    if (scope?.voice?.connected && "bubbles" in result && result.bubbles.some((b) => b.media?.length)) {
+      return { reason: "Voice takes text only." };
     }
-    return { ok: true, result };
+    return result;
   } catch (err) {
-    return { ok: false, failure: { reason: err instanceof Error ? err.message : String(err) } };
+    return { reason: err instanceof Error ? err.message : String(err) };
   }
 }
 async function deliverCall(target: SendRef, call: PendingCall, validation: ValidDelivery): Promise<SendResult> {
@@ -273,25 +272,24 @@ async function deliverCall(target: SendRef, call: PendingCall, validation: Valid
   return inScope(async () => {
     target.attempted = true;
     target.onChange?.();
-    const retryable = (result: SendResult): SendResult => {
+    const retryable = (reason: string): SendResult => {
       target.attempted = false;
       target.onChange?.();
-      return result;
+      return { delivered: false, reason };
     };
     const result = await gated<SendResult>("send_message", ctx, input, async () => {
       currentRunScope()?.signal?.throwIfAborted();
       if (scope?.voice?.connected && "bubbles" in validation) {
-        if (validation.bubbles.some((b) => b.media?.length)) return retryable({ delivered: false, reason: "Voice takes text only." });
         for (const bubble of validation.bubbles) scope.voice.speak(bubble.text);
         target.used = true;
         target.onChange?.();
         return { delivered: scope.voice.live };
       }
       if (worker) {
-        const silent = "silent" in validation;
-        const text = silent ? SILENT_TOKEN : "bubbles" in validation ? validation.bubbles[0]!.text : "";
-        target.stagedText = text;
-        if (internalContext) target.context = internalContext;
+        const silent = !("bubbles" in validation);
+        const text = silent ? SILENT_TOKEN : validation.bubbles[0]!.text;
+        target.stagedText = [target.stagedText, text].filter(Boolean).join("\n\n");
+        if (internalContext) target.context = [target.context, internalContext].filter(Boolean).join("\n");
         target.silent = silent;
         target.used = !silent;
         target.onChange?.();
@@ -299,11 +297,11 @@ async function deliverCall(target: SendRef, call: PendingCall, validation: Valid
       }
       if ("emoji" in validation) {
         const react = (scope?.reactRef ?? ctx.reactRef)?.fn;
-        if (react === undefined) return retryable({ delivered: false, reason: "The channel does not support reactions." });
+        if (react === undefined) return retryable("The channel does not support reactions.");
         try {
           await react(validation.replyTo, validation.emoji);
         } catch {
-          return retryable({ delivered: false, reason: "The channel rejected the reaction or its target." });
+          return retryable("The channel rejected the reaction or its target.");
         }
         target.used = true;
         target.onChange?.();
@@ -320,7 +318,7 @@ async function deliverCall(target: SendRef, call: PendingCall, validation: Valid
       const status = target.bubbles !== undefined
         ? await target.bubbles(validation.bubbles, validation.replyTo)
         : await deliverLegacy(validation.bubbles, target.fn!, validation.replyTo);
-      if (status === "failed") return retryable({ delivered: false, reason: "The channel rejected the delivery." });
+      if (status === "failed") return retryable("The channel rejected the delivery.");
       target.used = true;
       target.onChange?.();
       return status === "queued" ? { delivered: false, queued: true } : { delivered: true };
@@ -336,22 +334,28 @@ async function deliverCall(target: SendRef, call: PendingCall, validation: Valid
     return result;
   });
 }
-async function processBatch(target: SendRef, batch: Batch): Promise<SendResult[]> {
+async function processBatch(target: SendRef, batch: Batch): Promise<void> {
   const prepared = await Promise.all(batch.calls.map(prepareCall));
-  if (prepared.length !== 1) {
-    return prepared.map((item) => item.ok
-      ? { delivered: false, reason: NOTHING_DELIVERED }
-      : { delivered: false, ...item.failure });
+  const valid = prepared.filter((item): item is ValidDelivery => !("reason" in item));
+  if (valid.length < prepared.length || (prepared.length > 1 && valid.some((item) => "silent" in item))) {
+    const failures = prepared.map((item) => "reason" in item ? item : { reason: NOTHING_DELIVERED });
+    for (const [index, call] of batch.calls.entries()) call.resolve({ delivered: false, ...failures[index]! });
+    return;
   }
-  const only = prepared[0]!;
-  if (!only.ok) return [{ delivered: false, ...only.failure }];
-  return [await deliverCall(target, batch.calls[0]!, only.result)];
+  for (const [index, call] of batch.calls.entries()) {
+    // Each success closes the turn, so the next message of the batch reopens it for itself.
+    target.used = false;
+    const result = await deliverCall(target, call, valid[index]!);
+    call.resolve(result);
+    if (result.reason === undefined) continue;
+    for (const rest of batch.calls) rest.resolve({ delivered: false, reason: NOT_SENT });
+    return;
+  }
 }
 async function runBatch(target: SendRef, batch: Batch): Promise<void> {
   if (batches.get(target) === batch) batches.delete(target);
   try {
-    const results = await processBatch(target, batch);
-    for (const [index, call] of batch.calls.entries()) call.resolve(results[index]!);
+    await processBatch(target, batch);
   } catch (err) {
     for (const call of batch.calls) call.reject(err);
   } finally {

@@ -28,10 +28,10 @@ function Integrations({ activeId }: { activeId: string | null }) {
 
   return (
     <div className="screen integrations-screen">
-      <div className="screen-header integrations-header">
+      <div className="screen-header routines-header">
         <button
           type="button"
-          className="btn btn-ghost btn-sm integrations-back"
+          className="btn btn-ghost btn-sm routines-back integrations-back"
           aria-label={t("integrations.back")}
           title={t("integrations.back")}
           onClick={() => setView("chat")}
@@ -39,14 +39,15 @@ function Integrations({ activeId }: { activeId: string | null }) {
           <Icon name="arrowLeft" size={16} />
           <span>{t("integrations.chat")}</span>
         </button>
-        <span className="integrations-instance">{profile?.name}</span>
+        <span className="agenda-instance">{profile?.name}</span>
       </div>
-      <div className="integrations-body">
-        <h1 className="screen-title integrations-title">{t("integrations.title")}</h1>
-        <div className="integrations-tabs">
+      <div className="routines-body integrations-body">
+        <div className="agenda-toolbar">
+          <h1 className="screen-title">{t("integrations.title")}</h1>
+        </div>
+        <div className="agenda-filters">
           <button
             type="button"
-            className="integrations-tab"
             aria-pressed={tab === "official"}
             onClick={() => setTab("official")}
           >
@@ -54,7 +55,6 @@ function Integrations({ activeId }: { activeId: string | null }) {
           </button>
           <button
             type="button"
-            className="integrations-tab"
             aria-pressed={tab === "mcp"}
             onClick={() => setTab("mcp")}
           >

@@ -26,6 +26,7 @@ export interface FakeState {
   tokenFailure: { status: number; error: string } | null;
   apiStatus: number;
   profileFails: boolean;
+  nextPageToken?: string;
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {
@@ -121,6 +122,7 @@ export function fakeGoogleFetch(state: FakeState): typeof fetch {
     }
     if (parsed.pathname.startsWith("/calendar/v3/calendars/") && parsed.pathname.endsWith("/events")) {
       return jsonResponse({
+        nextPageToken: state.nextPageToken,
         items: [
           {
             id: "evt-1",

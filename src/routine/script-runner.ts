@@ -1,4 +1,5 @@
-import { runExecFile } from "../tools/context.js";
+import { runExecFile } from "../tools/context/context.js";
+import { systemShell } from "../tools/context/context-exec.js";
 import { policyGate } from "../tools/gate.js";
 import type { Policy } from "../tools/policy.js";
 
@@ -15,9 +16,7 @@ export type RoutineScriptRunner = (
 
 export function defaultScriptRunner(): RoutineScriptRunner {
   return async (script, opts) => {
-    const isWin = process.platform === "win32";
-    const shell = isWin ? "powershell.exe" : "bash";
-    const args = isWin ? ["-NoProfile", "-NonInteractive", "-Command", script] : ["-c", script];
+    const { shell, args } = systemShell(script);
     const r = await runExecFile(shell, args, opts);
     return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
   };

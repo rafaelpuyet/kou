@@ -1,7 +1,7 @@
 import type { Catalog } from "../gateway/push/channel.js";
 import type { KouConfig } from "../config/index.js";
-import { readSearchChoice, readSttChoice, readTuningChoice, readVoiceChoice } from "./settings-store.js";
-import type { SearchChoice, SttChoice, VoiceChoice } from "./settings-store.js";
+import { readSearchChoice, readSttChoice, readTuningChoice, readVoiceChoice } from "./settings/settings-store.js";
+import type { SearchChoice, SttChoice, VoiceChoice } from "./settings/settings-store.js";
 
 export interface AppState {
   catalogCache: { at: number; data: Catalog } | null;

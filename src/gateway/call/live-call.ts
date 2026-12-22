@@ -1,5 +1,4 @@
-import type { IncomingMessage, Server } from "node:http";
-import { randomUUID } from "node:crypto";
+import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { NonRealTimeVAD } from "@ricky0123/vad-node";
 import type { CallTurn } from "../push/queue.js";
@@ -12,6 +11,8 @@ import { takeSentences } from "./sentences.js";
 import { recordCall } from "./recording.js";
 import type { CallLiveClientEvent, CallLiveServerEvent } from "@kou/protocol";
 import type { LiveCallIdentity, LiveCallOptions } from "./live-types.js";
+import { acceptCallUpgrades } from "./live-upgrade.js";
+import { dropWhenSilent } from "../live-socket.js";
 import {
   PENDING_MIC_BYTES,
   SAMPLE_RATE,
@@ -51,52 +52,10 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
   const writes = new Set<Promise<void>>();
   const wss = new WebSocketServer({ noServer: true });
 
-  server.on("upgrade", (req: IncomingMessage, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== "/call/live") return;
-    const header = req.headers.authorization ?? "";
-    const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-    const ticket = (url.searchParams.get("ticket") ?? "").trim();
-    const token =
-      bearer !== "" ? bearer : ticket !== "" && opts.consumeTicket !== undefined ? opts.consumeTicket(ticket) : "";
-    if (token === null || token === "" || opts.devices.auth(token) === null) {
-      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-    if (wss.clients.size > 0) {
-      socket.end("HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n");
-      return;
-    }
-    const id = url.searchParams.get("id");
-    if (id !== null && opts.isRinging?.(id) !== true) {
-      socket.end("HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n");
-      return;
-    }
-    if (id === null && opts.isRingingAny?.() === true) {
-      socket.end("HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n");
-      return;
-    }
-    let requestedSession: string | undefined;
-    try {
-      const rawSession = (url.searchParams.get("sessionId") ?? "").trim();
-      requestedSession = rawSession === "" ? opts.resolveSession?.() : opts.resolveSession?.(rawSession);
-    } catch {
-      requestedSession = undefined;
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      const call = id === null
-        ? { id: `call-${randomUUID()}`, initiator: "user", ...(requestedSession !== undefined ? { chatSessionId: requestedSession } : {}) }
-        : opts.accept?.(id);
-      if (call !== undefined && call.chatSessionId === undefined && requestedSession !== undefined) {
-        call.chatSessionId = requestedSession;
-      }
-      if (call === undefined) ws.close(1008, "Call already taken");
-      else wss.emit("connection", ws, call);
-    });
-  });
+  acceptCallUpgrades(server, wss, opts);
 
   wss.on("connection", (ws: WebSocket, call: LiveCallIdentity) => {
+    dropWhenSilent(ws);
     const releaseVoiceModels = opts.holdVoiceModels?.();
     const send = (event: CallLiveServerEvent): void => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event));

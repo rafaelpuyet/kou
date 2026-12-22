@@ -2,14 +2,21 @@ import { addAbortListener } from "node:events";
 import { redact } from "../logger.js";
 import { formatInactivityMs, TurnInactivityError } from "./turn-liveness.js";
 
-export function interrupted(): Error {
-  return new Error("Turn interrupted by a new message");
+/** A newer message of the same session took the slot. */
+export class SupersededInterrupt extends Error {
+  /** Settles once the superseded message is in the transcript, which a later turn may do. */
+  stored?: Promise<void>;
+
+  constructor() {
+    super("Turn interrupted by a new message");
+    this.name = "SupersededInterrupt";
+  }
 }
 
-/** A deliberate shutdown: the turn keeps its checkpoint for the next start. */
+/** A deliberate shutdown: the turn keeps its checkpoint, or its message its dispatch, for the next start. */
 export class ServerShutdownInterrupt extends Error {
-  constructor() {
-    super("Turn interrupted by server shutdown");
+  constructor(message = "Turn interrupted by server shutdown") {
+    super(message);
     this.name = "ServerShutdownInterrupt";
   }
 }

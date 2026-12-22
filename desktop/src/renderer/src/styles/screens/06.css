@@ -27,7 +27,7 @@
 }
 
 .server-state.is-running .server-dot {
-  background: var(--accent);
+  background: var(--presence);
 }
 
 .server-state.is-failed .server-dot,

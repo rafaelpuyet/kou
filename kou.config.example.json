@@ -59,7 +59,7 @@
     "$questionTimeoutMs": "One clock (ms) shared by every clarify question of a turn. Starts when the first question goes out, never resets. <= 0 = wait without limit. Env: KOU_QUESTION_TIMEOUT_MS. Default: 1800000 (30 min).",
     "questionTimeoutMs": 1800000,
     "push": {
-      "openTunnel": true
+      "openTunnel": false
     }
   }
 }

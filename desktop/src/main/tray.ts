@@ -76,6 +76,11 @@ export class TrayController {
     tray.setToolTip(presentation.description ? `Kou · ${presentation.description}` : "Kou");
   }
 
+  destroy(): void {
+    this.tray?.destroy();
+    this.tray = null;
+  }
+
   build(): void {
     const initialImage =
       this.trayImage(resolveTray(this.state).file) ??

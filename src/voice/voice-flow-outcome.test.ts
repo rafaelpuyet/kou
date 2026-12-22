@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it, mock } from "node:test";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import { clearAsrSlots, decodeAudio, detectContainer, holdAsr, transcribeAudio, transcribeLocal, warmAsr } from "./transcribe.js";
 import type { AsrLoader } from "./transcribe.js";
 import { COHERE_BIG_MODEL, COHERE_NANO_MODEL, cohereServerArgs, listsVulkanDevice, runtimeRelease, transcribeCohereSamples } from "./cohere-local.js";
@@ -213,7 +213,9 @@ describe("the outgoing voice", () => {
       });
       const spoke = (await runExecute(createSpeakTool({ dataDir: dir, settings: broken, phonon: runner }), { text: "hola" })) as { ok: boolean; provider: string };
       assert.deepEqual([spoke.ok, spoke.provider], [true, "phonon"]);
+      const kept = await readdir(join(dir, "voice"));
       const live = await synthesizeVoiceBytes("hola", broken, dir, { phonon: runner });
+      assert.deepEqual(await readdir(join(dir, "voice")), kept, "call audio is not left on disk");
       assert.deepEqual([live.format, [...live.audio]], ["wav", [82, 73, 70, 70]]);
 
       const failing = mockFetch({ ok: false, status: 500, text: async () => "boom" });
@@ -250,6 +252,7 @@ describe("the outgoing voice", () => {
         if (tested.ok) assert.deepEqual([...tested.audio], [82, 73, 70, 70]);
         assert.deepEqual(calls.map((call) => call.text), ["hola", "prueba"]);
         assert.ok(calls.every((call) => call.output.endsWith(".wav")));
+        assert.deepEqual(calls.map((call) => existsSync(call.output)), [true, false], "only a spoken message keeps its file");
       } finally {
         resident.run = originalRun;
         if (originalTestContext === undefined) delete process.env["NODE_TEST_CONTEXT"];
@@ -358,6 +361,8 @@ describe("the local model", () => {
     assert.ok(vulkanRuntime.archiveBytes > cpuRuntime.archiveBytes);
     assert.notEqual(vulkanRuntime.dir, cpuRuntime.dir, "both runtimes can stay extracted side by side");
     assert.throws(() => runtimeRelease("linux", "vulkan"), /not available/);
+    assert.match(runtimeRelease("linux", "cpu", "arm64").archive, /arm64/);
+    assert.throws(() => runtimeRelease("darwin", "cpu", "x64"), /not available on darwin-x64/);
     assert.equal(listsVulkanDevice("Available devices:\n  Vulkan0: NVIDIA GeForce GTX 1070 Ti (8273 MiB, 7472 MiB free)\n"), true);
     assert.equal(listsVulkanDevice("Available devices:\n"), false);
   });

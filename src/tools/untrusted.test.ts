@@ -2,7 +2,7 @@
 // tools keep their raw shape and only non-metadata strings are wrapped.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { gated, withoutUntrustedMarking } from "./context.js";
+import { gated, withoutUntrustedMarking } from "./context/context.js";
 import { Policy } from "./policy.js";
 import { untrustedPayload, withDir } from "../testing/toolkit.js";
 

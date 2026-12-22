@@ -7,10 +7,11 @@ import {
   localOnnxDeviceFor,
   type ModelProvider,
   modelNotice,
-} from "../../local-model.js";
-import { loadLocalRuntimeModule } from "../../local-runtime.js";
+  purgeCorruptModelCache,
+} from "../../local-runtime/model.js";
+import { loadLocalRuntimeModule } from "../../local-runtime/runtime.js";
 import { log } from "../../logger.js";
-import { ModelSlot } from "../../model-ttl.js";
+import { ModelSlot } from "../../local-runtime/model-ttl.js";
 
 interface RerankResult {
   index: number;
@@ -165,6 +166,7 @@ async function loadRerankEncoder(
     typeof import("@huggingface/transformers")
   >("@huggingface/transformers");
   applyModelCache(env);
+  await purgeCorruptModelCache(env.cacheDir, model);
   const notice = modelNotice(model, sizeHintMb, isModelCached(env.cacheDir, model), onProgress);
   const tokenizer = await AutoTokenizer.from_pretrained(model, {
     progress_callback: notice.progress_callback,

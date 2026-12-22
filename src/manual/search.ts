@@ -3,7 +3,7 @@ import { tool, zodSchema, type Tool } from "ai";
 import { searchMarkdown } from "../memory/search/retrieve.js";
 import { searchInputs, searchQuery, type SearchQuery } from "../memory/search/tool.js";
 import { clip, oneLine } from "../text.js";
-import { gated, type ToolContext } from "../tools/context.js";
+import { gated, type ToolContext } from "../tools/context/context.js";
 import { loadDocs, manualDir, parseDoc, type ManualDoc } from "./store.js";
 
 function card(doc: ManualDoc, highlight?: string, via?: string[]) {
@@ -33,7 +33,7 @@ export function createManualSearchTool(ctx: ToolContext): Tool {
       "Finds current manual documents by exact ID or route, keywords, or meaning. Compare the returned coverage " +
       "cards, then open an applicable document with manual (action read) to load its full text and required references.",
     inputSchema: zodSchema(searchQuery),
-    execute: (input: SearchQuery) => gated("manual_search", ctx, input, async () => {
+    execute: (input: SearchQuery) => gated("manual", ctx, { ...input, action: "search" }, async () => {
       const search = searchInputs(input);
       const { semantic, keyword, topK } = search;
       const queries = [...new Set([...semantic, ...keyword])];

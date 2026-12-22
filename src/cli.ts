@@ -5,6 +5,7 @@ import { writeFileAtomicSync } from "./atomic.js";
 import { readRawConfigSync } from "./app/config.js";
 import { loadConfig } from "./config/index.js";
 import { DeviceStore, hostAdminTokenPath } from "./gateway/push/devices.js";
+import { remoteAccessEnabled } from "./gateway/push/tunnel.js";
 
 // The agent and the person share the same commands. No endpoint: `mcp restart`
 // touches a file the process watches, so it works the same on Windows, Linux and Docker.
@@ -119,7 +120,7 @@ function pairOutput(dataDir: string, opts: PairOptions): string {
     return `${qr}\nPair phone (one use, 10 minutes): ${target}\nCode: ${current.code}\nExpires: ${expires}`;
   }
   const hint =
-    opts.openTunnel === false
+    !remoteAccessEnabled({ dataDir, openTunnel: opts.openTunnel })
       ? "No public URL configured: set gateway.push.publicUrl or enable gateway.push.openTunnel, or use the server address with the code above."
       : "The tunnel is enabled but its public URL is not ready yet. Wait a moment and run `kou pair` again, or check the server log or Settings (Remote) for the address.";
   return `Pair phone (one use, 10 minutes): enter your server address and code ${current.code}.\nCode: ${current.code}\nExpires: ${expires}\n${hint}`;

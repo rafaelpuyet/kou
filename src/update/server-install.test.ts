@@ -9,15 +9,18 @@ import { existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, 
 import { dirname, join } from "node:path";
 import { UpdateManifestSchema, type UpdateManifest } from "@kou/protocol";
 import { withDir } from "../testing/toolkit.js";
+import { lockHash } from "./lock-hash.js";
 import { UpdateService } from "./service.js";
 import { SERVER_RESTART_CODE, createServerInstall, markUpdateHealthy } from "./server-install.js";
-import { rollbackPending } from "../../scripts/serve.mjs";
+import { resolveEntry, rollbackPending } from "../../scripts/serve.mjs";
 
 const ARCHIVE = Buffer.from("fake-server-archive");
 const KEYS = generateKeyPairSync("ed25519");
 const PUBLIC_KEY = KEYS.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
 const FEED = "https://feed.test/kou-update.json";
-const LOCK = '{"lockfileVersion":3}';
+const lockAt = (version: string, dep = "1.0.0"): string =>
+  JSON.stringify({ version, lockfileVersion: 3, packages: { "": { version }, "node_modules/dep": { version: dep } } }, null, 2);
+const LOCK = lockAt("1.0.0");
 const read = (path: string) => readFileSync(path, "utf8");
 const json = (path: string) => JSON.parse(read(path)) as Record<string, unknown>;
 const sha256 = (value: string | Uint8Array): string => createHash("sha256").update(value).digest("hex");
@@ -104,7 +107,7 @@ describe("server self-update", () => {
         waitForIdle: async () => { idleCalls += 1; },
         exit: (code) => { exits.push(code); restarted(); },
       });
-      const update = manifest({ depsHash: sha256(LOCK), node: "22.0.0" });
+      const update = manifest({ depsHash: lockHash(lockAt("99.0.0")), node: "22.0.0" });
       assert.deepEqual([install.layout?.kind, install.canApply(update)], ["code-volume", true]);
       const errors: string[] = [];
       install.apply(update, (message) => errors.push(message));
@@ -125,6 +128,20 @@ describe("server self-update", () => {
     });
   });
 
+  it("runs a newer image instead of an older release left in the code volume", async () => {
+    await withDir("kou-new-image-", async (dir) => {
+      const image = join(dir, "app");
+      const env = { KOU_CODE_DIR: join(dir, "code") };
+      const entry = (root: string) => join(root, "src", "index.ts");
+      const release = join(dir, "code", "current");
+      writeTree(release, { "src/index.ts": "", "package.json": '{"version":"0.10.0"}' });
+      writeTree(image, { "src/index.ts": "", "package.json": '{"version":"0.9.0"}' });
+      assert.equal(resolveEntry(image, env), entry(release));
+      writeTree(image, { "package.json": '{"version":"0.11.0"}' });
+      assert.equal(resolveEntry(image, env), entry(image));
+    });
+  });
+
   it("refuses updates that need a new image, dependencies or runtime, and never marks them applicable", async () => {
     await withDir("kou-compat-", async (dir) => {
       const baseDir = join(dir, "app");
@@ -134,7 +151,7 @@ describe("server self-update", () => {
       mkdirSync(codeDir, { recursive: true });
       const noop = (): void => undefined;
       const volume = installIn(baseDir, dataDir, { KOU_CODE_DIR: codeDir });
-      const wrongDeps = manifest({ depsHash: sha256("other-lock") });
+      const wrongDeps = manifest({ depsHash: lockHash(lockAt("99.0.0", "2.0.0")) });
       assert.equal(volume.canApply(wrongDeps), false);
       assert.throws(() => volume.apply(wrongDeps, noop), /needs a new Docker image/);
       const futureNode = manifest({ node: "24.0.0" });
@@ -256,7 +273,7 @@ describe("server self-update", () => {
       const install = installIn(baseDir, dataDir, { KOU_SERVER_UPDATE: "1" }, { restartDelayMs: 0, exit: exited });
       assert.equal(install.layout?.kind, "app-dir");
       const errors: string[] = [];
-      install.apply(manifest({ depsHash: sha256(LOCK) }), (message) => errors.push(message));
+      install.apply(manifest({ depsHash: lockHash(LOCK) }), (message) => errors.push(message));
       assert.equal(await exitedPromise, SERVER_RESTART_CODE);
       assert.deepEqual(errors, []);
       assert.equal(read(join(baseDir, "src", "index.ts")), "// new server\n");

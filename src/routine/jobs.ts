@@ -204,6 +204,13 @@ export function routineSessionDestination(dataDir: string, sessionId: string | u
   return defaultSessionId(dataDir);
 }
 
+/** The routine's own model profile, or the one active in its destination session; undefined means the default. */
+export function effectiveRoutineProfile(dataDir: string, job: { profile?: string; sessionId?: string }): string | undefined {
+  return (job.profile ?? "").trim()
+    || (getSession(dataDir, routineSessionDestination(dataDir, job.sessionId))?.modelProfile ?? "").trim()
+    || undefined;
+}
+
 export async function resolveRoutineSkills(
   skills: string[] | undefined,
   resolver: RoutineSkillResolver,

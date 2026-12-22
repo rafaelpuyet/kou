@@ -7,7 +7,7 @@ import { useSessionsStore } from "../store/sessions";
 import { ensureSessionLoaded, loadSessions, refreshAllHistories } from "./history";
 import { routeEvents } from "./notify";
 import { flushAll } from "./outbox";
-import { activeSessionId, chatOf, keyOf, markActiveOffline, markActiveUnpaired, rejectCallbacksForInstance, restoreLocalState, runtimes, sessionsOf, sleep, starts, updateChat } from "./state";
+import { activeSessionId, keyOf, markActiveOffline, markActiveUnpaired, markReachable, rejectCallbacksForInstance, restoreLocalState, runtimes, sessionsOf, sleep, starts } from "./state";
 import type { PendingStart, Runtime } from "./state";
 
 export async function pendingLoop(runtime: Runtime): Promise<void> {
@@ -16,7 +16,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
   let backoff = 1000;
   while (!signal.aborted) {
     if (runtime.unpaired) break;
-    if (sessionsOf(instanceId).length === 0) {
+    if (sessionsOf(instanceId).length === 0 || !runtime.restored || !runtime.synced) {
       const loaded = await loadSessions(runtime);
       if (signal.aborted) break;
       if (!loaded) {
@@ -24,10 +24,16 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
         backoff = Math.min(backoff * 2, 10_000);
         continue;
       }
-      await restoreLocalState(instanceId);
+      if (!runtime.restored) await restoreLocalState(instanceId);
+      runtime.restored = true;
       const active = activeSessionId(instanceId);
       if (active) await ensureSessionLoaded(instanceId, active);
       if (signal.aborted) break;
+      if (!runtime.synced) {
+        await sleep(backoff, signal);
+        backoff = Math.min(backoff * 2, 10_000);
+        continue;
+      }
     }
     try {
       const pending = await api.pending(runtime.cursor, {
@@ -38,39 +44,22 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
       if (signal.aborted) break;
       if (pending.reset || (runtime.epoch && pending.epoch && pending.epoch !== runtime.epoch)) {
         runtime.epoch = pending.epoch ?? runtime.epoch;
-        runtime.cursor = Math.max(runtime.cursor, pending.cursor);
+        runtime.cursor = pending.cursor;
         await refreshAllHistories(runtime, signal);
         if (signal.aborted) break;
-        useSessionsStore.getState().setStatus(instanceId, "ready");
-        const activeAfterReset = activeSessionId(instanceId);
-        if (activeAfterReset && chatOf(instanceId, activeAfterReset).status === "offline") {
-          updateChat(instanceId, activeAfterReset, (chat) => ({ ...chat, status: "ready", error: null }));
-        }
-        flushAll(instanceId);
       } else {
         runtime.cursor = Math.max(runtime.cursor, pending.cursor);
         runtime.epoch = pending.epoch ?? runtime.epoch;
-        if (pending.events.length > 0) {
-          routeEvents(runtime, pending.events);
-          flushAll(instanceId);
-        }
-        const state = useSessionsStore.getState().byInstance[instanceId];
-        if (state && state.status !== "ready") {
-          useSessionsStore.getState().setStatus(instanceId, "ready");
-        }
-        const active = activeSessionId(instanceId);
-        if (active) {
-          if (chatOf(instanceId, active).status === "offline") {
-            updateChat(instanceId, active, (chat) => ({ ...chat, status: "ready", error: null }));
-          }
-          if (!runtime.loaded.has(keyOf(instanceId, active))) {
-            void ensureSessionLoaded(instanceId, active);
-          }
-        }
-        // A successful poll means the server is reachable again: drain anything that was
-        // queued while offline, even when no new event arrived to trigger it.
-        flushAll(instanceId);
+        if (pending.events.length > 0) routeEvents(runtime, pending.events);
       }
+      markReachable(runtime);
+      const active = activeSessionId(instanceId);
+      if (active && !runtime.loaded.has(keyOf(instanceId, active))) {
+        void ensureSessionLoaded(instanceId, active);
+      }
+      // A successful poll means the server is reachable again: drain anything that was
+      // queued while offline, even when no new event arrived to trigger it.
+      flushAll(instanceId);
       backoff = 1000;
     } catch (error) {
       if (signal.aborted) break;
@@ -145,6 +134,8 @@ export async function startSessionRuntime(instanceId: string, controller: AbortC
     loop: Promise.resolve(),
     cursor: 0,
     epoch: null,
+    synced: false,
+    restored: false,
     unpaired: false,
     flushing: new Set(),
     retryTimers: new Map(),
@@ -165,6 +156,7 @@ export async function startSessionRuntime(instanceId: string, controller: AbortC
   if (controller.signal.aborted) return;
   if (loaded) {
     await restoreLocalState(instanceId);
+    runtime.restored = true;
     const active = activeSessionId(instanceId);
     if (active) await ensureSessionLoaded(instanceId, active);
     if (controller.signal.aborted) return;

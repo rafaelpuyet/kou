@@ -2,7 +2,7 @@ import type { ApprovalReasonCode, NoticeCode, ProgressOutcome, TextParams } from
 import { randomUUID } from "node:crypto";
 import { EventStore, insertEvent, query, related, sessionScope } from "./event-store.js";
 import { isRetiredDraftApproval } from "./events.js";
-import type { ApprovalRecovery } from "../../tools/context.js";
+import type { ApprovalRecovery } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import type { TurnStatus } from "../channel.js";
 import type { CallOrigin } from "../call/invites.js";
@@ -178,8 +178,9 @@ export class EventQueue {
         if (row.kind === "turn-status" && row.state === "started" && row.sourceMessage?.startsWith("push-")) {
           db.prepare("DELETE FROM pending WHERE key=?").run("dispatch:" + row.sourceMessage.slice(5));
         }
-        if (dispatch && row.kind === "user") {
-          db.prepare("INSERT INTO pending VALUES(?,?)").run("dispatch:" + row.id, row.id);
+        const obliged = row.kind === "user" ? row.id : row.kind === "retry" ? row.userMessageId : undefined;
+        if (dispatch && obliged !== undefined) {
+          db.prepare("INSERT OR REPLACE INTO pending VALUES(?,?)").run("dispatch:" + obliged, obliged);
         }
         return row;
       });
@@ -197,7 +198,7 @@ export class EventQueue {
     if (events.length && this.empty) this.append(events, true);
   }
 
-  /** Persist the inbound message and its dispatch obligation in one transaction. */
+  /** Persist the inbound message or retry and its dispatch obligation in one transaction. */
   pushMany(events: NewEvent[]): PushEvent[] {
     return this.append(events, false, true);
   }

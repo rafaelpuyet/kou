@@ -1,7 +1,7 @@
 import type { Element } from "hast";
 import type { Root } from "mdast";
 import { isValidElement, memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Icon } from "../components/Icon";
@@ -29,6 +29,10 @@ const sanitizeSchema = {
   attributes: {
     ...defaultSchema.attributes,
     blockquote: [...(defaultSchema.attributes?.blockquote ?? []), "data-callout"],
+  },
+  protocols: {
+    ...defaultSchema.protocols,
+    src: [...(defaultSchema.protocols?.src ?? []), "data"],
   },
 };
 
@@ -151,13 +155,41 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
   );
 }
 
-function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
-  return src && /^(https?:|data:image\/)/i.test(src) ? (
-    <img src={src} alt={alt ?? ""} loading="lazy" />
-  ) : (
-    <span className="markdown-image-blocked">{alt ?? "image"}</span>
+/** Addresses the person opened, so scrolling a virtualized chat does not hide them again. */
+const openedImages = new Set<string>();
+
+function MarkdownImage({ src = "", alt = "" }: { src?: string; alt?: string }) {
+  const { t } = useI18n();
+  const [, setOpened] = useState(0);
+  if (/^data:image\//i.test(src) || openedImages.has(src)) return <img src={src} alt={alt} />;
+  const label = alt || t("chat.image");
+  if (!/^https?:/i.test(src) || !URL.canParse(src)) {
+    return <span className="markdown-image-blocked">{label}</span>;
+  }
+  const { host } = new URL(src);
+  return (
+    <button
+      type="button"
+      className="markdown-image-remote"
+      aria-label={t("chat.loadImage", { image: label, host })}
+      title={t("chat.loadImage", { image: label, host })}
+      onClick={(event) => {
+        // The image can be inside a link, which must not open as well.
+        event.preventDefault();
+        event.stopPropagation();
+        openedImages.add(src);
+        setOpened((count) => count + 1);
+      }}
+    >
+      <Icon name="image" size={16} />
+      <span>{label}</span>
+      <span className="markdown-image-host">{host}</span>
+    </button>
   );
 }
+
+const urlTransform = (url: string, key: string) =>
+  key === "src" && /^data:image\//i.test(url) ? url : defaultUrlTransform(url);
 
 const markdownComponents: Components = {
   a: MarkdownLink,
@@ -178,6 +210,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         remarkPlugins={[remarkGfm, remarkCallouts]}
         rehypePlugins={[[rehypeSanitize, sanitizeSchema]]}
         components={markdownComponents}
+        urlTransform={urlTransform}
       >
         {normalizeMarkdown(text)}
       </ReactMarkdown>

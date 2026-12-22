@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { approvalTimeoutMs } from "../../llm/loop.js";
 import { redact } from "../../logger.js";
-import type { PreApprovalRequest } from "../../tools/context.js";
+import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
 import { json, readBody } from "./http.js";

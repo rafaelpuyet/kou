@@ -112,4 +112,99 @@ describe("outbox after reconnect", () => {
     expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).status).toBe("ready");
     manager.stopSession(INSTANCE);
   });
+
+  /** Two sessions; polls answer at once while there are unseen events, and fail while offline. */
+  function fakeServer(history: Record<string, unknown[]> = {}) {
+    const server = { offline: false, sent: [] as string[] };
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (server.offline) throw new TypeError("Network error");
+      const url = new URL(input);
+      switch (url.pathname) {
+        case "/sessions":
+          return jsonResponse({
+            sessions: ["s1", "s2"].map((id) => ({ id, name: id, default: id === "s1", createdAt: 1, lastAt: 1 })),
+          });
+        case "/history":
+          return jsonResponse({ messages: history[url.searchParams.get("sessionId") ?? ""] ?? [], cursor: 9, epoch: "e1" });
+        case "/pending":
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          if (server.offline) throw new TypeError("Network error");
+          return jsonResponse({ cursor: 9, epoch: "e1", events: [] });
+        case "/message": {
+          const body = JSON.parse(String(init?.body)) as { text: string };
+          server.sent.push(body.text);
+          return body.text === "rejected" ? jsonResponse({ error: "too long" }, 413) : jsonResponse({}, 202);
+        }
+        default:
+          return jsonResponse({}, 404);
+      }
+    });
+    return server;
+  }
+
+  const chat = (sessionId: string) => useChatStore.getState().getChat(chatKey(INSTANCE, sessionId));
+  const queued = (id: string, text: string, createdAt: number) => ({ localId: id.repeat(32), text, createdAt, state: "queued" });
+
+  it("sends queued messages of sessions that are not open, once and in order", async () => {
+    const server = fakeServer();
+    window.localStorage.setItem(
+      "kou.outbox.v1",
+      JSON.stringify({ [chatKey(INSTANCE, "s2")]: [queued("a", "first", 1), queued("b", "second", 2)] }),
+    );
+    const manager = await import("../../src/renderer/src/session/manager");
+    try {
+      await manager.startSession(INSTANCE);
+      await until(() => server.sent.length === 2);
+      server.offline = true;
+      await until(() => chat("s1").status === "offline");
+      manager.sendMessage(INSTANCE, "s1", "third");
+      manager.selectSession(INSTANCE, "s2");
+      server.offline = false;
+      await until(() => server.sent.length === 3);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(server.sent).toEqual(["first", "second", "third"]);
+      expect(chat("s1").status).toBe("ready");
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
+
+  it("keeps a rejected message after a restart and shows a received one only once", async () => {
+    fakeServer({ s1: [{ id: 1, kind: "user", role: "user", text: "received", uploadId: "c".repeat(32) }] });
+    window.localStorage.setItem(
+      "kou.outbox.v1",
+      JSON.stringify({ [chatKey(INSTANCE, "s1")]: [queued("c", "received", 1), queued("d", "rejected", 2)] }),
+    );
+    const manager = await import("../../src/renderer/src/session/manager");
+    const bubbles = () => chat("s1").items.map((item) => item.kind === "user" && [item.text, item.state]);
+    try {
+      await manager.startSession(INSTANCE);
+      await until(() => chat("s1").outbox[0]?.state === "failed");
+      manager.stopSession(INSTANCE);
+      await manager.startSession(INSTANCE);
+      expect(bubbles()).toEqual([["received", undefined], ["rejected", "failed"]]);
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
+
+  it("connects without upload storage and keeps drafts of instances that are not loaded", async () => {
+    fakeServer();
+    vi.stubGlobal("indexedDB", { open: () => { throw new Error("Storage unavailable"); } });
+    const [local] = useAppStore.getState().instances;
+    if (local) useAppStore.setState({ instances: [local, { ...local, id: "remote" }] });
+    window.localStorage.setItem("kou.drafts.v1", JSON.stringify({ "remote:s1": "unsent", "removed:s1": "old" }));
+    const manager = await import("../../src/renderer/src/session/manager");
+    try {
+      await manager.startSession(INSTANCE);
+      expect(chat("s1").status).toBe("ready");
+      manager.setDraftText(INSTANCE, "s1", "hello");
+      expect(JSON.parse(window.localStorage.getItem("kou.drafts.v1") ?? "")).toEqual({
+        "remote:s1": "unsent",
+        [chatKey(INSTANCE, "s1")]: "hello",
+      });
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
 });

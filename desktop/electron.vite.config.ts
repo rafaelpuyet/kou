@@ -44,7 +44,7 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: { index: entry("./src/main/index.ts") },
+        input: { index: entry("./src/main/index.ts"), runtime: entry("./src/main/runtime.ts") },
       },
     },
   },

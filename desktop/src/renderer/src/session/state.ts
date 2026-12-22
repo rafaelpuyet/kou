@@ -2,6 +2,7 @@ import { loadUploads } from "./outbox-storage";
 import type { KouApi } from "../api/client";
 import type { Session } from "../api/models";
 import { readLocalJson, writeLocalJson } from "../lib/storage";
+import { useAppStore } from "../store/app";
 import { chatKey, useChatStore } from "../store/chat";
 import type { InstanceChat, OutboxItem, UserMessageItem } from "../store/chat";
 import { useSessionsStore } from "../store/sessions";
@@ -14,6 +15,8 @@ export interface Runtime {
   loop: Promise<void>;
   cursor: number;
   epoch: string | null;
+  synced: boolean;
+  restored: boolean;
   unpaired: boolean;
   flushing: Set<string>;
   retryTimers: Map<string, ReturnType<typeof setTimeout>>;
@@ -137,6 +140,18 @@ export function markActiveUnpaired(instanceId: string, message: string): void {
   updateChat(instanceId, sid, (chat) => ({ ...chat, status: "unpaired", error: message }));
 }
 
+export function markReachable(runtime: Runtime): void {
+  const { instanceId } = runtime;
+  if (useSessionsStore.getState().byInstance[instanceId]?.status !== "ready") {
+    useSessionsStore.getState().setStatus(instanceId, "ready");
+  }
+  for (const { id } of sessionsOf(instanceId)) {
+    if (runtime.loaded.has(keyOf(instanceId, id)) && chatOf(instanceId, id).status === "offline") {
+      updateChat(instanceId, id, (chat) => ({ ...chat, status: "ready", error: null }));
+    }
+  }
+}
+
 export function markActiveOffline(instanceId: string, message: string): void {
   const sid = activeSessionId(instanceId);
   if (!sid) return;
@@ -193,9 +208,15 @@ export function persistOutbox(): boolean {
 
 export function persistDrafts(): void {
   const chats = useChatStore.getState().chats;
-  const stored: Record<string, string> = {};
+  const { instances } = useAppStore.getState();
+  const stored = Object.fromEntries(
+    Object.entries(readLocalJson<Record<string, string>>(DRAFTS_KEY, {})).filter(([key]) =>
+      instances.some(({ id }) => key === id || key.startsWith(`${id}:`)),
+    ),
+  );
   for (const [key, chat] of Object.entries(chats)) {
     if (chat.draftText) stored[key] = chat.draftText;
+    else delete stored[key];
   }
   writeLocalJson(DRAFTS_KEY, stored);
 }
@@ -229,7 +250,7 @@ export async function restoreLocalState(instanceId: string): Promise<void> {
   }
   for (const session of sessions) {
     const key = keyOf(instanceId, session.id);
-    const restored = [...(outboxStore[key] ?? []), ...await loadUploads(key)].sort((a, b) => a.createdAt - b.createdAt);
+    const restored = [...(outboxStore[key] ?? []), ...await loadUploads(key).catch(() => [])].sort((a, b) => a.createdAt - b.createdAt);
     const draft = drafts[key] ?? "";
     if (restored.length === 0 && !draft) continue;
     updateChatKey(key, (chat) => {
@@ -240,7 +261,8 @@ export async function restoreLocalState(instanceId: string): Promise<void> {
         if (!existingKeys.has(itemKey)) items.push(optimisticItem(item));
       }
       const outboxIds = new Set(chat.outbox.map((item) => item.localId));
-      const outbox = [...chat.outbox, ...restored.filter((item) => !outboxIds.has(item.localId))];
+      const outbox = [...chat.outbox, ...restored.filter((item) => !outboxIds.has(item.localId))]
+        .sort((a, b) => a.createdAt - b.createdAt);
       return { ...chat, items, outbox, draftText: chat.draftText || draft };
     });
   }

@@ -13,12 +13,24 @@ import { clearProtectionForPage } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { DEFAULT_TIMEOUT_MS, MAIN_RUN, MAX_PAGES, OPEN_TIMEOUT_MS, WEB_URL_RE } from "./types.js";
 
-export async function ensurePage(ctx: SessionContext, key = MAIN_RUN): Promise<Page> {
-  ctx.opening += 1;
-  try {
-    return await openOrCreatePage(ctx, key);
-  } finally {
-    ctx.opening -= 1;
+export function ensurePage(ctx: SessionContext, key = MAIN_RUN): Promise<Page> {
+  const tabKey = ctx.active.get(key) ?? key;
+  const pending = ctx.opening.get(tabKey);
+  if (pending !== undefined) return pending;
+  const opened = openOrCreatePage(ctx, key).finally(() => ctx.opening.delete(tabKey));
+  ctx.opening.set(tabKey, opened);
+  return opened;
+}
+
+async function connectBrowser(ctx: SessionContext): Promise<void> {
+  if (ctx.deps.connect !== undefined) {
+    ctx.browser = await ctx.deps.connect();
+  } else if (ctx.opts.cdpEndpoint !== undefined) {
+    const { chromium } = await import("patchright");
+    // The browser process is managed externally (e.g. an entrypoint script).
+    ctx.browser = await chromium.connectOverCDP(ctx.opts.cdpEndpoint);
+  } else {
+    await launchBrowser(ctx);
   }
 }
 
@@ -34,15 +46,10 @@ async function openOrCreatePage(ctx: SessionContext, key: string): Promise<Page>
   }
   if (current !== undefined) clearProtectionForPage(ctx, current.page);
   if (ctx.browser === undefined || !ctx.browser.isConnected()) {
-    if (ctx.deps.connect !== undefined) {
-      ctx.browser = await ctx.deps.connect();
-    } else if (ctx.opts.cdpEndpoint !== undefined) {
-      const { chromium } = await import("patchright");
-      // The browser process is managed externally (e.g. an entrypoint script).
-      ctx.browser = await chromium.connectOverCDP(ctx.opts.cdpEndpoint);
-    } else {
-      await launchBrowser(ctx);
-    }
+    ctx.connecting ??= connectBrowser(ctx).finally(() => {
+      ctx.connecting = undefined;
+    });
+    await ctx.connecting;
   }
   const browser = ctx.browser;
   if (browser === undefined) throw new Error("browser did not start");
@@ -143,6 +150,7 @@ export async function close(ctx: SessionContext): Promise<void> {
   ctx.protectedFields = [];
   ctx.protectedPage = undefined;
   ctx.protectedSecrets.clear();
+  ctx.filledSites.clear();
   ctx.restorePromise = undefined;
   ctx.persistMuted = false;
 }

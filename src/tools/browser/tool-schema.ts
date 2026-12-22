@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "zod";
-import type { ToolContext } from "../context.js";
+import type { ToolContext } from "../context/context.js";
 import { assertWithinRoots, pathFrom } from "../paths.js";
 
 export const BrowserAction = z.enum([

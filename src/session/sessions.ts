@@ -2,11 +2,11 @@
 // prompt, tools and shared memory; only the conversation context is its own. The registry lives
 // in the same SQLite database as the transcripts (kou.db), keyed by session id.
 import { randomBytes } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
 import { isValidModelProfileId } from "../llm/model-profiles.js";
-import { withDb } from "./store.js";
+import { LEGACY_SESSION_ID, withDb } from "./store-core.js";
 
-/** Id of the conversation that existed before sessions: migrated as the first default session. */
-export const LEGACY_SESSION_ID = "kou";
+export { LEGACY_SESSION_ID };
 export const DEFAULT_SESSION_NAME = "Kou";
 export const MAX_SESSION_NAME = 60;
 
@@ -171,18 +171,20 @@ export interface DeleteSessionResult {
 }
 
 /** Deletes a session and everything private to it. Refuses to leave the installation with no sessions;
- * when the default goes, the oldest remaining session becomes the default. */
-export function deleteSession(dataDir: string, id: string): DeleteSessionResult {
+ * when the default goes, the oldest remaining session becomes the default. `archive` runs once the delete is known to be valid. */
+export function deleteSession(dataDir: string, id: string, archive?: (db: DatabaseSync) => void): DeleteSessionResult {
   ensureSessions(dataDir);
   return withDb(dataDir, (db) => {
     const rows = db.prepare("SELECT id, is_default FROM sessions ORDER BY created_at, rowid").all() as Array<{ id: string; is_default: number }>;
     const target = rows.find((row) => row.id === id);
     if (target === undefined) throw new SessionError("not_found", `Session not found: ${id}`);
     if (rows.length <= 1) throw new SessionError("last_session", "The installation must keep at least one session");
+    archive?.(db);
     db.exec("BEGIN");
     try {
       db.prepare("DELETE FROM review_progress WHERE session = ?").run(id);
       db.prepare("DELETE FROM review_pending WHERE session = ?").run(id);
+      db.prepare("DELETE FROM turn_checkpoints WHERE session_id = ?").run(id);
       db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
       for (const table of ["messages", "meta", "summaries", "notices", "pending_subagent_results"]) {
         db.prepare(`DELETE FROM ${table} WHERE agent = ?`).run(id);

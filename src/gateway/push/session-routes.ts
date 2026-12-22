@@ -6,11 +6,10 @@ import {
   RenameSessionRequestSchema,
   SetSessionProfileRequestSchema,
 } from "@kou/protocol";
-import { deleteRoutinesForSession } from "../../routine/store.js";
+import { deleteChat, listDeletedChats, purgeChat, restoreChat } from "../../trash/deleted-chats.js";
 import {
   SessionError,
   createSession,
-  deleteSession,
   listSessions,
   renameSession,
   setSessionProfile,
@@ -27,18 +26,18 @@ export async function handleSessionRoutes(
   url: URL,
   method: string,
 ): Promise<boolean> {
-  if (method === "GET" && url.pathname === "/sessions") {
+  if (method === "GET" && (url.pathname === "/sessions" || url.pathname === "/sessions/deleted")) {
     const dataDir = ctx.opts.dataDir;
     if (dataDir === undefined) {
       json(res, 503, { error: "sessions unavailable" });
       return true;
     }
-    json(res, 200, { sessions: listSessions(dataDir) });
+    json(res, 200, { sessions: url.pathname === "/sessions" ? listSessions(dataDir) : listDeletedChats(dataDir) });
     return true;
   }
   if (
     method === "POST" &&
-    (url.pathname === "/sessions" || url.pathname === "/sessions/rename" || url.pathname === "/sessions/delete" || url.pathname === "/sessions/profile")
+    ["/sessions", "/sessions/rename", "/sessions/delete", "/sessions/restore", "/sessions/purge", "/sessions/profile"].includes(url.pathname)
   ) {
     const dataDir = ctx.opts.dataDir;
     if (dataDir === undefined) {
@@ -106,8 +105,22 @@ export async function handleSessionRoutes(
         json(res, 400, { error: "invalid_request" });
         return true;
       }
-      const result = deleteSession(dataDir, parsed.data.id);
-      await deleteRoutinesForSession(dataDir, parsed.data.id);
+      const { id } = parsed.data;
+      if (url.pathname === "/sessions/purge") {
+        await purgeChat(dataDir, id);
+        sessionsChanged(ctx);
+        json(res, 200, { purged: id });
+        return true;
+      }
+      if (url.pathname === "/sessions/restore") {
+        const profiles = ctx.opts.modelProfiles?.list();
+        const session = await restoreChat(dataDir, id, (profile) => profiles === undefined || Object.hasOwn(profiles, profile));
+        await ctx.opts.onSessionsChanged?.();
+        sessionsChanged(ctx);
+        json(res, 200, { session });
+        return true;
+      }
+      const result = await deleteChat(dataDir, id, ctx.opts.stopSession);
       await ctx.opts.onSessionsChanged?.();
       sessionsChanged(ctx, );
       json(res, 200, { deleted: result.deleted, defaultId: result.defaultId });

@@ -28,7 +28,7 @@ import {
 import { ReviewQueue } from "../review/queue.js";
 import type { LoopContext } from "../gateway/index.js";
 import { log, redact } from "../logger.js";
-import type { ProviderFor } from "./turn.js";
+import type { ProviderFor } from "./turn/turn.js";
 
 interface ReviewDeps extends Pick<ToolContext, "memoryEmbedder" | "memoryReranker"> {
   config: Pick<KouConfig, "memoryDir">;

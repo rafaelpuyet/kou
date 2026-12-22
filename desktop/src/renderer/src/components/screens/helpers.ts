@@ -1,6 +1,7 @@
 import type { ConnectorReport, Routine } from "../../api/models";
 import type { MessageKey } from "../../i18n/en";
 import type { HostState } from "../../../../shared/types";
+import { formatClock } from "../../lib/format";
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -140,22 +141,87 @@ export function routineCron(schedule: string): string | null {
   return CRON.test(value) ? value : null;
 }
 
-export type ScheduleDescription =
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** The server words its schedules in English; each one is read back to show it in the app language. */
+function describeServerText(text: string): ScheduleDescription {
+  const clock = /^(every day|\w+day) (\d{2}):(\d{2})$/.exec(text);
+  if (clock) {
+    const at = { hour: Number(clock[2]), minute: Number(clock[3]) };
+    const day = WEEKDAYS.indexOf(clock[1] ?? "");
+    if (day >= 0) return { kind: "weekly", day, ...at };
+    if (clock[1] === "every day") return { kind: "daily", ...at };
+  }
+  const every = /^every (\d+) (h|min)$/.exec(text);
+  if (every) return every[2] === "h" ? { kind: "hours", hours: Number(every[1]) } : { kind: "interval", minutes: Number(every[1]) };
+  const hourly = /^hourly at minute (\d{2})$/.exec(text);
+  if (hourly) return { kind: "hourly", minute: Number(hourly[1]) };
+  if (text === "on event") return { kind: "event" };
+  if (/^once\b/.test(text)) return { kind: "once" };
+  return { kind: "raw", text };
+}
+
+type ScheduleDescription =
   | { kind: "none" }
   | { kind: "daily"; hour: number; minute: number }
   | { kind: "interval"; minutes: number }
+  | { kind: "hours"; hours: number }
+  | { kind: "hourly"; minute: number }
+  | { kind: "weekly"; day: number; hour: number; minute: number }
+  | { kind: "event" }
+  | { kind: "once" }
   | { kind: "custom" }
   | { kind: "raw"; text: string };
 
-export function describeSchedule(schedule: string): ScheduleDescription {
+function describeSchedule(schedule: string): ScheduleDescription {
   const raw = schedule.trim();
   const cron = routineCron(raw);
-  if (!cron) return raw ? { kind: "raw", text: raw } : { kind: "none" };
+  if (!cron) return raw ? describeServerText(raw) : { kind: "none" };
   const daily = DAILY.exec(cron);
   if (daily) return { kind: "daily", minute: Number(daily[1]), hour: Number(daily[2]) };
   const interval = INTERVAL.exec(cron);
   if (interval) return { kind: "interval", minutes: Number(interval[1]) };
   return { kind: "custom" };
+}
+
+export function scheduleText({ schedule, eventIntervalMs }: Routine, t: Translate, locale: "en" | "es"): string {
+  if (eventIntervalMs) return t("routines.event");
+  const description = describeSchedule(schedule);
+  switch (description.kind) {
+    case "none":
+      return t("routines.scheduleNone");
+    case "daily": {
+      const time = formatClock(
+        new Date(2000, 0, 1, description.hour, description.minute).getTime(),
+        locale,
+      );
+      return t("routines.scheduleDaily", { time });
+    }
+    case "interval":
+      return t("routines.scheduleInterval", { minutes: description.minutes });
+    case "hours":
+      return t("routines.scheduleHours", { hours: description.hours });
+    case "hourly":
+      return t("routines.scheduleHourly", { minute: String(description.minute).padStart(2, "0") });
+    case "weekly": {
+      const at = new Date(2023, 0, 1 + description.day, description.hour, description.minute);
+      const day = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(at);
+      return t("routines.scheduleWeekly", {
+        day: day.charAt(0).toUpperCase() + day.slice(1),
+        time: formatClock(at.getTime(), locale),
+      });
+    }
+    case "event":
+      return t("routines.event");
+    case "once":
+      return t("routines.scheduleOnce");
+    case "custom":
+      return t("routines.scheduleCustom");
+    case "raw": {
+      const first = description.text.charAt(0).toUpperCase();
+      return `${first}${description.text.slice(1)}`;
+    }
+  }
 }
 
 export function routineNextMs(next: string, now = Date.now()): number | null {

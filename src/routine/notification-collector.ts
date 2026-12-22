@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { log } from "../logger.js";
-import { runExecFile } from "../tools/context.js";
-import type { PreApprover } from "../tools/context.js";
+import { runExecFile } from "../tools/context/context.js";
+import type { PreApprover } from "../tools/context/context.js";
 import { policyGate } from "../tools/gate.js";
 import { assertWithinRoots } from "../tools/paths.js";
 import type { Policy } from "../tools/policy.js";

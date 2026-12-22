@@ -42,7 +42,10 @@ export function nextRunAt(schedule: Schedule, from: Date = new Date()): Date | u
     const next = new Date(from);
     next.setSeconds(0, 0);
     next.setHours(hour, minute, 0, 0);
-    if (next.getTime() <= from.getTime()) next.setDate(next.getDate() + 1);
+    if (next.getTime() <= from.getTime()) {
+      next.setDate(next.getDate() + 1);
+      next.setHours(hour, minute, 0, 0);
+    }
     return next;
   }
   if (schedule.kind === "weekly") {
@@ -55,6 +58,7 @@ export function nextRunAt(schedule: Schedule, from: Date = new Date()): Date | u
     let diffDays = (targetDay - next.getDay() + 7) % 7;
     if (diffDays === 0 && next.getTime() <= from.getTime()) diffDays = 7;
     next.setDate(next.getDate() + diffDays);
+    next.setHours(hour, minute, 0, 0);
     return next;
   }
   return nextRoutineRun(parseRoutine(schedule.expr), from);
@@ -82,7 +86,10 @@ export function previousRunAt(schedule: Schedule, now: Date = new Date()): Date 
     const prev = new Date(now);
     prev.setSeconds(0, 0);
     prev.setHours(hour, minute, 0, 0);
-    if (prev.getTime() > now.getTime()) prev.setDate(prev.getDate() - 1);
+    if (prev.getTime() > now.getTime()) {
+      prev.setDate(prev.getDate() - 1);
+      prev.setHours(hour, minute, 0, 0);
+    }
     return prev;
   }
   if (schedule.kind === "weekly") {
@@ -95,6 +102,7 @@ export function previousRunAt(schedule: Schedule, now: Date = new Date()): Date 
     let diffDays = (prev.getDay() - targetDay + 7) % 7;
     if (diffDays === 0 && prev.getTime() > now.getTime()) diffDays = 7;
     prev.setDate(prev.getDate() - diffDays);
+    prev.setHours(hour, minute, 0, 0);
     return prev;
   }
   const fields = parseRoutine(schedule.expr);

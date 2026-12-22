@@ -13,8 +13,8 @@ import { appendExecution, readExecutions } from "./executions.js";
 import { matchesRoutine, parseRoutine } from "./routine-expr.js";
 import { endManualRoutine, startManualRoutine } from "./sessions.js";
 import { Policy } from "../tools/policy.js";
-import { routineAgenda, setupRoutine, withoutRoutineTools } from "../app/routine.js";
-import { createTodoTool } from "../tools/todo.js";
+import { routineAgenda, setupRoutine, withoutRoutineTools } from "../app/routine/routine.js";
+import { createTodoTool } from "../tools/todo/todo.js";
 import { SILENT_TOKEN } from "../tools/send-message.js";
 import { loadState } from "./state.js";
 import { withRunScope } from "../tools/run-scope.js";
@@ -70,6 +70,15 @@ describe("the clock", () => {
     assert.deepEqual([matchesRoutine(daily, new Date(2026, 0, 5, 2, 30)), matchesRoutine(daily, new Date(2026, 0, 5, 2, 31))], [true, false]);
     assert.deepEqual([9, 13, 14].map((day) => matchesRoutine(parseRoutine("0 0 13 * 5"), new Date(2026, 0, day))), [true, true, false], "any Friday OR the 13th");
     assert.throws(() => parseRoutine("bad"), /5 fields/);
+  });
+
+  it("returns to its clock time the day after a daylight-saving gap", () => {
+    const zone = process.env["TZ"];
+    process.env["TZ"] = "Europe/Madrid";
+    try {
+      const daily = { kind: "daily", hour: 2, minute: 30 } as const;
+      assert.equal(nextRunAt(daily, nextRunAt(daily, new Date(2026, 2, 28, 12)))!.getTime(), new Date(2026, 2, 30, 2, 30).getTime());
+    } finally { if (zone === undefined) delete process.env["TZ"]; else process.env["TZ"] = zone; }
   });
 
   it("starts Dreaming only after a successful close, without waiting for unrelated runs", async () => {

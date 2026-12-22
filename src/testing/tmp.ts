@@ -1,12 +1,26 @@
 // Shared test helpers: temporary directory + automatic cleanup.
 // Avoids repeating mkdtemp/rm in every test suite.
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Creates a temporary directory with a prefix. */
-function tmpDir(prefix = "kou-test-"): Promise<string> {
-  return mkdtemp(join(tmpdir(), prefix));
+const created = new Set<string>();
+process.once("exit", () => {
+  for (const dir of created) {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // A file still open on Windows cannot be removed.
+    }
+  }
+});
+
+/** Creates a temporary directory that is removed when the test process ends. */
+export function tmpDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  created.add(dir);
+  return dir;
 }
 
 /** Deletes a temporary directory (best-effort). */
@@ -16,7 +30,7 @@ function cleanup(dir: string): Promise<void> {
 
 /** Creates a tmp directory, runs `fn`, and always removes it. Replaces per-test try/finally. */
 export async function withDir<T>(prefix: string, fn: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await tmpDir(prefix);
+  const dir = tmpDir(prefix);
   try {
     return await fn(dir);
   } finally {
@@ -27,7 +41,7 @@ export async function withDir<T>(prefix: string, fn: (dir: string) => Promise<T>
 /** Runs `fn` with a temporary provider catalog as the working directory's `providers.json`.
  * The repo ships no provider of its own, and code that resolves one reads the cwd. */
 export async function withCatalog<T>(entries: Record<string, unknown>, fn: () => Promise<T>): Promise<T> {
-  const dir = await tmpDir("kou-catalog-");
+  const dir = tmpDir("kou-catalog-");
   const before = process.cwd();
   await writeFile(join(dir, "providers.json"), JSON.stringify(entries));
   process.chdir(dir);

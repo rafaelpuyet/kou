@@ -1,8 +1,8 @@
-import { app, ipcMain, Notification, powerSaveBlocker, shell } from "electron";
+import { app, Notification, powerSaveBlocker, shell } from "electron";
 import type { AddInstanceInput, NotifyRequest, Prefs } from "../../shared/types";
 import { localizeMainErrorFor } from "../i18n";
 import { registerWidgetDocument, releaseWidgetDocument } from "../widget-protocol";
-import { sanitizePrefsPatch } from "./ipc-support";
+import { handle, sanitizePrefsPatch } from "./ipc-support";
 import type { IpcContext } from "./ipc-types";
 
 export function registerAppHandlers(ctx: IpcContext): void {
@@ -12,24 +12,24 @@ export function registerAppHandlers(ctx: IpcContext): void {
   const localize = (error: unknown) =>
     localizeMainErrorFor(prefs.get().language, app.getLocale(), error);
 
-  ipcMain.handle("app:info", () => ({
+  handle("app:info", () => ({
     version: deps.updater.currentVersion(),
     platform: process.platform,
     isPackaged: app.isPackaged,
     locale: app.getLocale(),
   }));
 
-  ipcMain.handle("update:status", () => deps.updater.status());
-  ipcMain.handle("update:check", trusted(() => deps.updater.status(true)));
-  ipcMain.handle("update:apply", trusted(() => deps.updater.apply()));
+  handle("update:status", () => deps.updater.status());
+  handle("update:check", trusted(() => deps.updater.status(true)));
+  handle("update:apply", trusted(() => deps.updater.apply()));
 
-  ipcMain.handle("app:openExternal", async (_event, raw: unknown) => {
+  handle("app:openExternal", async (_event, raw: unknown) => {
     const url = typeof raw === "string" ? raw.trim() : "";
     if (!/^https?:\/\//i.test(url)) return;
     await shell.openExternal(url);
   });
 
-  ipcMain.handle(
+  handle(
     "widget:register",
     trusted((_event, id: unknown, html: unknown) => {
       if (typeof id !== "string" || typeof html !== "string" || !registerWidgetDocument(id, html)) {
@@ -37,16 +37,16 @@ export function registerAppHandlers(ctx: IpcContext): void {
       }
     }),
   );
-  ipcMain.handle(
+  handle(
     "widget:release",
     trusted((_event, id: unknown) => {
       if (typeof id === "string") releaseWidgetDocument(id);
     }),
   );
 
-  ipcMain.handle("prefs:get", () => prefs.get());
+  handle("prefs:get", () => prefs.get());
 
-  ipcMain.handle("prefs:set", trusted((_event, patch: unknown) => {
+  handle("prefs:set", trusted((_event, patch: unknown) => {
     const next = prefs.set(sanitizePrefsPatch((patch ?? {}) as Partial<Prefs>));
     deps.onPrefsChanged(next);
     const final = prefs.get();
@@ -54,18 +54,18 @@ export function registerAppHandlers(ctx: IpcContext): void {
     return final;
   }));
 
-  ipcMain.handle("window:minimize", () => getWindow()?.minimize());
-  ipcMain.handle("window:toggleMaximize", () => {
+  handle("window:minimize", () => getWindow()?.minimize());
+  handle("window:toggleMaximize", () => {
     const win = getWindow();
     if (!win) return;
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   });
-  ipcMain.handle("window:close", () => getWindow()?.close());
-  ipcMain.handle("window:isMaximized", () => getWindow()?.isMaximized() ?? false);
+  handle("window:close", () => getWindow()?.close());
+  handle("window:isMaximized", () => getWindow()?.isMaximized() ?? false);
 
-  ipcMain.handle("instances:list", () => instances.list());
-  ipcMain.handle("instances:add", (_event, input: AddInstanceInput) => {
+  handle("instances:list", () => instances.list());
+  handle("instances:add", (_event, input: AddInstanceInput) => {
     try {
       if (!input || typeof input.baseUrl !== "string" || typeof input.token !== "string") {
         throw new Error("Invalid instance payload");
@@ -80,14 +80,14 @@ export function registerAppHandlers(ctx: IpcContext): void {
       throw localize(error);
     }
   });
-  ipcMain.handle("instances:update", (_event, id: string, patch: { name?: string; baseUrl?: string }) => {
+  handle("instances:update", (_event, id: string, patch: { name?: string; baseUrl?: string }) => {
     try {
       return instances.update(id, patch ?? {});
     } catch (error) {
       throw localize(error);
     }
   });
-  ipcMain.handle(
+  handle(
     "instances:remove",
     trusted((_event, id: string) => {
       try {
@@ -97,9 +97,9 @@ export function registerAppHandlers(ctx: IpcContext): void {
       }
     }),
   );
-  ipcMain.handle("instances:setActive", trusted((_event, id: string | null) => instances.setActive(id)));
-  ipcMain.handle("instances:token", (_event, id: string) => instances.getToken(id));
-  ipcMain.handle("notifications:show", (_event, request: NotifyRequest): boolean => {
+  handle("instances:setActive", trusted((_event, id: string | null) => instances.setActive(id)));
+  handle("instances:token", (_event, id: string) => instances.getToken(id));
+  handle("notifications:show", (_event, request: NotifyRequest): boolean => {
     if (!prefs.get().notifications) return false;
     const win = getWindow();
     if (win?.isVisible() && win.isFocused()) return false;
@@ -120,17 +120,17 @@ export function registerAppHandlers(ctx: IpcContext): void {
     notification.show();
     return true;
   });
-  ipcMain.handle("tray:setState", (event, working: unknown, unread: unknown, attention: unknown) => {
+  handle("tray:setState", (event, working: unknown, unread: unknown, attention: unknown) => {
     if (event.sender !== getWindow()?.webContents) return;
     const count = (value: unknown) =>
       typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, value) : 0;
     deps.setTrayState(working === true, count(unread), count(attention));
   });
-  ipcMain.handle("computer:setActive", (_event, active: unknown) => {
+  handle("computer:setActive", (_event, active: unknown) => {
     deps.setComputerActive(active === true);
   });
-  ipcMain.handle("power:start", trusted(() => powerSaveBlocker.start("prevent-app-suspension")));
-  ipcMain.handle("power:stop", (_event, id: number) => {
+  handle("power:start", trusted(() => powerSaveBlocker.start("prevent-app-suspension")));
+  handle("power:stop", (_event, id: number) => {
     if (typeof id === "number" && powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id);
   });
 }

@@ -5,7 +5,7 @@ import { defineRoutineJob } from "./jobs.js";
 import type { RoutineJobDef } from "./jobs.js";
 import { defaultRoutineRecords, defaultJournalCloseRecord, JOURNAL_CLOSE_NAME, DREAMING_NAME, DREAMING_PROMPT } from "./defaults.js";
 import { readPathRepairs, type RoutinePathRepair } from "./path-repair.js";
-import { ABSOLUTE_MAX_ENTRIES, deleteState } from "./state.js";
+import { ABSOLUTE_MAX_ENTRIES, deleteState, readRawState, restoreRawState } from "./state.js";
 import type { RoutineNotifications } from "./notifications-config.js";
 import { isValidModelProfileId } from "../llm/model-profiles.js";
 
@@ -204,18 +204,49 @@ export async function deleteRoutineJob(dataDir: string, name: string, version: s
   });
 }
 
-/** Deletes the non-system routines bound to a session, with their state, when that session is
- * deleted. System routines have no session and are never touched. */
-export async function deleteRoutinesForSession(dataDir: string, sessionId: string): Promise<string[]> {
-  return withPathLock(routineJobsFile(dataDir), async () => {
+export interface SavedRoutine {
+  record: RoutineJobRecord;
+  state?: string;
+}
+
+/** Removes the non-system routines bound to a session, with their state, once `save` has kept a
+ * copy. System routines have no session and are never touched. */
+export async function takeRoutines(dataDir: string, sessionId: string, save: (items: SavedRoutine[]) => void): Promise<void> {
+  await withPathLock(routineJobsFile(dataDir), async () => {
     const records = await loadRoutineJobs(dataDir);
     const doomed = records.filter((record) => record.sessionId === sessionId && record.system !== true);
-    if (doomed.length === 0) return [];
+    if (doomed.length === 0) return;
+    save(await Promise.all(doomed.map(async (record) => {
+      const state = record.name === undefined ? undefined : await readRawState(dataDir, record.name);
+      return { record, ...(state !== undefined ? { state } : {}) };
+    })));
     await saveRoutineJobs(dataDir, records.filter((record) => !doomed.includes(record)));
     for (const record of doomed) {
       if (record.name !== undefined) await deleteState(dataDir, record.name).catch(() => undefined);
     }
-    return doomed.map((record) => record.name ?? "");
+  });
+}
+
+/** Restored routines start counting now, so occurrences missed meanwhile never run. A one-shot
+ * whose time passed comes back paused. */
+export async function restoreRoutines(dataDir: string, items: readonly SavedRoutine[], now = new Date()): Promise<void> {
+  if (items.length === 0) return;
+  await withPathLock(routineJobsFile(dataDir), async () => {
+    const records = await loadRoutineJobs(dataDir);
+    const names = new Set(items.map(({ record }) => record.name));
+    for (const { record, state } of items) {
+      const base = record.name ?? "";
+      const restored = (job: RoutineJobRecord): boolean => job.sessionId === record.sessionId
+        && job.createdAt === record.createdAt && (job.name === base
+          || (/-\d+$/.exec(job.name ?? "")?.index === base.length && job.name?.startsWith(base) === true && !names.has(job.name)));
+      if (records.some(restored)) continue;
+      let name = base;
+      for (let copy = 2; records.some((job) => job.name === name); copy += 1) name = `${base}-${copy}`;
+      const missed = record.schedule.kind === "once" && Date.parse(record.schedule.runAt) <= now.getTime();
+      if (state !== undefined) await restoreRawState(dataDir, name, state);
+      records.push({ ...record, name, updatedAt: now.toISOString(), ...(missed ? { paused: true } : {}) });
+    }
+    await saveRoutineJobs(dataDir, records);
   });
 }
 

@@ -1,6 +1,6 @@
 import { KouApiBase } from "./base";
-import { parseHistoryPage, parsePairResult, parsePending, parseSession, parseSessionList, parseTodoSummary } from "../models";
-import type { HistoryPage, PairResult, Pending, Session, TodoSummary } from "../models";
+import { parseDeletedSessions, parseHistoryPage, parsePairResult, parsePending, parseSession, parseSessionList, parseTodoSummary } from "../models";
+import type { DeletedSession, HistoryPage, PairResult, Pending, Session, TodoSummary } from "../models";
 
 export class KouApiChat extends KouApiBase {
   async health(): Promise<boolean> {
@@ -76,6 +76,24 @@ export class KouApiChat extends KouApiBase {
       deleted: typeof body.deleted === "string" ? body.deleted : id,
       defaultId: typeof body.defaultId === "string" ? body.defaultId : "",
     };
+  }
+
+  /** Null when the server is older and deletes sessions for good. */
+  async deletedSessions(): Promise<DeletedSession[] | null> {
+    const response = await this.request("GET", "/sessions/deleted");
+    if (response.status === 404) return null;
+    if (!response.ok) await this.fail(response);
+    return parseDeletedSessions(await response.json());
+  }
+
+  async restoreSession(id: string): Promise<void> {
+    const response = await this.request("POST", "/sessions/restore", { json: { id } });
+    if (!response.ok) await this.fail(response);
+  }
+
+  async purgeSession(id: string): Promise<void> {
+    const response = await this.request("POST", "/sessions/purge", { json: { id } });
+    if (!response.ok) await this.fail(response);
   }
 
   async pending(

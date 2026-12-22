@@ -1,12 +1,12 @@
 import { tool, zodSchema } from "ai";
 import type { Tool, ToolSet } from "ai";
 import { z } from "zod";
-import { gated } from "./context.js";
-import type { ToolContext } from "./context.js";
+import { gated } from "./context/context.js";
+import type { ToolContext } from "./context/context.js";
 import { runDelegateTask, type DelegateTaskDeps } from "../subagents/delegate-task.js";
 
-export { gated } from "./context.js";
-export type { ToolContext, PreApprovalRequest, PreApprover } from "./context.js";
+export { gated } from "./context/context.js";
+export type { ToolContext, PreApprovalRequest, PreApprover } from "./context/context.js";
 export { createBaseTools } from "./base.js";
 export { ComputerController, createComputerTool } from "./computer/index.js";
 

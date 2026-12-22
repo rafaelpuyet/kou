@@ -17,6 +17,12 @@ export interface DormantTab {
   seq: number;
 }
 
+export interface FilledSite {
+  secrets: Set<string>;
+  /** Tabs that were on the site; false once the agent sent the tab somewhere else. */
+  tabs: WeakMap<Page, boolean>;
+}
+
 export interface SessionDeps {
   connect?: () => Promise<Browser>;
   tabsPath?: string;
@@ -35,14 +41,19 @@ export interface SessionContext {
   readonly dormant: Map<string, DormantTab>;
   /** Each run has an active tab; its key is in `pages` or `dormant`. */
   readonly active: Map<string, string>;
-  /** In-flight page opens; an idle browser is not shut down underneath one. */
-  opening: number;
+  /** In-flight page opens by tab: parallel calls share one, and an idle browser is not shut
+   * down underneath it. */
+  readonly opening: Map<string, Promise<Page>>;
+  /** In-flight browser start: a second process on the same profile would exit at once. */
+  connecting?: Promise<void>;
   /** Refs from the last `find`, per run. A ref is never reused across finds. */
   readonly refs: Map<string, Map<string, RefTarget>>;
   /** Fields the vault protected on one page, and the values that must never cross. */
   protectedFields: DetectedField[];
   protectedPage?: Page;
   readonly protectedSecrets: Set<string>;
+  /** Every value filled on each site: protected there and in the tabs that came from it. */
+  readonly filledSites: Map<string, FilledSite>;
   tabSeq: number;
   /** Monotonic use counter: ordering by it never ties, the clock does. */
   seq: number;
@@ -71,10 +82,11 @@ export function createSessionContext(
     pages: new Map(),
     dormant: new Map(),
     active: new Map(),
-    opening: 0,
+    opening: new Map(),
     refs: new Map(),
     protectedFields: [],
     protectedSecrets: new Set(),
+    filledSites: new Map(),
     tabSeq: 0,
     seq: 0,
     hasOpened: false,

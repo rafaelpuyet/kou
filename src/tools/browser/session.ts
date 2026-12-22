@@ -1,6 +1,6 @@
 import type { Browser, Page } from "patchright";
 import type { DetectedField } from "../../vault/detector.js";
-import type { SearchOptions, SearchOutcome } from "../browser-search.js";
+import type { SearchOptions, SearchOutcome } from "./browser-search.js";
 import { currentRunScope } from "../run-scope.js";
 import type { BrowserLaunchOptions } from "./launch.js";
 import * as actions from "./session-act.js";
@@ -45,8 +45,8 @@ export class BrowserSession {
   }
 
   /** Called by the vault after injection: from here on these values never cross the tool. */
-  registerProtection(fields: DetectedField[], values: string[], page?: Page): void {
-    protection.registerProtection(this.context, fields, values, page);
+  registerProtection(fields: DetectedField[], values: protection.FilledValue[], page: Page, site: string): void {
+    protection.registerProtection(this.context, fields, values, page, site);
   }
 
   /** True while a credential is protected on a live page: code and vision are closed, not filtered. */

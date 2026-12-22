@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { withDir } from "../../testing/toolkit.js";
 import { EventQueue } from "./queue.js";
 import { PushChannel } from "./channel.js";
-import { BrowserHandoffHub } from "../../tools/browser-handoff.js";
-import type { BrowserSession } from "../../tools/browser.js";
+import { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
+import type { BrowserSession } from "../../tools/browser/browser.js";
 
 it("publishes a browser handoff in the chat that asked and closes it there", async () => {
   await withDir("kou-push-handoff-", async (dir) => {

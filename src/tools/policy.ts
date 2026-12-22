@@ -7,7 +7,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { redact } from "../logger.js";
 import { readMcpAccess } from "../mcp/access.js";
-import { globToRegExp } from "./glob.js";
+import { globToRegExp } from "./search/glob.js";
 import { resolveReal } from "./paths.js";
 
 type PolicyDecision = "allow" | "deny";
@@ -213,7 +213,7 @@ export class Policy {
 
   /** Specific action > `*` > single-key object for one-operation tools > auto. Legacy strings
    *  are the whole-tool rule. */
-  private effectiveRule(name: string, action: string | undefined): ActionRule {
+  private ruleFor(name: string, action: string | undefined): ActionRule {
     const rule = this.toolRules[name];
     if (rule === undefined) return "auto";
     if (typeof rule === "string") return rule;
@@ -229,6 +229,15 @@ export class Policy {
       }
     }
     return "auto";
+  }
+
+  /** `memory` and `manual` were gated per operation (`memory_write`); a saved rule under one of
+   *  those names still applies, and the stricter of the two wins. */
+  private effectiveRule(name: string, action: string | undefined): ActionRule {
+    const rule = this.ruleFor(name, action);
+    if ((name !== "memory" && name !== "manual") || action === undefined) return rule;
+    const rules = [rule, this.ruleFor(`${name}_${action}`, undefined)];
+    return rules.includes("deny") ? "deny" : rules.includes("ask") ? "ask" : "auto";
   }
 
   check(toolName: string, args: unknown): PolicyVerdict {

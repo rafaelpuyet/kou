@@ -11,6 +11,7 @@ import {
   compactAfterTurn,
   drain,
   isBusy,
+  stopSession,
   triggerReview,
 } from "./gateway-state.js";
 import { cancelPendingAsk, handleAnswerCallback } from "./gateway-ask.js";
@@ -94,6 +95,11 @@ export class Gateway {
   /** Aborts the in-flight turns (shutdown): without it SIGTERM waits on a turn that may never end. */
   abortInProgress(): void {
     abortInProgress(this.state);
+  }
+
+  /** Ends whatever a deleted conversation still has running. */
+  async stopSession(sessionId: string): Promise<void> {
+    return stopSession(this.state, sessionId);
   }
 
   /** Triggers a review immediately (e.g. after compaction). */

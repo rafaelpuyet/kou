@@ -1,10 +1,24 @@
 import { basename } from "node:path";
-import { app, dialog } from "electron";
+import { app, dialog, ipcMain } from "electron";
 import type { CaptureTarget, LanguagePref, Prefs, ThemePref } from "../../shared/types";
 import { isValidAccelerator } from "../../shared/shortcut";
 import { mainMessages, resolveMainLanguage } from "../i18n";
 import type { McpErrorCode } from "../mcp";
 import type { IpcContext, IpcDeps, IpcEvent } from "./ipc-types";
+
+const channels = new Set<string>();
+
+/** Registers a handler, replacing one left behind by another build of the runtime. */
+export function handle(channel: string, listener: Parameters<typeof ipcMain.handle>[1]): void {
+  ipcMain.removeHandler(channel);
+  ipcMain.handle(channel, listener);
+  channels.add(channel);
+}
+
+export function removeIpcHandlers(): void {
+  for (const channel of channels) ipcMain.removeHandler(channel);
+  channels.clear();
+}
 
 const THEMES: ThemePref[] = ["system", "light", "dark"];
 const LANGUAGES: LanguagePref[] = ["system", "en", "es"];

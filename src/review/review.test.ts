@@ -158,7 +158,9 @@ describe("the self-review", () => {
       let logged = "";
       const original = process.stdout.write.bind(process.stdout);
       process.stdout.write = ((chunk: string | Uint8Array) => {
-        logged += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
+        // The test runner reports its results through the same stream, as bytes.
+        if (typeof chunk !== "string") return original(chunk);
+        logged += chunk;
         return true;
       }) as typeof process.stdout.write;
       try {

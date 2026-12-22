@@ -7,6 +7,7 @@ import type { IpcDeps } from "./ipc/ipc-types";
 
 export type { CaptureIpc, DictationIpc, IpcDeps } from "./ipc/ipc-types";
 export { revokeLocalDevice } from "./ipc/ipc-host";
+export { removeIpcHandlers } from "./ipc/ipc-support";
 
 export function registerIpc(deps: IpcDeps): void {
   const mcp = new McpManager(() => deps.host.mcpDataDir());

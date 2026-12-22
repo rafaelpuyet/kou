@@ -5,7 +5,7 @@ export const UpdateAssetSchema = z.object({
   file: z.string().min(1),
   sha256: z.string().regex(/^[a-f0-9]{64}$/i),
   size: z.number().int().nonnegative(),
-  /** Server packages only: sha256 of the package-lock.json they were built with. */
+  /** Server packages only: hash of the dependencies locked in their package-lock.json. */
   depsHash: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
   /** Server packages only: minimum Node.js version they run on, e.g. "22.16.0". */
   node: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
@@ -37,6 +37,8 @@ export const UpdateStatusSchema = z.object({
   notes: z.string().optional(),
   canUpdate: z.boolean(),
   state: UpdateStateSchema,
+  /** A turn is running: the update is applied when it ends. */
+  busy: z.boolean().optional(),
   error: z.string().optional(),
   checkedAt: z.string().optional(),
 });

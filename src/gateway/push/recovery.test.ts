@@ -7,8 +7,8 @@ import { type LanguageModel, zodSchema } from "ai";
 import { MockLanguageModelV3, convertArrayToReadableStream } from "ai/test";
 import { z } from "zod";
 import { CHAT_SESSION_ID } from "../../app/config.js";
-import { testModel } from "../../app/turn-test-helpers.js";
-import { createHandleTurn } from "../../app/turn.js";
+import { testModel } from "../../app/turn/turn-test-helpers.js";
+import { createHandleTurn } from "../../app/turn/turn.js";
 import type { KouConfig } from "../../config/index.js";
 import { loadTranscript, Session } from "../../session/index.js";
 import { policyFor, until, withDir } from "../../testing/toolkit.js";
@@ -109,14 +109,14 @@ async function post(base: string, path: string, body: unknown, token = ""): Prom
   });
 }
 
-async function pendingOnDisk(dir: string): Promise<{ token: string; approval: PushApproval }> {
+async function pendingOnDisk(dir: string, sessionId?: string): Promise<{ token: string; approval: PushApproval }> {
   mkdirSync(join(dir, ARGS.cwd));
   const app = await boot(dir, true);
   try {
     const response = await post(app.base, "/pair", { code: app.channel.store.newPairCode(), name: "Test phone" });
     assert.equal(response.status, 200);
     const { token } = await response.json() as { token: string };
-    assert.equal((await post(app.base, "/message", { text: "Run the tool" }, token)).status, 202);
+    assert.equal((await post(app.base, "/message", { text: "Run the tool", sessionId }, token)).status, 202);
     const approvalEvent = () => app.channel.events.since(0).find((e) => e.kind === "approval");
     await until(() => approvalEvent() !== undefined, 10_000);
     return { token, approval: approvalEvent()! };
@@ -193,7 +193,7 @@ it("executes a saved approval whose arguments rely on defaults and optional fiel
 for (const change of Object.keys(failures) as Array<keyof typeof failures>) {
   it(`closes and reports approval failure (${change}) without executing the tool`, () =>
     withDir("kou-approval-rejected-", async (dir) => {
-      const { token, approval } = await pendingOnDisk(dir);
+      const { token, approval } = await pendingOnDisk(dir, "work");
       if (change === "expired") {
         const db = new DatabaseSync(join(dir, "push", "queue.sqlite"));
         try {
@@ -215,6 +215,7 @@ for (const change of Object.keys(failures) as Array<keyof typeof failures>) {
         assert.equal(done?.side, resolvesAtAnswer ? "once" : change === "expired" ? "expired" : "unavailable");
         const notice = events.find((e) => e.kind === "notice");
         assert.match(notice?.text ?? "", failures[change]);
+        assert.equal(notice?.sessionId, "work");
         assert.equal(existsSync(join(dir, ARGS.cwd, "marker")), false);
       } finally {
         await app.stop();

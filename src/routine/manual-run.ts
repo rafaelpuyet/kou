@@ -1,12 +1,12 @@
 import { log } from "../logger.js";
-import { buildRoutineUserMessage, ROUTINE_CHAT_LIMIT, routineEmptyOutputReason, routineSessionDestination, routineSkillConfigReader, routineSkillResolver, resolveRoutineSkills } from "./jobs.js";
+import { buildRoutineUserMessage, effectiveRoutineProfile, ROUTINE_CHAT_LIMIT, routineEmptyOutputReason, routineSessionDestination, routineSkillConfigReader, routineSkillResolver, resolveRoutineSkills } from "./jobs.js";
 import type { RoutineSkillConfigReader, RoutineSkillResolver } from "./jobs.js";
 import { transcriptWhen } from "../temporal.js";
 import { readConversation, type ConversationEntry } from "../session/conversation.js";
 import { loadState, formatStateForPrompt } from "./state.js";
 import type { RoutineJobRecord } from "./store.js";
 import { parseWakeGate, defaultScriptRunner, authorizedScriptRunner } from "./runner.js";
-import { truncate } from "../tools/context.js";
+import { truncate } from "../tools/context/context.js";
 import { appendExecution, buildDreamingEvidence } from "./executions.js";
 import { DREAMING_NAME } from "./defaults.js";
 import { activeRoutineSession, beginRoutineSession, endManualRoutine, saveRoutineSession, startManualRoutine } from "./sessions.js";
@@ -36,7 +36,8 @@ export async function runManualRoutine(
   const startedAt = new Date().toISOString();
   const boundSession = routineSessionDestination(deps.dataDir, current.sessionId);
   const origin = { job: name, startedAt, sessionId: boundSession };
-  const modelError = current.noAgent === true ? undefined : deps.getModelError?.(current.profile);
+  const profile = effectiveRoutineProfile(deps.dataDir, current);
+  const modelError = current.noAgent === true ? undefined : deps.getModelError?.(profile);
   if (modelError !== undefined) {
     const skipReason = `${name} did not run: ${modelError}`;
     await appendExecution(deps.dataDir, { ...origin, endedAt: new Date().toISOString(), ok: false, skipReason });
@@ -187,7 +188,7 @@ export async function runManualRoutine(
       ok: true,
       executed: name,
       output: res,
-      message: `executed with model: ${deps.modelNameFor?.(current.profile) ?? deps.mainModel ?? ""}`,
+      message: `executed with model: ${deps.modelNameFor?.(profile) ?? deps.mainModel ?? ""}`,
       prompt: userMessage,
     };
   } finally {

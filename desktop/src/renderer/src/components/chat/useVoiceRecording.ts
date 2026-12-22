@@ -34,6 +34,7 @@ export function useVoiceRecording(
   recorderOptionsRef.current = options.recorderOptions;
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const startingRef = useRef(false);
+  const unmountedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -56,14 +57,15 @@ export function useVoiceRecording(
     setLevels([]);
   }, [clearTimer]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
       if (timerRef.current) clearInterval(timerRef.current);
       recorderRef.current?.cancel();
       recorderRef.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const start = useCallback(async () => {
     if (recorderRef.current || startingRef.current) return false;
@@ -87,6 +89,11 @@ export function useVoiceRecording(
       } catch {
         recorder.cancel();
         return false;
+      }
+      // The microphone was granted, so callers must not report it as denied.
+      if (unmountedRef.current) {
+        recorder.cancel();
+        return true;
       }
       recorderRef.current = recorder;
       setRecording(true);
