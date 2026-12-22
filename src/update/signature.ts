@@ -2,7 +2,7 @@
 // the private key lives only in the release workflow secret and never in the repository.
 import { createPublicKey, verify } from "node:crypto";
 
-const UPDATE_PUBLIC_KEY = "JOGxMdIdEC03SwjN/Qxa/iuJGA8o7shqtrOL2P7+oDM=";
+const UPDATE_PUBLIC_KEY = "9Gs8/SglZhtmk3SJQ8Z/0Owsaeyl9WbbM7rIYqY0zFg=";
 const ED25519_SPKI = Buffer.from("302a300506032b6570032100", "hex");
 
 /** Verifies `signature` (base64) over the manifest without its `signature` field. */
