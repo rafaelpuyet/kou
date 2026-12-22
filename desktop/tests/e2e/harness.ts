@@ -111,6 +111,18 @@ export async function finishProvidersStep(page: Page): Promise<void> {
   const finish = page.getByRole("button", { name: "Save voice settings" });
   await finish.waitFor({ state: "visible", timeout: 60_000 });
   await finish.click();
+  // Point memory at external endpoints so the test never downloads local models.
+  await page.getByRole("button", { name: "Save memory settings" }).waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator(".onboarding-screen .welcome-change").first().click();
+  await page
+    .locator('input[name="onboarding-memory-embedder-provider"][value="http"]')
+    .check({ force: true });
+  await page.locator("#onboarding-memory-embedder-url").fill("http://127.0.0.1:9/v1");
+  await page.locator("#onboarding-memory-embedder-model").fill("test-embedding");
+  await page
+    .locator('input[name="onboarding-memory-reranker-provider"][value="off"]')
+    .check({ force: true });
+  await page.getByRole("button", { name: "Save memory settings" }).click();
   await page.locator("#onboarding-session-name").waitFor({ state: "visible", timeout: 60_000 });
   await page.getByRole("button", { name: "Start" }).click();
 }

@@ -94,10 +94,10 @@ test.describe("real harness", () => {
       await manage.click();
       const providers = page.getByRole("dialog", { name: "Providers" });
       await expect(providers.locator('[aria-current="true"]')).toHaveCount(1);
-      await expect(providers.locator(".provider-logo")).toHaveCSS("width", "24px");
+      await expect(providers.locator(".provider-saved .provider-logo").first()).toHaveCSS("width", "24px");
       await settle(page);
       await capture(page, "saved-providers");
-      await providers.getByText("Enter a provider manually").click();
+      await providers.getByText("Set up a provider manually").click();
       await providers.getByText("OpenAI compatible", { exact: true }).click();
       await providers.locator("#onboarding-provider-name").fill("Local test");
       await providers.locator("#onboarding-base-url").fill("http://127.0.0.1:12345/v1");
@@ -105,19 +105,21 @@ test.describe("real harness", () => {
       await capture(page, "provider-manual");
       await providers.getByText("Save and use").click();
       await expect(providers).toBeHidden({ timeout: 60000 });
-      await expect(page.locator(".settings-provider-name")).toContainText("Local test");
       await manage.click();
       await expect(providers.locator('[aria-current="true"]')).toContainText("Local test");
-      await expect(providers.locator('[aria-current="true"]')).toContainText("No model yet");
+      await expect(providers.locator('[aria-current="true"]')).toContainText("127.0.0.1:12345");
       await settle(page);
       await capture(page, "switch-provider");
       await providers.getByRole("button", { name: /oc-go.*Use/ }).click();
       await expect(providers).toBeHidden({ timeout: 60000 });
-      await expect(page.locator(".settings-provider-name")).toContainText("oc-go");
+      await manage.click();
+      await expect(providers.locator('[aria-current="true"]')).toContainText("oc-go");
+      await page.keyboard.press("Escape");
+      await expect(providers).toBeHidden();
 
       // Selecting OpenAI-compatible focuses the API key field without scrolling the document and blanking the app.
       await page.locator(".settings-nav-item", { hasText: "Voice" }).click();
-      await page.locator(".segmented-option", { hasText: "OpenAI-compatible" }).click();
+      await page.locator('input[name="settings-stt-provider"][value="openai"]').check({ force: true });
       const screenTop = await page.locator(".settings-screen").evaluate((el) => el.getBoundingClientRect().top);
       await page.locator("#settings-stt-key").focus();
       await page.waitForTimeout(300);
