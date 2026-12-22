@@ -4,6 +4,7 @@
 import { Worker } from "node:worker_threads";
 import { rgSearch } from "./search-rg.js";
 import type { SearchOptions, SearchResult } from "./search-files.js";
+import { tsWorkerExecArgv } from "../../worker-exec.js";
 
 const DEFAULT_SEARCH_TIMEOUT_MS = 60_000;
 /** Dev runs the .ts source; a tsc build leaves .js next to the compiled entry. */
@@ -37,7 +38,9 @@ function dropWorker(): void {
 
 function ensureWorker(): Worker {
   if (walkWorker !== undefined) return walkWorker;
-  const worker = new Worker(new URL(WALK_WORKER, import.meta.url));
+  const workerPath = new URL(WALK_WORKER, import.meta.url);
+  const execArgv = tsWorkerExecArgv(workerPath);
+  const worker = new Worker(workerPath, execArgv === undefined ? undefined : { execArgv });
   worker.on("message", (msg: { id: number; result?: SearchResult; error?: string }) => {
     const entry = pending.get(msg.id);
     if (entry === undefined) return;

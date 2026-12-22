@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ftsSearch, indexMemory, openIndex, searchVector, type ChunkHit, type MemoryRoot } from "./index-store.js";
 import type { Embedder } from "./embedder.js";
 import type { Reranker } from "./reranker.js";
+import { tsWorkerExecArgv } from "../../worker-exec.js";
 
 type PatternHit = ChunkHit & { excerpt: string };
 
@@ -13,9 +14,10 @@ type PatternHit = ChunkHit & { excerpt: string };
 const REGEX_WORKER = import.meta.url.endsWith(".ts") ? "./regex-worker.ts" : "./regex-worker.js";
 
 async function matchChunks(path: string, pattern: string, ignoreCase: boolean, limit: number): Promise<PatternHit[]> {
-  const worker = new Worker(new URL(REGEX_WORKER, import.meta.url), {
+  const workerPath = new URL(REGEX_WORKER, import.meta.url);
+  const worker = new Worker(workerPath, {
     workerData: { path, pattern, ignoreCase, limit },
-    execArgv: [],
+    execArgv: tsWorkerExecArgv(workerPath) ?? [],
   });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

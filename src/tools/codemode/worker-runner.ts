@@ -18,6 +18,7 @@ import {
 import type { McpCatalogEntry } from "../../mcp/tools.js";
 import type { CodemodeHostMessage, CodemodeWorkerInput, CodemodeWorkerMessage } from "./protocol.js";
 import { describeError, formatValidationError } from "./catalog.js";
+import { tsWorkerExecArgv } from "../../worker-exec.js";
 
 export interface CodemodeOptions {
   /** Snapshot of the external tools visible in this scope (already normalized). */
@@ -51,15 +52,6 @@ function resolveWorkerPath(): URL {
 
 /** A `.ts` worker needs the tsx loader. Node resolves a bare `--import tsx` from the
  * process cwd, which can be any directory, so pin it to the resolved module URL. */
-function workerExecArgv(workerPath: URL): string[] | undefined {
-  if (!workerPath.pathname.endsWith(".ts")) return undefined;
-  try {
-    return ["--import", import.meta.resolve("tsx")];
-  } catch {
-    return undefined;
-  }
-}
-
 function joinLogs(lines: string[], truncated: boolean): string {
   const body = lines.join("\n");
   return truncated ? `${body}\n[logs truncated]` : body;
@@ -118,7 +110,7 @@ export async function runInWorker(
     timeoutMs,
   };
   const workerPath = resolveWorkerPath();
-  const execArgv = workerExecArgv(workerPath);
+  const execArgv = tsWorkerExecArgv(workerPath);
   const worker = new Worker(workerPath, {
     workerData: workerInput,
     ...(execArgv !== undefined ? { execArgv } : {}),
