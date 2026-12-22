@@ -17,6 +17,7 @@ import { clearProtectionForPage } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import {
   DEFAULT_TIMEOUT_MS,
+  DORMANT_PAGE_MS,
   IDLE_PAGE_MS,
   MAX_PAGES,
   OPEN_TIMEOUT_MS,
@@ -117,7 +118,9 @@ async function doRestoreTabs(ctx: SessionContext, context: BrowserContext): Prom
   const saved = loadSavedTabs(ctx);
   if (saved === undefined) return;
   const now = Date.now();
-  let tabs = saved.tabs.filter((tab) => now - tab.usedAt <= IDLE_PAGE_MS);
+  let tabs = saved.tabs.filter(
+    (tab) => tab.dormant !== true && now - tab.usedAt <= IDLE_PAGE_MS,
+  );
   if (tabs.length > MAX_PAGES) {
     const keep = new Set(
       [...tabs]
@@ -127,8 +130,27 @@ async function doRestoreTabs(ctx: SessionContext, context: BrowserContext): Prom
     );
     tabs = tabs.filter((tab) => keep.has(tab.key));
   }
+  const freshDormant = saved.tabs.filter(
+    (tab) =>
+      now - tab.usedAt <= DORMANT_PAGE_MS &&
+      (tab.dormant === true || now - tab.usedAt > IDLE_PAGE_MS),
+  );
+  let dormant = freshDormant;
+  if (freshDormant.length > MAX_PAGES) {
+    const keep = new Set(
+      [...freshDormant]
+        .sort((a, b) => b.seq - a.seq)
+        .slice(0, MAX_PAGES)
+        .map((tab) => tab.key),
+    );
+    dormant = freshDormant.filter((tab) => keep.has(tab.key));
+  }
   ctx.persistMuted = true;
   try {
+    ctx.dormant.clear();
+    for (const tab of dormant) {
+      ctx.dormant.set(tab.key, { url: tab.url, usedAt: tab.usedAt, seq: tab.seq });
+    }
     // Chromium may bring pages of its own; the tabs come from the snapshot only.
     const existing = typeof context.pages === "function" ? context.pages() : [];
     for (const page of existing) await page.close().catch(() => undefined);
@@ -148,7 +170,7 @@ async function doRestoreTabs(ctx: SessionContext, context: BrowserContext): Prom
       }
     }
     for (const [runKey, tabKey] of Object.entries(saved.active)) {
-      if (ctx.pages.has(tabKey)) ctx.active.set(runKey, tabKey);
+      if (ctx.pages.has(tabKey) || ctx.dormant.has(tabKey)) ctx.active.set(runKey, tabKey);
     }
     ctx.seq = Math.max(ctx.seq, saved.seq);
     ctx.tabSeq = Math.max(ctx.tabSeq, saved.tabSeq);
@@ -159,18 +181,69 @@ async function doRestoreTabs(ctx: SessionContext, context: BrowserContext): Prom
   persist(ctx);
 }
 
-/** Closes every tab untouched for `IDLE_PAGE_MS`, and returns how many went. */
+function pruneDormant(ctx: SessionContext, now: number): void {
+  for (const [key, entry] of ctx.dormant) {
+    if (now - entry.usedAt > DORMANT_PAGE_MS) ctx.dormant.delete(key);
+  }
+  if (ctx.dormant.size <= MAX_PAGES) return;
+  const keep = new Set(
+    [...ctx.dormant.entries()]
+      .sort((a, b) => b[1].seq - a[1].seq)
+      .slice(0, MAX_PAGES)
+      .map(([key]) => key),
+  );
+  for (const key of ctx.dormant.keys()) {
+    if (!keep.has(key)) ctx.dormant.delete(key);
+  }
+}
+
+/** Closes the managed browser when it has no live pages left; it relaunches on next use. */
+export async function closeBrowserIfIdle(ctx: SessionContext): Promise<void> {
+  if (ctx.persistMuted || ctx.opening > 0 || ctx.pages.size > 0 || ctx.browser === undefined) return;
+  if (ctx.opts.cdpEndpoint !== undefined) return;
+  const browser = ctx.browser;
+  const child = ctx.child;
+  ctx.browser = undefined;
+  ctx.child = undefined;
+  ctx.browserKind = undefined;
+  ctx.browserVersion = undefined;
+  ctx.restorePromise = undefined;
+  if (ctx.sweeper !== undefined) {
+    clearInterval(ctx.sweeper);
+    ctx.sweeper = undefined;
+  }
+  ctx.persistMuted = true;
+  try {
+    await browser.close().catch(() => undefined);
+  } finally {
+    ctx.persistMuted = false;
+  }
+  stopProcessTree(child);
+}
+
+/** Closes every tab untouched for `IDLE_PAGE_MS`, keeping its URL dormant; returns how many went. */
 export async function sweep(ctx: SessionContext): Promise<number> {
   const now = Date.now();
   let closed = 0;
   for (const [key, entry] of ctx.pages) {
     if (now - entry.usedAt <= IDLE_PAGE_MS) continue;
+    let url = "";
+    try {
+      url = entry.page.url();
+    } catch {
+      url = "";
+    }
     ctx.pages.delete(key);
     clearProtectionForPage(ctx, entry.page);
+    if (WEB_URL_RE.test(url)) {
+      ctx.dormant.set(key, { url, usedAt: entry.usedAt, seq: entry.seq });
+    }
     await entry.page.close().catch(() => undefined);
     closed += 1;
   }
+  pruneDormant(ctx, now);
   if (closed > 0) persist(ctx);
+  await closeBrowserIfIdle(ctx);
   return closed;
 }
 

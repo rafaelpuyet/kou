@@ -1,4 +1,5 @@
 import { ensurePage } from "./session-lifecycle.js";
+import { closeBrowserIfIdle } from "./session-pages.js";
 import { persist } from "./session-persist.js";
 import { clean, clearProtectionForPage, meta as pageMeta } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
@@ -80,6 +81,7 @@ export async function closeTab(
     ctx.active.set(runKey, next ?? runKey);
   }
   persist(ctx);
+  await closeBrowserIfIdle(ctx);
   return { closed: true, active: ctx.active.get(runKey) ?? runKey };
 }
 

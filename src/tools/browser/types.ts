@@ -5,8 +5,10 @@ export const FIRST_OPEN_TIMEOUT_MS = 120_000;
 export const MAX_EXTRACT_CHARS = 15_000;
 /** Tabs alive at once: every run owns one, and the least recently used goes first. */
 export const MAX_PAGES = 10;
-/** A tab nobody touched for this long closes on its own. */
-export const IDLE_PAGE_MS = 2 * 60 * 60_000;
+/** A tab nobody touched for this long closes and goes dormant, keeping its URL. */
+export const IDLE_PAGE_MS = 30 * 60_000;
+/** How long a dormant tab's URL is kept for its next use. */
+export const DORMANT_PAGE_MS = 24 * 60 * 60_000;
 export const SWEEP_MS = 10 * 60_000;
 export const MAIN_RUN = "main";
 export const MAX_ACT_STEPS = 12;

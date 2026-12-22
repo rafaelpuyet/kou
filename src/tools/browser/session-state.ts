@@ -11,6 +11,12 @@ export interface PageEntry {
   seq: number;
 }
 
+export interface DormantTab {
+  url: string;
+  usedAt: number;
+  seq: number;
+}
+
 export interface SessionDeps {
   connect?: () => Promise<Browser>;
   tabsPath?: string;
@@ -25,8 +31,12 @@ export interface SessionContext {
   /** One page per run: every run shares the context (cookies, login) and owns its tab.
    * The timestamp makes eviction least-recently-used, so the tab that goes is an idle one. */
   readonly pages: Map<string, PageEntry>;
-  /** Each run has an active tab; its key is also the key in `pages`. */
+  /** Idle tabs closed to free memory; their URL reopens on next use. */
+  readonly dormant: Map<string, DormantTab>;
+  /** Each run has an active tab; its key is in `pages` or `dormant`. */
   readonly active: Map<string, string>;
+  /** In-flight page opens; an idle browser is not shut down underneath one. */
+  opening: number;
   /** Refs from the last `find`, per run. A ref is never reused across finds. */
   readonly refs: Map<string, Map<string, RefTarget>>;
   /** Fields the vault protected on one page, and the values that must never cross. */
@@ -59,7 +69,9 @@ export function createSessionContext(
   return {
     opts: resolvedOpts,
     pages: new Map(),
+    dormant: new Map(),
     active: new Map(),
+    opening: 0,
     refs: new Map(),
     protectedFields: [],
     protectedSecrets: new Set(),

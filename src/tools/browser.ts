@@ -14,7 +14,7 @@ export type {
   ResolvedBrowser,
   UserAgentMetadata,
 } from "./browser/launch.js";
-export { IDLE_PAGE_MS } from "./browser/types.js";
+export { DORMANT_PAGE_MS, IDLE_PAGE_MS } from "./browser/types.js";
 export type { ActStep, ActStepResult, ActVerb, FindResult, FoundRef } from "./browser/types.js";
 export { BrowserSession, browserRunKey } from "./browser/session.js";
 export { createBrowserTool } from "./browser/tool.js";

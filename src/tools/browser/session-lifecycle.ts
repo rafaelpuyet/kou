@@ -11,9 +11,18 @@ import {
 } from "./session-pages.js";
 import { clearProtectionForPage } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
-import { DEFAULT_TIMEOUT_MS, MAIN_RUN, MAX_PAGES } from "./types.js";
+import { DEFAULT_TIMEOUT_MS, MAIN_RUN, MAX_PAGES, OPEN_TIMEOUT_MS, WEB_URL_RE } from "./types.js";
 
 export async function ensurePage(ctx: SessionContext, key = MAIN_RUN): Promise<Page> {
+  ctx.opening += 1;
+  try {
+    return await openOrCreatePage(ctx, key);
+  } finally {
+    ctx.opening -= 1;
+  }
+}
+
+async function openOrCreatePage(ctx: SessionContext, key: string): Promise<Page> {
   const runKey = key;
   const tabKey = ctx.active.get(runKey) ?? runKey;
   const current = ctx.pages.get(tabKey);
@@ -48,6 +57,23 @@ export async function ensurePage(ctx: SessionContext, key = MAIN_RUN): Promise<P
     restored.seq = ++ctx.seq;
     persist(ctx);
     return restored.page;
+  }
+  const asleep = ctx.dormant.get(restoredKey);
+  if (asleep !== undefined) {
+    ctx.dormant.delete(restoredKey);
+    if (WEB_URL_RE.test(asleep.url)) {
+      const page = await context.newPage();
+      page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
+      await setupPage(ctx, page, context);
+      attachPage(ctx, page);
+      await page
+        .goto(asleep.url, { waitUntil: "domcontentloaded", timeout: OPEN_TIMEOUT_MS })
+        .catch(() => undefined);
+      ctx.pages.set(restoredKey, { page, usedAt: Date.now(), seq: ++ctx.seq });
+      startSweeper(ctx);
+      persist(ctx);
+      return page;
+    }
   }
   // Idle first: a tab nobody used for hours is not worth keeping, whatever the count.
   await sweep(ctx);
@@ -111,6 +137,7 @@ export async function close(ctx: SessionContext): Promise<void> {
   ctx.browserKind = undefined;
   ctx.browserVersion = undefined;
   ctx.pages.clear();
+  ctx.dormant.clear();
   ctx.active.clear();
   ctx.refs.clear();
   ctx.protectedFields = [];

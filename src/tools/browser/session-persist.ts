@@ -8,6 +8,7 @@ interface SavedTab {
   url: string;
   usedAt: number;
   seq: number;
+  dormant?: boolean;
 }
 
 export interface SavedTabs {
@@ -19,7 +20,7 @@ export interface SavedTabs {
 }
 
 /** The run that owns a tab: primary tabs are keyed by run, extra ones `run::N`. */
-function runKeyForTab(tabKey: string): string {
+export function runKeyForTab(tabKey: string): string {
   const idx = tabKey.lastIndexOf("::");
   if (idx <= 0) return tabKey;
   return /^\d+$/.test(tabKey.slice(idx + 2)) ? tabKey.slice(0, idx) : tabKey;
@@ -39,6 +40,9 @@ export function persist(ctx: SessionContext): void {
       continue;
     }
     tabs.push({ key, runKey: runKeyForTab(key), url, usedAt: entry.usedAt, seq: entry.seq });
+  }
+  for (const [key, entry] of ctx.dormant) {
+    tabs.push({ key, runKey: runKeyForTab(key), url: entry.url, usedAt: entry.usedAt, seq: entry.seq, dormant: true });
   }
   const keys = new Set(tabs.map((tab) => tab.key));
   const active: Record<string, string> = {};
@@ -84,6 +88,7 @@ export function loadSavedTabs(ctx: SessionContext): SavedTabs | undefined {
         url: tab["url"],
         usedAt: tab["usedAt"],
         seq: tab["seq"],
+        ...(tab["dormant"] === true ? { dormant: true } : {}),
       });
     }
     const active: Record<string, string> = {};
