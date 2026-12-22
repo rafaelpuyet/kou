@@ -2,13 +2,16 @@
 // (paths, never bytes), `toModelOutput` turns them into file parts for the model, and
 // the transcript stores references that are re-read on replay.
 import { readFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { ToolResultPart } from "ai";
 import type { ModelCapabilities } from "../llm/provider.js";
+import { supportsModalityCapability, type MediaModality } from "../llm/model-media.js";
 import { readUserAttachments } from "../session/conversation.js";
 import { MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "./context.js";
 import { sniffImage, unsupportedForVision } from "./image-info.js";
 import { assertWithinRoots, pathFrom } from "./paths.js";
+
+export type { MediaModality };
 
 type ToolResultOutput = ToolResultPart["output"];
 
@@ -18,7 +21,6 @@ export interface MediaRef {
 }
 
 export type MediaKind = "image" | "audio" | "video" | "document" | "other";
-export type MediaModality = Exclude<MediaKind, "other">;
 
 /** Audio containers the OpenAI-compatible providers accept as input_audio parts. */
 const AUDIO_INPUT_TYPES = new Set(["audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3"]);
@@ -44,16 +46,12 @@ export function isDocumentInputSupported(mime: string): boolean {
   return normalizedMime(mime) === "application/pdf";
 }
 
-/** True when the model accepts a media modality. */
+/** True when the model accepts a media modality or its capability is still unknown. */
 export function supportsModality(
   capabilities: ModelCapabilities | undefined,
   kind: MediaModality,
 ): boolean {
-  if (capabilities === undefined) return false;
-  if (kind === "image") return capabilities.vision;
-  if (kind === "audio") return capabilities.audio;
-  if (kind === "video") return capabilities.video;
-  return capabilities.documents === true;
+  return supportsModalityCapability(capabilities, kind);
 }
 
 export function mediaRefs(output: unknown): MediaRef[] | undefined {
@@ -109,9 +107,8 @@ export async function mediaModelOutput({ output }: { output: unknown }): Promise
 }
 
 export type UserMediaPart =
-  | { type: "image"; image: Uint8Array; mediaType: string }
-  | { type: "file"; data: Uint8Array; mediaType: string; filename?: string }
-  | { type: "text"; text: string };
+  | { type: "text"; text: string }
+  | { type: "file"; data: { type: "data"; data: Uint8Array }; mediaType: string; filename: string };
 
 function attachmentNote(name: string, mime: string, reason: string): UserMediaPart {
   const label = name.trim() !== "" ? name : "file";
@@ -173,7 +170,12 @@ export async function userMediaParts(
         parts.push(attachmentNote(item.name, mime, unsupported));
         continue;
       }
-      parts.push({ type: "image", image: new Uint8Array(bytes), mediaType: info.mime });
+      parts.push({
+        type: "file",
+        data: { type: "data", data: new Uint8Array(bytes) },
+        mediaType: info.mime,
+        filename: real,
+      });
     } else {
       if (bytes.byteLength > MAX_MEDIA_BYTES) {
         parts.push(attachmentNote(item.name, mime, `${kind} too large: ${bytes.byteLength} bytes`));
@@ -181,9 +183,9 @@ export async function userMediaParts(
       }
       parts.push({
         type: "file",
-        data: new Uint8Array(bytes),
+        data: { type: "data", data: new Uint8Array(bytes) },
         mediaType: mime,
-        filename: basename(item.path),
+        filename: real,
       });
     }
   }

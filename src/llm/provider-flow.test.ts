@@ -204,21 +204,30 @@ describe("the model list and capabilities a provider publishes", () => {
     try {
       const listed = await fetchCatalog("local", ctx);
       assert.deepEqual(listed, [
-        { id: "vision-a", images: true, audio: true },
+        { id: "vision-a", images: true, audio: true, video: false, documents: false },
         { id: "text-b" },
-        { id: "video-c", video: true },
-        { id: "zen-image", images: true },
-        { id: "legacy-and-modern", images: true, video: true },
+        { id: "video-c", images: false, audio: false, video: true, documents: false },
+        { id: "zen-image", images: true, audio: false, video: false, documents: false },
+        { id: "legacy-and-modern", images: true, audio: false, video: true, documents: false },
       ]);
-      assert.deepEqual(modelCapabilities(listed[0]), { vision: true, audio: true, video: false });
-      assert.deepEqual(modelCapabilities(listed[1]), { vision: false, audio: false, video: false });
-      assert.deepEqual(await resolveModelCapabilities({ model: "local/vision-a" }, ctx), { vision: true, audio: true, video: false });
+      assert.deepEqual(modelCapabilities(listed[0]), { vision: true, audio: true, video: false, documents: false });
+      assert.equal(modelCapabilities(listed[1]), undefined, "a listed model without modality metadata stays unknown");
+      assert.deepEqual(
+        await resolveModelCapabilities({ model: "local/vision-a" }, ctx),
+        { vision: true, audio: true, video: false, documents: false },
+      );
+      assert.equal(
+        await resolveModelCapabilities({ model: "local/text-b" }, ctx),
+        undefined,
+        "listed without metadata is unknown, not text-only",
+      );
     } finally {
       modalities.restore();
     }
     const failed = capture(new Response("nope", { status: 500 }));
     try {
-      assert.deepEqual(await resolveModelCapabilities({ model: "local/vision-a" }, ctx), { vision: false, audio: false, video: false });
+      assert.equal(await resolveModelCapabilities({ model: "local/vision-a" }, ctx), undefined);
+      assert.equal(failed.seen.length, 3, "the catalog lookup retries a failing endpoint a short number of times");
     } finally {
       failed.restore();
     }

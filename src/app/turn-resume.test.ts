@@ -3,13 +3,15 @@
 // does not come back, and live calls never leave a checkpoint.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { jsonSchema, tool, type ToolSet } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { withDir } from "../testing/tmp.js";
-import { until } from "../testing/toolkit.js";
+import { allowTools, until } from "../testing/toolkit.js";
 import { Gateway } from "../gateway/index.js";
 import type { Channel, Outgoing, TurnStatus } from "../gateway/channel.js";
-import { appendMessages, loadTranscript } from "../session/store.js";
+import { appendMessages, loadTranscript, withDb } from "../session/store.js";
 import { createTurnCheckpointStore } from "../session/turn-checkpoints.js";
 import { createHandleTurn } from "./turn.js";
 
@@ -143,6 +145,79 @@ describe("chat turn resume", () => {
       g4.resumeActiveTurns();
       await new Promise((resolve) => setTimeout(resolve, 20));
       assert.equal(m4.doStreamCalls.length, 0, "nothing is resumed after a clean cut");
+    }));
+
+  it("keeps image bytes out of the checkpoint JSON and rehydrates them for the resumed request", () =>
+    withDir("kou-turn-media-resume-", async (dir) => {
+      const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      await writeFile(join(dir, "pic.png"), PNG);
+      let calls1 = 0;
+      const hold = { started: false };
+      const model1 = new MockLanguageModelV3({
+        doStream: async () => {
+          calls1 += 1;
+          if (calls1 === 1) return { stream: toolCallStream("read", { path: "pic.png" }) };
+          hold.started = true;
+          return { stream: new ReadableStream({ start() {} }) };
+        },
+      });
+      const gateway1 = gatewayFor(dir, testChannel(), handleFor(dir, model1, {
+        read: allowTools(dir)["read"] as never,
+      }));
+      const firstTurn = gateway1.incoming({ id: "m1", channel: "test", user: "me", text: "mira la foto", sessionId: "kou" });
+      firstTurn.catch(() => undefined);
+      let captured: unknown;
+      try {
+        await until(() => hold.started);
+        const raw = withDb(dir, (db) =>
+          (db.prepare("SELECT state FROM turn_checkpoints WHERE owner = 'chat'").get() as { state: string }).state);
+        assert.doesNotMatch(raw, /"0":137/, "the image bytes are not serialized inline in the checkpoint");
+        assert.equal(raw.length < 20_000, true, "the checkpoint state stays small");
+        const blobs = withDb(dir, (db) =>
+          (db.prepare("SELECT COUNT(*) AS n FROM turn_checkpoint_media").get() as { n: number }).n);
+        assert.equal(blobs >= 1, true, "the checkpoint keeps a reference to the image bytes");
+
+        let calls2 = 0;
+        const model2 = new MockLanguageModelV3({
+          doStream: async ({ prompt }) => {
+            calls2 += 1;
+            captured ??= prompt;
+            return { stream: calls2 === 1
+              ? toolCallStream("send_message", { kind: "message", text: "visto" })
+              : textStream("done") };
+          },
+        });
+        const channel2 = testChannel();
+        const gateway2 = gatewayFor(dir, channel2, handleFor(dir, model2));
+        gateway2.resumeActiveTurns();
+        await until(() => channel2.sent.some((out) => out.text === "visto"));
+        const files: Array<Record<string, unknown>> = [];
+        const walk = (node: unknown): void => {
+          if (Array.isArray(node)) { node.forEach(walk); return; }
+          if (node === null || typeof node !== "object") return;
+          const rec = node as Record<string, unknown>;
+          if (rec["mediaType"] === "image/png") files.push(rec);
+          Object.values(rec).forEach(walk);
+        };
+        walk(captured);
+        const file = files.find((item) => item["type"] === "file" || item["data"] !== undefined);
+        assert.ok(file !== undefined, "the resumed prompt carries the image");
+        const rawData = file["data"] ?? file["image"];
+        const data = rawData !== null && typeof rawData === "object" && "data" in (rawData as object)
+          ? (rawData as { data: unknown }).data
+          : rawData;
+        const bytes = data instanceof Uint8Array
+          ? Buffer.from(data)
+          : typeof data === "string" ? Buffer.from(data, "base64") : Buffer.alloc(0);
+        assert.deepEqual([...bytes], [...PNG], "the image bytes come back as valid model data");
+        await until(() => channel2.statuses.some((s) => s.state === "done"));
+        const remaining = withDb(dir, (db) =>
+          (db.prepare("SELECT COUNT(*) AS n FROM turn_checkpoint_media").get() as { n: number }).n);
+        assert.equal(remaining, 0, "the finished turn removes its checkpoint media");
+      } finally {
+        gateway1.abortInProgress();
+        await firstTurn.catch(() => undefined);
+      }
     }));
 
   it("never checkpoints a voice turn", () =>

@@ -167,27 +167,42 @@ export function messageText(m: GeneratedMessage): string {
 function byteLengthOf(data: unknown): number | undefined {
   if (data instanceof Uint8Array) return data.byteLength;
   if (data instanceof ArrayBuffer) return data.byteLength;
+  if (ArrayBuffer.isView(data)) return data.byteLength;
   if (typeof data === "string") return Math.floor((data.length * 3) / 4);
   return undefined;
 }
 
+function mediaRefFor(
+  rec: Record<string, unknown>,
+  mediaType: string,
+  data: unknown,
+): Record<string, unknown> | undefined {
+  const bytes = byteLengthOf(data);
+  if (bytes === undefined) return undefined;
+  const path = typeof rec["filename"] === "string"
+    ? rec["filename"]
+    : typeof rec["path"] === "string" ? rec["path"] : "";
+  return { type: "media-ref", path, mediaType, bytes };
+}
+
 /** Replaces inline file bytes with a reference (path, MIME, size) before storing in the transcript. */
-function sanitizeValue(value: unknown): unknown {
+export function sanitizeValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sanitizeValue);
   if (value === null || typeof value !== "object") return value;
-  if (value instanceof Uint8Array || value instanceof ArrayBuffer) return "[binary]";
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[binary]";
   const rec = value as Record<string, unknown>;
   if (rec["type"] === "file") {
     const data = rec["data"];
-    if (typeof data === "object" && data !== null && (data as { type?: unknown }).type === "data") {
-      const bytes = byteLengthOf((data as { data?: unknown }).data);
-      return {
-        type: "media-ref",
-        path: typeof rec["filename"] === "string" ? rec["filename"] : "",
-        mediaType: typeof rec["mediaType"] === "string" ? rec["mediaType"] : "application/octet-stream",
-        ...(bytes !== undefined ? { bytes } : {}),
-      };
-    }
+    const tagged = typeof data === "object" && data !== null && (data as { type?: unknown }).type === "data";
+    const inner = tagged ? (data as { data?: unknown }).data : data;
+    const mediaType = typeof rec["mediaType"] === "string" ? rec["mediaType"] : "application/octet-stream";
+    const ref = mediaRefFor(rec, mediaType, inner);
+    if (ref !== undefined) return ref;
+  }
+  if (rec["type"] === "image") {
+    const mediaType = typeof rec["mediaType"] === "string" ? rec["mediaType"] : "image/*";
+    const ref = mediaRefFor(rec, mediaType, rec["image"]);
+    if (ref !== undefined) return ref;
   }
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(rec)) out[key] = sanitizeValue(item);
@@ -195,9 +210,10 @@ function sanitizeValue(value: unknown): unknown {
 }
 
 /** Re-reads referenced media from disk on replay; a missing file leaves a textual note. */
-function rehydrateMedia(value: unknown): unknown {
+export function rehydrateMedia(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(rehydrateMedia);
   if (value === null || typeof value !== "object") return value;
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return value;
   const rec = value as Record<string, unknown>;
   if (rec["type"] === "media-ref" && typeof rec["path"] === "string" && typeof rec["mediaType"] === "string") {
     const path = rec["path"];

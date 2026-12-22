@@ -90,11 +90,11 @@ export interface CatalogModel {
   reasoning?: boolean;
 }
 
-/** Input modalities the active model accepts. Absent metadata means text-only. */
+/** Input modalities the active model accepts. A field absent is unknown: try it optimistically. */
 export interface ModelCapabilities {
-  vision: boolean;
-  audio: boolean;
-  video: boolean;
+  vision?: boolean;
+  audio?: boolean;
+  video?: boolean;
   documents?: boolean;
 }
 
@@ -102,24 +102,40 @@ export const NO_MODEL_CAPABILITIES: ModelCapabilities = {
   vision: false,
   audio: false,
   video: false,
+  documents: false,
 };
 
-/** Reads capabilities from provider metadata; a model without metadata is treated as text-only. */
-export function modelCapabilities(model: CatalogModel | undefined): ModelCapabilities {
-  if (model === undefined) return { ...NO_MODEL_CAPABILITIES };
+export const UNKNOWN_MODEL_CAPABILITIES: ModelCapabilities = {};
+
+/** Reads capabilities from provider metadata; no declared modalities means unknown. */
+export function modelCapabilities(model: CatalogModel | undefined): ModelCapabilities | undefined {
+  if (model === undefined) return undefined;
+  const declared = [model.images, model.audio, model.video, model.documents].some(
+    (value) => typeof value === "boolean",
+  );
+  if (!declared) return undefined;
   return {
     vision: model.images === true,
     audio: model.audio === true,
     video: model.video === true,
-    ...(model.documents === true ? { documents: true } : {}),
+    documents: model.documents === true,
   };
 }
 
-/** Looks up the active model's metadata in its provider catalog; any failure means text-only. */
+const CAPABILITY_ATTEMPTS = 3;
+const CAPABILITY_RETRY_DELAY_MS = 200;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** Looks up the active model's metadata; an unreachable catalog or missing metadata is unknown. */
 export async function resolveModelCapabilities(
   opts: ProviderOptions,
   ctx: ProviderContext = {},
-): Promise<ModelCapabilities> {
+): Promise<ModelCapabilities | undefined> {
   try {
     const plan = resolveProviderPlan(opts, ctx);
     const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
@@ -129,13 +145,13 @@ export async function resolveModelCapabilities(
     let env: NodeJS.ProcessEnv;
     if (plan.binding !== undefined) {
       bound = await resolveCredential(plan.binding.provider);
-      if (bound === undefined || bound.apiKey.trim() === "") return { ...NO_MODEL_CAPABILITIES };
+      if (bound === undefined || bound.apiKey.trim() === "") return undefined;
       if (
         plan.binding.synchronized &&
         (bound.baseURL ?? "").trim() !== "" &&
         !urlWithinBase(plan.baseURL, bound.baseURL as string)
       ) {
-        return { ...NO_MODEL_CAPABILITIES };
+        return undefined;
       }
       env = { ...(ctx.env ?? processEnv()), ...bound.env };
     } else {
@@ -146,7 +162,7 @@ export async function resolveModelCapabilities(
     }
     const effectiveKeyEnv = bound?.apiKeyEnv ?? keyName;
     const headers = plan.binding?.headersTemplate ?? plan.headers;
-    const models = await fetchCatalog(name, {
+    const probeCtx: ProviderContext = {
       ...ctx,
       useRegistry: false,
       env,
@@ -163,20 +179,34 @@ export async function resolveModelCapabilities(
           ...(headers !== undefined ? { headers } : {}),
         },
       },
-    });
+    };
     const wanted = opts.model.trim();
-    return modelCapabilities(models.find((m) => m.id === plan.modelId || m.id === wanted));
+    for (let attempt = 0; attempt < CAPABILITY_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) await delay(CAPABILITY_RETRY_DELAY_MS);
+      const models = await requestCatalog(name, probeCtx);
+      if (models === undefined) continue;
+      return modelCapabilities(models.find((m) => m.id === plan.modelId || m.id === wanted));
+    }
+    return undefined;
   } catch {
-    return { ...NO_MODEL_CAPABILITIES };
+    return undefined;
   }
 }
 
 /** The provider's full catalog: ids and, when sent, their capabilities. Anything not
- * in the response is deliberately absent - the phone shows less, never a lie. */
+ *  in the response is deliberately absent - the phone shows less, never a lie. */
 export async function fetchCatalog(
   name: string,
   ctx: ProviderContext = {},
 ): Promise<CatalogModel[]> {
+  return (await requestCatalog(name, ctx)) ?? [];
+}
+
+/** Fetches and maps one catalog; undefined means the endpoint could not be asked. */
+async function requestCatalog(
+  name: string,
+  ctx: ProviderContext = {},
+): Promise<CatalogModel[] | undefined> {
   const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
   const entry = catalog[name];
   if (entry === undefined) return [];
@@ -189,11 +219,13 @@ export async function fetchCatalog(
   try {
     credentials = await credentialsFor(name, ctx);
   } catch {
-    return [];
+    return undefined;
   }
   const env = credentials.env;
   const resolved = credentials.resolved;
-  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) return [];
+  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) {
+    return undefined;
+  }
   const noRedirect = resolved !== undefined || ctx.redirectError === true;
   const key = resolved !== undefined ? resolved.apiKey : entry.apiKeyEnv ? (env[entry.apiKeyEnv] ?? "") : "";
   try {
@@ -205,9 +237,9 @@ export async function fetchCatalog(
       ...(noRedirect ? { redirect: "error" as const } : {}),
       signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return undefined;
     const body = (await res.json()) as { data?: unknown };
-    if (!Array.isArray(body.data)) return [];
+    if (!Array.isArray(body.data)) return undefined;
     const out: CatalogModel[] = [];
     for (const raw of body.data) {
       if (typeof raw !== "object" || raw === null) continue;
@@ -219,14 +251,18 @@ export async function fetchCatalog(
       // `modalities.input` with MIME types (`image/png`, `video/mp4`, `audio/wav`). Both are read.
       const arch = m["architecture"] as Record<string, unknown> | undefined;
       const modern = m["modalities"] as Record<string, unknown> | undefined;
-      const declared = [
-        ...(Array.isArray(arch?.["input_modalities"]) ? (arch["input_modalities"] as unknown[]) : []),
-        ...(Array.isArray(modern?.["input"]) ? (modern["input"] as unknown[]) : []),
-      ]
+      const legacyList = Array.isArray(arch?.["input_modalities"])
+        ? (arch["input_modalities"] as unknown[])
+        : undefined;
+      const modernList = Array.isArray(modern?.["input"])
+        ? (modern["input"] as unknown[])
+        : undefined;
+      const declared = [...(legacyList ?? []), ...(modernList ?? [])]
         .filter((v): v is string => typeof v === "string")
         .map((v) => v.trim().toLowerCase());
       const accepts = (kind: string) => declared.some((v) => v === kind || v.startsWith(`${kind}/`));
       const acceptsDocuments = accepts("file") || accepts("document") || accepts("application/pdf");
+      const hasModalities = legacyList !== undefined || modernList !== undefined;
       const params = Array.isArray(m["supported_parameters"])
         ? (m["supported_parameters"] as unknown[])
         : [];
@@ -239,15 +275,19 @@ export async function fetchCatalog(
       out.push({
         id,
         ...(context !== undefined ? { context } : {}),
-        ...(accepts("image") ? { images: true } : {}),
-        ...(accepts("audio") ? { audio: true } : {}),
-        ...(accepts("video") ? { video: true } : {}),
-        ...(acceptsDocuments ? { documents: true } : {}),
+        ...(hasModalities
+          ? {
+              images: accepts("image"),
+              audio: accepts("audio"),
+              video: accepts("video"),
+              documents: acceptsDocuments,
+            }
+          : {}),
         ...(params.includes("reasoning") ? { reasoning: true } : {}),
       });
     }
     return out;
   } catch {
-    return [];
+    return undefined;
   }
 }

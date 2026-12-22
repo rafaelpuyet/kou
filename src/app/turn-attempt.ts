@@ -12,13 +12,21 @@ import type { CompactionContext } from "../session/compaction.js";
 import type { TranscriptMessage } from "../session/index.js";
 import { ToolBlockedError } from "../tools/gate.js";
 import type { SendRef } from "../tools/send-message.js";
-import { turnClosed } from "../tools/run-scope.js";
+import {
+  capabilityField,
+  mediaModalitiesIn,
+  replaceUnsupportedMedia,
+  unsupportedModalities,
+} from "../llm/model-media.js";
+import { currentRunScope, turnClosed } from "../tools/run-scope.js";
 import type { ChosenModel, TurnContext } from "./turn-context.js";
 import { RETRY_CONTINUE_INSTRUCTION, enforceContinuation, maybeContinueIfEmpty, maybeWrapUp } from "./turn-continuation.js";
 import type { ContinuationBudget, Report } from "./turn-continuation.js";
 import { CALL_MODE, collectStream, type ProviderFor } from "./turn-stream.js";
 
 type Reasoning = "low" | "medium" | "high" | "none" | "minimal" | "xhigh" | undefined;
+
+const MAX_MEDIA_ROUNDS = 3;
 
 export interface AttemptState {
   attemptMessages: ModelMessage[];
@@ -146,7 +154,7 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
       return { text, used, messages: transcriptOut, outputTokens, limit: true };
     };
 
-    const attemptStream = async (
+    const streamAttempt = async (
       maxOutputTokens?: number,
     ): Promise<{ collected: Awaited<ReturnType<typeof collectStream>>; finishReason: string }> => {
       let saved = 0;
@@ -184,6 +192,52 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
       state.attemptMessages = [...state.attemptMessages, ...collected.generated];
       if (saved < collected.messages.length) await report(collected.messages.slice(saved));
       return { collected, finishReason };
+    };
+
+    const failedAttempt = (error: unknown): Awaited<ReturnType<typeof streamAttempt>> => ({
+      collected: {
+        text: "",
+        used: [],
+        generated: [],
+        messages: [],
+        error,
+        lastStepToolActivity: false,
+        lastStepOutputTokens: undefined,
+        totalOutputTokens: 0,
+      },
+      finishReason: "error",
+    });
+
+    /** Retries a call whose media the provider explicitly rejected, with notes instead of the files. */
+    const attemptStream = async (maxOutputTokens?: number): Promise<Awaited<ReturnType<typeof streamAttempt>>> => {
+      let attempt: Awaited<ReturnType<typeof streamAttempt>>;
+      try {
+        attempt = await streamAttempt(maxOutputTokens);
+      } catch (err) {
+        attempt = failedAttempt(err);
+      }
+      for (let round = 0; round < MAX_MEDIA_ROUNDS; round += 1) {
+        const error = attempt.collected.error;
+        if (error === null || error === undefined) return attempt;
+        const rejected = unsupportedModalities(error, mediaModalitiesIn(state.attemptMessages));
+        if (rejected === undefined || rejected.length === 0) return attempt;
+        const rewritten = replaceUnsupportedMedia(state.attemptMessages, rejected);
+        if (!rewritten.changed) return attempt;
+        state.attemptMessages = rewritten.messages;
+        const scopeCaps = currentRunScope()?.capabilities;
+        for (const modality of rejected) {
+          const field = capabilityField(modality);
+          if (chosen.capabilities !== undefined) chosen.capabilities[field] = false;
+          if (scopeCaps !== undefined) scopeCaps[field] = false;
+        }
+        log.info(`[llm] "${m}" rejected ${rejected.join(", ")} input; retrying with a note instead of the media`);
+        try {
+          attempt = await streamAttempt(maxOutputTokens);
+        } catch (err) {
+          attempt = failedAttempt(err);
+        }
+      }
+      return attempt;
     };
 
     /** A provider failure is retryable: the accumulated context travels to the next attempt. */

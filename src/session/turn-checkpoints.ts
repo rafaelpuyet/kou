@@ -1,8 +1,10 @@
 // Durable checkpoint of a model run in flight (chat turn or subagent worker). A clean cut
 // (a new message, a provider failure) clears it; the process dying leaves it for the
 // next boot, which resumes the run from the last model call and its unanswered tool calls.
+import { createHash } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
 import type { ModelMessage } from "ai";
-import { withDb } from "./store.js";
+import { isDeletedChat, withDb } from "./store-core.js";
 import type { SavedCall } from "../llm/resume.js";
 
 export type TurnOwner = "chat" | "subagent";
@@ -51,9 +53,45 @@ export interface TurnCheckpointStore {
   list(owner: TurnOwner): TurnCheckpoint[];
 }
 
-function parseState(raw: string): TurnCheckpoint | undefined {
+const mediaHashes = new WeakMap<Uint8Array, string>();
+
+function mediaHash(data: Uint8Array): string {
+  let hash = mediaHashes.get(data);
+  if (hash === undefined) {
+    hash = createHash("sha256").update(data).digest("hex");
+    mediaHashes.set(data, hash);
+  }
+  return hash;
+}
+
+/** Attached bytes are stored once per turn; the state, rewritten at every step, only names them. */
+function serializeState(state: TurnCheckpoint, media: Map<string, Uint8Array>): string {
+  return JSON.stringify(state, function (this: Record<string, unknown>, key, value: unknown) {
+    const original = this[key];
+    if (!(original instanceof Uint8Array)) return value;
+    const $media = mediaHash(original);
+    media.set($media, original);
+    return { $media };
+  });
+}
+
+function restoreMedia(db: DatabaseSync, sessionId: string, key: string, value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const { $media } = value as { $media?: unknown };
+  if (typeof $media === "string") {
+    const row = db.prepare("SELECT data FROM turn_checkpoint_media WHERE session_id = ? AND hash = ?").get(sessionId, $media);
+    return row?.["data"] ?? value;
+  }
+  // Older checkpoints hold the bytes as an object with one numeric key per byte.
+  if ((key === "data" || key === "image") && Object.hasOwn(value, "0") && !Array.isArray(value)) {
+    return Uint8Array.from(Object.values(value) as number[]);
+  }
+  return value;
+}
+
+function parseState(db: DatabaseSync, sessionId: string, raw: string): TurnCheckpoint | undefined {
   try {
-    const parsed = JSON.parse(raw) as TurnCheckpoint;
+    const parsed = JSON.parse(raw, (key, value: unknown) => restoreMedia(db, sessionId, key, value)) as TurnCheckpoint;
     if (parsed === null || typeof parsed !== "object" || parsed.version !== 1) return undefined;
     if (typeof parsed.turnId !== "string" || typeof parsed.sessionId !== "string") return undefined;
     if (!Array.isArray(parsed.calls)) parsed.calls = [];
@@ -156,13 +194,22 @@ export class TurnCheckpointController implements TurnCheckpointSink {
 export function createTurnCheckpointStore(dataDir: string): TurnCheckpointStore {
   return {
     save(state) {
+      const media = new Map<string, Uint8Array>();
+      const serialized = serializeState(state, media);
       withDb(dataDir, (db) => {
-        db.prepare(
+        if (isDeletedChat(db, state.sessionId)) return;
+        db.exec("BEGIN IMMEDIATE");
+        const saved = db.prepare(
           "INSERT INTO turn_checkpoints(session_id, turn_id, owner, state, updated_at) VALUES (?, ?, ?, ?, ?) " +
             "ON CONFLICT(session_id) DO UPDATE SET turn_id = excluded.turn_id, owner = excluded.owner, " +
             "state = excluded.state, updated_at = excluded.updated_at " +
             "WHERE turn_checkpoints.turn_id = excluded.turn_id",
-        ).run(state.sessionId, state.turnId, state.owner, JSON.stringify(state), new Date().toISOString());
+        ).run(state.sessionId, state.turnId, state.owner, serialized, new Date().toISOString());
+        for (const [hash, data] of saved.changes === 0 ? [] : media) {
+          if (db.prepare("SELECT 1 FROM turn_checkpoint_media WHERE session_id = ? AND hash = ?").get(state.sessionId, hash)) continue;
+          db.prepare("INSERT INTO turn_checkpoint_media(session_id, hash, data) VALUES (?, ?, ?)").run(state.sessionId, hash, data);
+        }
+        db.exec("COMMIT");
       });
     },
     clear(sessionId, turnId) {
@@ -177,10 +224,10 @@ export function createTurnCheckpointStore(dataDir: string): TurnCheckpointStore 
     list(owner) {
       return withDb(dataDir, (db) => {
         const rows = db
-          .prepare("SELECT state FROM turn_checkpoints WHERE owner = ? ORDER BY rowid")
-          .all(owner) as Array<{ state: string }>;
+          .prepare("SELECT session_id, state FROM turn_checkpoints WHERE owner = ? ORDER BY rowid")
+          .all(owner) as Array<{ session_id: string; state: string }>;
         return rows.flatMap((row) => {
-          const state = parseState(row.state);
+          const state = parseState(db, row.session_id, row.state);
           return state === undefined ? [] : [state];
         });
       });
@@ -213,7 +260,7 @@ export function loadSubagentCheckpoint(dataDir: string, agentId: string): TurnCh
       const row = db
         .prepare("SELECT state FROM turn_checkpoints WHERE session_id = ? AND owner = 'subagent'")
         .get(agentId) as { state: string } | undefined;
-      return row === undefined ? undefined : parseState(row.state);
+      return row === undefined ? undefined : parseState(db, agentId, row.state);
     });
   } catch {
     return undefined;

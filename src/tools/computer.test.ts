@@ -140,8 +140,11 @@ describe("computer tool", () => {
   it("returns the image only when the model sees, and requires Windows with a desktop", () =>
     withDir("kou-computer-", async (dir) => {
       const backend = new FakeBackend();
-      const plain = (await runExecute(toolFor(dir, backend).tool, { actions: [{ type: "move", x: 1, y: 1 }] })) as { path: string; media?: unknown; note?: string };
+      const textOnly = { vision: false, audio: false, video: false };
+      const plain = (await runExecute(toolFor(dir, backend, { capabilities: textOnly }).tool, { actions: [{ type: "move", x: 1, y: 1 }] })) as { path: string; media?: unknown; note?: string };
       assert.deepEqual([plain.path.endsWith(".png"), plain.media, plain.note], [true, undefined, "model does not support vision"]);
+      const unknown = (await runExecute(toolFor(dir, backend).tool, { actions: [{ type: "move", x: 1, y: 1 }] })) as { media?: unknown; note?: string };
+      assert.deepEqual([Array.isArray(unknown.media), unknown.note], [true, undefined], "unknown vision tries the screenshot");
       const scoped = await withRunScope(
         { sendRef: { used: false, silent: false }, capabilities: SEES },
         () => runExecute(toolFor(dir, backend).tool, { actions: [{ type: "move", x: 1, y: 1 }] }),

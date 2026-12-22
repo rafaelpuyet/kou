@@ -63,7 +63,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `memory/` | knowledge notes (markdown with wikilinks) |
 | `memory/journal/default/` | daily journal (`DD-MM-YYYY.md`, `## <session name>` sections with `### HH:MM` blocks; empty sessions carry an explicit marker) |
 | `profiles/default/activity/` | dated working reports for Journal, outside the memory search index |
-| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags) |
+| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`) |
 | `.cache/memory-search/default/index.sqlite` | derived search index (deletable; rebuilds from the markdown) |
 | `models/` | in-process ONNX models (embeddings, reranker, speech-to-text), downloaded on first use |
 | `push/queue.sqlite` | permanent client events, including tool progress, confirmations, reactions and pending interaction references |
@@ -150,7 +150,10 @@ per-profile config overlay, override or env var, and model selection is handled 
 
 A chat turn writes a synchronous checkpoint to `turn_checkpoints` on every model call (saved
 messages and a reset tool-call list), tool start/end and `send_message` delivery flag change.
-A new message and a provider failure clear it; an orderly shutdown keeps it
+Media bytes in saved model messages are stored by hash in `turn_checkpoint_media` and replaced by a
+reference in the state JSON, never serialized inline; loading restores the bytes, including rows
+written by older releases, and a missing reference leaves the value as saved. A new message and a
+provider failure clear it; an orderly shutdown keeps it
 (`ServerShutdownInterrupt`), and a hard kill simply leaves the last saved row. On boot
 `Gateway.resumeActiveTurns` re-enters each saved chat turn with the same turn id and session:
 the transcript is not appended twice, the prompt is rebuilt from the saved messages plus the
@@ -1057,21 +1060,28 @@ or the service supervisor, never from chat.
   available names.
 - **Model media capabilities**: `vision`, `audio`, `video` and `documents` (PDF) follow the model
   of the active run's model profile and come from the provider's model metadata
-  (`architecture.input_modalities` or `modalities.input`); with no metadata the model is treated as
-  text-only, and an invalid or empty provider/model has no capabilities. A model accepts documents
-  when its metadata declares `file`, `document` or `application/pdf`. Images, screenshots, audio,
-  video and PDF documents are attached to the context only when the active run's model supports
-  that modality; editing model profiles refreshes capabilities immediately without a restart.
-  At server startup the provider metadata refresh runs in the background so boot never waits on
-  the provider; until it resolves the active model keeps text-only defaults. `read` returns images, audio,
+  (`architecture.input_modalities` or `modalities.input`). Each modality is `true`, `false` or
+  unknown: a listed model without metadata, an unreachable catalog or a failed probe leaves it
+  unknown, and an invalid or empty provider/model has no capabilities. A model accepts documents
+  when its metadata declares `file`, `document` or `application/pdf`. Capabilities are persisted per
+  `provider/model` in `kou.db` (`model_capabilities`, with `source` `catalog` or `learned`):
+  a target without a stored row is queried from `/models` with up to three short attempts on first
+  appearance, profile save or provider change, and edits apply live without a restart. Boot loads
+  the stored table before turns and only queries still-unknown targets, so a known model never asks
+  the catalog again; removing a provider drops its rows and refreshing provider credentials clears
+  them first. A known `true` attaches the media directly, a known `false` becomes a per-file note
+  without sending the file, and an unknown modality is tried optimistically. A call the provider
+  answers stores `true` (`learned`); an explicit unsupported-modality error stores `false`
+  (`learned`, correcting a stored `true`), and the turn replaces the rejected attachment with a
+  text note and retries the same call so the model receives the notice. Invalid media data,
+  timeouts, rate limits and server errors keep the modality unknown. `read` returns images, audio,
   video and PDF documents as file parts for the model and rejects a modality or format the active
   model does not accept with an explicit error (`image input is not supported by the active
   model`, audio outside wav or mp3, documents other than PDF, or an invalid image); an animated or
   otherwise unsupported image variant returns a note instead of media. There is no separate
-  vision model or image-analysis tool. Incoming user attachments become image parts for images and
-  file parts for supported audio, video and PDFs; an unsupported modality or format, missing,
-  unreadable or oversized file, or path outside the readable roots becomes an explicit per-file
-  text note without failing the turn.
+  vision model or image-analysis tool. Incoming user attachments and supported media travel as
+  file parts; an unsupported modality or format, missing, unreadable or oversized file, or path
+  outside the readable roots becomes an explicit per-file text note without failing the turn.
 
 ## Tools and permissions
 

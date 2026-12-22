@@ -140,11 +140,14 @@ describe("the browser", () => {
 
   it("captures a PNG, returns it as media when the model sees, and says when vision is unsupported", async () => {
     const fake = fakeBrowser();
-    const plain = browserTool({ browser: session(fake) });
+    const plain = browserTool({ browser: session(fake), capabilities: { vision: false, audio: false, video: false } });
     const shot = (await plain({ action: "shot" })) as { path: string; answer?: string; note?: string };
     assert.deepEqual([shot.path.endsWith(".png"), shot.answer, shot.note], [true, undefined, "model does not support vision"], "a capture without vision says so");
     const look = (await plain({ action: "shot", question: "¿Qué se ve?" })) as { path: string; note?: string; answer?: string };
     assert.deepEqual([look.path.endsWith(".png"), look.answer, look.note], [true, undefined, "model does not support vision"]);
+    const unknown = browserTool({ browser: session(fake) });
+    const tried = (await unknown({ action: "shot", question: "¿Qué se ve?" })) as { note?: string; media?: Array<{ mime: string }> };
+    assert.deepEqual([tried.note, tried.media?.[0]?.mime], [undefined, "image/png"], "unknown vision tries the shot");
 
     const seeing = browserTool({ browser: session(fake), capabilities: { vision: true, audio: false, video: false } });
     const seen = (await seeing({ action: "shot", question: "¿Qué se ve?" })) as { path: string; answer?: string; note?: string; media?: Array<{ path: string; mime: string }> };

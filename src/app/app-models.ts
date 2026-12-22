@@ -1,11 +1,17 @@
 import {
   createProvider,
   loadProvidersCatalog,
-  NO_MODEL_CAPABILITIES,
   resolveModelCapabilities,
   splitModelId,
+  UNKNOWN_MODEL_CAPABILITIES,
 } from "../llm/provider.js";
 import type { ModelCapabilities } from "../llm/provider.js";
+import { withMediaLearning } from "../llm/media-learning.js";
+import {
+  forgetProviderCapabilities as deleteProviderCapabilities,
+  loadModelCapabilities,
+  saveModelCapabilities,
+} from "./model-capabilities-store.js";
 import { hasCredential } from "../llm/credentials.js";
 import { withUsageCapture } from "../llm/usage.js";
 import { processEnv } from "../env.js";
@@ -80,24 +86,55 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     const provider = createProvider(providerOptionsFor(modelRef));
     return {
       ...provider,
-      model: withUsageCapture(provider.model, {
-        dataDir,
-        provider: provider.provider,
-        modelId: provider.modelId,
-      }),
+      model: withMediaLearning(
+        withUsageCapture(provider.model, {
+          dataDir,
+          provider: provider.provider,
+          modelId: provider.modelId,
+        }),
+        modelRef.trim(),
+        {
+          capabilitiesFor: (ref) => capabilityCache.get(ref),
+          learn: learnCapabilities,
+        },
+      ),
     };
   };
 
-  const capabilities: ModelCapabilities = { ...NO_MODEL_CAPABILITIES };
+  const CAPABILITY_FIELDS = ["vision", "audio", "video", "documents"] as const;
+  const capabilities: ModelCapabilities = { ...UNKNOWN_MODEL_CAPABILITIES };
   const capabilityCache = new Map<string, ModelCapabilities>();
-  let capabilityEpoch = 0;
 
   const applyCapabilities = (next: ModelCapabilities): void => {
-    capabilities.vision = next.vision;
-    capabilities.audio = next.audio;
-    capabilities.video = next.video;
-    if (next.documents === true) capabilities.documents = true;
-    else delete capabilities.documents;
+    for (const field of CAPABILITY_FIELDS) {
+      if (next[field] === undefined) delete capabilities[field];
+      else capabilities[field] = next[field];
+    }
+  };
+
+  /** Records modalities confirmed or rejected by the provider during a real call. */
+  const learnCapabilities = (ref: string, patch: ModelCapabilities): void => {
+    const key = ref.trim();
+    if (key === "") return;
+    const current = capabilityCache.get(key) ?? UNKNOWN_MODEL_CAPABILITIES;
+    const next: ModelCapabilities = { ...current };
+    let changed = false;
+    for (const field of CAPABILITY_FIELDS) {
+      const value = patch[field];
+      if (value === undefined || next[field] === value) continue;
+      next[field] = value;
+      changed = true;
+    }
+    if (!changed) return;
+    capabilityCache.set(key, next);
+    try {
+      saveModelCapabilities(dataDir, key, patch, "learned");
+    } catch (err) {
+      log.warn(
+        `[model] could not persist learned capabilities for ${key}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    applyDefaultCapabilities();
   };
 
   const modelRefError = (modelRef: string): string | undefined => {
@@ -129,26 +166,58 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
 
   const applyDefaultCapabilities = (): void => {
     const chosen = resolveModel();
-    applyCapabilities({ ...(chosen.capabilities ?? NO_MODEL_CAPABILITIES) });
+    applyCapabilities(chosen.capabilities ?? UNKNOWN_MODEL_CAPABILITIES);
   };
 
-  const invalidateCapabilities = (): void => {
-    capabilityEpoch += 1;
-    capabilityCache.clear();
-    applyCapabilities(NO_MODEL_CAPABILITIES);
+  const forgetProviderCapabilities = (provider: string): void => {
+    const name = provider.trim();
+    if (name === "") return;
+    const prefix = `${name}/`;
+    try {
+      deleteProviderCapabilities(dataDir, name);
+    } catch (err) {
+      log.warn(
+        `[model] could not forget capabilities for ${name}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    for (const ref of [...capabilityCache.keys()]) {
+      if (ref.startsWith(prefix)) capabilityCache.delete(ref);
+    }
+    applyDefaultCapabilities();
   };
 
-  /** Resolves capabilities for every configured profile target; a newer refresh discards older results. */
-  const refreshCapabilities = (): Promise<void> => {
-    const epoch = ++capabilityEpoch;
-    const ids = capabilityRefs();
-    const pending = [...ids].filter((id) => !capabilityCache.has(id));
+  /** Resolves targets without a stored row (or all targets when forced) and persists catalog results. */
+  const refreshCapabilities = (force = false): Promise<void> => {
+    const pending = [...capabilityRefs()].filter((id) => force || !capabilityCache.has(id));
+    if (pending.length === 0) {
+      applyDefaultCapabilities();
+      return Promise.resolve();
+    }
     return Promise.all(
       pending.map(async (id) => [id, await resolveModelCapabilities(providerOptionsFor(id))] as const),
     ).then((resolved) => {
-      if (epoch !== capabilityEpoch) return;
-      for (const [id, caps] of resolved) capabilityCache.set(id, caps);
-      for (const key of [...capabilityCache.keys()]) if (!ids.has(key)) capabilityCache.delete(key);
+      for (const [id, caps] of resolved) {
+        if (caps === undefined) continue;
+        const current = capabilityCache.get(id) ?? UNKNOWN_MODEL_CAPABILITIES;
+        const next: ModelCapabilities = { ...current };
+        const patch: ModelCapabilities = {};
+        for (const field of CAPABILITY_FIELDS) {
+          const value = caps[field];
+          if (value === undefined) continue;
+          if (!force && current[field] !== undefined) continue;
+          patch[field] = value;
+          next[field] = value;
+        }
+        if (Object.keys(patch).length === 0) continue;
+        capabilityCache.set(id, next);
+        try {
+          saveModelCapabilities(dataDir, id, patch, "catalog");
+        } catch (err) {
+          log.warn(
+            `[model] could not persist capabilities for ${id}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
       applyDefaultCapabilities();
     });
   };
@@ -173,7 +242,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     contextWindowOverride: null,
     fallbackContextWindowOverride: null,
     modelError: `unknown model profile "${wanted}" (configured: ${profileNames.join(", ") || "none"})`,
-    capabilities: { ...NO_MODEL_CAPABILITIES },
+    capabilities: { ...UNKNOWN_MODEL_CAPABILITIES },
   });
 
   /** Resolves the profile for one run: explicit profile/name > the chat session's profile > default. */
@@ -219,8 +288,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
       ...(modelError !== undefined ? { modelError } : {}),
       capabilities:
         modelError !== undefined
-          ? { ...NO_MODEL_CAPABILITIES }
-          : { ...(capabilityCache.get(primaryRef) ?? NO_MODEL_CAPABILITIES) },
+          ? { ...UNKNOWN_MODEL_CAPABILITIES }
+          : { ...(capabilityCache.get(primaryRef) ?? UNKNOWN_MODEL_CAPABILITIES) },
     };
   };
   const modelForProfile = (profile?: string): ResolvedRunModel =>
@@ -242,15 +311,26 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   let answerModel: ReturnType<typeof createProvider>["model"] | null = null;
 
   const initialize = async (): Promise<void> => {
+    try {
+      const stored = loadModelCapabilities(dataDir);
+      capabilityCache.clear();
+      for (const [ref, caps] of stored) capabilityCache.set(ref, caps);
+    } catch (err) {
+      log.warn(
+        `[model] could not load stored capabilities: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     const chosen = resolveModel();
+    applyCapabilities(chosen.capabilities ?? UNKNOWN_MODEL_CAPABILITIES);
     answerModel =
       chosen.modelError === undefined && chosen.model !== ""
         ? safeLane("answer", () => createProviderFor(chosen.model).model)
         : null;
     void refreshCapabilities().then(
       () => {
+        applyDefaultCapabilities();
         log.info(
-          `[model] capabilities: vision=${capabilities.vision} audio=${capabilities.audio} video=${capabilities.video} documents=${capabilities.documents === true}`,
+          `[model] capabilities: vision=${capabilities.vision ?? "unknown"} audio=${capabilities.audio ?? "unknown"} video=${capabilities.video ?? "unknown"} documents=${capabilities.documents ?? "unknown"}`,
         );
       },
       (err: unknown) => {
@@ -269,7 +349,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     modelProfiles,
     profileNames,
     capabilities,
-    invalidateCapabilities,
+    learnCapabilities,
+    forgetProviderCapabilities,
     refreshCapabilities,
     replaceModelProfiles,
     initialize,

@@ -189,11 +189,23 @@ export async function migrateLegacy(dataDir: string): Promise<MigrationResult> {
   };
 }
 
+/** Id of the conversation that existed before sessions: migrated as the first default session. */
+export const LEGACY_SESSION_ID = "kou";
+
+/** Work that outlives its chat must not bring the deleted content back. Subagent and routine
+ *  transcripts use other ids and are kept. */
+export function isDeletedChat(db: DatabaseSync, id: string): boolean {
+  if (id !== LEGACY_SESSION_ID && !/^s[0-9a-f]{24}$/.test(id)) return false;
+  return db.prepare("SELECT 1 FROM sessions LIMIT 1").get() !== undefined
+    && db.prepare("SELECT 1 FROM sessions WHERE id = ?").get(id) === undefined;
+}
+
 export function insertMessages(db: DatabaseSync, agentId: string, messages: TranscriptMessage[]): void {
   for (const m of messages) {
     if (!VALID_ROLES.has(m.role)) throw new Error(`invalid role: ${JSON.stringify(m.role)}`);
     if (typeof m.content !== "string") throw new Error("content must be string");
   }
+  if (isDeletedChat(db, agentId)) return;
   const now = new Date().toISOString();
   const ins = db.prepare(
     "INSERT INTO messages(agent, role, content, name, at, raw) VALUES(?, ?, ?, ?, ?, ?)",

@@ -234,6 +234,7 @@ describe("synchronized credential rotation", () => {
           vision: true,
           audio: false,
           video: false,
+          documents: false,
         });
       } finally {
         cap.restore();
@@ -305,14 +306,14 @@ describe("synchronized credential rotation", () => {
             apiKeyEnv: "LOCAL_KEY",
           },
         };
-        const textOnly = { vision: false, audio: false, video: false };
-        assert.deepEqual(
+        assert.equal(
           await resolveModelCapabilities({ model: "local-fixed/vision-a" }, { catalog: fixedCatalog, env: {} }),
-          textOnly,
+          undefined,
+          "a blocked capability probe leaves the model unknown",
         );
-        assert.deepEqual(
+        assert.equal(
           await resolveModelCapabilities({ model: "opencode/vision-a" }, { catalog: catalogOf("opencode"), env: {} }),
-          textOnly,
+          undefined,
         );
         assert.ok(hits.includes("/fixed/models") && hits.includes("/sync/models"));
         assert.equal(

@@ -6,6 +6,7 @@ import { log } from "../logger.js";
 import { withFallback } from "../llm/fallback.js";
 import { resolveMaxIterations, MAX_ITERATIONS_DEFAULT } from "../llm/loop.js";
 import { formatStamp, toModelMessages, toTranscriptMessage } from "../llm/messages.js";
+import { stripUnsupportedMedia } from "../llm/model-media.js";
 import { currentProviderSessionKey } from "../llm/provider-fetch.js";
 import type { GeneratedMessage } from "../llm/messages.js";
 import { resumeMessages } from "../llm/resume.js";
@@ -103,7 +104,7 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       stamp: ctx.call !== true,
       clean: ctx.call === true,
     };
-    const history = toModelMessages(visible, messageFormat);
+    const history = stripUnsupportedMedia(toModelMessages(visible, messageFormat), chosen.capabilities);
     // Temporal awareness: every chat message carries its local time; a call is spoken and must not
     // inherit stamps the model can read out loud.
     const now = new Date();
@@ -128,7 +129,7 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
     const historyFor = (window: number): ModelMessage[] => {
       if (window === contextWindow) return history;
       const start = tailStartByTokens(pending, tokenTailBudget(window));
-      return toModelMessages(pending.slice(start), messageFormat);
+      return stripUnsupportedMedia(toModelMessages(pending.slice(start), messageFormat), chosen.capabilities);
     };
     const transcriptOut: TranscriptMessage[] = [];
     const report: Report = async (batch) => {
@@ -140,7 +141,7 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
     if (resumed && ctx.resume?.messages !== undefined) {
       // Continue from the last request the previous process sent; unanswered tool calls are
       // closed as uncertain so the model verifies instead of repeating them blindly.
-      const base = ctx.resume.messages;
+      const base = stripUnsupportedMedia(ctx.resume.messages, chosen.capabilities);
       const rebuilt = resumeMessages(base, ctx.resume.calls ?? []);
       const appended = rebuilt
         .slice(base.length)

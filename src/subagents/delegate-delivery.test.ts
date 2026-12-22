@@ -201,7 +201,7 @@ import { createSession as createChatSession, defaultSessionId } from "../session
     it("runs a session with the chosen profile and rejects unknown ones", async () => {
       await withDir("kou-delegate-profile-", async (dir) => {
         const ctxs: Array<string | undefined> = [];
-        const capsSeen: Array<{ vision: boolean; audio: boolean; video: boolean } | undefined> = [];
+        const capsSeen: Array<{ vision?: boolean; audio?: boolean; video?: boolean } | undefined> = [];
         const flashCaps = { vision: true, audio: false, video: false };
         const deps = {
           dataDir: dir,

@@ -94,6 +94,8 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       // the server to restart.
       registerCredential(credential);
       state.catalogCache = null;
+      models.forgetProviderCapabilities(credential.provider);
+      void models.refreshCapabilities();
       return credential;
     },
   };
@@ -105,7 +107,7 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       removeProviderSource(provider, dataDir);
       forgetProvider(provider);
       state.catalogCache = null;
-      models.invalidateCapabilities();
+      models.forgetProviderCapabilities(provider);
       void models.refreshCapabilities();
     },
   };

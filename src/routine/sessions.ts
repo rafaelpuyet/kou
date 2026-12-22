@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { ModelMessage } from "ai";
+import { rehydrateMedia, sanitizeValue } from "../llm/messages.js";
 import { withDb } from "../session/store.js";
 import { resumeMessages, type SavedCall } from "../llm/resume.js";
 import type { RoutineJobRecord } from "./store.js";
@@ -87,7 +88,7 @@ export function listActiveRoutineSessions(dataDir: string): RoutineSession[] {
 export function saveRoutineSession(dataDir: string, session: RoutineSession): void {
   withDb(dataDir, (db) => {
     db.prepare("INSERT INTO routine_sessions(id, job, state, active) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, active = excluded.active")
-      .run(session.id, session.job, JSON.stringify(session), session.phase === "complete" ? 0 : 1);
+      .run(session.id, session.job, JSON.stringify(sanitizeValue(session)), session.phase === "complete" ? 0 : 1);
   });
 }
 
@@ -98,7 +99,8 @@ export function beginRoutineSession(dataDir: string, job: string, definition?: R
 }
 
 export function resumeRoutineMessages(session: RoutineSession): ModelMessage[] {
-  return resumeMessages(session.messages ?? [], session.calls ?? []);
+  const saved = session.messages === undefined ? [] : (rehydrateMedia(session.messages) as ModelMessage[]);
+  return resumeMessages(saved, session.calls ?? []);
 }
 
 export function saveRoutineCall(dataDir: string, session: RoutineSession, call: { toolCallId: string; toolName: string; input: unknown }): void {

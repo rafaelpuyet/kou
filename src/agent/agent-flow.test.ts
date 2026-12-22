@@ -89,15 +89,25 @@ describe("a turn's prompt", () => {
       userText: "mira",
       userWhen: "Tue Oct 7, 09:14",
       userMedia: [
-        { type: "image", image, mediaType: "image/png" },
-        { type: "file", data: audio, mediaType: "audio/wav", filename: "voice.wav" },
+        { type: "file", data: { type: "data", data: image }, mediaType: "image/png", filename: "pic.png" },
+        { type: "file", data: { type: "data", data: audio }, mediaType: "audio/wav", filename: "voice.wav" },
       ],
     });
     const content = messages.at(-1)?.content;
     assert.ok(Array.isArray(content));
     assert.deepEqual(content[0], { type: "text", text: "[Tue Oct 7, 09:14] mira" });
-    assert.deepEqual(content[1], { type: "image", image, mediaType: "image/png" });
-    assert.deepEqual(content[2], { type: "file", data: audio, mediaType: "audio/wav", filename: "voice.wav" });
+    assert.deepEqual(content[1], {
+      type: "file",
+      data: { type: "data", data: image },
+      mediaType: "image/png",
+      filename: "pic.png",
+    });
+    assert.deepEqual(content[2], {
+      type: "file",
+      data: { type: "data", data: audio },
+      mediaType: "audio/wav",
+      filename: "voice.wav",
+    });
     assert.equal(buildTurnPrompt({ system: "sys", summary: "", history: [], userText: "hola", userWhen: "now" }).messages.at(-1)?.content, "[now] hola");
   });
 });

@@ -47,8 +47,11 @@ describe("media helpers", () => {
         supportsModality({ vision: true, audio: false, video: false }, "audio"),
         supportsModality({ vision: false, audio: true, video: true }, "video"),
         supportsModality({ vision: false, audio: false, video: false, documents: true }, "document"),
+        supportsModality({ vision: false, audio: false, video: false, documents: false }, "image"),
+        supportsModality({ vision: false }, "document"),
       ],
-      [false, true, false, true, true],
+      [true, true, false, true, true, false, true],
+      "unknown modalities are tried optimistically and only false refuses",
     );
   });
 
@@ -83,26 +86,30 @@ describe("media helpers", () => {
       const all = await userMediaParts(dir, text, { vision: true, audio: true, video: true, documents: true });
       assert.deepEqual(
         all.flatMap((part) => part.type === "text" ? [] : [[part.type, part.mediaType]]),
-        [["image", "image/png"], ["file", "audio/wav"], ["file", "video/mp4"], ["file", "application/pdf"]],
+        [["file", "image/png"], ["file", "audio/wav"], ["file", "video/mp4"], ["file", "application/pdf"]],
       );
       const allNotes = notes(all);
       assert.ok(allNotes.some((note) => /voice\.ogg.*audio input format is not supported/.test(note)));
       assert.ok(allNotes.some((note) => /gone\.png.*not available/.test(note)));
 
-      const imageOnly = await userMediaParts(dir, text, { vision: true, audio: false, video: false });
+      const imageOnly = await userMediaParts(dir, text, { vision: true, audio: false, video: false, documents: false });
       assert.deepEqual(
         imageOnly.flatMap((part) => part.type === "text" ? [] : [part.type]),
-        ["image"],
+        ["file"],
       );
       assert.ok(notes(imageOnly).some((note) => /note\.wav.*audio input is not supported by the active model/.test(note)));
 
-      const none = await userMediaParts(dir, text, { vision: false, audio: false, video: false });
+      const none = await userMediaParts(dir, text, { vision: false, audio: false, video: false, documents: false });
       assert.deepEqual(none.flatMap((part) => part.type === "text" ? [] : [part.type]), []);
       assert.ok(notes(none).some((note) => /pic\.png.*image input is not supported by the active model/.test(note)));
       assert.ok(notes(none).some((note) => /doc\.pdf.*document input is not supported by the active model/.test(note)));
-      const missingCapabilities = await userMediaParts(dir, text, undefined);
-      assert.deepEqual(missingCapabilities.flatMap((part) => part.type === "text" ? [] : [part.type]), []);
-      assert.equal(missingCapabilities.length > 0, true);
+      const unknown = await userMediaParts(dir, text, undefined);
+      assert.deepEqual(
+        unknown.flatMap((part) => part.type === "text" ? [] : [[part.type, part.mediaType]]),
+        [["file", "image/png"], ["file", "audio/wav"], ["file", "video/mp4"], ["file", "application/pdf"]],
+        "unknown capabilities try every supported attachment",
+      );
+      assert.equal(unknown.length > 0, true);
     }));
 
   it("keeps user attachments inside the readable roots", () =>
@@ -119,7 +126,7 @@ describe("media helpers", () => {
         `[file ${join(root, "link", "secret.png")} (image/png)] ` +
         `[file ${join(outside, "secret.png")} (image/png)] see`;
       const parts = await userMediaParts(dir, text, { vision: true, audio: false, video: false }, [root]);
-      assert.deepEqual(parts.flatMap((part) => part.type === "text" ? [] : [part.type]), ["image"]);
+      assert.deepEqual(parts.flatMap((part) => part.type === "text" ? [] : [part.type]), ["file"]);
       assert.equal(notes(parts).filter((note) => /outside the readable roots/.test(note)).length, 2);
     }));
 });
@@ -164,10 +171,13 @@ describe("read with media and conditional vision", () => {
       await writeFile(join(dir, "pic.png"), PNG);
       await writeFile(join(dir, "note.wav"), WAV);
       await writeFile(join(dir, "doc.pdf"), PDF);
-      const textOnly = allowTools(dir);
+      const textOnly = allowTools(dir, { capabilities: { vision: false, audio: false, video: false, documents: false } });
       await assert.rejects(runExecute(textOnly["read"], { path: "pic.png" }), /image input is not supported by the active model \(image\/png\)/);
       await assert.rejects(runExecute(textOnly["read"], { path: "note.wav" }), /audio input is not supported by the active model \(audio\/wav\)/);
       await assert.rejects(runExecute(textOnly["read"], { path: "doc.pdf" }), /document input is not supported by the active model \(application\/pdf\)/);
+      const unknown = allowTools(dir);
+      const optimistic = (await runExecute(unknown["read"], { path: "pic.png" })) as { media?: Array<{ mime: string }> };
+      assert.equal(optimistic.media?.[0]?.mime, "image/png", "unknown capabilities try the image");
       assert.equal(textOnly["vision_analyze"], undefined);
       const scoped = await withRunScope(
         { sendRef: { used: false, silent: false }, capabilities: { vision: true, audio: false, video: false } },
