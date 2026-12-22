@@ -21,6 +21,7 @@ export class ModelSlot<T> {
   private promise: Promise<T> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private holds = 0;
+  private pendingEvict = false;
   private readonly ttlMs: number;
   private readonly label: string;
 
@@ -49,13 +50,28 @@ export class ModelSlot<T> {
       if (released) return;
       released = true;
       this.holds -= 1;
-      if (this.holds === 0) this.touch();
+      if (this.holds === 0) {
+        if (this.pendingEvict) {
+          this.pendingEvict = false;
+          this.evictNow();
+        } else {
+          this.touch();
+        }
+      }
     };
   }
 
-  /** Immediately evicts the cached pipeline without waiting for TTL. */
+  /** Evicts the cached pipeline now, or as soon as in-flight holders release it. */
   evict(): void {
     this.clearTimer();
+    if (this.holds > 0) {
+      this.pendingEvict = true;
+      return;
+    }
+    this.evictNow();
+  }
+
+  private evictNow(): void {
     const pending = this.promise;
     if (pending === undefined) return;
     log.info(`[model-ttl] evicting ${this.label}`);

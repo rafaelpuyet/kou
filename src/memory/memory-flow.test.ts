@@ -9,7 +9,7 @@ import { runExecute, ungatedTools } from "../testing/toolkit.js";
 import { appendActivityReport, activityPathFor, journalPathFor, localDate, runJournalFork } from "./journal.js";
 import { MockLanguageModelV3, convertArrayToReadableStream } from "ai/test";
 import { appendMessages, createSession, defaultSessionId, loadTranscriptFrom } from "../session/index.js";
-import type { Embedder } from "./search/embedder.js";
+import type { Embedder, FeatureExtractionPipeline } from "./search/embedder.js";
 import { LocalEmbedder, resilientEmbedder } from "./search/embedder.js";
 import { embeddingToBlob, ftsSearch, indexMemory, openIndex, searchVector } from "./search/index-store.js";
 import { searchMemory } from "./search/retrieve.js";
@@ -218,28 +218,62 @@ describe("cases that broke once", () => {
       assert.equal(hits[0]?.id, "chunk-0", "the scan is not cut off at a fixed count");
     }));
 
-  it("uses keywords during an outage and restores semantic search after cooldown", (t) =>
+  it("releases a failed GPU embedder, cools down and retries on CPU", (t) =>
     withDir("kou-mem-broken-", async (dir) => {
       const root = join(dir, "memories");
       const dbPath = join(dir, ".cache", "index.sqlite");
       await writeNote(root, "viajes.md", "# Bariloche\n\nviaje de octubre");
       t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
       let loads = 0;
+      let disposed = 0;
+      const devices: Array<string | undefined> = [];
       const embedder = resilientEmbedder(new LocalEmbedder({
         model: "broken/model",
-        load: async () => {
+        load: async (_model, _size, _progress, device) => {
           loads += 1;
-          if (loads === 1) throw new Error("ENETUNREACH");
+          devices.push(device);
+          if (loads === 1) {
+            const failed: FeatureExtractionPipeline = async () => {
+              throw new Error("GPU device lost");
+            };
+            failed.dispose = () => {
+              disposed += 1;
+            };
+            return failed;
+          }
           return async (texts) => ({ dims: [texts.length, 2], data: new Float32Array(texts.length * 2).fill(1) });
         },
       }));
       const run = () => searchMemory({ memoryRoot: root, dbPath, embedder, reranker: null, semantic: ["octubre"], keyword: ["Bariloche"], topK: 5 });
       assert.deepEqual((await run())[0]?.via, ["keyword"], "the keyword lane still answers");
+      await Promise.resolve();
+      assert.equal(disposed, 1, "the failed GPU session is released immediately");
       await run();
-      assert.equal(loads, 1);
+      assert.equal(loads, 1, "no retry during cooldown");
       t.mock.timers.tick(300_001);
       assert.ok((await run())[0]?.via.includes("semantic"));
       assert.equal(loads, 2);
+      assert.equal(devices[1], "cpu", "the next load skips the failed GPU");
+    }));
+
+  it("splits a large file into bounded embedder batches", () =>
+    withDir("kou-mem-batches-", async (dir) => {
+      const root = join(dir, "memories");
+      const dbPath = join(dir, ".cache", "index.sqlite");
+      const sections = Array.from({ length: 17 }, (_, i) => `## Section ${i}\n\ntext ${i}`);
+      await writeNote(root, "large.md", `# Large\n\n${sections.join("\n\n")}`);
+      const batches: number[] = [];
+      const embedder = new LocalEmbedder({
+        model: "test/embedder",
+        load: async () => async (texts) => {
+          batches.push(texts.length);
+          return { dims: [texts.length, 2], data: new Float32Array(texts.length * 2).fill(1) };
+        },
+      });
+      await searchMemory({ memoryRoot: root, dbPath, embedder, reranker: null, semantic: [], keyword: ["text"], topK: 5 });
+      assert.ok(batches.length >= 3, "a long file is embedded in several passes");
+      assert.ok(batches.every((size) => size <= 4), "no ONNX pass exceeds the local batch limit");
+      assert.ok(batches.reduce((sum, size) => sum + size, 0) >= 17, "every chunk is embedded once");
     }));
 
   it("caps reranker inputs, releases candidate tensors and disposes the idle session", (t) =>

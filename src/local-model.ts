@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { open, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { env } from "./env.js";
 import { log } from "./logger.js";
 
 /** Where in-process models are cached, set once at boot from the resolved DATA_DIR.
@@ -56,15 +57,29 @@ export interface LocalModelStatus {
 
 /**
  * Device for in-process ONNX models: GPU when the platform exposes one, CPU otherwise.
- * Windows uses DirectML; Linux only when an NVIDIA device is present. Callers retry on
- * CPU if GPU initialization fails, so a missing driver never takes the lane down.
+ * Windows uses DirectML; Linux only when an NVIDIA device is present. `KOU_ONNX_DEVICE=cpu`
+ * forces CPU. Callers fall back to CPU (sticky per lane) if loading or inference fails,
+ * so a missing driver never takes the lane down.
  */
 export function localOnnxDevice(): "auto" | "cpu" {
+  if (env.onnxDevice === "cpu") return "cpu";
   if (process.platform === "win32") return "auto";
   if (process.platform === "linux" && process.arch === "x64" && existsSync("/dev/nvidia0")) {
     return "auto";
   }
   return "cpu";
+}
+
+const cpuFallbacks = new Set<string>();
+
+/** Device for one local ONNX lane: CPU for the rest of the process after a GPU failure. */
+export function localOnnxDeviceFor(lane: string): "auto" | "cpu" {
+  return cpuFallbacks.has(lane) ? "cpu" : localOnnxDevice();
+}
+
+/** Keeps later loads of this lane off a GPU that already failed at init or inference. */
+export function fallBackLocalOnnxToCpu(lane: string): void {
+  cpuFallbacks.add(lane);
 }
 
 export interface LocalModelNotice {

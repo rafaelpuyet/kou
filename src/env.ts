@@ -17,6 +17,7 @@ export const env = {
   approvalTimeoutMs: process.env["KOU_APPROVAL_TIMEOUT_MS"]?.trim(),
   questionTimeoutMs: process.env["KOU_QUESTION_TIMEOUT_MS"]?.trim(),
   sttProvider: process.env["KOU_STT_PROVIDER"]?.trim(),
+  onnxDevice: (process.env["KOU_ONNX_DEVICE"] ?? "").trim().toLowerCase(),
 } as const;
 
 /**

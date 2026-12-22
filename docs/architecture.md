@@ -308,8 +308,13 @@ schemas, not just message text.
   reported ready at startup without being loaded; the lanes load them lazily on first use through
   their TTL slots. They run on CPU, use the GPU when
   available (DirectML on Windows, CUDA on Linux with an NVIDIA device) and retry on CPU if loading
-  on the GPU fails. The reranker caps each candidate at 512 tokens and releases its tokenizer
-  inputs and logits after every pass; idle eviction calls `dispose()` on the loaded model.
+  on the GPU fails. A GPU failure at load or inference releases the session and pins that lane to
+  CPU for the rest of the process, so later loads skip the failing device; `KOU_ONNX_DEVICE=cpu`
+  forces CPU from the start. The local embedder sends at most 4 texts per ONNX pass (2 on CPU) and
+  yields between passes so a long file cannot exhaust GPU memory or starve the health check. The
+  reranker yields between candidates and caps each
+  candidate at 512 tokens and releases its tokenizer inputs and logits after every pass; idle
+  eviction calls `dispose()` on the loaded model.
   `EMBEDDINGS_*`/`RERANKER_*`, `embeddings.provider`/`reranker.provider` or the
   live `memory` settings in `data/search.json` point them at an external HTTP endpoint
   (OpenAI-compatible `/embeddings`; Jina/Cohere-style `/rerank`) and pin the model. Embeddings
@@ -1284,7 +1289,8 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
   `src/`.
 - **Sidecar host**: the main process (`HostController`) can own a local harness: it spawns
   `KouServer.exe`/`node` from `resources/server` (packaged) or the repo harness in development,
-  polls `http://127.0.0.1:8788/health`, reads the pair code from stdout and the
+  polls `http://127.0.0.1:8788/health` (15 s timeout, so brief local-model work does not
+  look like a dead server), reads the pair code from stdout and the
   `push_codes` table of `data/kou.db`, supervises it with backoff and stops it on quit.
 - **Pairing and secrets**: pairing goes through `POST /pair` with an Ed25519 device key whose
   private half stays in the main process (`device-key.json`); instance tokens and provider

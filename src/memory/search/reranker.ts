@@ -2,8 +2,9 @@
 // Qwen3-Reranker; when absent or failing, retrieval keeps its fused order.
 import {
   applyModelCache,
+  fallBackLocalOnnxToCpu,
   isModelCached,
-  localOnnxDevice,
+  localOnnxDeviceFor,
   type ModelProvider,
   modelNotice,
 } from "../../local-model.js";
@@ -98,6 +99,10 @@ export interface RerankEncoder {
   dispose?(): unknown;
 }
 
+function yieldEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 function disposeTensors(value: unknown): void {
   if (typeof value !== "object" || value === null) return;
   const dispose = (value as { dispose?: unknown }).dispose;
@@ -170,7 +175,8 @@ async function loadRerankEncoder(
       device,
       progress_callback: notice.progress_callback,
     });
-  const preferred = localOnnxDevice();
+  const lane = `reranker:${model}`;
+  const preferred = localOnnxDeviceFor(lane);
   let causal: Awaited<ReturnType<typeof loadModel>>;
   try {
     causal = await loadModel(preferred);
@@ -178,6 +184,7 @@ async function loadRerankEncoder(
     if (preferred === "cpu") throw err;
     const reason = err instanceof Error ? err.message : String(err);
     log.warn(`[memory] reranker ${model} failed on ${preferred} (${reason}): retrying on CPU`);
+    fallBackLocalOnnxToCpu(lane);
     causal = await loadModel("cpu");
   }
   const [yesId = -1, noId = -1] = tokenizer.model.convert_tokens_to_ids(["yes", "no"]);
@@ -234,33 +241,41 @@ export class LocalReranker implements Reranker {
 
   async rerank(query: string, documents: string[], topN?: number): Promise<RerankResult[]> {
     if (documents.length === 0) return [];
+    const lane = `reranker:${this.model}`;
     const release = this.slot.hold();
     try {
       const encoder = await this.slot.get(() => this.load(this.model, this.sizeMb));
-      const scores: number[] = [];
-      // One document per forward pass: `[batch, seq, vocab]` logits over Qwen's 151,936-token
-      // vocabulary would ask ONNX for gigabytes at once (V8 aborts uncatchably), and padding moves
-      // the scores (0.89 alone vs 0.43 left-padded). The vocabulary projection dominates compute.
-      for (const document of documents) {
-        const inputs = encoder.tokenizer([encoder.prompt(query, document)], {
-          padding: true,
-          truncation: true,
-          max_length: MAX_RERANK_TOKENS,
-        });
-        try {
-          const { logits } = await encoder.model(inputs);
+      try {
+        const scores: number[] = [];
+        // One document per forward pass: `[batch, seq, vocab]` logits over Qwen's 151,936-token
+        // vocabulary would ask ONNX for gigabytes at once (V8 aborts uncatchably), and padding moves
+        // the scores (0.89 alone vs 0.43 left-padded). The vocabulary projection dominates compute.
+        for (let i = 0; i < documents.length; i += 1) {
+          const inputs = encoder.tokenizer([encoder.prompt(query, documents[i]!)], {
+            padding: true,
+            truncation: true,
+            max_length: MAX_RERANK_TOKENS,
+          });
           try {
-            scores.push(yesProbability(logits, encoder.yesId, encoder.noId)[0] ?? 0);
+            const { logits } = await encoder.model(inputs);
+            try {
+              scores.push(yesProbability(logits, encoder.yesId, encoder.noId)[0] ?? 0);
+            } finally {
+              logits.dispose?.();
+            }
           } finally {
-            logits.dispose?.();
+            disposeTensors(inputs);
           }
-        } finally {
-          disposeTensors(inputs);
+          if (i + 1 < documents.length) await yieldEventLoop();
         }
+        const ranked = documents.map((_, index) => ({ index, score: scores[index] ?? 0 }));
+        ranked.sort((a, b) => b.score - a.score);
+        return topN !== undefined && topN >= 0 ? ranked.slice(0, topN) : ranked;
+      } catch (err) {
+        fallBackLocalOnnxToCpu(lane);
+        this.slot.evict();
+        throw err;
       }
-      const ranked = documents.map((_, index) => ({ index, score: scores[index] ?? 0 }));
-      ranked.sort((a, b) => b.score - a.score);
-      return topN !== undefined && topN >= 0 ? ranked.slice(0, topN) : ranked;
     } finally {
       release();
     }

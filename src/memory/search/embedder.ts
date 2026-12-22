@@ -2,8 +2,9 @@
 // in-process ONNX model via @huggingface/transformers.
 import {
   applyModelCache,
+  fallBackLocalOnnxToCpu,
   isModelCached,
-  localOnnxDevice,
+  localOnnxDeviceFor,
   modelNotice,
 } from "../../local-model.js";
 import { loadLocalRuntimeModule } from "../../local-runtime.js";
@@ -112,15 +113,19 @@ export const DEFAULT_EMBEDDING_SIZE_MB = 596;
 /** `model_quantized.onnx` is 613 MB; the fp32 export is ~2.3 GB, hence the pinned q8. */
 export const DEFAULT_EMBEDDING_DTYPE = "q8" as const;
 
-export type FeatureExtractionPipeline = (
-  texts: string[],
-  options: { pooling: "mean"; normalize: boolean },
-) => Promise<{ data: Float32Array; dims: number[] }>;
+export type FeatureExtractionPipeline = {
+  (
+    texts: string[],
+    options: { pooling: "mean"; normalize: boolean },
+  ): Promise<{ data: Float32Array; dims: number[] }>;
+  dispose?(): unknown;
+};
 
 export type FeatureExtractionLoader = (
   model: string,
   sizeHintMb: number,
   onProgress?: (progress: number) => void,
+  device?: "auto" | "cpu",
 ) => Promise<FeatureExtractionPipeline>;
 
 /** A user-pinned model keeps its own dtype: not every ONNX repo ships `model_quantized.onnx`. */
@@ -143,6 +148,7 @@ async function loadFeatureExtraction(
   model: string,
   sizeHintMb: number,
   onProgress?: (progress: number) => void,
+  device?: "auto" | "cpu",
 ): Promise<FeatureExtractionPipeline> {
   const { pipeline, env } = await loadLocalRuntimeModule<typeof import("@huggingface/transformers")>(
     "@huggingface/transformers",
@@ -155,13 +161,14 @@ async function loadFeatureExtraction(
       device,
       progress_callback: notice.progress_callback,
     })) as unknown as FeatureExtractionPipeline;
-  const preferred = localOnnxDevice();
+  const preferred = device ?? localOnnxDeviceFor(`embedder:${model}`);
   try {
     return await load(preferred);
   } catch (err) {
     if (preferred === "cpu") throw err;
     const reason = err instanceof Error ? err.message : String(err);
     log.warn(`[memory] embedder ${model} failed on ${preferred} (${reason}): retrying on CPU`);
+    fallBackLocalOnnxToCpu(`embedder:${model}`);
     return load("cpu");
   }
 }
@@ -183,6 +190,16 @@ export interface LocalEmbedderOptions {
   load?: FeatureExtractionLoader;
   /** Published download size, for the first-run log line. */
   sizeMb?: number;
+  /** Texts per ONNX pass; large batches exhaust DirectML memory on long files. */
+  batchSize?: number;
+}
+
+const LOCAL_EMBED_BATCH_SIZE = 4;
+/** On CPU a pass is synchronous; 2 texts stay under the desktop health-check timeout. */
+const LOCAL_EMBED_CPU_BATCH_SIZE = 2;
+
+function yieldEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
 }
 
 /** Downloads on first `embed()` and evicts after idle TTL; construction never touches the network. */
@@ -192,6 +209,7 @@ export class LocalEmbedder implements Embedder {
   private readonly model: string;
   private readonly load: FeatureExtractionLoader;
   private readonly sizeMb: number;
+  private readonly batchSize: number;
   private readonly slot: ModelSlot<FeatureExtractionPipeline>;
   private dimValue = 0;
 
@@ -200,6 +218,7 @@ export class LocalEmbedder implements Embedder {
     this.load = opts.load ?? loadFeatureExtraction;
     this.sizeMb =
       opts.sizeMb ?? (this.model === DEFAULT_EMBEDDING_MODEL ? DEFAULT_EMBEDDING_SIZE_MB : 0);
+    this.batchSize = Math.max(1, opts.batchSize ?? LOCAL_EMBED_BATCH_SIZE);
     this.name = `local:${this.model}`;
     this.identity = `local:${this.model}`;
     this.slot =
@@ -212,18 +231,32 @@ export class LocalEmbedder implements Embedder {
 
   async embed(texts: string[]): Promise<Float32Array[]> {
     if (texts.length === 0) return [];
+    const lane = `embedder:${this.model}`;
+    const device = localOnnxDeviceFor(lane);
+    const batchSize =
+      device === "cpu" ? Math.min(this.batchSize, LOCAL_EMBED_CPU_BATCH_SIZE) : this.batchSize;
     const release = this.slot.hold();
     try {
-      const extract = await this.slot.get(() => this.load(this.model, this.sizeMb));
-      const out = await extract(texts, { pooling: "mean", normalize: true });
-      const dim = out.dims[out.dims.length - 1] ?? 0;
-      if (dim <= 0) throw new Error(`local embedder ${this.model} returned an empty tensor`);
-      this.dimValue = dim;
-      const vectors: Float32Array[] = [];
-      for (let i = 0; i < texts.length; i += 1) {
-        vectors.push(out.data.slice(i * dim, (i + 1) * dim));
+      const extract = await this.slot.get(() => this.load(this.model, this.sizeMb, undefined, device));
+      try {
+        const vectors: Float32Array[] = [];
+        for (let start = 0; start < texts.length; start += batchSize) {
+          const batch = texts.slice(start, start + batchSize);
+          const out = await extract(batch, { pooling: "mean", normalize: true });
+          const dim = out.dims[out.dims.length - 1] ?? 0;
+          if (dim <= 0) throw new Error(`local embedder ${this.model} returned an empty tensor`);
+          this.dimValue = dim;
+          for (let i = 0; i < batch.length; i += 1) {
+            vectors.push(out.data.slice(i * dim, (i + 1) * dim));
+          }
+          if (start + batchSize < texts.length) await yieldEventLoop();
+        }
+        return vectors;
+      } catch (err) {
+        fallBackLocalOnnxToCpu(lane);
+        this.slot.evict();
+        throw err;
       }
-      return vectors;
     } finally {
       release();
     }

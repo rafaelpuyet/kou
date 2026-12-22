@@ -64,7 +64,8 @@ export function hostSetState(host: HostRuntime, state: HostState, error: string 
 
 export async function hostHealthy(): Promise<boolean> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2000);
+  // Local ONNX inference blocks briefly between yields; give a busy server time to answer.
+  const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     const response = await fetch(`${LOCAL_SERVER_URL}/health`, { signal: controller.signal });
     return response.ok;
