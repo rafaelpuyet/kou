@@ -1,0 +1,65 @@
+{
+  "$comment": "kou configuration TEMPLATE. Copy to kou.config.json and edit. Secrets belong ONLY in .env (never here). loadConfig() types and prunes; gateway/review blocks are read tolerant.",
+  "$modelProfiles": "Named model profiles keyed by stable id: { name, primary: { provider, model, reasoning, contextWindow }, fallback: { provider, model, reasoning, contextWindow } | null }. The `default` profile always exists, is used by sessions that do not pick another one and cannot be deleted (its name is editable). Sessions pick a profile in the app; delegate_task subagents use its name or id; routines may set one when created, otherwise they inherit the bound session's profile. Agents only see profile names, never model ids. Also editable live from the app's Models & profiles settings tab.",
+  "modelProfiles": {
+    "default": {
+      "name": "Default",
+      "primary": {
+        "provider": "",
+        "model": "",
+        "reasoning": "provider-default",
+        "contextWindow": null
+      },
+      "fallback": null
+    }
+  },
+  "dataDir": "./data",
+  "$memoryDir": "Memory folder (relative to dataDir, or absolute). Holds knowledge notes and journal/default/. Env: MEMORY_DIR. Default: memory.",
+  "memoryDir": "memory",
+  "memory": {
+    "$comment": "USER/MEMORY char budgets. Defaults: 1375 / 2200.",
+    "userCharLimit": 1375,
+    "memoryCharLimit": 2200
+  },
+  "permissions": {
+    "$comment": "Every tool and action runs without asking by default. Optional rules: tools.<name> is \"ask\" or \"deny\" for the whole tool, or an object like { \"<action>\": \"auto\" | \"ask\" | \"deny\", \"*\": \"ask\" | \"deny\" } (specific action > \"*\" > legacy string > auto; \"auto\" means no rule). exec.ask and exec.deny are glob patterns over the full shell command; deny patterns win over tool rules and tool rules win over ask patterns. Filling a vault credential always asks. Both this file and the app's Permissions tab edit the same rules; app changes apply immediately.",
+    "tools": {},
+    "exec": {
+      "ask": [],
+      "deny": []
+    }
+  },
+  "review": {
+    "$comment": "Post-turn self-improvement every 10 user messages. enabled=false turns it off. The reviewer inherits the session's model profile (retry + fallback chain).",
+    "enabled": true
+  },
+  "subagents": {
+    "$comment": "Background delegate_task subagents: no deadline: they end when they end or when they fail. Subagent sessions survive restarts; a session is deleted after ttlHours of inactivity (wall-clock, including downtime).",
+    "ttlHours": 8
+  },
+  "voice": {
+    "$comment": "Voice out. provider: phonon (default; local Phonon voice, its native runtime, per-language model and selected voice download on first use into <dataDir>/voice/phonon), openai (OpenAI-compatible /audio/speech, configured live in voice.json), or a key of providers. voice: a Phonon catalog voice name; empty uses the model's default voice. language: en, es, fr, de or pt for the local voice. speed: local voice only, 1 is natural. providers.<name>: an external engine that writes {output} from {text}.",
+    "provider": "phonon",
+    "voice": "",
+    "language": "en",
+    "speed": 1.0,
+    "providers": {}
+  },
+  "curator": {
+    "$comment": "Passive skills curator (no LLM): archives unused, reactivates used, never deletes. staleAfterDays/archiveAfterDays in days; everyHours = review frequency.",
+    "staleAfterDays": 14,
+    "archiveAfterDays": 30,
+    "everyHours": 168
+  },
+  "gateway": {
+    "$comment": "The push channel serves desktop and mobile clients. Scheduled work continues while clients are offline.",
+    "channels": [
+      "push"
+    ],
+    "$questionTimeoutMs": "One clock (ms) shared by every clarify question of a turn. Starts when the first question goes out, never resets. <= 0 = wait without limit. Env: KOU_QUESTION_TIMEOUT_MS. Default: 1800000 (30 min).",
+    "questionTimeoutMs": 1800000,
+    "push": {
+      "openTunnel": true
+    }
+  }
+}

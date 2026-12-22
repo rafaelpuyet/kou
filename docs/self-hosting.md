@@ -1,0 +1,39 @@
+# Self-hosting
+
+Use a machine that stays on if you want Kou to work while your laptop sleeps. Linux and Docker support are experimental.
+
+## Docker Compose
+
+```sh
+cp .env.example .env
+cp kou.config.example.json kou.config.json
+docker compose up --build -d
+docker compose exec kou kou pair
+```
+
+Keep the configuration file writable. Pair a client with the code, then configure a model in the app.
+
+## Node.js and server administration
+
+From the repository root with Node.js 22.16 or newer, run:
+
+```sh
+npm ci
+npm run start
+```
+
+The server starts even without a model. Pair a client and configure your default model profile in the app. For a manual endpoint, set `API_KEY` and either `PROVIDER` or `BASE_URL` in `.env`.
+
+Use a second terminal for administration. From a source checkout, replace `kou` with `npm run kou --`. In Docker, prefix each command with `docker compose exec kou`.
+
+| Command | Action |
+| --- | --- |
+| `kou pair` | Show a pairing code and QR code |
+| `kou devices list` | List paired devices |
+| `kou devices revoke <id>` | Remove a device’s access |
+| `kou update --check` | Check for a server update |
+| `kou update` | Apply an available server update |
+
+Use the desktop app for chat. Keep pairing codes private.
+
+To build the desktop app from source, see the [desktop guide](../desktop/README.md).

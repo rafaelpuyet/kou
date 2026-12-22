@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SearchBar } from "../../src/renderer/src/components/chat/SearchBar";
+import { ErrorCard } from "../../src/renderer/src/components/chat/ErrorCard";
+import { ChatHeader } from "../../src/renderer/src/components/chat/ChatHeader";
+import { ToolGroup } from "../../src/renderer/src/components/chat/TimelineItemView";
+import { TaskPicker } from "../../src/renderer/src/components/chat/TaskPicker";
+import { useSessionsStore } from "../../src/renderer/src/store/sessions";
+import type { ToolItem } from "../../src/renderer/src/store/chat";
+import type { TodoSummary } from "../../src/renderer/src/api/models";
+
+const todos = vi.hoisted(() => vi.fn());
+
+vi.mock("../../src/renderer/src/session/manager", () => ({
+  apiFor: async () => ({ todos }),
+  retryTurn: vi.fn(),
+}));
+
+afterEach(cleanup);
+
+function tool(id: number, name: string, detail: string): ToolItem {
+  return { kind: "tool", key: `e-${id}`, id, tool: name, detail, at: id };
+}
+
+describe("tool groups", () => {
+  it("collapses several steps into one row, expands inline and labels a single step in singular", () => {
+    const { unmount } = render(
+      <ToolGroup
+        items={[tool(1, "read", "notes.md"), tool(2, "bash", "npm test"), tool(3, "edit", "a.ts")]}
+      />,
+    );
+    const toggle = screen.getByRole("button", { name: /3 steps/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryAllByText("notes.md")).toHaveLength(0);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelectorAll(".tool-group-list .tool-row.is-nested")).toHaveLength(3);
+    expect(screen.getByText("notes.md")).toBeTruthy();
+    unmount();
+    render(<ToolGroup items={[tool(1, "read", "notes.md")]} />);
+    expect(screen.getByRole("button", { name: /1 step/ })).toBeTruthy();
+  });
+
+  it("labels the widget tool as Widget with its icon", () => {
+    const { container } = render(<ToolGroup items={[tool(1, "widget", "show")]} />);
+    fireEvent.click(screen.getByRole("button", { name: /1 step/ }));
+    expect(screen.getByText("Widget")).toBeTruthy();
+    expect(container.querySelector(".tool-row")?.getAttribute("title")).toBe("Widget · show");
+    expect(container.querySelector(".tool-icon svg")?.innerHTML).toBeTruthy();
+  });
+});
+
+describe("chat header", () => {
+  function header() {
+    const handlers = {
+      onOpenProfile: vi.fn(),
+      onStartCall: vi.fn(),
+      onOpenSearch: vi.fn(),
+    };
+    render(
+      <ChatHeader
+        instanceName="kou"
+        sessionName="Agenda"
+        status="ready"
+        working={false}
+        {...handlers}
+      />,
+    );
+    return handlers;
+  }
+
+  it("shows only the generic working status while a turn is running", () => {
+    render(
+      <ChatHeader
+        instanceName="kou"
+        sessionName="Agenda"
+        status="ready"
+        working
+        onOpenProfile={vi.fn()}
+        onStartCall={vi.fn()}
+        onOpenSearch={vi.fn()}
+      />,
+    );
+    const status = document.querySelector(".chat-header-status");
+    expect(status?.textContent).toBe("kou · Working…");
+    expect(status?.getAttribute("title")).toBe("Working…");
+    expect(status?.textContent).not.toContain("shell");
+  });
+
+  it("opens the profile from the session title and leaves navigation to the sidebar", () => {
+    const handlers = header();
+    expect(screen.getByText("Agenda")).toBeTruthy();
+    fireEvent.click(screen.getByText("Agenda"));
+    expect(handlers.onOpenProfile).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Routines" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(document.querySelector(".chat-header-menu")).toBeNull();
+    expect(screen.queryByLabelText("Model profile")).toBeNull();
+  });
+});
+
+it("opens a match from the search preview and keeps keyboard focus in the field", () => {
+  const pick = vi.fn();
+  const items = [tool(1, "read", "agenda.txt"), tool(2, "read", "agenda.md")];
+  render(
+    <SearchBar
+      query="agenda"
+      matchKeys={items.map((item) => item.key)}
+      items={items}
+      activeIndex={0}
+      onPick={pick}
+      onQueryChange={vi.fn()}
+      onPrev={vi.fn()}
+      onNext={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show matches" }));
+  fireEvent.click(screen.getByRole("button", { name: /\.md/ }));
+  expect(pick).toHaveBeenCalledWith(1);
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});
+
+it("ignores a stale task list failure after reconnecting and finishing a newer load", async () => {
+  const requests: Array<{
+    resolve: (items: TodoSummary[]) => void;
+    reject: (error: Error) => void;
+  }> = [];
+  todos.mockImplementation(
+    () =>
+      new Promise<TodoSummary[]>((resolve, reject) => {
+        requests.push({ resolve, reject });
+      }),
+  );
+  useSessionsStore.setState({
+    byInstance: {
+      inst: { list: [], activeId: null, status: "ready", error: null },
+    },
+    unread: {},
+  });
+  render(<TaskPicker activeId="inst" onClose={vi.fn()} onPick={vi.fn()} />);
+  await waitFor(() => expect(requests).toHaveLength(1));
+  act(() => {
+    useSessionsStore.getState().setStatus("inst", "offline");
+  });
+  act(() => {
+    useSessionsStore.getState().setStatus("inst", "ready");
+  });
+  await waitFor(() => expect(requests).toHaveLength(2));
+  await act(async () => {
+    requests[1]!.resolve([
+      { id: "t-1", title: "Fresh task", due: null, description: null, sessionId: null },
+    ]);
+    await Promise.resolve();
+  });
+  await act(async () => {
+    requests[0]!.reject(new Error("old failure"));
+    await Promise.resolve();
+  });
+  expect(screen.getByText("Fresh task")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("groups tasks by session and finds them by session name", async () => {
+  todos.mockResolvedValue([
+    { id: "t-1", title: "Plan", due: null, description: null, sessionId: "s-2" },
+    { id: "t-2", title: "Legacy", due: null, description: null, sessionId: null },
+  ]);
+  const now = "2026-01-01T00:00:00.000Z";
+  useSessionsStore.setState({
+    byInstance: {
+      inst: {
+        list: [
+          { id: "s-1", name: "Home", default: true, createdAt: now, lastAt: now },
+          { id: "s-2", name: "Work", default: false, createdAt: now, lastAt: now },
+        ],
+        activeId: "s-1",
+        status: "ready",
+        error: null,
+      },
+    },
+    unread: {},
+  });
+  const onPick = vi.fn();
+  const onClose = vi.fn();
+  render(<TaskPicker activeId="inst" profileName="Office" onClose={onClose} onPick={onPick} />);
+  await screen.findByText("Plan");
+  const sections = Array.from(document.querySelectorAll(".routine-group"));
+  expect(sections.map((section) => section.querySelector("h2")?.textContent)).toEqual(["Home1", "Work1"]);
+  expect(sections[0]?.textContent).toContain("Legacy");
+  expect(sections[1]?.textContent).toContain("Plan");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "work" } });
+  expect(screen.getByText("Plan")).toBeTruthy();
+  expect(screen.queryByText("Legacy")).toBeNull();
+  fireEvent.click(screen.getByText("Plan"));
+  expect(onPick).toHaveBeenCalledWith({
+    id: "t-1",
+    title: "Plan",
+    due: null,
+    description: null,
+    sessionId: "s-2",
+  });
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("keeps long provider failures folded and recovery actions in reach", () => {
+  const message = "Failed to finish the request. ".repeat(12).trim();
+  render(
+    <ErrorCard
+      activeId="a"
+      sessionId="s"
+      item={{
+        kind: "error",
+        key: "error",
+        id: 12,
+        at: 1,
+        error: { code: "unexpected", message, retryable: true, actions: ["model"] },
+      }}
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toContain("Reply not completed");
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Change model" })).toBeTruthy();
+  const details = screen.getByText(message).closest("details");
+  expect(details?.open).toBe(false);
+  fireEvent.click(screen.getByText("Error details"));
+  expect(details?.open).toBe(true);
+});

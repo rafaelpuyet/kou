@@ -1,0 +1,380 @@
+/* Shared application primitives: shell, glass, buttons, fields, menus, overlays. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.titlebar {
+  position: relative;
+  z-index: 110;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--titlebar-height);
+  padding-left: 14px;
+  background: var(--paper-canvas);
+  border-bottom: 1px solid var(--hair);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.titlebar-brand .kou-avatar {
+  flex: none;
+}
+
+.titlebar-controls {
+  display: flex;
+  align-self: stretch;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  color: var(--text-2);
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.titlebar-button svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.titlebar-button:hover {
+  background: var(--touch);
+  color: var(--text);
+}
+
+.titlebar-button:active {
+  background: var(--border-strong);
+}
+
+.titlebar-button.is-close:hover {
+  background: var(--window-close-bg);
+  color: var(--window-close-ink);
+}
+
+.titlebar-button.is-close:active {
+  background: color-mix(in srgb, var(--window-close-bg) 82%, black);
+  color: var(--window-close-ink);
+}
+
+.titlebar-button:focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+.shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 72% 56% at 12% -10%, var(--ambient-warm), transparent 70%),
+    radial-gradient(ellipse 64% 54% at 102% 104%, var(--ambient-cool), transparent 72%),
+    linear-gradient(180deg, var(--paper-canvas) 0%, color-mix(in srgb, var(--paper-canvas) 95%, var(--sky)) 100%);
+}
+
+.shell-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      900px 520px at 50% 40%,
+      color-mix(in srgb, var(--surface) 62%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(ellipse at center, transparent 54%, var(--vignette) 100%);
+}
+
+.shell-glow::after,
+.onboarding-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  background-size: 180px 180px;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+}
+
+.shell .mosaic,
+.app-bg .mosaic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  opacity: 0.05;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, transparent 38%, #000 100%);
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, transparent 38%, #000 100%);
+}
+
+.shell-center {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--air-sm);
+  padding: var(--air-xxl);
+  text-align: center;
+}
+
+.shell-avatar {
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--air-xs);
+}
+
+.shell-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.shell-subtitle {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--text-2);
+}
+
+/* Wordmark and logo */
+.kou-wordmark {
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.kou-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kou-avatar {
+  display: block;
+  transform-origin: 50% 64%;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  shape-rendering: geometricPrecision;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kou-wing {
+    transform-origin: 34px 24px;
+    transition: transform var(--motion-panel) var(--motion-settle);
+  }
+
+  .sidebar-row:hover .kou-wing,
+  .profile-identity:hover .kou-wing {
+    transform: rotate(7deg);
+  }
+}
+
+/* Glass capsule */
+.kou-glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(19px) saturate(1.4);
+  backdrop-filter: blur(19px) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow), var(--glass-glow);
+  border-radius: 999px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--air-sm);
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    transform var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn-soft {
+  background: var(--soft-action);
+  color: var(--text);
+}
+
+.btn-soft:hover:not(:disabled) {
+  background: var(--touch);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--touch);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: transparent;
+  color: var(--risk);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--risk) 12%, transparent);
+}
+
+.btn-sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.btn-lg {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: var(--text-2);
+  flex-shrink: 0;
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--touch);
+  color: var(--text);
+}
+
+.icon-btn.is-active {
+  background: var(--touch);
+  color: var(--text);
+}
+
+.icon-btn.is-solid {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.icon-btn.is-solid:hover:not(:disabled) {
+  background: var(--action);
+  color: var(--action-ink);
+  opacity: 0.88;
+}
+
+.icon-btn-sm {
+  width: 32px;
+  height: 32px;
+}
+
+.link-btn {
+  color: var(--accent);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  padding: 2px 0;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.field-hint {
+  font-size: var(--text-meta);
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  padding: 9px 12px;
+  font-size: var(--text-ui);
+  outline: none;
+  transition:
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.45;
+}
+
+.input:focus,
+.textarea:focus,
+.select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+

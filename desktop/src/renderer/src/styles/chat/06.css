@@ -1,0 +1,341 @@
+.video-seek:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.video-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform var(--motion-fast) ease;
+}
+
+.video-seek:hover::-webkit-slider-thumb,
+.video-seek:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.video-seek:disabled::-webkit-slider-thumb {
+  transform: scale(0.8);
+}
+
+.video-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.video-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+
+.video-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.video-btn:active {
+  transform: scale(0.94);
+}
+
+.video-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, #ffffff);
+  outline-offset: 1px;
+}
+
+.video-btn.is-primary {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--action-ink);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--action) 20%, transparent);
+}
+
+.video-btn.is-primary:hover {
+  background: var(--action);
+  opacity: 0.9;
+}
+
+.video-volume {
+  width: 54px;
+  height: 3px;
+  margin: 0 4px 0 2px;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.92) 0 var(--video-volume, 100%),
+    rgba(255, 255, 255, 0.24) var(--video-volume, 100%) 100%
+  );
+}
+
+.video-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.video-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  margin-left: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+
+.video-time-sep {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.video-controls-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.video-player:fullscreen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  background: #000;
+}
+
+.video-player:fullscreen .video-stage {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.video-player:fullscreen .video-el {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.video-player:fullscreen .video-center-play {
+  width: 84px;
+  height: 84px;
+}
+
+.video-player:fullscreen .video-center-play svg {
+  width: 34px;
+  height: 34px;
+}
+
+.video-player:fullscreen .video-controls {
+  gap: 12px;
+  padding: 56px clamp(18px, 3vw, 44px) clamp(16px, 2.4vh, 28px);
+}
+
+.video-player:fullscreen .video-seek {
+  height: 7px;
+}
+
+.video-player:fullscreen .video-seek::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+}
+
+.video-player:fullscreen .video-controls-row {
+  gap: 10px;
+}
+
+.video-player:fullscreen .video-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+.video-player:fullscreen .video-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.video-player:fullscreen .video-btn.is-primary {
+  width: 50px;
+  height: 50px;
+}
+
+.video-player:fullscreen .video-volume {
+  width: 110px;
+  height: 5px;
+}
+
+.video-player:fullscreen .video-volume::-webkit-slider-thumb {
+  width: 15px;
+  height: 15px;
+}
+
+.video-player:fullscreen .video-time {
+  gap: 5px;
+  margin-left: 8px;
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-controls,
+  .video-center-play,
+  .video-btn,
+  .video-seek::-webkit-slider-thumb {
+    transition: none;
+  }
+
+  .video-stage:hover .video-center-play,
+  .video-btn:active,
+  .video-seek:hover::-webkit-slider-thumb,
+  .video-seek:focus-visible::-webkit-slider-thumb {
+    transform: none;
+  }
+}
+
+.attachment-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-meta);
+  color: var(--risk);
+}
+
+.attachment-file-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.attachment-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--soft-action);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  transition: background var(--motion-fast) ease;
+}
+
+button.attachment-file:hover {
+  background: var(--touch);
+}
+
+.attachment-file.is-static {
+  background: color-mix(in srgb, var(--soft-action) 80%, transparent);
+}
+
+.attachment-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-file-size {
+  flex-shrink: 0;
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}
+
+/* Voice notes */
+
+.voice-bubble {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: min(288px, 100%);
+  padding: 8px 12px 8px 8px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.voice-bubble.is-loading {
+  justify-content: center;
+  width: fit-content;
+  min-width: 132px;
+  min-height: 50px;
+}
+
+.voice-play {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--action);
+  color: var(--action-ink);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--action) 20%, transparent);
+  transition:
+    transform var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.voice-play:hover {
+  opacity: 0.9;
+  transform: scale(1.04);
+}
+
+.voice-play:active {
+  transform: scale(0.97);
+}
+
+.voice-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voice-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.voice-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-3) 32%, transparent);
+  transition: background var(--motion-fast) ease;
+}
+
+.voice-bar.is-played {
+  background: var(--accent);
+}
+

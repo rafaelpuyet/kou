@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ServerSettings, UsageSnapshot } from "../../src/renderer/src/api/models";
+import { UsageSettings } from "../../src/renderer/src/components/screens/UsageSettings";
+import { useAppStore } from "../../src/renderer/src/store/app";
+
+const api = vi.hoisted(() => ({
+  settings: vi.fn(),
+  setSettings: vi.fn(),
+  usage: vi.fn(),
+}));
+
+vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
+
+function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings {
+  return {
+    voice: {
+      provider: "phonon",
+      voice: "F2",
+      language: "es",
+      speed: 1.2,
+      engines: ["phonon"],
+      openai: { baseUrl: "", model: "", voice: "alloy", format: "mp3", hasKey: false },
+      models: {
+        stt: { state: "idle", progress: null, model: "cohere-transcribe-2.0-nano", error: "" },
+        tts: { state: "idle", progress: null, model: "phonon", error: "" },
+      },
+    },
+    stt: { provider: "auto", language: "es", model: "", baseUrl: "", hasKey: false },
+    memory: {
+      embedder: { provider: "local", baseUrl: "", model: "", hasKey: false },
+      reranker: { provider: "local", baseUrl: "", model: "", hasKey: false },
+      models: {
+        embedder: { state: "idle", progress: null, model: "embed", error: "" },
+        reranker: { state: "idle", progress: null, model: "rerank", error: "" },
+      },
+    },
+    compactionThreshold: 0.8,
+    telemetry: { enabled: true },
+    ...overrides,
+  };
+}
+
+function usageSnapshot(overrides: Partial<UsageSnapshot> = {}): UsageSnapshot {
+  const totals = {
+    requests: 3,
+    ok: 2,
+    failed: 1,
+    inputTokens: 1200,
+    outputTokens: 340,
+    cacheReadTokens: 50,
+    cacheWriteTokens: 10,
+  };
+  return {
+    from: "2026-02-01",
+    to: "2026-02-07",
+    totals,
+    byDay: [
+      { day: "2026-02-01", ...totals, requests: 2, inputTokens: 1000 },
+      { day: "2026-02-02", ...totals, requests: 1, inputTokens: 200, outputTokens: 40 },
+    ],
+    byProviderModel: [{ provider: "acme", model: "m1", ...totals }],
+    byRoutine: [{ name: "daily", ...totals, requests: 1 }],
+    bySession: [{ sessionId: "s1", name: "Work", ...totals, requests: 2 }],
+    byOrigin: [{ origin: "chat", ...totals, requests: 2 }],
+    ...overrides,
+  };
+}
+
+function Harness({ telemetryEnabled = true }: { telemetryEnabled?: boolean }) {
+  const [settings, setSettings] = useState<ServerSettings>(
+    serverSettings({ telemetry: { enabled: telemetryEnabled } }),
+  );
+  return (
+    <UsageSettings
+      activeId="desk"
+      telemetryEnabled={settings.telemetry.enabled}
+      onTelemetryUpdated={setSettings}
+    />
+  );
+}
+
+beforeEach(() => {
+  useAppStore.setState(useAppStore.getInitialState());
+});
+
+afterEach(() => {
+  cleanup();
+  api.settings.mockReset();
+  api.setSettings.mockReset();
+  api.usage.mockReset();
+  vi.unstubAllGlobals();
+});
+
+describe("usage settings panel", () => {
+  it("renders totals, daily bars, breakdowns and reloads the period with the right days", async () => {
+    api.usage.mockResolvedValue(usageSnapshot());
+    render(<Harness />);
+    await screen.findByText("acme / m1");
+    expect(screen.getByText("1.2k")).toBeTruthy();
+    expect(screen.getByText("340")).toBeTruthy();
+    expect(screen.getByText("Work")).toBeTruthy();
+    expect(screen.getByText("daily")).toBeTruthy();
+    expect(screen.getAllByRole("listitem").length).toBe(2);
+    expect(api.usage).toHaveBeenCalledWith(7);
+
+    fireEvent.click(screen.getByText("30 days"));
+    await waitFor(() => expect(api.usage).toHaveBeenCalledWith(30));
+    fireEvent.click(screen.getByLabelText("All"));
+    await waitFor(() => expect(api.usage).toHaveBeenCalledWith(0));
+  });
+
+  it("shows the empty state and an error with retry", async () => {
+    api.usage.mockResolvedValueOnce(
+      usageSnapshot({
+        totals: {
+          requests: 0,
+          ok: 0,
+          failed: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        },
+        byDay: [],
+        byProviderModel: [],
+        byRoutine: [],
+        bySession: [],
+        byOrigin: [],
+      }),
+    );
+    const { unmount } = render(<Harness />);
+    await screen.findByText("No usage recorded in this period yet.");
+    unmount();
+    api.usage.mockRejectedValueOnce(new Error("offline"));
+    render(<Harness />);
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(screen.getByText("Could not load usage.")).toBeTruthy();
+    api.usage.mockResolvedValueOnce(usageSnapshot());
+    fireEvent.click(retry);
+    await screen.findByText("acme / m1");
+  });
+
+  it("saves and reverts the telemetry toggle", async () => {
+    api.usage.mockResolvedValue(usageSnapshot());
+    api.setSettings.mockResolvedValueOnce(serverSettings({ telemetry: { enabled: false } }));
+    const { unmount } = render(<Harness telemetryEnabled />);
+    await screen.findByText("acme / m1");
+    expect(screen.getByText(/anonymous information to help improve Kou/i)).toBeTruthy();
+    const toggle = screen.getByRole("switch", { name: "Help improve Kou" });
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.setSettings).toHaveBeenCalledWith({ telemetry: { enabled: false } }),
+    );
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    unmount();
+
+    api.setSettings.mockRejectedValueOnce(new Error("denied"));
+    render(<Harness telemetryEnabled />);
+    await screen.findByText("acme / m1");
+    const second = screen.getByRole("switch", { name: "Help improve Kou" });
+    fireEvent.click(second);
+    await waitFor(() => expect(second.getAttribute("aria-checked")).toBe("true"));
+    expect(
+      useAppStore
+        .getState()
+        .toasts.some((item) => item.message === "Could not save the telemetry setting."),
+    ).toBe(true);
+  });
+
+  it("shows the offline state when there is no active profile", () => {
+    render(
+      <UsageSettings activeId={null} telemetryEnabled={true} onTelemetryUpdated={() => {}} />,
+    );
+    expect(
+      screen.getByText("Usage is not available while this profile is offline."),
+    ).toBeTruthy();
+    expect(useAppStore.getState().toasts.length).toBe(0);
+  });
+});

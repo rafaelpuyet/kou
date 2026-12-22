@@ -1,0 +1,245 @@
+import type { CallLiveEvent } from "../../api/models";
+import { resolveLocale, translate, type MessageKey } from "../../i18n";
+import { useAppStore } from "../../store/app";
+import { toolDisplayName } from "../tools";
+
+function currentTranslate(key: MessageKey): string {
+  const state = useAppStore.getState();
+  const system = state.info?.locale ?? (typeof navigator !== "undefined" ? navigator.language : "en");
+  return translate(resolveLocale(state.prefs.language, system), key);
+}
+
+export type CallStatus = "idle" | "connecting" | "live" | "ended" | "failed";
+
+export interface CallDevice {
+  id: string;
+  label: string;
+}
+
+export interface CallLine {
+  id: string;
+  role: "user" | "assistant" | "tool";
+  text: string;
+}
+
+export interface CallEventState {
+  status: CallStatus;
+  turns: CallLine[];
+  partialText: string;
+  partialId: string | null;
+  seenIds: string[];
+  kouSpeaking: boolean;
+  listening: boolean;
+  userSpeaking: boolean;
+  activeTool: string | null;
+  error: string | null;
+  voiceReady: boolean;
+}
+
+export function initialCallEventState(): CallEventState {
+  return {
+    status: "idle",
+    turns: [],
+    partialText: "",
+    partialId: null,
+    seenIds: [],
+    kouSpeaking: false,
+    listening: false,
+    userSpeaking: false,
+    activeTool: null,
+    error: null,
+    voiceReady: false,
+  };
+}
+
+export interface CallEventResult {
+  state: CallEventState;
+  audio?: string;
+  stopAudio?: boolean;
+}
+
+function flushPartial(state: CallEventState): CallEventState {
+  if (!state.partialText.trim()) {
+    return state.partialText || state.partialId
+      ? { ...state, partialText: "", partialId: null }
+      : state;
+  }
+  const seenIds =
+    state.partialId && !state.seenIds.includes(state.partialId)
+      ? [...state.seenIds, state.partialId]
+      : state.seenIds;
+  return {
+    ...state,
+    turns: [
+      ...state.turns,
+      {
+        id: state.partialId ?? `assistant-${state.turns.length}`,
+        role: "assistant",
+        text: state.partialText,
+      },
+    ],
+    partialText: "",
+    partialId: null,
+    seenIds,
+  };
+}
+
+export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): CallEventResult {
+  switch (event.type) {
+    case "ready":
+      return { state: { ...state, status: state.status === "connecting" ? "live" : state.status } };
+    case "voice-ready":
+      return { state: { ...state, voiceReady: true } };
+    case "listening":
+      return { state: { ...state, status: "live", listening: true } };
+    case "speech-start":
+      return {
+        state: {
+          ...flushPartial(state),
+          kouSpeaking: false,
+          userSpeaking: true,
+          activeTool: null,
+          error: null,
+        },
+        stopAudio: true,
+      };
+    case "speech-end":
+    case "speech-discarded":
+      return { state: { ...state, userSpeaking: false } };
+    case "interrupted":
+      return {
+        state: { ...flushPartial(state), kouSpeaking: false, activeTool: null },
+        stopAudio: true,
+      };
+    case "transcript": {
+      const text = event.text.trim();
+      return {
+        state: {
+          ...state,
+          turns: text
+            ? [...state.turns, { id: `user-${state.turns.length}`, role: "user", text }]
+            : state.turns,
+          partialText: "",
+          partialId: null,
+          kouSpeaking: false,
+          userSpeaking: false,
+          activeTool: null,
+        },
+      };
+    }
+    case "message-start": {
+      const next = state.partialText.trim() ? flushPartial(state) : state;
+      return { state: { ...next, partialId: event.id || null, partialText: "" } };
+    }
+    case "text": {
+      if (!event.delta) return { state };
+      const next =
+        state.partialId && event.id && state.partialId !== event.id
+          ? flushPartial(state)
+          : state;
+      return {
+        state: {
+          ...next,
+          partialId: event.id || next.partialId,
+          partialText: next.partialText + event.delta,
+          kouSpeaking: true,
+          activeTool: null,
+        },
+      };
+    }
+    case "message": {
+      if (event.id && state.seenIds.includes(event.id)) {
+        return {
+          state:
+            state.partialId === event.id
+              ? { ...state, partialText: "", partialId: null }
+              : state,
+        };
+      }
+      let next =
+        state.partialText.trim() && state.partialId !== event.id
+          ? flushPartial(state)
+          : state;
+      if (event.text.trim()) {
+        next = {
+          ...next,
+          turns: [
+            ...next.turns,
+            {
+              id: event.id || `assistant-${next.turns.length}`,
+              role: "assistant",
+              text: event.text,
+            },
+          ],
+        };
+      }
+      const seenIds =
+        event.id && !next.seenIds.includes(event.id)
+          ? [...next.seenIds, event.id]
+          : next.seenIds;
+      const clearPartial =
+        !next.partialId || next.partialId === event.id || !next.partialText.trim();
+      return {
+        state: {
+          ...next,
+          seenIds,
+          partialText: clearPartial ? "" : next.partialText,
+          partialId: clearPartial ? null : next.partialId,
+        },
+      };
+    }
+    case "tool": {
+      const toolName = event.tool ? toolDisplayName(event.tool, currentTranslate) : "";
+      const text = [toolName, event.detail].filter(Boolean).join(" · ");
+      if (!text) return { state };
+      return {
+        state: {
+          ...state,
+          activeTool: event.tool || event.detail,
+          turns: [...state.turns, { id: `tool-${state.turns.length}`, role: "tool", text }],
+        },
+      };
+    }
+    case "audio":
+      return { state: { ...state, kouSpeaking: true }, audio: event.data };
+    case "done": {
+      let next = state;
+      for (const message of event.messages) {
+        if (!message.text.trim()) continue;
+        if (message.id && next.seenIds.includes(message.id)) continue;
+        if (message.id && next.partialId === message.id) {
+          next = { ...next, partialText: "", partialId: null };
+        }
+        next = {
+          ...next,
+          turns: [
+            ...next.turns,
+            {
+              id: message.id || `assistant-${next.turns.length}`,
+              role: "assistant",
+              text: message.text,
+            },
+          ],
+          seenIds:
+            message.id && !next.seenIds.includes(message.id)
+              ? [...next.seenIds, message.id]
+              : next.seenIds,
+        };
+      }
+      next = flushPartial(next);
+      return {
+        state: {
+          ...next,
+          kouSpeaking: false,
+          listening: true,
+          userSpeaking: false,
+          activeTool: null,
+        },
+      };
+    }
+    case "error":
+      return { state: { ...state, error: event.message.trim() || null } };
+    default:
+      return { state };
+  }
+}

@@ -1,0 +1,212 @@
+/* Design tokens for the desktop app. Single source of truth. */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/Inter-Medium.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/Inter-SemiBold.ttf") format("truetype");
+}
+
+:root {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Type scale (theme.dart TypeScale). */
+  --text-label: 10px;
+  --text-numeric: 11.5px;
+  --text-clock: 10.5px;
+  --text-meta: 12px;
+  --text-state: 11.5px;
+  --text-ui: 14px;
+  --text-bar: 16.5px;
+  --text-body: 15.5px;
+  --text-bubble: 14px;
+  --text-dialog-title: 16px;
+  --text-thread-title: 20px;
+  --text-title: 24px;
+
+  /* Radii (theme.dart Radii). */
+  --radius-bubble: 21px;
+  --radius-contact: 5px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-box: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-panel: 28px;
+
+  /* Air (theme.dart Air). */
+  --air-xxs: 2px;
+  --air-xs: 4px;
+  --air-sm: 8px;
+  --air-md: 12px;
+  --air-lg: 16px;
+  --air-xl: 20px;
+  --air-xxl: 32px;
+  --thread-margin: 10px;
+
+  /* Motion (motion.dart + plan section 4). */
+  --motion-arrival: 320ms;
+  --motion-menu: 320ms;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-routines: 160ms;
+  --motion-panel: 220ms;
+  --motion-dismiss: 160ms;
+  --motion-breath: 1200ms;
+  --motion-settle: cubic-bezier(0.19, 0.78, 0.24, 1);
+  --motion-enter: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --motion-exit: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+
+  --sidebar-width: 340px;
+  --header-height: 56px;
+  --reading-width: 760px;
+  --settings-columns-breakpoint: 920px;
+  --titlebar-height: 40px;
+  --window-close-bg: #c42b1c;
+  --window-close-ink: #ffffff;
+
+  --avatar-earth: #91735e;
+  --avatar-sage: #677a6c;
+  --avatar-plum: #795878;
+  --avatar-ochre: #806837;
+  --capture-ink: #ff3b30;
+  --brand-paper: #fff;
+  --kou-clay: #ac5934;
+  --kou-ink-on-clay: #fff4e7;
+
+  /* Fine paper grain shared by the ambient backgrounds (grayscale noise). */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #efefef;
+  --paper-canvas: #faf9f6;
+  --gap: #e7e7e7;
+  --surface: #ffffff;
+  --surface-raised: #fcfcfc;
+  --band: #f6f6f6;
+  --touch: #e7e7e7;
+  --bubble: #e7e6e3;
+  --bubble-ink: #1b1b1b;
+  --text: #1e1e1d;
+  --text-2: #474747;
+  --text-3: #595959;
+  --text-4: #b4b4b4;
+  --text-5: #565656;
+  --risk: #b4453f;
+  --soft-action: #ececea;
+  --action: #141414;
+  --action-ink: #f5f5f5;
+  --border: rgba(0, 0, 0, 0.102);
+  --border-strong: rgba(0, 0, 0, 0.149);
+  --hair: rgba(0, 0, 0, 0.051);
+  --scrim: rgba(10, 10, 11, 0.8);
+  --accent: #8a4627;
+  --glass-edge: rgba(0, 0, 0, 0.125);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --row-active-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  --own-bubble: rgba(231, 230, 227, 0.95);
+  --other-bubble: rgba(255, 255, 255, 0.92);
+  --texture-ink: rgba(0, 0, 0, 0.067);
+  --bubble-edge: rgba(0, 0, 0, 0.06);
+  --sidebar-bg: #f4f3ef;
+  --presence: #528261;
+  --ridge: #a36945;
+  --thread-paper: #f9f7f1;
+  --thread-horizon: #e7dfd1;
+  --sky: #ede9e0;
+  --face-ink: #1e1e1d;
+  --face-eyes: #ffffff;
+  --glass-glow: inset 0 1.5px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 2px rgba(32, 24, 0, 0.03);
+  --shade: rgba(34, 24, 4, 0.047);
+  --tone: #ececea;
+  --mine: #e7e6e3;
+  --card-bubble: #fffffff2;
+  --ambient-warm: rgba(166, 87, 49, 0.13);
+  --ambient-cool: rgba(96, 122, 112, 0.11);
+  --vignette: rgba(46, 34, 20, 0.07);
+  --grain-opacity: 0.07;
+  --grain-blend: multiply;
+  --composer-frost: rgba(255, 255, 255, 0.72);
+  --composer-shadow: 0 3px 13px rgba(21, 20, 17, 0.078), 0 1px 3px rgba(21, 20, 17, 0.051);
+  --lift-shadow: 0 4px 15px rgba(32, 22, 9, 0.031), 0 1px 3px rgba(32, 22, 9, 0.039);
+  --bubble-shadow: 0 2px 5px rgba(34, 24, 4, 0.047);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141414;
+  --paper-canvas: #141414;
+  --gap: #141414;
+  --surface: #292929;
+  --surface-raised: #303030;
+  --band: #242424;
+  --touch: #373737;
+  --bubble: #393936;
+  --bubble-ink: #f2f1ed;
+  --text: #f6f6f6;
+  --text-2: #cdcdcd;
+  --text-3: #b8b8b8;
+  --text-4: #757575;
+  --text-5: #8e8e8e;
+  --risk: #e4a0a0;
+  --soft-action: #3a3a39;
+  --action: #f6f6f6;
+  --action-ink: #090909;
+  --border: rgba(255, 255, 255, 0.078);
+  --border-strong: rgba(255, 255, 255, 0.149);
+  --hair: rgba(255, 255, 255, 0.071);
+  --scrim: rgba(10, 10, 11, 0.8);
+  --accent: #f0b990;
+  --glass-edge: rgba(255, 255, 255, 0.071);
+  --glass-bg: rgba(38, 38, 38, 0.68);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --row-active-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --own-bubble: rgba(57, 57, 54, 0.95);
+  --other-bubble: rgba(41, 41, 41, 0.82);
+  --texture-ink: rgba(255, 255, 255, 0.071);
+  --bubble-edge: rgba(255, 255, 255, 0.04);
+  --sidebar-bg: #1e1e1d;
+  --presence: #89bb91;
+  --ridge: #dbac83;
+  --thread-paper: #1b1b1a;
+  --thread-horizon: #332d28;
+  --sky: #393938;
+  --face-ink: #f2f1ed;
+  --face-eyes: #171716;
+  --glass-glow: inset 0 1px 1px rgba(255, 255, 255, 0.14), inset 0 -1px 2px rgba(0, 0, 0, 0.13);
+  --shade: rgba(0, 0, 0, 0.133);
+  --tone: #3a3a39;
+  --mine: #41413e;
+  --card-bubble: #30302f;
+  --ambient-warm: rgba(240, 185, 144, 0.085);
+  --ambient-cool: rgba(118, 152, 142, 0.075);
+  --vignette: rgba(0, 0, 0, 0.38);
+  --grain-opacity: 0.055;
+  --grain-blend: screen;
+  --composer-frost: rgba(43, 43, 42, 0.78);
+  --composer-shadow: 0 3px 13px rgba(0, 0, 0, 0.13), 0 1px 3px rgba(0, 0, 0, 0.1);
+  --lift-shadow: 0 4px 14px rgba(0, 0, 0, 0.133), 0 1px 3px rgba(0, 0, 0, 0.2);
+  --bubble-shadow: 0 2px 5px rgba(0, 0, 0, 0.133);
+}

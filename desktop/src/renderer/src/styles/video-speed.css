@@ -1,0 +1,176 @@
+/* Playback speed: glass trigger with an anchored listbox. */
+
+.video-speed-control {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.video-speed-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 70px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--brand-paper) 16%, transparent);
+  background: color-mix(in srgb, var(--brand-paper) 12%, transparent);
+  color: var(--brand-paper);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.video-speed-trigger:hover,
+.video-speed-control.is-open .video-speed-trigger {
+  background: color-mix(in srgb, var(--brand-paper) 20%, transparent);
+  border-color: color-mix(in srgb, var(--brand-paper) 26%, transparent);
+}
+
+.video-speed-trigger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, var(--brand-paper));
+  outline-offset: 1px;
+}
+
+.video-speed-chevron {
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: rotate var(--motion-fast) ease;
+}
+
+.video-speed-trigger[aria-expanded="true"] .video-speed-chevron {
+  rotate: 180deg;
+}
+
+.video-speed-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 128px;
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--brand-paper) 16%, transparent);
+  background: color-mix(in srgb, var(--scrim) 88%, transparent);
+  color: var(--brand-paper);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.video-speed-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border-radius: 9px;
+  color: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  transition:
+    background var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.video-speed-option:hover {
+  background: color-mix(in srgb, var(--brand-paper) 14%, transparent);
+}
+
+.video-speed-option.is-selected {
+  background: color-mix(in srgb, var(--brand-paper) 16%, transparent);
+  color: var(--brand-paper);
+  font-weight: 600;
+}
+
+.video-speed-option:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, var(--brand-paper));
+  outline-offset: -2px;
+}
+
+.video-speed-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: currentColor;
+}
+
+.video-player:not(:fullscreen) .video-speed-trigger {
+  gap: 3px;
+  min-width: 56px;
+  height: 30px;
+  padding: 0 7px 0 9px;
+  border-radius: 9px;
+  border-color: var(--border);
+  background: var(--soft-action);
+  color: var(--text-2);
+  font-size: var(--text-meta);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.video-player:not(:fullscreen) .video-speed-trigger:hover,
+.video-player:not(:fullscreen) .video-speed-control.is-open .video-speed-trigger {
+  background: var(--touch);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.video-player:not(:fullscreen) .video-speed-trigger:focus-visible {
+  outline-color: var(--accent);
+}
+
+.video-player:not(:fullscreen) .video-speed-menu {
+  min-width: 104px;
+  padding: 4px;
+  border-radius: 12px;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.video-player:not(:fullscreen) .video-speed-option {
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-radius: 8px;
+  font-size: var(--text-meta);
+}
+
+.video-player:not(:fullscreen) .video-speed-option:hover {
+  background: var(--soft-action);
+}
+
+.video-player:not(:fullscreen) .video-speed-option.is-selected {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+}
+
+.video-player:not(:fullscreen) .video-speed-option:focus-visible {
+  outline-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-speed-trigger,
+  .video-speed-chevron,
+  .video-speed-option {
+    transition: none;
+  }
+}

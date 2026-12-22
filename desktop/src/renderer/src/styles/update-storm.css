@@ -1,0 +1,183 @@
+/* Storm refresh shown while the desktop app applies an update: rain, lightning and a flash
+   that clears into the refreshed window. Colours come from the design tokens. */
+
+.update-storm {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--scrim);
+  color: color-mix(in srgb, var(--accent) 25%, white);
+}
+
+.update-storm-rain {
+  position: absolute;
+  inset: -20%;
+  background-image: repeating-linear-gradient(
+    102deg,
+    transparent 0 22px,
+    rgba(255, 255, 255, 0.24) 22px 23px,
+    transparent 23px 44px
+  );
+  background-size: 100% 220px;
+  opacity: 0.75;
+  animation: update-storm-rain 0.5s linear infinite;
+}
+
+@keyframes update-storm-rain {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 220px;
+  }
+}
+
+.update-storm-burst {
+  position: absolute;
+  width: 12vmin;
+  height: 12vmin;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 20%, white) 0%,
+    color-mix(in srgb, var(--accent) 40%, transparent) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: update-storm-burst 2.1s var(--motion-settle) forwards;
+}
+
+@keyframes update-storm-burst {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  34% {
+    transform: scale(2.2);
+    opacity: 0.9;
+  }
+  58% {
+    transform: scale(5.5);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(14);
+    opacity: 0;
+  }
+}
+
+.update-storm-bolt {
+  position: absolute;
+  width: min(36vmin, 300px);
+  height: auto;
+  fill: color-mix(in srgb, var(--accent) 18%, white);
+  filter: drop-shadow(0 0 26px color-mix(in srgb, var(--accent) 55%, white));
+  opacity: 0;
+  transform-origin: center;
+  animation: update-storm-bolt 2.1s steps(1, end) forwards;
+}
+
+@keyframes update-storm-bolt {
+  0%,
+  18% {
+    opacity: 0;
+    transform: scale(0.55) rotate(-4deg);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(0.9) rotate(0deg);
+  }
+  32% {
+    opacity: 0.2;
+    transform: scale(1.05);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  62% {
+    opacity: 0.9;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+.update-storm-flash {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 10%, white);
+  opacity: 0;
+  animation: update-storm-flash 2.1s ease-out forwards;
+}
+
+@keyframes update-storm-flash {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.82;
+  }
+  34% {
+    opacity: 0.08;
+  }
+  42% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0.92;
+  }
+}
+
+.update-storm-label {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin-top: 42vmin;
+  font-size: var(--text-ui);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-shadow: 0 1px 18px var(--scrim);
+  animation: update-storm-label-in 0.4s ease-out both;
+}
+
+.update-storm-label small {
+  font-size: var(--text-meta);
+  opacity: 0.78;
+}
+
+@keyframes update-storm-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-storm-rain,
+  .update-storm-burst,
+  .update-storm-bolt,
+  .update-storm-flash {
+    display: none;
+    animation: none;
+  }
+
+  .update-storm-label {
+    margin-top: 0;
+    animation: none;
+  }
+}

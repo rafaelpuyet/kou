@@ -1,0 +1,378 @@
+/* Screen capture overlay: pick a region on screen, annotate it and send it to chat. */
+
+.capture-app {
+  --capture-glass: color-mix(in srgb, var(--paper-canvas) 93%, transparent);
+  --capture-shade: rgb(20 16 13 / 46%);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--scrim);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  user-select: none;
+}
+
+.capture-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--scrim);
+}
+
+.capture-backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.capture-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--capture-shade);
+  pointer-events: none;
+}
+
+.capture-select-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.capture-selection {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid #ffffff;
+  outline: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 100vmax var(--capture-shade);
+  pointer-events: none;
+}
+
+.capture-selection::after,
+.capture-region-outline::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid #ffbf90;
+  mask: linear-gradient(90deg, black 12px, transparent 12px calc(100% - 12px), black calc(100% - 12px)),
+        linear-gradient(black 12px, transparent 12px calc(100% - 12px), black calc(100% - 12px));
+  mask-composite: intersect;
+}
+
+.capture-selection-size {
+  position: absolute;
+  z-index: 4;
+  padding: 3px 10px;
+  border-radius: 9px;
+  border: 1px solid #ffdcc54d;
+  background: #28221ef2;
+  color: #ffffff;
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.capture-select-hint {
+  position: absolute;
+  z-index: 4;
+  top: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--capture-glass);
+  backdrop-filter: blur(20px);
+  color: var(--text-2);
+  font-size: var(--text-ui);
+  box-shadow: var(--glass-shadow);
+  white-space: nowrap;
+}
+
+.capture-select-hint kbd {
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 3px 5px;
+  font: 500 12px/1 var(--font-sans);
+  color: var(--text-2);
+  background: var(--surface);
+}
+
+.capture-select-hint .icon-btn { width: auto; padding: 0 4px; }
+
+.capture-select-hint span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capture-region-stage {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--scrim);
+  box-shadow: 0 0 0 100vmax var(--capture-shade);
+}
+
+.capture-region-outline {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.capture-toolbar-wrap {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.capture-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--air-sm);
+  justify-content: center;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--capture-glass);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--glass-shadow);
+  pointer-events: auto;
+}
+
+.capture-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: var(--air-sm);
+  border-right: 1px solid var(--hair);
+}
+
+.capture-tool-actions {
+  padding-right: 0;
+  border-right: none;
+}
+
+.capture-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.capture-tool-btn:hover:not(:disabled, .is-active) {
+  background: var(--soft-action);
+  color: var(--text);
+}
+
+.capture-tool-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.capture-tool-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper-canvas);
+}
+
+.capture-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.capture-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}
+
+.capture-control-label {
+  white-space: nowrap;
+}
+
+.capture-control-value {
+  min-width: 24px;
+  text-align: right;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.capture-color {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.capture-range {
+  width: clamp(58px, 7vw, 90px);
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.capture-toolbar-hint {
+  font-size: var(--text-meta);
+  color: var(--accent);
+}
+
+.capture-canvas-area {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.capture-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--scrim);
+}
+
+.capture-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.capture-canvas-base {
+  z-index: 0;
+}
+
+.capture-canvas-layer {
+  z-index: 1;
+  touch-action: none;
+}
+
+.capture-canvas-layer.is-draw {
+  cursor: crosshair;
+}
+
+.capture-canvas-layer.is-text {
+  cursor: text;
+}
+
+.capture-text-input {
+  position: absolute;
+  z-index: 2;
+  min-width: 120px;
+  margin: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  background: rgba(20, 20, 20, 0.35);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.25;
+  outline: none;
+  resize: none;
+  backdrop-filter: blur(2px);
+}
+
+.capture-text-input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.capture-dock {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(880px, calc(100vw - 24px));
+  max-height: min(46vh, 380px);
+  overflow: auto;
+  padding: 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--capture-glass);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--glass-shadow);
+  user-select: text;
+}
+
+.capture-dock-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.capture-message {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 110px;
+  field-sizing: content;
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 10px 14px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.capture-send-btn {
+  flex-shrink: 0;
+  min-height: 42px;
+}
+
+.capture-dock-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.capture-dock-bar .capture-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.capture-dock-bar .capture-field .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+

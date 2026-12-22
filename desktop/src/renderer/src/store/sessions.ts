@@ -1,0 +1,128 @@
+import { create } from "zustand";
+import type { Session } from "../api/models";
+
+export type SessionsStatus = "loading" | "ready" | "offline" | "unpaired";
+
+export interface InstanceSessions {
+  list: Session[];
+  activeId: string | null;
+  status: SessionsStatus;
+  error: string | null;
+}
+
+interface SessionsState {
+  byInstance: Record<string, InstanceSessions>;
+  unread: Record<string, number>;
+  setLoading: (instanceId: string) => void;
+  setSessions: (instanceId: string, list: Session[], preferredActiveId?: string | null) => void;
+  setStatus: (instanceId: string, status: SessionsStatus, error?: string | null) => void;
+  updateSession: (instanceId: string, session: Session) => void;
+  setActiveSession: (instanceId: string, sessionId: string) => void;
+  removeInstance: (instanceId: string) => void;
+  markUnread: (key: string, count?: number) => void;
+  clearUnread: (key: string) => void;
+}
+
+function initial(instanceId: string): InstanceSessions {
+  return { list: [], activeId: null, status: "loading", error: null };
+}
+
+export const useSessionsStore = create<SessionsState>((set, get) => ({
+  byInstance: {},
+  unread: {},
+
+  setLoading(instanceId) {
+    set((state) => {
+      const current = state.byInstance[instanceId] ?? initial(instanceId);
+      return {
+        byInstance: {
+          ...state.byInstance,
+          [instanceId]: { ...current, status: "loading", error: null },
+        },
+      };
+    });
+  },
+
+  setSessions(instanceId, list, preferredActiveId) {
+    set((state) => {
+      const current = state.byInstance[instanceId] ?? initial(instanceId);
+      const has = (id: string | null | undefined): id is string =>
+        Boolean(id) && list.some((session) => session.id === id);
+      const activeId = has(preferredActiveId)
+        ? preferredActiveId
+        : has(current.activeId)
+          ? current.activeId
+          : (list.find((session) => session.default)?.id ?? list[0]?.id ?? null);
+      return {
+        byInstance: {
+          ...state.byInstance,
+          [instanceId]: { list, activeId, status: "ready", error: null },
+        },
+      };
+    });
+  },
+
+  setStatus(instanceId, status, error = null) {
+    set((state) => {
+      const current = state.byInstance[instanceId] ?? initial(instanceId);
+      return {
+        byInstance: {
+          ...state.byInstance,
+          [instanceId]: { ...current, status, error },
+        },
+      };
+    });
+  },
+
+  updateSession(instanceId, session) {
+    set((state) => {
+      const current = state.byInstance[instanceId];
+      if (!current) return state;
+      return {
+        byInstance: {
+          ...state.byInstance,
+          [instanceId]: {
+            ...current,
+            list: current.list.map((item) => (item.id === session.id ? session : item)),
+          },
+        },
+      };
+    });
+  },
+
+  setActiveSession(instanceId, sessionId) {
+    set((state) => {
+      const current = state.byInstance[instanceId] ?? initial(instanceId);
+      if (!current.list.some((session) => session.id === sessionId)) return state;
+      return {
+        byInstance: {
+          ...state.byInstance,
+          [instanceId]: { ...current, activeId: sessionId },
+        },
+      };
+    });
+  },
+
+  removeInstance(instanceId) {
+    set((state) => {
+      const byInstance = { ...state.byInstance };
+      delete byInstance[instanceId];
+      const unread: Record<string, number> = {};
+      for (const [key, count] of Object.entries(state.unread)) {
+        if (!key.startsWith(`${instanceId}:`)) unread[key] = count;
+      }
+      return { byInstance, unread };
+    });
+  },
+
+  markUnread(key, count = 1) {
+    set((state) => ({ unread: { ...state.unread, [key]: (state.unread[key] ?? 0) + count } }));
+  },
+
+  clearUnread(key) {
+    if (!get().unread[key]) return;
+    const unread = { ...get().unread };
+    delete unread[key];
+    set({ unread });
+  },
+}));

@@ -1,0 +1,8 @@
+{
+  "openai": {
+    "api": "openai-completions",
+    "baseURL": "",
+    "apiKeyEnv": "OPENAI_API_KEY",
+    "notes": "The only provider shipped in the repo. Each installation adds its own entries with their endpoint and the name of the environment variable that stores the credential."
+  }
+}

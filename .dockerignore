@@ -1,0 +1,15 @@
+node_modules
+packages/*/node_modules
+desktop
+relay
+.git
+data
+.env
+kou.config.json
+.env.local
+*.log
+coverage
+*.tsbuildinfo
+src/**/*.test.ts
+src/**/*.test.js
+src/testing

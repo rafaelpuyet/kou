@@ -1,0 +1,355 @@
+.capture-dock-bar .select {
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  padding: 6px 10px;
+  border-radius: var(--radius-xl);
+  background-color: var(--soft-action);
+  font-size: 13px;
+}
+
+.capture-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.capture-dock-error {
+  margin: 0;
+  padding: var(--air-sm) var(--air-md);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--risk) 10%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.capture-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  line-height: 1.35;
+  color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.capture-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.capture-voice-live,
+.capture-voice-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--band);
+}
+
+.capture-voice-time {
+  font-size: var(--text-meta);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.capture-voice-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+}
+
+.capture-voice-bar {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: height 80ms linear;
+}
+
+.capture-voice-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-ui);
+  color: var(--text);
+}
+
+.capture-voice-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--air-sm);
+}
+
+.capture-voice-idle {
+  display: flex;
+}
+
+.capture-dock .capture-voice {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.capture-dock .capture-voice > .field-label {
+  display: none;
+}
+
+.capture-dock .capture-voice-live,
+.capture-dock .capture-voice-result {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.capture-dock .capture-voice-bars {
+  width: 120px;
+  height: 24px;
+}
+
+.capture-dock .capture-voice-idle {
+  align-items: center;
+}
+
+.capture-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--air-md);
+  background: var(--paper-canvas);
+  color: var(--text);
+}
+
+.capture-empty .empty-note {
+  color: var(--text);
+}
+
+.capture-hide {
+  position: absolute;
+  z-index: 6;
+  right: var(--air-md);
+  bottom: var(--air-md);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+}
+
+.capture-hide:hover {
+  color: var(--accent);
+  background: var(--soft-action);
+}
+
+.capture-overlay.is-clean .capture-hide svg {
+  rotate: 180deg;
+}
+
+.capture-overlay.is-clean :is(.capture-toolbar-wrap, .capture-dock) {
+  visibility: hidden;
+}
+
+.capture-instance {
+  display: flex;
+  align-items: center;
+  gap: var(--air-xs);
+  min-width: 0;
+  max-width: 150px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.capture-instance span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capture-size {
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.capture-ink-sample {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.capture-ink-sample span {
+  border-radius: 50%;
+}
+
+.capture-control:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.capture-color::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.capture-color::-webkit-color-swatch {
+  border-radius: 50%;
+  border: 1px solid var(--hair);
+}
+
+.capture-toolbar-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  padding: 5px var(--air-md);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  pointer-events: none;
+}
+
+.capture-dock .capture-voice {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.capture-voice .error-text {
+  margin: 0;
+  max-width: 180px;
+}
+
+.capture-dock-bar .settings-loading {
+  min-height: auto;
+  padding: 0;
+}
+
+@media (max-width: 1030px) {
+  .capture-hide {
+    top: 48%;
+    bottom: auto;
+    right: 4px;
+  }
+
+  .capture-control-label,
+  .capture-hint,
+  .capture-hide kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .capture-tools {
+    width: 100%;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+  }
+
+  .capture-dock-actions .btn span,
+  .capture-size {
+    display: none;
+  }
+
+  .capture-dock-compose:has(.capture-voice-live, .capture-voice-result, .error-text),
+  .capture-dock-bar {
+    flex-wrap: wrap;
+  }
+
+  .capture-dock-compose:has(.capture-voice-live, .capture-voice-result, .error-text) .capture-message {
+    flex-basis: 100%;
+  }
+
+  .capture-dock .capture-voice-result,
+  .capture-dock .capture-voice-live {
+    flex-wrap: wrap;
+  }
+
+  .capture-dock-bar .capture-field {
+    max-width: 100%;
+  }
+
+  .capture-toolbar {
+    gap: var(--air-xs);
+  }
+}
+
+@media (max-width: 530px) {
+  .capture-tool-btn {
+    width: 32px;
+  }
+
+  .capture-tool-actions {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .capture-dock .capture-voice-idle .btn {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .capture-dock .capture-voice-idle span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .capture-select-hint {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    border-radius: var(--radius-xl);
+  }
+
+  .capture-select-hint > span {
+    flex: 1 0 72%;
+  }
+
+  .capture-dock-actions {
+    margin-left: 0;
+  }
+
+  .capture-send-btn {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .capture-toolbar,
+  .capture-select-hint,
+  .capture-dock,
+  .capture-dock-error {
+    animation: capture-enter var(--motion-panel) var(--motion-settle);
+  }
+
+  .capture-tool-btn:active:not(:disabled) {
+    scale: 0.94;
+  }
+}
+
+@keyframes capture-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-tool-btn,
+  .capture-voice-bar {
+    transition: none;
+  }
+}

@@ -1,0 +1,395 @@
+import { restoreDatabase } from "../../../scripts/restore-database.mjs";
+import { createHash } from "node:crypto";
+import {
+  createWriteStream,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { join } from "node:path";
+import type { UpdateStatus } from "../shared/update";
+import {
+  compareVersions,
+  DEFAULT_TTL_MS,
+  DOWNLOAD_TIMEOUT_MS,
+  DEFAULT_UPDATE_FEED_URL,
+  extractZip,
+  FEED_TIMEOUT_MS,
+  parseManifest,
+  UPDATE_PUBLIC_KEY,
+  verifySignature,
+  type UpdateManifest,
+  type UpdaterHooks,
+  type UpdaterOptions,
+} from "./updater-manifest";
+
+export { DEFAULT_UPDATE_FEED_URL, writeBridgeStatus } from "./updater-manifest";
+export type { UpdaterHooks, UpdaterOptions } from "./updater-manifest";
+
+export class DesktopUpdater {
+  private readonly userDataDir: string;
+  private readonly resourcesDir: string | null;
+  private readonly dataDir: string | null;
+  private readonly feedUrl: string;
+  private readonly updatePublicKey: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly hooks: UpdaterHooks | undefined;
+  private readonly extract: (zip: string, dest: string) => void;
+  private readonly now: () => number;
+  private readonly ttlMs: number;
+  private readonly onStatus: ((status: UpdateStatus) => void) | undefined;
+  private current: string;
+  private manifest: UpdateManifest | null = null;
+  private checkedAt = 0;
+  private error: string | undefined;
+  private errorCode: string | undefined;
+  private state: UpdateStatus["state"] = "idle";
+  private downloaded = false;
+  private downloadTask: Promise<void> | null = null;
+  private applyTask: Promise<UpdateStatus> | null = null;
+  private lastRequest = "";
+  private checkTimer: NodeJS.Timeout | null = null;
+  private requestTimer: NodeJS.Timeout | null = null;
+
+  constructor(opts: UpdaterOptions) {
+    this.current = opts.version;
+    this.userDataDir = opts.userDataDir;
+    this.resourcesDir = opts.resourcesDir;
+    this.dataDir = opts.dataDir;
+    const configured = process.env["KOU_UPDATE_URL"]?.trim();
+    this.feedUrl =
+      opts.feedUrl ??
+      (configured !== undefined && configured !== "" ? configured : DEFAULT_UPDATE_FEED_URL);
+    this.updatePublicKey = opts.updatePublicKey ?? UPDATE_PUBLIC_KEY;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.hooks = opts.hooks;
+    this.extract = opts.extract ?? extractZip;
+    this.now = opts.now ?? Date.now;
+    this.ttlMs = opts.ttlMs ?? DEFAULT_TTL_MS;
+    this.onStatus = opts.onStatus;
+  }
+
+  currentVersion(): string {
+    return this.current;
+  }
+
+  start(): void {
+    void this.status().catch(() => undefined);
+    this.checkTimer = setInterval(() => {
+      void this.status().catch(() => undefined);
+    }, this.ttlMs);
+    if (this.dataDir !== null) {
+      this.requestTimer = setInterval(() => this.pollRequest(), 1000);
+    }
+  }
+
+  stop(): void {
+    if (this.checkTimer) clearInterval(this.checkTimer);
+    if (this.requestTimer) clearInterval(this.requestTimer);
+    this.checkTimer = null;
+    this.requestTimer = null;
+  }
+
+  async status(force = false): Promise<UpdateStatus> {
+    if (force || this.manifest === null || this.now() - this.checkedAt >= this.ttlMs) {
+      await this.refresh();
+    }
+    return this.snapshot();
+  }
+
+  async apply(): Promise<UpdateStatus> {
+    if (this.applyTask !== null) return this.applyTask;
+    this.applyTask = this.runApply().finally(() => {
+      this.applyTask = null;
+    });
+    return this.applyTask;
+  }
+
+  private async refresh(): Promise<void> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+    try {
+      const response = await this.fetchImpl(this.feedUrl, {
+        signal: controller.signal,
+        headers: { accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`The update feed responded with status ${response.status}.`);
+      const payload = (await response.json()) as unknown;
+      const manifest = parseManifest(payload);
+      if (manifest === null) throw new Error("The update feed returned an invalid manifest.");
+      if (!verifySignature(payload, this.updatePublicKey)) throw new Error("The update manifest signature is invalid.");
+      this.manifest = manifest;
+      this.error = undefined;
+      this.errorCode = undefined;
+      this.checkedAt = this.now();
+      if (compareVersions(manifest.version, this.current) > 0 && manifest.desktop !== undefined && this.canApply()) {
+        if (this.downloaded && this.state !== "applying") {
+          this.state = "ready";
+        } else if (!this.downloaded && this.downloadTask === null && this.state !== "applying") {
+          this.startDownload(manifest);
+        }
+      } else if (this.state !== "applying" && this.state !== "downloading") {
+        this.state = "idle";
+      }
+    } catch (err) {
+      this.error =
+        err instanceof Error && err.name === "AbortError"
+          ? "The update feed timed out."
+          : err instanceof Error
+            ? err.message
+            : String(err);
+      this.errorCode =
+        err instanceof Error && err.name === "AbortError"
+          ? "feed-timeout"
+          : this.error === "The update feed returned an invalid manifest."
+            ? "invalid-manifest"
+            : this.error === "The update manifest signature is invalid."
+              ? "signature-invalid"
+              : /^The update feed responded with status \d+\.$/.test(this.error ?? "")
+                ? "feed-status"
+                : undefined;
+      this.checkedAt = this.now();
+    } finally {
+      clearTimeout(timer);
+      this.emit();
+    }
+  }
+
+  private canApply(): boolean {
+    return this.resourcesDir !== null && this.hooks !== undefined;
+  }
+
+  private assetUrl(version: string, file: string): string {
+    if (this.feedUrl.endsWith("/latest/download/kou-update.json")) {
+      return this.feedUrl.replace(
+        /\/latest\/download\/kou-update\.json$/,
+        `/download/v${version}/${encodeURIComponent(file)}`,
+      );
+    }
+    return new URL(file, this.feedUrl).toString();
+  }
+
+  private updateDir(version: string): string {
+    return join(this.userDataDir, "updates", version);
+  }
+
+  private startDownload(manifest: UpdateManifest): void {
+    const asset = manifest.desktop;
+    if (asset === undefined || this.downloadTask !== null) return;
+    const dir = this.updateDir(manifest.version);
+    const zipPath = join(dir, asset.file);
+    const stageDir = join(dir, "staged");
+    this.state = "downloading";
+    this.error = undefined;
+    this.errorCode = undefined;
+    this.emit();
+    this.downloadTask = (async () => {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir, { recursive: true });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+        try {
+          const response = await this.fetchImpl(this.assetUrl(manifest.version, asset.file), {
+            signal: controller.signal,
+          });
+          if (!response.ok || response.body === null) {
+            throw new Error(`The update download responded with status ${response.status}.`);
+          }
+          const reader = response.body.getReader();
+          const hash = createHash("sha256");
+          const out = createWriteStream(zipPath);
+          let bytes = 0;
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              const buffer = Buffer.from(value);
+              hash.update(buffer);
+              bytes += buffer.length;
+              if (!out.write(buffer)) {
+                await new Promise<void>((resolve) => out.once("drain", () => resolve()));
+              }
+            }
+          } finally {
+            await new Promise<void>((resolve, reject) => {
+              out.end((err?: Error | null) => (err ? reject(err) : resolve()));
+            });
+          }
+          if (bytes !== asset.size || hash.digest("hex") !== asset.sha256) {
+            throw new Error("The update download failed verification.");
+          }
+          this.extract(zipPath, stageDir);
+          if (!existsSync(join(stageDir, "app")) || !existsSync(join(stageDir, "server"))) {
+            throw new Error("The update package is incomplete.");
+          }
+          rmSync(zipPath, { force: true });
+          this.downloaded = true;
+          this.state = "ready";
+          this.error = undefined;
+          this.errorCode = undefined;
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (err) {
+        rmSync(dir, { recursive: true, force: true });
+        this.downloaded = false;
+        this.state = "failed";
+        this.error =
+          err instanceof Error && err.name === "AbortError"
+            ? "The update download timed out."
+            : err instanceof Error
+              ? err.message
+              : String(err);
+        this.errorCode =
+          err instanceof Error && err.name === "AbortError"
+            ? "download-timeout"
+            : this.error === "The update download failed verification."
+              ? "download-verification"
+              : this.error === "The update package is incomplete."
+                ? "incomplete"
+                : /^The update download responded with status \d+\.$/.test(this.error ?? "")
+                  ? "download-status"
+                  : undefined;
+      } finally {
+        this.downloadTask = null;
+        this.emit();
+      }
+    })();
+  }
+
+  private async runApply(): Promise<UpdateStatus> {
+    const manifest = this.manifest;
+    if (manifest === null || compareVersions(manifest.version, this.current) <= 0) {
+      throw new Error("No update is available.");
+    }
+    if (this.downloadTask !== null) await this.downloadTask;
+    if (
+      !this.downloaded ||
+      !this.canApply() ||
+      this.resourcesDir === null ||
+      this.hooks === undefined ||
+      manifest.desktop === undefined
+    ) {
+      throw new Error("The update is not ready yet.");
+    }
+    const resources = this.resourcesDir;
+    const hooks = this.hooks;
+    const stageDir = join(this.updateDir(manifest.version), "staged");
+    this.state = "applying";
+    this.error = undefined;
+    this.emit();
+    let marker: string | undefined;
+    let committed = false;
+    const moved: Array<{ name: string; hadPrevious: boolean }> = [];
+    try {
+      await hooks.stopServer();
+      for (const name of ["app", "server"]) {
+        const source = join(stageDir, name);
+        if (!existsSync(source)) throw new Error("The update package is incomplete.");
+        const target = join(resources, name);
+        const previous = `${target}.prev`;
+        rmSync(previous, { recursive: true, force: true });
+        const hadPrevious = existsSync(target);
+        if (hadPrevious) renameSync(target, previous);
+        moved.push({ name, hadPrevious });
+        renameSync(source, target);
+      }
+      if (this.dataDir) {
+        const dir = join(this.dataDir, "update");
+        mkdirSync(dir, { recursive: true });
+        const path = join(dir, "pending.json");
+        writeFileSync(path, JSON.stringify({ kind: "desktop", version: manifest.version }), { flag: "wx" });
+        marker = path;
+      }
+      const healthy = await hooks.startServer();
+      if (!healthy) throw new Error("The updated server did not start.");
+      committed = true;
+      if (marker) rmSync(marker, { force: true });
+      this.current = manifest.version;
+      this.downloaded = false;
+      this.state = "idle";
+      this.error = undefined;
+      this.errorCode = undefined;
+      this.emit();
+      try {
+        for (const item of moved) rmSync(join(resources, item.name + ".prev"), { recursive: true, force: true });
+        rmSync(join(this.userDataDir, "updates"), { recursive: true, force: true });
+      } catch {
+        // Cleanup must never undo a healthy server after a backup was removed.
+      }
+      hooks.reloadRenderer();
+      return this.snapshot();
+    } catch (err) {
+      if (committed) throw err;
+      this.state = "failed";
+      await hooks.stopServer(true);
+      // A server that has committed startup can already have accepted new work.
+      if (!marker || existsSync(marker)) {
+        if (marker && this.dataDir) {
+          const pending = JSON.parse(readFileSync(marker, "utf8"));
+          if (pending.databaseBackup) restoreDatabase(this.dataDir, pending.databaseBackup);
+        }
+        for (const item of moved.reverse()) {
+          const target = join(resources, item.name);
+          rmSync(target, { recursive: true, force: true });
+          if (item.hadPrevious) renameSync(target + ".prev", target);
+        }
+        if (marker) rmSync(marker);
+      }
+      await hooks.startServer().catch(() => false);
+      this.error = err instanceof Error ? err.message : String(err);
+      this.errorCode =
+        this.error === "No update is available."
+          ? "none"
+          : this.error === "The update is not ready yet."
+            ? "not-ready"
+            : this.error === "The updated server did not start."
+              ? "server-start"
+              : this.error === "The update package could not be extracted."
+                ? "extract"
+                : undefined;
+      this.emit();
+      throw err;
+    }
+  }
+
+  private pollRequest(): void {
+    if (this.dataDir === null) return;
+    const file = join(this.dataDir, "update", "request.json");
+    let raw = "";
+    try {
+      raw = readFileSync(file, "utf8");
+    } catch {
+      return;
+    }
+    if (raw === "" || raw === this.lastRequest) return;
+    this.lastRequest = raw;
+    const latest = this.manifest?.version ?? null;
+    if (latest === null || compareVersions(latest, this.current) <= 0) return;
+    void this.apply().catch(() => undefined);
+  }
+
+  private snapshot(): UpdateStatus {
+    const latest = this.manifest?.version ?? null;
+    const available = latest !== null && compareVersions(latest, this.current) > 0;
+    return {
+      current: this.current,
+      latest,
+      available,
+      ...(this.manifest?.notes !== undefined ? { notes: this.manifest.notes } : {}),
+      canUpdate: available && this.canApply() && this.manifest?.desktop !== undefined,
+      state: this.state,
+      ...(this.error !== undefined ? { error: this.error } : {}),
+      ...(this.errorCode !== undefined ? { errorCode: this.errorCode } : {}),
+      ...(this.checkedAt > 0 ? { checkedAt: new Date(this.checkedAt).toISOString() } : {}),
+    };
+  }
+
+  private emit(): void {
+    this.onStatus?.(this.snapshot());
+  }
+}

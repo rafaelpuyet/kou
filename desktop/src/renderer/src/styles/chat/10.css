@@ -1,0 +1,392 @@
+/* Markdown rendered inside the chat */
+
+.bubble.is-rich {
+  padding: 12px 16px 11px;
+}
+
+.bubble.is-rich .bubble-meta {
+  margin-top: 5px;
+}
+
+.chat-screen .markdown {
+  font-size: 14px;
+  line-height: 1.55;
+  color: inherit;
+  overflow-wrap: break-word;
+}
+
+.chat-screen .markdown > :first-child {
+  margin-top: 0;
+}
+
+.chat-screen .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-screen .markdown p {
+  margin: 0 0 10px;
+}
+
+/* Opening line reads as a lead only when the answer has more blocks after it */
+.chat-screen .markdown > p:first-child:not(:only-child) {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Editorial rhythm: h2 opens a section with a hairline; h3 is a quiet small-caps label */
+.chat-screen .markdown h1,
+.chat-screen .markdown h2 {
+  margin: 18px 0 7px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.chat-screen .markdown h1:first-child,
+.chat-screen .markdown h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.chat-screen .markdown h3 {
+  margin: 15px 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.chat-screen .markdown h4,
+.chat-screen .markdown h5,
+.chat-screen .markdown h6 {
+  margin: 12px 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.chat-screen .markdown strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chat-screen .markdown del {
+  color: var(--text-3);
+}
+
+/* Lists: quiet neutral markers, roomier rows, gentler nesting */
+.chat-screen .markdown ul,
+.chat-screen .markdown ol {
+  margin: 6px 0 10px;
+  padding-left: 21px;
+}
+
+.chat-screen .markdown li {
+  margin: 4px 0;
+  padding-left: 2px;
+}
+
+.chat-screen .markdown li::marker {
+  color: var(--text-3);
+}
+
+.chat-screen .markdown ol > li::marker {
+  color: var(--text-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-screen .markdown li > ul,
+.chat-screen .markdown li > ol {
+  margin: 4px 0 2px;
+}
+
+.chat-screen .markdown li > p {
+  margin-bottom: 6px;
+}
+
+/* Task lists: no bullet next to the checkbox, themed control */
+.chat-screen .markdown ul.contains-task-list {
+  list-style: none;
+  padding-left: 2px;
+}
+
+.chat-screen .markdown li.task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 5px 0;
+  padding-left: 0;
+}
+
+.chat-screen .markdown li.task-list-item::marker {
+  content: "";
+}
+
+.chat-screen .markdown li.task-list-item > p {
+  margin: 0;
+}
+
+.chat-screen .markdown li.task-list-item input[type="checkbox"] {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 3px 0 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.chat-screen .markdown li.task-list-item input[type="checkbox"]:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.chat-screen .markdown li.task-list-item input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--thread-paper);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+
+/* Links and inline code */
+.chat-screen .markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+.chat-screen .markdown a:hover {
+  text-decoration-color: currentColor;
+}
+
+.chat-screen .markdown code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border: 1px solid var(--hair);
+  border-radius: 5px;
+  background: var(--band);
+}
+
+.chat-screen .markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.chat-screen .markdown .markdown-image-blocked {
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}
+
+/* Quotes: quiet, no side bars */
+.chat-screen .markdown blockquote {
+  margin: 10px 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-style: italic;
+  color: var(--text-2);
+}
+
+.chat-screen .markdown blockquote p {
+  margin: 0;
+}
+
+.chat-screen .markdown blockquote p + p {
+  margin-top: 6px;
+}
+
+/* Callouts: soft tinted surface and small-caps label, no side bars */
+.chat-screen .markdown .md-callout {
+  margin: 10px 0 12px;
+  padding: 9px 12px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-box);
+  background: color-mix(in srgb, var(--text) 4.5%, transparent);
+}
+
+.chat-screen .markdown .md-callout-label {
+  margin-bottom: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.chat-screen .markdown .md-callout p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.chat-screen .markdown .md-callout-tip {
+  background: color-mix(in srgb, var(--presence) 8%, transparent);
+}
+
+.chat-screen .markdown .md-callout-tip .md-callout-label {
+  color: color-mix(in srgb, var(--presence) 68%, var(--text));
+}
+
+.chat-screen .markdown .md-callout-warn {
+  background: color-mix(in srgb, var(--risk) 8%, transparent);
+}
+
+.chat-screen .markdown .md-callout-warn .md-callout-label {
+  color: color-mix(in srgb, var(--risk) 80%, var(--text));
+}
+
+/* Tables: editorial horizontal rules, proportional columns, no box */
+.chat-screen .markdown .md-table {
+  margin: 10px 0 12px;
+  overflow-x: auto;
+}
+
+.chat-screen .markdown .md-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.chat-screen .markdown .md-table th,
+.chat-screen .markdown .md-table td {
+  padding: 7px 14px 7px 0;
+  border: 0;
+  text-align: left;
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.chat-screen .markdown .md-table th:last-child,
+.chat-screen .markdown .md-table td:last-child {
+  padding-right: 0;
+}
+
+.chat-screen .markdown .md-table th {
+  padding-top: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.chat-screen .markdown .md-table td {
+  border-bottom: 1px solid var(--hair);
+}
+
+.chat-screen .markdown .md-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.chat-screen .markdown .md-table td code {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+/* Code blocks: header with language + copy, no forced wrap */
+.chat-screen .markdown .md-code {
+  margin: 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--band);
+  overflow: hidden;
+}
+
+.chat-screen .markdown .md-code-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  border-bottom: 1px solid var(--hair);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.chat-screen .markdown .md-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.chat-screen .markdown .md-code-copy:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+
+.chat-screen .markdown .md-code-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chat-screen .markdown .md-code-copy.is-copied {
+  color: var(--presence);
+}
+
+.chat-screen .markdown .md-code pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+}
+
+.chat-screen .markdown .md-code pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre;
+  color: var(--text);
+}
+
+.chat-screen .markdown hr {
+  height: 1px;
+  margin: 14px 0;
+  border: 0;
+  background: var(--hair);
+}

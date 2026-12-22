@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "biome.json"
+      - "scripts/**"
+      - "skills/**"
+      - "providers.json"
+      - "desktop/**"
+      - "Dockerfile"
+      - "entrypoint.sh"
+      - "docker-compose.yml"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "biome.json"
+      - "scripts/**"
+      - "skills/**"
+      - "providers.json"
+      - "desktop/**"
+      - "Dockerfile"
+      - "entrypoint.sh"
+      - "docker-compose.yml"
+      - ".github/workflows/ci.yml"
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The floor is what `engines` declares (>=22.16). It is not decoration: 22.13 and
+        # 22.15 answer every FTS5 statement with "no such module: fts5", which breaks
+        # memory search and session search at once.
+        node-version: [22.16, 22.x]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci
+      - run: npm run build -w @kou/protocol
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm ci
+      - run: npm run build -w @kou/protocol
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Typecheck
+        working-directory: desktop
+        run: npm run typecheck
+      - name: Lint
+        working-directory: desktop
+        run: npm run lint
+      - name: Unit tests
+        working-directory: desktop
+        run: npm test
+      - name: Build
+        working-directory: desktop
+        run: npm run build
+      - name: End-to-end tests
+        working-directory: desktop
+        run: npm run test:e2e

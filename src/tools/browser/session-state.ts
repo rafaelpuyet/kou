@@ -1,0 +1,72 @@
+import type { ChildProcess } from "node:child_process";
+import type { Browser, Page } from "patchright";
+import type { DetectedField } from "../../vault/detector.js";
+import { processEnv } from "../../env.js";
+import { browserLaunchOptions, type BrowserKind, type BrowserLaunchOptions } from "./launch.js";
+import type { RefTarget } from "./types.js";
+
+export interface PageEntry {
+  page: Page;
+  usedAt: number;
+  seq: number;
+}
+
+export interface SessionDeps {
+  connect?: () => Promise<Browser>;
+  tabsPath?: string;
+}
+
+export interface SessionContext {
+  browser?: Browser;
+  child?: ChildProcess;
+  browserKind?: BrowserKind;
+  browserVersion?: string;
+  readonly opts: BrowserLaunchOptions;
+  /** One page per run: every run shares the context (cookies, login) and owns its tab.
+   * The timestamp makes eviction least-recently-used, so the tab that goes is an idle one. */
+  readonly pages: Map<string, PageEntry>;
+  /** Each run has an active tab; its key is also the key in `pages`. */
+  readonly active: Map<string, string>;
+  /** Refs from the last `find`, per run. A ref is never reused across finds. */
+  readonly refs: Map<string, Map<string, RefTarget>>;
+  /** Fields the vault protected on one page, and the values that must never cross. */
+  protectedFields: DetectedField[];
+  protectedPage?: Page;
+  readonly protectedSecrets: Set<string>;
+  tabSeq: number;
+  /** Monotonic use counter: ordering by it never ties, the clock does. */
+  seq: number;
+  hasOpened: boolean;
+  sweeper?: ReturnType<typeof setInterval>;
+  /** Tabs restored from the previous run; cleared on close so a reuse restores again. */
+  restorePromise?: Promise<void>;
+  /** While closing or restoring, tab events must not overwrite the saved snapshot. */
+  persistMuted: boolean;
+  readonly deps: SessionDeps;
+}
+
+export function createSessionContext(
+  opts: Partial<BrowserLaunchOptions> | undefined,
+  deps: SessionDeps,
+): SessionContext {
+  const defaults = browserLaunchOptions();
+  const profileEnv = (processEnv()["KOU_BROWSER_PROFILE_DIR"] ?? "").trim();
+  const resolvedOpts: BrowserLaunchOptions = {
+    ...defaults,
+    ...opts,
+    ...(profileEnv !== "" ? { profileDir: profileEnv } : {}),
+  };
+  return {
+    opts: resolvedOpts,
+    pages: new Map(),
+    active: new Map(),
+    refs: new Map(),
+    protectedFields: [],
+    protectedSecrets: new Set(),
+    tabSeq: 0,
+    seq: 0,
+    hasOpened: false,
+    persistMuted: false,
+    deps,
+  };
+}

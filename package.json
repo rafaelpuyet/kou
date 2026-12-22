@@ -1,0 +1,94 @@
+{
+  "name": "kou-agent",
+  "version": "0.1.0",
+  "description": "kou — backend Node TS, file-first, ai-sdk + openai-compatible",
+  "license": "MIT",
+  "author": "rafaelpuyet",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rafaelpuyet/kou.git"
+  },
+  "homepage": "https://github.com/rafaelpuyet/kou#readme",
+  "bugs": {
+    "url": "https://github.com/rafaelpuyet/kou/issues"
+  },
+  "keywords": [
+    "agent",
+    "agent-harness",
+    "llm",
+    "ai-sdk",
+    "openai-compatible",
+    "mcp",
+    "routine",
+    "typescript"
+  ],
+  "type": "module",
+  "workspaces": [
+    "packages/protocol"
+  ],
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.*",
+    "!src/**/*.js",
+    "!src/testing",
+    "skills",
+    "docs",
+    "kou.config.example.json",
+    ".env.example",
+    "providers.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "predev": "npm run build -w @kou/protocol",
+    "start": "node scripts/serve.mjs",
+    "pretypecheck": "npm run build -w @kou/protocol",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint src packages",
+    "lint:fix": "biome check --write src packages",
+    "pretest": "npm run build -w @kou/protocol",
+    "test": "tsx --test --test-concurrency=1 \"src/**/*.test.ts\"",
+    "prepublishOnly": "npm run typecheck && npm run lint && npm test",
+    "kou": "node --import tsx src/cli.ts",
+    "prestart": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.83",
+    "@ai-sdk/openai-compatible": "^3.0.62",
+    "@audio/decode-wav": "^2.0.0",
+    "@huggingface/transformers": "^3.8.1",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@kou/protocol": "*",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@opentunnel/client": "0.7.0",
+    "@ricky0123/vad-node": "^0.0.3",
+    "@vscode/ripgrep": "^1.18.0",
+    "aac-decode": "^1.0.1",
+    "ai": "^7.0.127",
+    "cron-parser": "^5.10.2",
+    "dotenv": "^18.0.5",
+    "gpt-tokenizer": "^4.0.0",
+    "koffi": "^3.5.0",
+    "mpg123-decoder": "1.0.3",
+    "ogg-opus-decoder": "1.7.5",
+    "onnxruntime-node": "^1.31.1",
+    "patchright": "^1.66.0",
+    "qrcode-terminal": "^0.12.0",
+    "quickjs-emscripten-core": "0.32.0",
+    "tldts": "^7.6.8",
+    "tsx": "^4.23.15",
+    "ws": "^8.22.2",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/node": "^22.13.0",
+    "@types/qrcode-terminal": "^0.12.2",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3"
+  }
+}

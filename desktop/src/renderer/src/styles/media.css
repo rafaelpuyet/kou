@@ -1,0 +1,288 @@
+dialog.photo-viewer {
+  position: fixed;
+  inset: 0;
+  padding: 76px 16px 92px;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  color: var(--text);
+}
+
+.photo-viewer[open] {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.photo-viewer::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(12px);
+}
+
+.photo-heading {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 50%;
+  translate: -50%;
+  width: min(calc(100% - 28px), 760px);
+  padding: 6px 6px 6px 18px;
+  display: flex;
+  gap: var(--air-md);
+  align-items: center;
+  color: var(--text-2);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--card-shadow);
+}
+
+.photo-heading div {
+  min-width: 0;
+  flex: 1;
+}
+
+.photo-heading strong {
+  display: block;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.photo-heading .image-viewer-close {
+  position: static;
+  background: var(--soft-action);
+  border: none;
+}
+
+.photo-viewer .image-viewer-img {
+  max-width: 100%;
+  max-height: 100%;
+  touch-action: none;
+  box-shadow: var(--glass-shadow);
+  animation: kou-fade-in var(--motion-base) ease;
+}
+
+.photo-viewer .image-viewer-img:active {
+  transition: none;
+  cursor: grabbing !important;
+}
+
+.photo-viewer .image-viewer-controls {
+  background: var(--surface);
+  bottom: 16px;
+  z-index: 1;
+  box-shadow: var(--glass-shadow);
+}
+
+.photo-viewer .photo-scale {
+  font-size: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  width: 68px;
+  border-radius: var(--radius-lg);
+  background: var(--soft-action);
+}
+
+.photo-next svg {
+  rotate: 180deg;
+}
+
+.photo-error {
+  background: var(--surface);
+  padding: var(--air-lg);
+  border-radius: var(--radius-lg);
+}
+
+.video-player:not(:fullscreen) {
+  container-type: inline-size;
+  width: min(420px, 100%);
+  min-width: min(300px, 58vw);
+  border-radius: var(--radius-lg);
+}
+
+.video-player:not(:fullscreen) .video-controls {
+  position: relative;
+  background: var(--surface-raised);
+  color: var(--text);
+  padding: 8px 10px;
+  gap: var(--air-sm);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.video-player:not(:fullscreen) :is(.video-btn, .video-time, .video-time-sep) {
+  color: var(--text-2);
+}
+
+.video-player:not(:fullscreen) .video-btn:hover {
+  background: var(--soft-action);
+}
+
+.video-player:not(:fullscreen) .video-btn.is-primary {
+  color: var(--action-ink);
+  background: var(--action);
+}
+
+.video-player:not(:fullscreen) .video-seek {
+  height: 6px;
+  background: linear-gradient(to right,
+    var(--accent) 0 var(--video-played),
+    var(--border-strong) var(--video-played) var(--video-buffered),
+    var(--hair) var(--video-buffered) 100%);
+}
+
+.video-player:not(:fullscreen) .video-volume {
+  background: linear-gradient(to right, var(--text-2) 0 var(--video-volume), var(--border) var(--video-volume) 100%);
+  width: clamp(36px, 14cqw, 64px);
+}
+
+.video-player:not(:fullscreen) input::-webkit-slider-thumb {
+  background: var(--text);
+}
+
+.video-player .video-center-play {
+  color: var(--kou-ink-on-clay);
+  background: var(--kou-clay);
+  box-shadow: var(--glass-shadow);
+}
+
+.video-preview {
+  position: absolute;
+  top: -28px;
+  translate: -50%;
+  background: var(--surface);
+  color: var(--text);
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  box-shadow: var(--card-shadow);
+}
+
+.video-player.is-error .video-stage {
+  min-height: 166px;
+  cursor: default;
+}
+
+.video-player.is-idle:fullscreen:not(:has(:focus-visible)) .video-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@container (width < 362px) {
+  .video-player .video-controls-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .video-player .video-time {
+    order: 1;
+    margin: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .video-player .video-controls-spacer {
+    display: none;
+  }
+}
+
+.attachment-pdf {
+  display: flex;
+  flex-direction: column;
+  width: 230px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition: border-color var(--motion-fast) ease;
+}
+
+button.attachment-pdf:not(:disabled) {
+  cursor: zoom-in;
+}
+
+button.attachment-pdf:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+button.attachment-pdf:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.attachment-pdf-page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 260px;
+  padding: var(--air-sm);
+  background: var(--band);
+}
+
+.attachment-pdf-page-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.attachment-pdf-page.is-error {
+  flex-direction: column;
+  color: var(--text-2);
+  font-size: var(--text-meta);
+  text-align: center;
+}
+
+.attachment-pdf-opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.attachment-pdf-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 11px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: var(--text-meta);
+}
+
+.attachment-pdf-meta svg {
+  flex-shrink: 0;
+}
+
+.attachment-pdf-meta .attachment-file-name {
+  flex: 1;
+  color: var(--text);
+}

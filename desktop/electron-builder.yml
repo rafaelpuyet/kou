@@ -1,0 +1,42 @@
+appId: com.kou.desktop
+productName: Kou
+executableName: Kou
+electronLanguages:
+  - en-US
+  - es
+asar: false
+afterPack: scripts/after-pack.cjs
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - "!node_modules/**/*"
+extraResources:
+  - from: resources/tray.ico
+    to: tray.ico
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: resources/tray
+    to: tray
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Kou-Setup-${version}.${ext}
+nsis:
+  include: scripts/installer.nsh
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  installerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  shortcutName: Kou

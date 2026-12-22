@@ -1,0 +1,220 @@
+import { it } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { until, withDir } from "../../testing/toolkit.js";
+import { gated, type ToolContext } from "../../tools/context.js";
+import { Policy } from "../../tools/policy.js";
+import { Gateway } from "../index.js";
+import type { PushEvent } from "./queue.js";
+import { auth, post, rig } from "../push-test-helpers.js";
+
+it("unblocks the turn on a valid phone answer and leaves an expired approval pending", async () => {
+  await withDir("kou-push-approval-", async (dir) => {
+    const r = await rig(dir, { approvalTimeout: 4000 });
+    const gateway = new Gateway({
+      channels: [r.channel],
+      handle: async (_, ctx) => {
+        assert.ok(ctx.approver);
+        return ctx.approver({ tool: "exec", args: { cmd: "ls" }, reason: "writes" });
+      },
+    });
+    const pending = gateway.incoming({ id: "approval", channel: "push", user: "owner", text: "list" });
+
+    await until(() => r.channel.events.since(0).some((e) => e.kind === "approval"));
+    const events = (await (await fetch(`${r.base}/pending?since=0`, { headers: auth(r.token) })).json()) as {
+      events: PushEvent[];
+    };
+    const approval = events.events.find((e) => e.kind === "approval");
+    assert.ok(approval?.requestId !== undefined, "the approval reaches the phone");
+    const status = events.events.filter((e) => e.kind === "turn-status").at(-1);
+    assert.equal(status?.phase, "approval");
+    assert.equal(status?.detail, undefined);
+
+    const invalid = await post(r.base, "/answer", { requestId: approval.requestId, side: "unknown" }, r.token);
+    assert.equal(invalid.status, 400);
+    const answer = await post(r.base, "/answer", { requestId: approval.requestId, side: "once" }, r.token);
+    assert.equal(answer.status, 200);
+    assert.equal((await pending).text, "once", "the answer is what the policy receives");
+    r.close();
+
+    const short = await rig(join(dir, "silence"), { approvalTimeout: 40 });
+    try {
+      const ctx: ToolContext = {
+        dataDir: dir,
+        policy: new Policy({ dataDir: dir, toolRules: { bash: "ask" } }),
+        approver: (request) => short.channel.requestApproval("owner", request),
+      };
+      await assert.rejects(
+        gated("bash", ctx, { command: "node --version" }, async () => assert.fail("must not run")),
+        {
+          status: "no-response",
+          message: /^no approval response \(bash\): The approval request expired without an answer\. This action remains pending across all tools\.$/,
+        },
+      );
+    } finally {
+      short.close();
+    }
+  });
+});
+it("recovers a pending question on reconnect and records the first free-text answer", () =>
+  withDir("kou-push-question-", async (dir) => {
+    const r = await rig(dir, { approvalTimeout: 4000 });
+    const question = { question: "Where should the report go?", options: ["Inbox", "Archive"] };
+    const gateway = new Gateway({
+      channels: [r.channel],
+      handle: async (_, ctx) => JSON.stringify(await ctx.ask?.(question)),
+    });
+    const pending = gateway.incoming({ id: "question", channel: "push", user: "owner", text: "File the report" });
+    pending.catch(() => undefined);
+    const get = async (path: string) => (await fetch(`${r.base}${path}`, { headers: auth(r.token) })).json();
+    const reply = (id: number, answer: unknown) => post(r.base, "/answer", { id, answer }, r.token);
+    try {
+      await until(() => r.channel.events.since(0).some((e) => e.kind === "question"));
+      const opening = await get("/pending?since=0") as { events: PushEvent[]; cursor: number };
+      const event = opening.events.find((e) => e.kind === "question");
+      assert.ok(event);
+      assert.deepEqual(event, { kind: "question", sessionId: "kou", id: event.id, at: event.at, ...question });
+      assert.equal(event.expiresAt, undefined);
+      await assert.rejects(r.channel.ask({ question: "One more?" }), /question is already pending/i);
+      assert.equal((await reply(event.id + 100, "unknown")).status, 404);
+      assert.equal((await reply(event.id, "  ")).status, 400);
+
+      assert.deepEqual((await get("/history?limit=1")).questions, [event]);
+      const answer = "Put it in the shared folder";
+      const accepted = await reply(event.id, ` ${answer} `);
+      assert.equal(accepted.status, 200);
+      assert.deepEqual(await accepted.json(), { ok: true });
+      assert.deepEqual(JSON.parse((await pending).text), { status: "pending", id: event.id });
+      assert.equal((await reply(event.id, "another answer")).status, 404);
+      const closed = await get(`/pending?since=${opening.cursor}`);
+      assert.deepEqual(closed.events.find((e: PushEvent) => e.kind === "question-done"), { kind: "question-done", sessionId: "kou", id: event.id, answer });
+      assert.ok(closed.cursor > opening.cursor);
+      const history = await get("/history");
+      assert.deepEqual(history.questions, []);
+      assert.equal(history.messages.find((e: { kind: string }) => e.kind === "question")?.answer, answer);
+    } finally {
+      r.close();
+      gateway.abortInProgress();
+      await gateway.drain();
+    }
+  }));
+it("answers a pending question with audio and replays a successful retry", () =>
+  withDir("kou-push-question-audio-", async (dir) => {
+    let calls = 0;
+    let complete: (answer: string) => void = () => assert.fail("No transcription pending");
+    const r = await rig(dir, {
+      approvalTimeout: 4000,
+      transcribe: async (audio, name) => {
+        assert.equal(name, "reply.wav");
+        if (audio[0] === 0) return null;
+        calls++;
+        return new Promise((resolve) => { complete = resolve; });
+      },
+    });
+    const reply = (id: number, token?: string, body = Buffer.from("voice")) =>
+      fetch(`${r.base}/answer/audio?id=${id}&name=reply.wav`, {
+        method: "POST",
+        headers: { "content-type": "audio/wav", ...(token === undefined ? {} : auth(token)) },
+        body,
+      });
+    try {
+      const outcome = r.channel.ask({ question: "Where?" });
+      const question = r.channel.events.since(0).find((event) => event.kind === "question");
+      assert.ok(question);
+      assert.equal((await reply(question.id)).status, 401);
+      assert.equal((await reply(question.id + 1, r.token)).status, 404);
+      assert.equal((await reply(question.id, r.token, Buffer.of(0))).status, 422);
+      const first = reply(question.id, r.token);
+      await until(() => calls === 1);
+      const concurrent = reply(question.id, r.token);
+      complete(" Put it in the archive ");
+      for (const response of await Promise.all([first, concurrent, reply(question.id, r.token)])) {
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { ok: true, answer: "Put it in the archive" });
+      }
+      assert.deepEqual(await outcome, { status: "pending", id: question.id });
+      assert.equal(calls, 1);
+      assert.deepEqual(r.channel.events.since(0).map((event) => event.kind), ["question", "question-done", "user"]);
+    } finally {
+      r.close();
+    }
+  }));
+it("does not settle a question that is cancelled during audio transcription", () =>
+  withDir("kou-push-expiring-audio-", async (dir) => {
+    let complete: ((answer: string) => void) | undefined;
+    const r = await rig(dir, {
+      approvalTimeout: 1000,
+      transcribe: async () => new Promise((resolve) => { complete = resolve; }),
+    });
+    try {
+      const outcome = r.channel.ask({ question: "Where?" });
+      const question = r.channel.events.since(0).find((event) => event.kind === "question");
+      assert.ok(question);
+      const reply = fetch(`${r.base}/answer/audio?id=${question.id}&name=reply.wav`, {
+        method: "POST",
+        headers: { "content-type": "audio/wav", ...auth(r.token) },
+        body: Buffer.from("voice"),
+      });
+      await until(() => complete !== undefined);
+      assert.equal((await outcome).status, "pending");
+      await post(r.base, "/answer", {id: question.id, cancel: true}, r.token);
+      assert.ok(complete);
+      complete("Too late");
+      assert.equal((await reply).status, 404);
+      const closed = r.channel.events.since(question.id);
+      assert.equal(closed.length, 1);
+      assert.ok(closed[0]?.kind === "question-done" && closed[0].answer === undefined);
+    } finally {
+      r.close();
+    }
+  }));
+it("keeps independent multi-question cards across restart and consumes a complete answer once", () =>
+  withDir("kou-push-question-restart-", async (dir) => {
+    const first = await rig(dir, { dataDir: dir, approvalTimeout: 1 });
+    const questions = Array.from({ length: 5 }, (_, i) => ({ question: "Field " + i }));
+    const a = await first.channel.ask({ ...questions[0]!, questions }, undefined, "a");
+    const b = await first.channel.ask({ question: "Second?" }, undefined, "b");
+    assert.ok(a.status === "pending" && b.status === "pending");
+    await first.channel.stop();
+    const r = await rig(dir, { dataDir: dir });
+    try {
+      const send = (answers: string[]) => post(r.base, "/answer", { id: a.id, answers }, r.token);
+      assert.equal((await send(["partial"])).status, 400);
+      assert.equal((await send(Array(6).fill("extra"))).status, 400);
+      const answers = questions.map((_, i) => "value " + i);
+      assert.equal((await send(answers)).status, 200);
+      assert.equal((await send(answers)).status, 404);
+      const messages = r.channel.events.since(0).filter(e => e.kind === "user");
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0]?.sessionId, "a");
+      assert.match(messages[0]!.text, /Field 4\nvalue 4/);
+      assert.equal((await post(r.base, "/answer", {id: b.id, cancel: true}, r.token)).status, 200);
+    } finally {
+      r.close();
+    }
+  }));
+it("an approval that arrived while the app was closed is waiting when it opens", async () => {
+  await withDir("kou-push-approval-history-", async (dir) => {
+    const r = await rig(dir, { approvalTimeout: 4000 });
+    const pending = r.channel.requestApproval("owner", { tool: "exec", args: { cmd: "rm -rf build" }, reason: "deletes" });
+
+    type Waiting = { approvals: Array<{ requestId: string; text: string; options: Array<{ id: string }>; expiresAt: string }> };
+    const read = async (): Promise<Waiting> =>
+      (await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as Waiting;
+
+    const opening = await read();
+    const approval = opening.approvals[0];
+    assert.ok(approval !== undefined, "the waiting approval is in what the phone reads on open");
+    assert.match(approval.text, /^exec: .*deletes/, "with what it is asking for");
+    assert.deepEqual(approval.options.map((o) => o.id), ["once", "no"], "and its options");
+    assert.ok(Date.parse(approval.expiresAt) > Date.now(), "and how long it has left");
+
+    assert.equal((await post(r.base, "/answer", { requestId: approval.requestId, side: "once" }, r.token)).status, 200);
+    assert.equal(await pending, "once");
+    assert.deepEqual((await read()).approvals, [], "answered, it is not offered again");
+
+    r.channel.events.push({ kind: "approval", requestId: "vencida", text: "exec: x", options: [], expiresAt: Date.now() - 1 });
+    assert.deepEqual((await read()).approvals, [], "and one that ran out of time is not offered either");
+    r.close();
+  });
+});

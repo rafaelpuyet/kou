@@ -1,0 +1,78 @@
+.integrations-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  border-radius: 2px;
+}
+
+.integrations-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.integrations-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* MCP tab */
+
+.integrations-mcp {
+  margin-top: clamp(22px, 3.6vh, 34px);
+}
+
+.integrations-empty {
+  margin: var(--air-xl) 0 0;
+  font-size: var(--text-ui);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+/* Motion (only when the user has not asked for reduced motion) */
+
+@media (prefers-reduced-motion: no-preference) {
+  .integrations-tab {
+    transition:
+      color var(--motion-fast) var(--motion-enter),
+      border-color var(--motion-fast) var(--motion-enter);
+  }
+
+  .integrations-link {
+    transition: text-decoration-color var(--motion-fast) var(--motion-enter);
+  }
+}
+
+/* Narrow layout */
+
+@media (max-width: 560px) {
+  .integrations-screen {
+    --integrations-gutter: 10px;
+  }
+
+  .integrations-screen .integrations-header {
+    padding: 0 var(--air-md);
+  }
+
+  .integrations-instance {
+    max-width: 34vw;
+  }
+
+  .integrations-body {
+    padding: clamp(20px, 4vh, 30px) var(--air-lg) 48px;
+  }
+
+  .integrations-provider-head {
+    padding: var(--air-lg);
+  }
+
+  .integrations-google {
+    padding: var(--air-lg);
+  }
+}

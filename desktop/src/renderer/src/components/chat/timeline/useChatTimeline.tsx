@@ -1,0 +1,255 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ForwardedRef,
+} from "react";
+import { useI18n } from "../../../i18n";
+import { pendingActionKinds } from "../../../lib/attention";
+import { isSessionRunning, loadEarlier, reloadHistory } from "../../../session/manager";
+import { chatKey } from "../../../store/chat";
+import { useEmblem } from "../../SessionEmblem";
+import { buildTimelineRows } from "../helpers";
+import { groupToolRows } from "./rows";
+import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
+
+export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<ChatTimelineHandle>) {
+  const { activeId, sessionId, chat, searchQuery, activeMatchKey } = props;
+  const { t, locale } = useI18n();
+  const activeKey = chatKey(activeId, sessionId);
+  const emblem = useEmblem(activeKey);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const initializedRef = useRef<string | null>(null);
+  const prevCountRef = useRef(0);
+  const prevLastKeyRef = useRef<string | null>(null);
+  const nearBottomRef = useRef(true);
+  const settlingRef = useRef(false);
+  const pendingPrependRef = useRef<{ height: number; top: number } | null>(null);
+  const [away, setAway] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const isEmpty = chat.items.length === 0 && chat.approvals.length === 0;
+  const loadingEmpty = isEmpty && (chat.status === "loading" || chat.status === "idle");
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    },
+    [],
+  );
+
+  const jumpTo = useCallback((key: string) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const targets = Array.from(container.querySelectorAll<HTMLElement>("[data-item-key]"));
+    const target = targets.find((element) => element.dataset.itemKey === key);
+    if (!target) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const top = Math.max(
+      0,
+      targetRect.top -
+        containerRect.top +
+        container.scrollTop -
+        container.clientHeight / 2 +
+        targetRect.height / 2,
+    );
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced && typeof container.scrollTo === "function") {
+      try {
+        container.scrollTo({ top, behavior: "smooth" });
+      } catch {
+        container.scrollTop = top;
+      }
+    } else {
+      container.scrollTop = top;
+    }
+    setHighlightKey(key);
+    if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightKey(null);
+      highlightTimerRef.current = null;
+    }, 1400);
+  }, []);
+
+  const scrollToBottom = useCallback((smooth = false) => {
+    const element = scrollRef.current;
+    if (!element) return;
+    nearBottomRef.current = true;
+    setShowNew(false);
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (smooth && !reduced && typeof element.scrollTo === "function") {
+      try {
+        element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+        return;
+      } catch {
+        // Fall back to an instant jump.
+      }
+    }
+    element.scrollTop = element.scrollHeight;
+  }, []);
+
+  useLayoutEffect(() => {
+    const timeline = scrollRef.current;
+    if (!timeline || typeof ResizeObserver === "undefined") return;
+    const composer = timeline.parentElement?.querySelector(".composer-wrap");
+    const content = timeline.firstElementChild;
+    const observer = new ResizeObserver(() => {
+      if (composer) {
+        timeline.parentElement?.style.setProperty("--composer-height", `${composer.clientHeight}px`);
+      }
+      if (nearBottomRef.current) timeline.scrollTop = timeline.scrollHeight;
+    });
+    observer.observe(timeline);
+    if (composer) observer.observe(composer);
+    if (content) observer.observe(content);
+    return () => observer.disconnect();
+  }, [loadingEmpty]);
+
+  useImperativeHandle(ref, () => ({ scrollToBottom: () => scrollToBottom(true) }), [scrollToBottom]);
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    const count = chat.items.length;
+    const lastKey = count > 0 ? (chat.items[count - 1]?.key ?? null) : null;
+    if (initializedRef.current !== activeKey) {
+      initializedRef.current = activeKey;
+      pendingPrependRef.current = null;
+      nearBottomRef.current = true;
+      settlingRef.current = true;
+      prevCountRef.current = count;
+      prevLastKeyRef.current = lastKey;
+      setShowNew(false);
+      setAway(false);
+      if (element) element.scrollTop = count > 0 ? element.scrollHeight : 0;
+      return;
+    }
+    const prevCount = prevCountRef.current;
+    const prevLast = prevLastKeyRef.current;
+    prevCountRef.current = count;
+    prevLastKeyRef.current = lastKey;
+    if (!lastKey || lastKey === prevLast) return;
+    if (nearBottomRef.current) scrollToBottom(false);
+    else if (count > prevCount) setShowNew(true);
+  }, [chat.items, activeKey, scrollToBottom]);
+
+  useEffect(() => {
+    if (typeof requestAnimationFrame !== "function") {
+      if (nearBottomRef.current) scrollToBottom(false);
+      settlingRef.current = false;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (nearBottomRef.current) scrollToBottom(false);
+      settlingRef.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeKey, scrollToBottom]);
+
+  useLayoutEffect(() => {
+    if (chat.loadingEarlier) return;
+    const pending = pendingPrependRef.current;
+    if (!pending) return;
+    pendingPrependRef.current = null;
+    const element = scrollRef.current;
+    if (!element) return;
+    const delta = element.scrollHeight - pending.height;
+    if (delta > 0) element.scrollTop = pending.top + delta;
+  }, [chat.loadingEarlier, chat.items]);
+
+  useEffect(() => {
+    if (!activeMatchKey) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    const targets = Array.from(container.querySelectorAll<HTMLElement>("[data-item-key]"));
+    const target = targets.find((element) => element.dataset.itemKey === activeMatchKey);
+    if (!target) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const top =
+      targetRect.top -
+      containerRect.top +
+      container.scrollTop -
+      container.clientHeight / 2 +
+      targetRect.height / 2;
+    container.scrollTop = Math.max(0, top);
+  }, [activeMatchKey, chat.items]);
+
+  const beginLoadEarlier = () => {
+    if (!isSessionRunning(activeId)) return;
+    if (chat.loadingEarlier || chat.before === null) return;
+    if (pendingPrependRef.current) return;
+    const element = scrollRef.current;
+    if (!element) return;
+    pendingPrependRef.current = { height: element.scrollHeight, top: element.scrollTop };
+    loadEarlier(activeId, sessionId);
+  };
+
+  const handleScroll = () => {
+    const element = scrollRef.current;
+    if (!element) return;
+    if (settlingRef.current) return;
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const near = distance <= 80;
+    nearBottomRef.current = near;
+    setAway(distance > 180);
+    if (near && showNew) setShowNew(false);
+    if (element.scrollTop < 120 && chat.before !== null && !chat.loadingEarlier) {
+      beginLoadEarlier();
+    }
+  };
+
+  const rows = useMemo(() => groupToolRows(buildTimelineRows(chat.items)), [chat.items]);
+  const itemByKey = useMemo(
+    () => new Map(chat.items.map((item) => [item.key, item])),
+    [chat.items],
+  );
+  const waitingForPerson = pendingActionKinds(chat).length > 0;
+  const hasQuery = searchQuery.trim().length > 0;
+
+  const banner =
+    chat.status === "offline" || chat.status === "unpaired" ? (
+      <div className="chat-banner" role="status">
+        <span>{chat.status === "unpaired" ? t("error.401") : t("chat.reconnecting")}</span>
+        <button
+          type="button"
+          className="btn btn-soft btn-sm"
+          onClick={() => void reloadHistory(activeId, sessionId)}
+        >
+          {t("common.retry")}
+        </button>
+      </div>
+    ) : null;
+
+  return {
+    t,
+    locale,
+    emblem,
+    scrollRef,
+    away,
+    showNew,
+    highlightKey,
+    jumpTo,
+    beginLoadEarlier,
+    handleScroll,
+    rows,
+    itemByKey,
+    isEmpty,
+    waitingForPerson,
+    loadingEmpty,
+    hasQuery,
+    banner,
+    scrollToBottom,
+  };
+}

@@ -1,0 +1,108 @@
+import type { PushEvent } from "../api/models";
+import { resolveLocale, translate } from "../i18n";
+import { getBridge } from "../lib/bridge";
+import { playActionChime, playNotificationChime } from "../lib/sound";
+import { useAppStore } from "../store/app";
+import { applyServerEvents, groupEventsBySession } from "../store/chat";
+import type { EventEffects } from "../store/chat";
+import { useSessionsStore } from "../store/sessions";
+import { refreshSessions } from "./history";
+import { activeSessionId, defaultSessionId, keyOf, updateChatKey } from "./state";
+import type { Runtime } from "./state";
+
+export function instanceName(instanceId: string): string {
+  return useAppStore.getState().instances.find((item) => item.id === instanceId)?.name ?? "Kou";
+}
+
+export function notificationLocale(): "en" | "es" {
+  const state = useAppStore.getState();
+  const system =
+    state.info?.locale ?? (typeof navigator !== "undefined" ? navigator.language : "en");
+  return resolveLocale(state.prefs.language, system);
+}
+
+export function notifyFromEffect(
+  instanceId: string,
+  sessionId: string,
+  effect: { kind: string; text: string; action?: boolean },
+): void {
+  const enabled = useAppStore.getState().prefs.notifications;
+  const kou = getBridge();
+  const title = instanceName(instanceId);
+  const body = effect.text.slice(0, 180);
+  if (!effect.action) {
+    if (!enabled) return;
+    playNotificationChime();
+    if (!kou || (document.hasFocus() && !document.hidden)) return;
+    void kou.notifications
+      .show({ title, body, instanceId, sessionId })
+      .catch(() => undefined);
+    return;
+  }
+  // Action requests always announce themselves, even while the window is focused: the turn is
+  // paused until the person answers.
+  const label = translate(notificationLocale(), "action.needed");
+  if (enabled) {
+    playActionChime();
+    if (kou) {
+      void kou.notifications
+        .show({ title: `${title} · ${label}`, body, instanceId, sessionId })
+        .catch(() => undefined);
+    }
+  }
+}
+
+
+export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
+  const { instanceId } = runtime;
+  if (events.some((event) => event.kind === "sessions-changed")) {
+    void refreshSessions(instanceId).catch(() => []);
+  }
+  const chatEvents = events.filter((event) => event.kind !== "sessions-changed");
+  if (chatEvents.length === 0) return;
+  const fallback = defaultSessionId(instanceId);
+  if (!fallback) return;
+  const groups = groupEventsBySession(chatEvents, fallback);
+  for (const [sid, group] of groups) {
+    const key = keyOf(instanceId, sid);
+    let effects: EventEffects[] = [];
+    updateChatKey(key, (current) => {
+      const applied = applyServerEvents(current, group);
+      effects = applied.effects;
+      const loaded = runtime.loaded.has(key);
+      return {
+        ...applied.chat,
+        cursor: Math.max(current.cursor, runtime.cursor),
+        epoch: runtime.epoch ?? current.epoch,
+        status: loaded ? "ready" : current.status,
+        error: loaded ? null : current.error,
+      };
+    });
+    const notices = effects.flatMap((effect) => (effect.notify ? [effect.notify] : []));
+    if (notices.length) {
+      const app = useAppStore.getState();
+      const viewing =
+        app.screen === "app" &&
+        app.view === "chat" &&
+        app.activeId === instanceId &&
+        activeSessionId(instanceId) === sid &&
+        document.hasFocus() && !document.hidden &&
+        !document.querySelector(".call-page, .record-page");
+      if (!viewing) {
+        useSessionsStore.getState().markUnread(key, notices.length);
+        if (app.activeId !== instanceId || document.hidden) app.markUnread(instanceId);
+      }
+      for (const notice of notices) {
+        if (
+          notice.action ||
+          notice.kind === "message" ||
+          notice.kind === "view" ||
+          notice.text.trim()
+        ) {
+          notifyFromEffect(instanceId, sid, notice);
+        }
+      }
+    }
+  }
+}
+

@@ -1,0 +1,26 @@
+.approval-pin {
+  display: grid;
+  gap: var(--air-sm);
+  margin-top: var(--air-md);
+  padding: var(--air-md);
+  border-radius: var(--radius-md);
+  background: var(--soft-action);
+}
+
+.approval-pin-notice {
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--text-2);
+}
+
+.approval-pin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--air-sm);
+}
+
+.approval-pin-row .input {
+  flex: 1;
+  min-width: 120px;
+}

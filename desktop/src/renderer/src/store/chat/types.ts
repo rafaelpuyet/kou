@@ -1,0 +1,217 @@
+import type { ProgressOutcome } from "../../api/models/push";
+import type { AgentError, CallInvitation, CallTurn, HandoffInfo, PushAttachment, PushEvent, PushView, Question, TodoSummary } from "../../api/models";
+
+export type SessionStatus = "idle" | "loading" | "ready" | "offline" | "unpaired";
+
+export interface UserMessageItem {
+  kind: "user";
+  key: string;
+  id: number;
+  localId?: string;
+  text: string;
+  at: number;
+  attachments: PushAttachment[];
+  replyTo?: number | null;
+  todo?: TodoSummary | null;
+  pending?: boolean;
+  outboxId?: string;
+  state?: "queued" | "sending" | "failed";
+  error?: string | null;
+  progress?: number | null;
+  uploadId?: string;
+  localUpload?: {
+    name: string;
+    mime: string;
+    size: number;
+    previewUrl?: string;
+    voiceDuration?: number;
+    peaks?: number[];
+  } | null;
+}
+
+export interface AssistantMessageItem {
+  kind: "assistant";
+  key: string;
+  id: number;
+  text: string;
+  at: number;
+  attachments: PushAttachment[];
+  reaction?: string | null;
+  replyTo?: number | null;
+  notice?: boolean;
+}
+
+export interface ToolItem {
+  outcome?: ProgressOutcome;
+  kind: "tool";
+  key: string;
+  id: number;
+  tool: string;
+  detail: string;
+  at: number;
+}
+
+export interface ErrorItem {
+  kind: "error";
+  key: string;
+  id: number;
+  error: AgentError;
+  at: number;
+  sourceMessage?: string;
+  userMessageId?: number;
+}
+
+export interface QuestionItem {
+  kind: "question";
+  key: string;
+  id: number;
+  at: number;
+  question: Question;
+}
+
+export interface ViewItem {
+  kind: "view";
+  key: string;
+  id: number;
+  at: number;
+  view: PushView;
+}
+
+export interface CallItem {
+  kind: "call";
+  key: string;
+  id: number;
+  at: number;
+  durationSeconds: number;
+  turns: CallTurn[];
+  callId: string;
+  audio: string;
+  originKind: string;
+  originTitle: string;
+}
+
+export interface HandoffItem {
+  kind: "handoff";
+  key: string;
+  id: number;
+  at: number;
+  handoff: HandoffInfo;
+}
+
+export type TimelineItem =
+  | UserMessageItem
+  | AssistantMessageItem
+  | ToolItem
+  | ErrorItem
+  | QuestionItem
+  | ViewItem
+  | CallItem
+  | HandoffItem;
+
+export interface ApprovalItem {
+  key: string;
+  requestId: string;
+  event: PushEvent;
+  resolvedSide?: string | null;
+  expired?: boolean;
+  resolving?: boolean;
+  error?: string | null;
+  errorCode?: string | null;
+  retryAfterSeconds?: number | null;
+  lockoutUntil?: number | null;
+}
+
+export interface OutboxUpload {
+  name: string;
+  mime: string;
+  bytes: Uint8Array;
+  previewUrl?: string;
+  isImage?: boolean;
+  isAudio?: boolean;
+  voiceDuration?: number;
+  peaks?: number[];
+}
+
+export interface OutboxItem {
+  localId: string;
+  text: string;
+  upload?: Omit<OutboxUpload, "bytes"> & { bytes: Blob | Uint8Array };
+  voiceUploadId?: string;
+  replyTo?: number | null;
+  todo?: TodoSummary | null;
+  createdAt: number;
+  state: "queued" | "sending" | "failed";
+  error?: string | null;
+  progress?: number | null;
+}
+
+export interface InstanceChat {
+  status: SessionStatus;
+  error: string | null;
+  epoch: string | null;
+  cursor: number;
+  before: number | null;
+  loadingEarlier: boolean;
+  items: TimelineItem[];
+  approvals: ApprovalItem[];
+  working: boolean;
+  activity: string | null;
+  incomingCall: CallInvitation | null;
+  subagents: { id: string; name: string }[];
+  outbox: OutboxItem[];
+  draftText: string;
+}
+
+export function emptyChat(): InstanceChat {
+  return {
+    status: "idle",
+    error: null,
+    epoch: null,
+    cursor: 0,
+    before: null,
+    loadingEarlier: false,
+    items: [],
+    approvals: [],
+    working: false,
+    activity: null,
+    incomingCall: null,
+    subagents: [],
+    outbox: [],
+    draftText: "",
+  };
+}
+
+export function eventKey(id: number): string {
+  return `e-${id}`;
+}
+
+// Older servers sent routine deliveries as untagged notices; they are chat messages. Approval
+// failures, call starts and failed turns stay system notice lines.
+export function isRoutineNotice(kind: string, text: string, code = ""): boolean {
+  if (kind !== "notice" || code !== "") return false;
+  return !/^(?:Approval \S+:|\[call started by [^\]]+\]|the turn (?:was )?stopped)/.test(text);
+}
+
+export function chatKey(instanceId: string, sessionId: string): string {
+  return `${instanceId}:${sessionId}`;
+}
+
+export function splitChatKey(key: string): { instanceId: string; sessionId: string } {
+  const index = key.indexOf(":");
+  if (index < 0) return { instanceId: key, sessionId: "" };
+  return { instanceId: key.slice(0, index), sessionId: key.slice(index + 1) };
+}
+
+export function groupEventsBySession(
+  events: PushEvent[],
+  defaultSessionId: string,
+): Map<string, PushEvent[]> {
+  const groups = new Map<string, PushEvent[]>();
+  for (const event of events) {
+    const sessionId = event.sessionId || defaultSessionId;
+    const group = groups.get(sessionId);
+    if (group) group.push(event);
+    else groups.set(sessionId, [event]);
+  }
+  return groups;
+}

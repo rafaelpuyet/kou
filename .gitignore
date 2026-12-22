@@ -1,0 +1,41 @@
+node_modules/
+# Local repository with its own Git history.
+dist/
+data/
+# Migration leftover: holds real session DB, memories, calendar and logs. `data/` alone
+# does not cover it, and a stray `git add -A` would stage all of it.
+data.old/
+data*/
+.env
+.env.*
+!.env.example
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+# Local configuration. Copy the template first: cp kou.config.example.json kou.config.json
+# (the gateway allowlist can only live here, so it must not enter git).
+kou.config.json
+kou.config.json.bak*
+# Runtime state
+**/.usage.json
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+# Scratch/analysis directories and drafts (a full copy of HEAD, coverage probes, briefs…).
+.tmp-*
+# Local agent-tool state and drafts
+.freebuff/
+*.log
+*.tsbuildinfo
+coverage/
+
+# Transpiled JS
+src/**/*.js
+src/**/*.js.map

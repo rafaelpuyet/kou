@@ -1,0 +1,328 @@
+import { AnswerRequestSchema, type TextParams } from "@kou/protocol";
+import { randomBytes } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { approvalTimeoutMs } from "../../llm/loop.js";
+import { redact } from "../../logger.js";
+import type { PreApprovalRequest } from "../../tools/context.js";
+import type { ApprovalAnswer } from "../../tools/policy.js";
+import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
+import { json, readBody } from "./http.js";
+import type { PushChannelContext, SettleApproval } from "./context.js";
+import type { PushApproval, PushOption } from "./queue.js";
+import { bearer } from "./auth.js";
+import { answerQuestion } from "./questions.js";
+import { inSession, sessionOf } from "./session.js";
+import { vaultDir } from "./vault-routes.js";
+
+export const APPROVAL_EXPIRED = "The approval request expired without an answer";
+
+const SECRET_FIELD =
+  /^(?:password|passphrase|secret|token|(?:api|private)[_-]?key|(?:access|refresh)[_-]?token|authorization|cookie)$/i;
+
+function approvalSnapshot(req: PreApprovalRequest): {
+  preview: string;
+  args?: unknown;
+  recovery?: PreApprovalRequest["recovery"];
+} {
+  let redacted = false;
+  const safeValue = (key: string, value: unknown): unknown => {
+    const safe = SECRET_FIELD.test(key)
+      ? "[REDACTED]"
+      : typeof value === "string"
+        ? redact(value)
+        : value;
+    if (safe !== value) redacted = true;
+    return safe;
+  };
+  try {
+    const args = JSON.stringify(req.args, safeValue) ?? "";
+    const preview = args.length > 180 ? `${args.slice(0, 180)}…` : args;
+    const persistArgs: unknown = redacted || args === "" ? undefined : JSON.parse(args);
+    const recovery = JSON.stringify(req.recovery, safeValue);
+    return {
+      preview,
+      args: persistArgs,
+      recovery: redacted || recovery === undefined ? undefined : JSON.parse(recovery),
+    };
+  } catch {
+    return { preview: "" };
+  }
+}
+
+export function requestApproval(
+  ctx: PushChannelContext,
+  _user: string,
+  req: PreApprovalRequest,
+  signal?: AbortSignal,
+  sessionId?: string,
+): Promise<ApprovalAnswer> {
+  if (signal?.aborted) return Promise.resolve("interrupted");
+  const requiresSignature =
+    typeof req.args === "object" &&
+    req.args !== null &&
+    (req.args as { requiresDeviceSignature?: unknown }).requiresDeviceSignature === true;
+  const requiresVaultUnlock =
+    req.tool === "vault" &&
+    typeof req.args === "object" &&
+    req.args !== null &&
+    (req.args as { action?: unknown }).action === "fill" &&
+    ctx.opts.dataDir !== undefined &&
+    vaultLockedSync(ctx.opts.dataDir);
+  const requestId = randomBytes(8).toString("hex");
+  const challenge = randomBytes(32).toString("hex");
+  const options: PushOption[] = [
+    { id: "once", text: "Allow" },
+    { id: "no", text: "No" },
+  ];
+  const { preview, args, recovery } = approvalSnapshot(req);
+  const text = `${req.tool}: ${preview} ${req.reason}`.trim();
+  const timeout = ctx.opts.approvalTimeout ?? approvalTimeoutMs();
+  // The expiry travels with the event: a phone opening later knows how much is left, and the
+  // history does not offer a question that no longer waits for an answer.
+  const event = ctx.queue.push({
+    kind: "approval",
+    sessionId: sessionOf(ctx, sessionId),
+    requestId,
+    text,
+    options,
+    expiresAt: Date.now() + timeout,
+    tool: req.tool,
+    args,
+    recovery,
+    preview,
+    ...(req.reasonCode !== undefined ? { reasonCode: req.reasonCode } : {}),
+    ...(req.reasonParams !== undefined ? { reasonParams: req.reasonParams } : {}),
+    ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
+    ...(requiresVaultUnlock ? { requiresVaultUnlock: true } : {}),
+  });
+  const notificationBody =
+    req.reason.trim() !== "" ? `${req.tool}: ${req.reason}`.trim() : req.tool.trim() || "Approval required";
+  void ctx.notify?.notify(notificationBody, event.id, "approval", {
+    sessionId: event.sessionId,
+    requestId,
+    expiresAt: event.expiresAt,
+    ...(req.reasonCode !== undefined ? { approvalReasonCode: req.reasonCode } : {}),
+    ...(req.reasonParams !== undefined ? { approvalReasonParams: req.reasonParams } : {}),
+    ...(req.tool.trim() !== "" ? { tool: req.tool } : {}),
+    ...(requiresSignature ? { requiresSignature: true } : {}),
+  });
+
+  return new Promise((resolve) => trackApproval(ctx, event, resolve, signal));
+}
+
+export async function restorePrompts(ctx: PushChannelContext): Promise<void> {
+  const pending = new Map<string, PushApproval>();
+  const handoffs = new Map<string, string | undefined>();
+  for (const event of ctx.queue.pending()) {
+    if (event.kind === "approval") pending.set(event.requestId, event);
+    if (event.kind === "approval-done") pending.delete(event.requestId);
+    if (event.kind === "handoff") handoffs.set(event.handoffId, event.sessionId);
+    if (event.kind === "handoff-done") handoffs.delete(event.handoffId);
+  }
+  for (const [handoffId, sessionId] of handoffs) {
+    ctx.queue.push({ kind: "handoff-done", sessionId, handoffId, status: "expired" });
+  }
+  for (const event of pending.values()) {
+    if (ctx.approvals.has(event.requestId)) continue;
+    if (event.expiresAt <= Date.now()) {
+      closeApproval(ctx, event, "expired", APPROVAL_EXPIRED);
+      continue;
+    }
+    try {
+      if (ctx.prepareApproval === undefined) throw new Error("Approval recovery is unavailable");
+      const resume = await ctx.prepareApproval(event);
+      trackApproval(ctx, event, (side) => {
+        if (side === "once" || side === "no") {
+          return resume(side).catch((err: unknown) => approvalNotice(ctx, event, err));
+        }
+      });
+    } catch (err) {
+      closeApproval(ctx, event, "unavailable", approvalError(ctx, err));
+    }
+  }
+}
+
+export function trackApproval(ctx: PushChannelContext, event: PushApproval, settle: SettleApproval, signal?: AbortSignal): void {
+  const finish = (side: ApprovalAnswer, preserve = false): ReturnType<SettleApproval> => {
+    if (!ctx.approvals.has(event.requestId)) return;
+    if (!preserve)
+      closeApproval(ctx, event, side, side === "expired" ? APPROVAL_EXPIRED : undefined);
+    ctx.approvals.delete(event.requestId);
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+    return settle(side);
+  };
+  const end = (side: "expired" | "interrupted"): void => {
+    try {
+      finish(side);
+    } catch (err) {
+      approvalNotice(ctx, event, err);
+      finish(side, true);
+    }
+  };
+  const timer = setTimeout(() => end("expired"), Math.max(0, event.expiresAt - Date.now()));
+  timer.unref();
+  const onAbort = (): void => end("interrupted");
+  ctx.approvals.set(event.requestId, { event, finish });
+  signal?.addEventListener("abort", onAbort, { once: true });
+  if (signal?.aborted) onAbort();
+  else if (event.expiresAt <= Date.now()) end("expired");
+}
+
+export function approvalError(ctx: PushChannelContext, err: unknown): string {
+  return redact(err instanceof Error ? err.message : String(err));
+}
+
+function approvalFailure(input: unknown): { reason: string; tool?: string } {
+  const message = typeof input === "string" ? input : input instanceof Error ? input.message : String(input);
+  if (message === APPROVAL_EXPIRED) return { reason: "expired" };
+  if (message.includes("Saved tool arguments are invalid")) return { reason: "invalid-arguments" };
+  if (message.includes("missing its tool call")) return { reason: "missing-call" };
+  const tool = /^Tool "(.+)" is no longer available$/.exec(message)?.[1];
+  if (tool !== undefined) return { reason: "tool-unavailable", tool };
+  if (message.includes("tool context changed")) return { reason: "context-changed" };
+  if (message.includes("Approval recovery is unavailable")) return { reason: "recovery-unavailable" };
+  if (message.includes("that approval no longer exists")) return { reason: "not-found" };
+  if (message.includes("Unrecognized approval response")) return { reason: "invalid-response" };
+  if (message.includes("invalid or missing device signature")) return { reason: "signature-invalid" };
+  if (message.includes("denied by user")) return { reason: "denied" };
+  if (message.includes("did not reach the approval gate")) return { reason: "not-delivered" };
+  return { reason: "unknown" };
+}
+
+export function approvalNotice(ctx: PushChannelContext, event: PushApproval, err: unknown): void {
+  const detail = approvalError(ctx, err);
+  const failure = approvalFailure(err);
+  const params: TextParams = {
+    requestId: event.requestId,
+    reason: failure.reason,
+    ...(failure.tool !== undefined ? { tool: failure.tool } : {}),
+  };
+  ctx.queue.push({
+    kind: "notice",
+    sessionId: event.sessionId,
+    text: `Approval ${event.requestId}: ${detail}`,
+    code: failure.reason === "expired" ? "approval.expired" : "approval.failed",
+    params,
+  });
+}
+
+export function closeApproval(ctx: PushChannelContext, event: PushApproval, side: ApprovalAnswer, reason?: string): void {
+  const done = ctx.queue.push({
+    kind: "approval-done",
+    sessionId: event.sessionId,
+    requestId: event.requestId,
+    side,
+    reason,
+  });
+  if (reason !== undefined) approvalNotice(ctx, event, reason);
+  void ctx.notify?.notify(
+    side === "expired" ? "Approval expired" : "Approval resolved",
+    done.id,
+    "approval-done",
+    { sessionId: event.sessionId, requestId: event.requestId, side },
+  );
+}
+
+export function waiting(
+  ctx: PushChannelContext,
+  sessionId = sessionOf(ctx, undefined),
+): Array<{
+  requestId: string;
+  text: string;
+  options: PushOption[];
+  at: string;
+  expiresAt: string;
+  challenge?: string;
+  requiresSignature?: boolean;
+  requiresVaultUnlock?: boolean;
+  tool?: string;
+  reasonCode?: PushApproval["reasonCode"];
+  reasonParams?: TextParams;
+  preview?: string;
+}> {
+  const now = Date.now();
+  const defaultId = sessionOf(ctx, undefined);
+  return [...ctx.approvals.values()].flatMap(({ event: e }) =>
+    e.expiresAt > now && inSession(ctx, e, sessionId, defaultId)
+      ? [
+          {
+            requestId: e.requestId,
+            text: e.text,
+            options: e.options,
+            at: new Date(e.at).toISOString(),
+            expiresAt: new Date(e.expiresAt).toISOString(),
+            ...(e.challenge !== undefined ? { challenge: e.challenge } : {}),
+            ...(e.requiresSignature === true ? { requiresSignature: true } : {}),
+            ...(e.requiresVaultUnlock === true ? { requiresVaultUnlock: true } : {}),
+            ...(e.tool !== undefined ? { tool: e.tool } : {}),
+            ...(e.reasonCode !== undefined ? { reasonCode: e.reasonCode } : {}),
+            ...(e.reasonParams !== undefined ? { reasonParams: e.reasonParams } : {}),
+            ...(e.preview !== undefined ? { preview: e.preview } : {}),
+          },
+        ]
+      : [],
+  );
+}
+
+export async function answer(ctx: PushChannelContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const raw = await readBody(req);
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    json(res, 400, { error: "Invalid JSON", code: "invalid_request" });
+    return;
+  }
+  const parsed = AnswerRequestSchema.safeParse(value);
+  if (!parsed.success) {
+    json(res, 400, { error: "Invalid answer", code: "invalid_request" });
+    return;
+  }
+  const body = parsed.data;
+  if ("id" in body) {
+    answerQuestion(ctx, res, body.id, "cancel" in body ? null : "answers" in body ? body.answers : body.answer);
+    return;
+  }
+  const { side, requestId } = body;
+  const entry = ctx.approvals.get(requestId);
+  if (entry === undefined) {
+    json(res, 404, { error: "that approval no longer exists", code: "approval_not_found" });
+    return;
+  }
+  if (side !== "once" && side !== "no") {
+    json(res, 400, { error: "Unrecognized approval response", code: "approval_invalid_answer" });
+    return;
+  }
+  const event = entry.event;
+  if (event.expiresAt <= Date.now()) {
+    entry.finish("expired");
+    json(res, 410, { error: APPROVAL_EXPIRED, code: "approval_expired" });
+    return;
+  }
+  if (event.requiresSignature && side !== "no") {
+    if (
+      event.challenge === undefined ||
+      !ctx.devices.verifySignature(bearer(ctx, req), event.challenge, body.signature)
+    ) {
+      json(res, 403, { error: "invalid or missing device signature", code: "invalid_signature" });
+      return;
+    }
+  }
+  if (event.requiresVaultUnlock === true && side !== "no") {
+    const dir = vaultDir(ctx, );
+    if (dir !== undefined) {
+      try {
+        await requireVaultUnlocked(dir);
+      } catch (err) {
+        if (!(err instanceof VaultError)) throw err;
+        json(res, err.status, { error: err.message, code: err.code });
+        return;
+      }
+    }
+  }
+  const resolution = entry.finish(side);
+  if (side === "no") await resolution;
+  json(res, 200, { ok: true });
+}
+

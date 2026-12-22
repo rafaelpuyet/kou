@@ -1,0 +1,58 @@
+.composer .recording-bar {
+  gap: var(--air-lg);
+  padding-left: var(--air-md);
+}
+
+.recording-bar .rec-levels {
+  gap: 2px;
+  background: none;
+  mask-image: linear-gradient(to right, transparent, black 18%);
+}
+
+.recording-bar .rec-bar {
+  flex: 0 0 2.5px;
+  min-width: 2.5px;
+  background: var(--accent);
+  transition: height 80ms linear;
+}
+
+.recording-bar .rec-levels {
+  justify-content: flex-end;
+}
+
+.recording-bar .rec-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 0;
+}
+
+.recording-bar .rec-label {
+  grid-column: 2;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+
+.recording-bar .rec-actions {
+  gap: var(--air-xs);
+}
+
+.recording-bar .rec-actions .icon-btn:first-child:hover {
+  color: var(--risk);
+}
+
+.recording-bar .rec-actions .icon-btn:nth-child(2) {
+  background: var(--soft-action);
+}
+
+@media (max-width: 460px) {
+  .composer .recording-bar {
+    gap: var(--air-sm);
+    padding-left: var(--air-xs);
+  }
+  .recording-bar .rec-actions .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}

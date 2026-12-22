@@ -1,0 +1,145 @@
+
+.mcp-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mcp-summary:hover {
+  color: var(--text-2);
+}
+
+.mcp-summary:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mcp-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--air-sm);
+  min-width: 0;
+}
+
+.mcp-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+
+.mcp-dot.is-on {
+  background: var(--presence);
+}
+
+.mcp-dot.is-off {
+  background: var(--text-4);
+}
+
+.mcp-dot.is-pending {
+  background: var(--accent);
+  animation: mcp-pulse var(--motion-breath) ease-in-out infinite;
+}
+
+.mcp-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mcp-status,
+.mcp-count {
+  color: var(--text-3);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.mcp-count {
+  color: var(--text-4);
+}
+
+.mcp-row-end {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--air-xs);
+  color: var(--text-3);
+}
+
+.mcp-remove:hover:not(:disabled) {
+  color: var(--risk);
+}
+
+.mcp-chevron {
+  display: inline-flex;
+  transition: transform var(--motion-base) var(--motion-settle);
+}
+
+.mcp-details[open] .mcp-chevron {
+  transform: rotate(180deg);
+}
+
+.mcp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--air-xxs);
+  margin: 0;
+  padding: 0 0 var(--air-sm) calc(7px + var(--air-sm));
+  list-style: none;
+  color: var(--text-3);
+  font-size: var(--text-meta);
+}
+
+.mcp-tools li {
+  padding: var(--air-xxs) 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes mcp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 560px) {
+  .mcp-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mcp-head-actions {
+    justify-content: flex-start;
+  }
+
+  .mcp-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mcp-tool-row {
+    flex-wrap: wrap;
+  }
+
+  .mcp-select {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcp-dot.is-pending {
+    animation: none;
+  }
+
+  .mcp-chevron,
+  .mcp-mode-btn,
+  .mcp-summary,
+  .mcp-perm-btn,
+  .mcp-select {
+    transition: none;
+  }
+}

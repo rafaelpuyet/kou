@@ -1,0 +1,191 @@
+import type { AgentError } from "../api/models";
+import { type MessageKey, translateNow } from "../i18n";
+import { toolDisplayName } from "./tools";
+
+type Params = Record<string, string | number>;
+
+function param(params: Params, key: string): string {
+  const value = params[key];
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+const ERROR_BODY_KEYS: Record<string, MessageKey> = {
+  timeout: "chat.errorTimeout",
+  network: "chat.errorNetwork",
+  auth: "chat.errorAuth",
+  rate_limit: "chat.errorRateLimit",
+  model: "chat.errorModel",
+  server: "chat.errorServer",
+  unknown: "chat.errorUnknown",
+};
+
+export function errorBodyKey(code: string): MessageKey | null {
+  return ERROR_BODY_KEYS[code] ?? null;
+}
+
+export function localizedError(error: AgentError): string {
+  return translateNow(ERROR_BODY_KEYS[error.code] ?? "chat.errorUnknown");
+}
+
+export function approvalReasonText(code: string, params: Params, fallback: string): string {
+  switch (code) {
+    case "tool.ask": {
+      const tool = param(params, "tool");
+      return translateNow("approval.reason.toolAsk", {
+        tool: tool ? toolDisplayName(tool, translateNow) : translateNow("approval.reason.generic"),
+      });
+    }
+    case "command.ask":
+      return translateNow("approval.reason.commandAsk", { pattern: param(params, "pattern") });
+    case "mcp.ask":
+      return translateNow("approval.reason.mcpAsk", {
+        tool: param(params, "tool"),
+        server: param(params, "server"),
+      });
+    case "mcp.ask-global":
+      return translateNow("approval.reason.mcpAskGlobal", {
+        tool: param(params, "tool"),
+        server: param(params, "server"),
+      });
+    case "vault.login":
+      return translateNow("approval.reason.vaultLogin");
+    case "vault.card":
+      return translateNow("approval.reason.vaultCard");
+    case "vault.ask":
+      return translateNow("approval.reason.vaultAsk");
+    case "generic":
+      return translateNow("approval.reason.generic");
+    default:
+      return fallback;
+  }
+}
+
+const APPROVAL_FAILURE_KEYS: Record<string, MessageKey> = {
+  "invalid-arguments": "approval.failure.invalidArguments",
+  "missing-call": "approval.failure.missingCall",
+  "tool-unavailable": "approval.failure.toolUnavailable",
+  "context-changed": "approval.failure.contextChanged",
+  "recovery-unavailable": "approval.failure.recoveryUnavailable",
+  "not-found": "approval.failure.notFound",
+  "invalid-response": "approval.failure.invalidResponse",
+  "signature-invalid": "approval.failure.signatureInvalid",
+  denied: "approval.failure.denied",
+  "not-delivered": "approval.failure.notDelivered",
+  "tool-failed": "approval.failure.toolFailed",
+};
+
+function approvalFailureText(params: Params): string {
+  const key = APPROVAL_FAILURE_KEYS[param(params, "reason")] ?? "approval.failure.unknown";
+  if (key === "approval.failure.toolUnavailable") {
+    return translateNow(key, { tool: param(params, "tool") });
+  }
+  return translateNow(key);
+}
+
+export function noticeText(code: string, params: Params, fallback: string): string {
+  switch (code) {
+    case "model.unavailable":
+      return translateNow("notice.modelUnavailable", { profile: param(params, "profile") });
+    case "routine.retry":
+      return translateNow("notice.routineRetry", { job: param(params, "job"), attempt: param(params, "attempt") });
+    case "routine.exhausted":
+      return translateNow("notice.routineExhausted", { job: param(params, "job") });
+    case "approval.expired":
+      return translateNow("notice.approvalExpired", { requestId: param(params, "requestId") });
+    case "approval.failed":
+      return translateNow("notice.approvalFailed", {
+        requestId: param(params, "requestId"),
+        reason: approvalFailureText(params),
+      });
+    case "call.started": {
+      const base = translateNow("notice.callStarted", { origin: param(params, "origin") });
+      const reason = param(params, "reason").trim();
+      return reason ? `${base}: ${reason}` : base;
+    }
+    default:
+      return fallback;
+  }
+}
+
+const APPROVAL_ERROR_KEYS: Record<string, MessageKey> = {
+  approval_not_found: "approval.error.notFound",
+  approval_expired: "approval.error.expired",
+  approval_invalid_answer: "approval.error.invalidAnswer",
+  invalid_signature: "approval.error.invalidSignature",
+  invalid_request: "approval.error.invalidRequest",
+};
+
+export function approvalErrorText(code: string | null | undefined, fallback: string): string {
+  const key = code ? APPROVAL_ERROR_KEYS[code] : undefined;
+  return key ? translateNow(key) : fallback;
+}
+
+const UPDATE_ERROR_KEYS: Record<string, MessageKey> = {
+  "feed-status": "update.error.feedStatus",
+  "invalid-manifest": "update.error.invalidManifest",
+  "signature-invalid": "update.error.signatureInvalid",
+  "feed-timeout": "update.error.feedTimeout",
+  "download-status": "update.error.downloadStatus",
+  "download-verification": "update.error.downloadVerification",
+  incomplete: "update.error.incomplete",
+  "download-timeout": "update.error.downloadTimeout",
+  none: "update.error.none",
+  "not-ready": "update.error.notReady",
+  "server-start": "update.error.serverStart",
+  extract: "update.error.extract",
+};
+
+const UPDATE_ERROR_TEXT_KEYS: Record<string, MessageKey> = {
+  "The update feed returned an invalid manifest.": "update.error.invalidManifest",
+  "The update manifest signature is invalid.": "update.error.signatureInvalid",
+  "The update feed timed out.": "update.error.feedTimeout",
+  "The update download failed verification.": "update.error.downloadVerification",
+  "The update package is incomplete.": "update.error.incomplete",
+  "The update download timed out.": "update.error.downloadTimeout",
+  "No update is available.": "update.error.none",
+  "The update is not ready yet.": "update.error.notReady",
+  "The updated server did not start.": "update.error.serverStart",
+  "The update package could not be extracted.": "update.error.extract",
+};
+
+export function updateErrorText(message: string | undefined, code?: string): string {
+  const text = (message ?? "").trim();
+  const byCode = code ? UPDATE_ERROR_KEYS[code] : undefined;
+  if (byCode) {
+    const status = /status (\d+)/.exec(text)?.[1] ?? "";
+    return translateNow(byCode, { status });
+  }
+  const feed = /^The update feed responded with status (\d+)\.$/.exec(text);
+  if (feed) return translateNow("update.error.feedStatus", { status: Number(feed[1]) });
+  const download = /^The update download responded with status (\d+)\.$/.exec(text);
+  if (download) return translateNow("update.error.downloadStatus", { status: Number(download[1]) });
+  const byText = UPDATE_ERROR_TEXT_KEYS[text];
+  if (byText) return translateNow(byText);
+  return text;
+}
+
+const ROUTINE_TITLE_KEYS: Record<string, MessageKey> = {
+  dreaming: "routines.builtin.dreaming",
+  "journal-close": "routines.builtin.journalClose",
+  "morning-briefing": "routines.builtin.morningBriefing",
+  "urgent-notice": "routines.builtin.urgentNotice",
+  "todo-review": "routines.builtin.todoReview",
+};
+
+export function routineTitleFor(
+  routine: { name: string; titleCode?: string },
+  fallback: string,
+): string {
+  const key = routine.titleCode ? ROUTINE_TITLE_KEYS[routine.titleCode] : undefined;
+  if (key) return translateNow(key);
+  return routineDisplayName(routine.name, fallback);
+}
+
+export function routineDisplayName(name: string, fallback: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return fallback;
+  if (!trimmed.includes("_") && !/^[a-z]+(?:-[a-z]+)+$/.test(trimmed)) return trimmed;
+  const words = trimmed.replace(/[_-]+/g, " ").trim();
+  if (!words) return trimmed;
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}

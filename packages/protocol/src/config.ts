@@ -1,0 +1,200 @@
+import { z } from "zod";
+import { RoutineTitleCodeSchema } from "./common.js";
+
+export const RoutineSchema = z.looseObject({
+  id: z.string().optional(),
+  name: z.string(),
+  titleCode: RoutineTitleCodeSchema.optional(),
+  schedule: z.string(),
+  next: z.string().nullable(),
+  paused: z.boolean(),
+  system: z.boolean(),
+  prompt: z.string().optional(),
+});
+export type Routine = z.infer<typeof RoutineSchema>;
+
+export const RoutinesResponseSchema = z.looseObject({
+  routines: z.array(RoutineSchema),
+});
+export type RoutinesResponse = z.infer<typeof RoutinesResponseSchema>;
+
+export const ConfigResponseSchema = z.looseObject({
+  model: z.string(),
+  reasoning: z.string(),
+});
+export type ConfigResponse = z.infer<typeof ConfigResponseSchema>;
+
+export const ConfigPatchSchema = z.looseObject({
+  model: z.string().optional(),
+  reasoning: z.string().optional(),
+});
+export type ConfigPatch = z.infer<typeof ConfigPatchSchema>;
+
+export const VoiceSettingsSchema = z.looseObject({
+  provider: z.string(),
+  voice: z.string(),
+  language: z.string(),
+  speed: z.number(),
+});
+export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
+
+export const SttSettingsSchema = z.looseObject({
+  provider: z.string(),
+  language: z.string(),
+  hasKey: z.boolean(),
+});
+export type SttSettings = z.infer<typeof SttSettingsSchema>;
+
+export const SettingsSnapshotSchema = z.looseObject({
+  voice: VoiceSettingsSchema,
+  stt: SttSettingsSchema,
+  compactionThreshold: z.number().optional(),
+  telemetry: z.looseObject({ enabled: z.boolean() }).optional(),
+});
+export type SettingsSnapshot = z.infer<typeof SettingsSnapshotSchema>;
+
+export const SettingsResponseSchema = z.union([SettingsSnapshotSchema, z.looseObject({})]);
+export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;
+
+export const ProviderPatchSchema = z.looseObject({
+  name: z.string().optional(),
+  baseURL: z.string().optional(),
+  apiKey: z.string().optional(),
+});
+export type ProviderPatch = z.infer<typeof ProviderPatchSchema>;
+
+export const ProviderRemoveRequestSchema = z.strictObject({
+  name: z.string(),
+});
+export type ProviderRemoveRequest = z.infer<typeof ProviderRemoveRequestSchema>;
+
+export const SettingsPatchSchema = z.strictObject({
+  voice: z.unknown().optional(),
+  stt: z.unknown().optional(),
+  memory: z.unknown().optional(),
+  compactionThreshold: z.number().optional(),
+  telemetry: z.unknown().optional(),
+});
+export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
+
+export const CatalogModelSchema = z.looseObject({
+  id: z.string(),
+  context: z.number().optional(),
+  images: z.boolean().optional(),
+  reasoning: z.boolean().optional(),
+});
+export type CatalogModel = z.infer<typeof CatalogModelSchema>;
+
+export const CatalogProviderSchema = z.looseObject({
+  name: z.string(),
+  baseURL: z.string(),
+  models: z.array(CatalogModelSchema),
+});
+export type CatalogProvider = z.infer<typeof CatalogProviderSchema>;
+
+export const ModelCatalogResponseSchema = z.looseObject({
+  providers: z.array(CatalogProviderSchema),
+  levels: z.array(z.string()),
+  current: z.looseObject({
+    model: z.string(),
+    reasoning: z.string(),
+  }),
+});
+export type ModelCatalogResponse = z.infer<typeof ModelCatalogResponseSchema>;
+
+export const ConnectorDeclarationSchema = z.looseObject({
+  id: z.string(),
+  label: z.string(),
+  reads: z.array(z.string()),
+});
+export type ConnectorDeclaration = z.infer<typeof ConnectorDeclarationSchema>;
+
+export const ConnectorSourceSchema = z.looseObject({
+  id: z.string(),
+  label: z.string(),
+  kind: z.enum(["key", "oauth"]),
+  status: z.enum(["ready", "unreadable", "unrouted", "unsupported"]),
+  provider: z.string().optional(),
+  expiresAt: z.string().optional(),
+  detail: z.string().optional(),
+});
+export type ConnectorSource = z.infer<typeof ConnectorSourceSchema>;
+
+export const ConnectorReportSchema = z.looseObject({
+  id: z.string(),
+  label: z.string(),
+  reads: z.array(z.string()),
+  found: z.boolean(),
+  sources: z.array(ConnectorSourceSchema),
+  detail: z.string().optional(),
+});
+export type ConnectorReport = z.infer<typeof ConnectorReportSchema>;
+
+export const ConnectorEntrySchema = z.union([ConnectorReportSchema, ConnectorDeclarationSchema]);
+export type ConnectorEntry = z.infer<typeof ConnectorEntrySchema>;
+
+export const ConnectorsQuerySchema = z.looseObject({
+  detect: z.string().optional(),
+});
+export type ConnectorsQuery = z.infer<typeof ConnectorsQuerySchema>;
+
+export const ConnectorsResponseSchema = z.looseObject({
+  connectors: z.array(ConnectorEntrySchema),
+});
+export type ConnectorsResponse = z.infer<typeof ConnectorsResponseSchema>;
+
+export const ConnectorImportRequestSchema = z.strictObject({
+  connector: z.string(),
+  source: z.string(),
+});
+export type ConnectorImportRequest = z.infer<typeof ConnectorImportRequestSchema>;
+
+export const CredentialTestSchema = z.looseObject({
+  ok: z.boolean(),
+  model: z.string(),
+  ms: z.number(),
+  error: z.string().optional(),
+});
+export type CredentialTest = z.infer<typeof CredentialTestSchema>;
+
+const connectorCredentialFields = {
+  provider: z.string(),
+  baseURL: z.string(),
+  api: z.string(),
+  apiKeyEnv: z.string(),
+  apiKey: z.string(),
+  models: z.array(z.string()),
+  env: z.record(z.string(), z.string()).optional(),
+};
+
+export const ConnectorCredentialSchema = z.looseObject(connectorCredentialFields);
+export type ConnectorCredential = z.infer<typeof ConnectorCredentialSchema>;
+
+export const ConnectorImportResponseSchema = z.looseObject({
+  ...connectorCredentialFields,
+  test: CredentialTestSchema.optional(),
+});
+export type ConnectorImportResponse = z.infer<typeof ConnectorImportResponseSchema>;
+
+export const ProviderModelsRequestSchema = z.strictObject({
+  baseURL: z.string().optional(),
+  apiKey: z.string().optional(),
+  api: z.string().optional(),
+});
+export type ProviderModelsRequest = z.infer<typeof ProviderModelsRequestSchema>;
+
+export const ProviderModelsResponseSchema = z.looseObject({
+  models: z.array(z.string()),
+});
+export type ProviderModelsResponse = z.infer<typeof ProviderModelsResponseSchema>;
+
+export const ProviderProbeRequestSchema = z.strictObject({
+  baseURL: z.string().optional(),
+  apiKey: z.string().optional(),
+  model: z.string().optional(),
+  api: z.string().optional(),
+});
+export type ProviderProbeRequest = z.infer<typeof ProviderProbeRequestSchema>;
+
+export const ProviderProbeResponseSchema = CredentialTestSchema;
+export type ProviderProbeResponse = CredentialTest;

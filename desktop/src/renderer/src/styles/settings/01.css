@@ -1,0 +1,357 @@
+.settings-screen {
+  background: var(--paper-canvas);
+  scroll-padding-bottom: 76px;
+}
+
+.settings-screen .screen-header {
+  padding-inline: max(var(--air-md), (100% - 1120px) / 2);
+  background: var(--paper-canvas);
+  border-color: var(--border);
+}
+
+.settings-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  padding-inline: var(--air-md);
+  height: 36px;
+  width: min(320px, 50%);
+  margin-left: auto;
+  color: var(--text-3);
+  background: var(--paper-canvas);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+
+.settings-find:focus-within {
+  background: var(--paper-canvas);
+  border-color: var(--accent);
+}
+
+.settings-find input {
+  background: none;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  border: none;
+  outline: none;
+}
+
+.settings-matches {
+  position: absolute;
+  top: calc(100% + var(--air-sm));
+  right: 0;
+  width: min(360px, 91vw);
+  max-height: 55vh;
+  overflow: auto;
+  padding: var(--air-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+}
+
+.settings-matches > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--air-sm);
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--radius-md);
+}
+
+.settings-matches small {
+  color: var(--text-3);
+}
+
+.settings-matches button:is(:hover, [aria-selected="true"]) {
+  background: var(--soft-action);
+}
+
+.settings-screen .settings-body {
+  max-width: 1152px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+}
+
+.settings-screen .settings-content {
+  container-type: inline-size;
+  gap: var(--air-xl);
+}
+
+.settings-screen .settings-card {
+  padding: 0;
+  gap: var(--air-xl);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  min-width: 0;
+}
+
+.settings-screen .settings-section-title {
+  font-size: var(--text-title);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.settings-screen .settings-section-title + .section-hint {
+  margin-top: -10px;
+  font-size: 13px;
+}
+
+.settings-screen .settings-nav-item {
+  min-height: 40px;
+  gap: var(--air-md);
+  border-radius: var(--radius-lg);
+}
+
+.settings-screen .settings-nav-item.is-active {
+  background: color-mix(in srgb, var(--accent) 11%, var(--paper-canvas));
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.settings-screen .settings-nav-heading {
+  align-items: center;
+  text-transform: none;
+  font-size: var(--text-meta);
+  letter-spacing: 0;
+}
+
+.settings-screen .settings-nav-context {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settings-pending {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+@media (min-width: 920px) {
+  .settings-screen .settings-nav-heading:has(.settings-nav-context) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 10px;
+    padding-block: 4px 10px;
+  }
+
+  .settings-nav-heading .kou-avatar {
+    grid-row: span 2;
+    width: 34px;
+    height: 34px;
+  }
+
+  .settings-screen .settings-nav-context {
+    font-size: var(--text-bar);
+    line-height: 1.3;
+  }
+
+  .settings-nav-heading:has(.settings-nav-context) .settings-nav-heading-label {
+    text-transform: none;
+    line-height: 1.2;
+  }
+
+  .settings-screen .settings-nav {
+    padding-block: var(--air-lg);
+    max-height: calc(100vh - var(--header-height) - var(--air-xxl));
+    overflow-y: auto;
+  }
+}
+
+.settings-screen .segmented:has(.theme-preview) {
+  width: 100%;
+  gap: clamp(6px, 2cqi, 20px);
+}
+
+.settings-screen .segmented-option:has(.theme-preview) {
+  position: relative;
+  background: var(--surface);
+  text-align: left;
+  padding: 6px 6px var(--air-md);
+  text-indent: var(--air-sm);
+  border-radius: var(--radius-xl);
+  color: var(--text-2);
+  font-size: var(--text-ui);
+  transition: border-color var(--motion-base), box-shadow var(--motion-base);
+}
+
+.settings-screen .segmented-option:has(.theme-preview):hover {
+  box-shadow: var(--card-shadow);
+  border-color: var(--border-strong);
+}
+
+.settings-screen .segmented-option:has(.theme-preview).is-selected {
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.settings-screen .segmented-option:has(.theme-preview).is-selected::after {
+  content: "";
+  position: absolute;
+  bottom: 17px;
+  right: 16px;
+  width: 10px;
+  height: 6px;
+  border-bottom: 2px solid;
+  border-left: 2px solid;
+  transform: rotate(-45deg);
+}
+
+.settings-screen .theme-preview {
+  position: relative;
+  height: clamp(84px, 16cqi, 136px);
+  border-radius: var(--radius-lg);
+  padding: 0 10%;
+  justify-items: start;
+  align-content: center;
+  gap: 10%;
+  background: radial-gradient(ellipse at top, var(--paper-canvas), var(--sky));
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+
+.settings-screen .theme-preview::before {
+  grid-row: 2;
+  margin-left: 15%;
+  height: clamp(14px, 3cqi, 22px);
+  border-radius: 14px 14px 14px 3px;
+}
+
+.settings-screen .theme-preview::after {
+  grid-row: 1;
+  height: clamp(14px, 3cqi, 22px);
+  border-radius: 14px 14px 3px 14px;
+}
+
+.settings-screen .theme-preview .kou-avatar {
+  position: absolute;
+  top: 54%;
+  left: 6%;
+}
+
+.settings-screen .settings-switch-row {
+  padding-block: 2px;
+}
+
+.settings-screen .settings-switch-row + .settings-switch-row {
+  border-top: 1px solid var(--hair);
+  padding-top: var(--air-lg);
+}
+
+.settings-screen .settings-switch-label {
+  font-size: var(--text-body);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.settings-screen .settings-switch-hint,
+.settings-screen .field-hint {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.settings-screen .settings-readonly-row {
+  flex-wrap: wrap;
+  gap: var(--air-sm);
+}
+
+.settings-screen .settings-readonly-value {
+  color: var(--text-2);
+  user-select: text;
+}
+
+.settings-screen .settings-subsection {
+  background: transparent;
+  padding: var(--air-lg) 0 0;
+  border: none;
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+}
+
+.settings-screen .range-value {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.settings-screen .range {
+  height: 6px;
+  background: var(--border-strong);
+}
+
+.settings-screen .settings-save {
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.settings-save.is-dirty {
+  position: sticky;
+  bottom: var(--air-md);
+  z-index: 3;
+  padding: var(--air-sm) var(--air-md);
+  box-shadow: var(--glass-shadow);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  border-radius: var(--radius-xl);
+}
+
+.settings-save > span {
+  font-size: 13px;
+  margin-right: auto;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.settings-leave {
+  width: min(440px, 92vw);
+  border-radius: var(--radius-xl);
+  padding: var(--air-xl);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--glass-shadow);
+}
+
+.settings-leave::backdrop {
+  background: var(--scrim);
+}
+
+.settings-leave p {
+  margin: var(--air-sm) 0 var(--air-xl);
+}
+
+.settings-leave .dialog-actions {
+  flex-wrap: wrap;
+}
+
+.settings-screen .settings-card :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range]) {
+  max-width: 100%;
+}
+
+.settings-screen .settings-card :is(.input, .select) {
+  border-radius: var(--radius-box);
+  background: var(--paper-canvas);
+  border-color: var(--border);
+}
+
+.settings-screen .settings-card :is(.input, .select):focus-visible {
+  border-color: var(--accent);
+}
+
+@container (max-width: 540px) {
+  .settings-screen .settings-section-title {
+    font-size: var(--text-thread-title);
+  }
+
+  .settings-card .input-row {
+    flex-wrap: wrap;
+  }
+}

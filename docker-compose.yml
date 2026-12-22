@@ -1,0 +1,42 @@
+services:
+  kou:
+    build:
+      context: .
+      # Build in the host network namespace: on hosts where BuildKit's sandbox
+      # cannot use the host resolver (e.g. systemd-resolved stub 127.0.0.53),
+      # `RUN` steps need DNS (apt-get) and would otherwise fail to resolve.
+      network: host
+    image: kou:latest
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+      KOU_BROWSER_CDP: http://127.0.0.1:9222
+    volumes:
+      # Persistent state (sessions, memory, routine).
+      - ./data:/app/data
+      # Updated server releases: the in-app update writes the new version here and the
+      # container restarts with it without rebuilding the image.
+      - kou-code:/app/code
+      # Skills editable without rebuilding the image.
+      - ./skills:/app/skills
+      # Operator-specific config (allowlist, profile, model): mounted writable,
+      # never baked into the image, and editable by the server/agent without a
+      # rebuild. The host file must exist first (cp kou.config.example.json
+      # kou.config.json) and be writable by the container user — otherwise
+      # Docker creates a directory at this path and config loading fails.
+      - ./kou.config.json:/app/kou.config.json
+    # No inbound port: the daemon is a gateway + routine worker. Probe that the
+    # supervisor process is actually alive: its entry file must be an exact argv
+    # token of a live process, not a substring of unrelated text.
+    healthcheck:
+      test: ["CMD-SHELL", "grep -Fxlz scripts/serve.mjs /proc/[0-9]*/cmdline"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  kou-code:

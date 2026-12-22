@@ -1,0 +1,378 @@
+.screen.onboarding-screen {
+  display: grid;
+  grid-template-columns: clamp(296px, 34vw, 540px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--paper-canvas);
+  overflow: hidden;
+}
+
+.welcome-guide {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(36px, 8vh, 100px);
+  border-right: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 50% 27%, var(--ambient-warm), transparent 68%),
+    linear-gradient(155deg, var(--sky), var(--sidebar-bg));
+  overflow: hidden;
+}
+
+.welcome-guide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--grain);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+}
+
+.welcome-brand {
+  display: grid;
+  justify-items: center;
+  z-index: 1;
+}
+
+.welcome-face {
+  width: clamp(88px, 14vh, 136px);
+  aspect-ratio: 1;
+  position: relative;
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.welcome-face .kou-avatar {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 8px var(--shade));
+}
+
+.welcome-face > svg:first-child {
+  position: absolute;
+  width: 300%;
+  overflow: visible;
+  mask-image: linear-gradient(transparent, currentColor 20% 58%, transparent 68%);
+  pointer-events: none;
+}
+
+.welcome-stages {
+  position: relative;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: clamp(12px, 2.8vh, 28px);
+}
+
+.welcome-stages li {
+  display: flex;
+  gap: var(--air-lg);
+  align-items: center;
+  position: relative;
+  color: var(--text-3);
+  font-size: var(--text-body);
+}
+
+.welcome-stages li:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  bottom: calc(100% + 3px);
+  height: calc(clamp(12px, 2.8vh, 28px) - 6px);
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.welcome-stages li > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  transition: background var(--motion-panel), color var(--motion-panel);
+}
+
+.welcome-stages .is-done > span {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent);
+}
+
+.welcome-stages [aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.welcome-stages [aria-current] > span {
+  color: var(--kou-ink-on-clay);
+  background: var(--kou-clay);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.onboarding-screen .onboarding-center {
+  overflow: auto;
+  align-items: safe center;
+  padding: clamp(24px, 5vh, 72px) clamp(20px, 5vw, 88px);
+  container-type: inline-size;
+}
+
+.onboarding-screen .onboarding-card {
+  position: relative;
+  max-width: 556px;
+  min-width: 0;
+  gap: var(--air-xl);
+}
+
+.welcome-position {
+  color: var(--accent);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-screen .onboarding-back {
+  position: absolute;
+  right: 0;
+  top: -8px;
+}
+
+.onboarding-screen .onboarding-title {
+  font-size: clamp(25px, 6cqw, 34px);
+  letter-spacing: -0.04em;
+  line-height: 1.14;
+  font-weight: 600;
+  text-wrap: balance;
+  outline: none;
+}
+
+.onboarding-screen .onboarding-subtitle {
+  line-height: 1.5;
+  max-width: 54ch;
+  text-wrap: pretty;
+}
+
+.onboarding-screen .onboarding-panel {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: var(--air-lg);
+  margin-block: var(--air-xs);
+}
+
+.onboarding-screen .input {
+  background: var(--surface);
+  min-height: 44px;
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.onboarding-screen .input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.onboarding-screen .input-row {
+  align-items: center;
+}
+
+.onboarding-screen .onboarding-code-input {
+  letter-spacing: 0.22em;
+  font-size: var(--text-bar);
+  font-weight: 500;
+}
+
+.onboarding-screen .provider-choice-card,
+.onboarding-screen .provider-card {
+  padding: var(--air-lg);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.onboarding-screen .provider-choice-card.is-selected,
+.onboarding-screen .provider-card.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.onboarding-screen .provider-choice-hint {
+  font-size: var(--text-meta);
+}
+
+.onboarding-screen .provider-card.is-selected .provider-tick,
+.onboarding-screen .provider-choice-card.is-selected .provider-choice-tick {
+  background: var(--kou-clay);
+  border-color: transparent;
+  color: var(--kou-ink-on-clay);
+}
+
+.welcome-unavailable summary {
+  cursor: pointer;
+  padding: var(--air-sm) 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.welcome-unavailable .provider-card {
+  padding: var(--air-md) var(--air-sm);
+  border: none;
+  border-bottom: 1px solid var(--hair);
+  background: none;
+  border-radius: 0;
+}
+
+.onboarding-screen .onboarding-progress {
+  background: var(--soft-action);
+  padding: var(--air-lg);
+  border-radius: var(--radius-lg);
+  gap: var(--air-md);
+}
+
+.onboarding-screen .onboarding-actions {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+.onboarding-screen .onboarding-actions .btn-lg {
+  min-height: 46px;
+  gap: var(--air-sm);
+}
+
+.onboarding-screen .onboarding-actions .btn:not(.btn-lg) {
+  flex: auto;
+  white-space: normal;
+  text-align: center;
+  min-height: 42px;
+  height: auto;
+}
+
+.onboarding-screen .notice-error {
+  align-items: center;
+  padding: var(--air-lg);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+}
+
+.welcome-session-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  margin-top: var(--air-md);
+  padding: var(--air-lg);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.welcome-session-preview svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.welcome-session-preview :is(span, strong) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-model,
+.welcome-speech {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--lift-shadow);
+  padding-inline: var(--air-lg);
+}
+
+.welcome-model,
+.welcome-method {
+  display: flex;
+  gap: var(--air-md);
+  align-items: center;
+  padding-block: var(--air-lg);
+  overflow-wrap: anywhere;
+}
+
+.welcome-model > div,
+.welcome-method > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-method > svg {
+  color: var(--accent);
+}
+
+.welcome-model > div,
+.welcome-method > div {
+  display: grid;
+  gap: var(--air-xs);
+}
+
+.welcome-model strong,
+.welcome-method strong {
+  font-weight: 500;
+}
+
+.welcome-model > div span,
+.welcome-method > div span {
+  font-size: var(--text-meta);
+  color: var(--text-3);
+}
+
+.welcome-method {
+  border-bottom: 1px solid var(--hair);
+}
+
+.welcome-method .voice-status {
+  max-width: 48%;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.welcome-method .chip {
+  min-height: 24px;
+  height: auto;
+  padding-block: var(--air-xs);
+}
+
+.welcome-method progress {
+  width: 100%;
+  max-width: 140px;
+  accent-color: var(--accent);
+}
+
+.welcome-change {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  gap: var(--air-sm);
+  padding-block: var(--air-md);
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 500;
+  align-self: center;
+}
+
+.welcome-change:hover {
+  text-decoration: underline;
+}
+
+.welcome-options {
+  display: grid;
+  gap: var(--air-lg);
+}
+
+.welcome-speech .welcome-change {
+  width: 100%;
+  justify-content: center;
+}
+

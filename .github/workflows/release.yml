@@ -1,0 +1,147 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match package.json version $PKG" >&2
+            exit 1
+          fi
+          echo "version=$PKG" >> "$GITHUB_OUTPUT"
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm ci
+      - run: npm run build -w @kou/protocol
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  desktop:
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm ci
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Package Windows installer and update payload
+        shell: bash
+        run: |
+          node scripts/package-desktop.mjs \
+            --out "$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe" \
+            --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip" \
+            --runtime-out "$RUNNER_TEMP/release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            ${{ runner.temp }}/release/*.exe
+            ${{ runner.temp }}/release/*.zip
+            ${{ runner.temp }}/release/*.tar.gz
+
+  server:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm ci
+      - name: Package server self-update tarball
+        run: node scripts/package-server.mjs --out "$RUNNER_TEMP/release/kou-server-${VERSION}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: ${{ runner.temp }}/release/kou-server-*.tar.gz
+
+  publish:
+    needs: [version, verify, desktop, server]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: server
+          path: release
+      - name: Write update manifest
+        env:
+          KOU_UPDATE_SIGNING_KEY: ${{ secrets.KOU_UPDATE_SIGNING_KEY }}
+        run: |
+          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/^$/d')"
+          ARGS=(
+            --version "$VERSION"
+            --desktop "release/Kou-${VERSION}-windows-x64-update.zip"
+            --server "release/kou-server-${VERSION}.tar.gz"
+            --runtime "release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
+            --out release/kou-update.json
+          )
+          if [ -n "$NOTES" ]; then ARGS+=(--notes "$NOTES"); fi
+          node --experimental-strip-types scripts/release-manifest.mjs "${ARGS[@]}"
+          ls -l release
+      - name: Lowercase image owner
+        id: image
+        run: echo "owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/kou:${{ needs.version.outputs.version }}
+            ghcr.io/${{ steps.image.outputs.owner }}/kou:latest
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --title "Kou $VERSION" --generate-notes
+          fi
