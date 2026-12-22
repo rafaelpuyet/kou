@@ -13,6 +13,7 @@ import type { Embedder } from "./search/embedder.js";
 import { LocalEmbedder, resilientEmbedder } from "./search/embedder.js";
 import { embeddingToBlob, ftsSearch, indexMemory, openIndex, searchVector } from "./search/index-store.js";
 import { searchMemory } from "./search/retrieve.js";
+import { LocalReranker, MAX_RERANK_TOKENS, resilientReranker } from "./search/reranker.js";
 import { validateMemoryWrite } from "./watchdog.js";
 
 const PROFILE = join("profiles", "default");
@@ -239,5 +240,75 @@ describe("cases that broke once", () => {
       t.mock.timers.tick(300_001);
       assert.ok((await run())[0]?.via.includes("semantic"));
       assert.equal(loads, 2);
+    }));
+
+  it("caps reranker inputs, releases candidate tensors and disposes the idle session", (t) =>
+    withDir("kou-mem-rerank-", async (dir) => {
+      const root = join(dir, "memories");
+      const dbPath = join(dir, ".cache", "index.sqlite");
+      await writeNote(root, "viaje.md", "# Bariloche\n\nviaje de octubre");
+      await writeNote(root, "otro.md", "# Otro\n\nviaje corto");
+      t.mock.timers.enable({ apis: ["setTimeout"] });
+      const caps: number[] = [];
+      let disposedInputs = 0;
+      let disposedLogits = 0;
+      let disposedSessions = 0;
+      const reranker = new LocalReranker({
+        model: "test/reranker",
+        load: async () => ({
+          tokenizer: (_texts, options) => {
+            caps.push(options.max_length);
+            return {
+              input_ids: { dispose: () => { disposedInputs += 1; } },
+              attention_mask: { dispose: () => { disposedInputs += 1; } },
+            };
+          },
+          model: async () => ({
+            logits: {
+              dims: [1, 1, 2],
+              data: new Float32Array([0, 10]),
+              dispose: () => { disposedLogits += 1; },
+            },
+          }),
+          prompt: (query, document) => `${query}\n${document}`,
+          yesId: 1,
+          noId: 0,
+          dispose: () => { disposedSessions += 1; },
+        }),
+      });
+      const hits = await searchMemory({ memoryRoot: root, dbPath, embedder: FAKE, reranker, semantic: [], keyword: ["viaje"], topK: 5 });
+      assert.equal(hits.length, 2);
+      assert.deepEqual(caps, [MAX_RERANK_TOKENS, MAX_RERANK_TOKENS]);
+      assert.equal(disposedInputs, 4, "each candidate releases every tokenizer tensor");
+      assert.equal(disposedLogits, 2, "each candidate releases its logits");
+      assert.equal(disposedSessions, 0, "the session stays loaded while in use");
+      t.mock.timers.tick(60_001);
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(disposedSessions, 1, "idle eviction disposes the ONNX session");
+    }));
+
+  it("keeps the fused order and cools down a failing reranker", (t) =>
+    withDir("kou-mem-rerank-down-", async (dir) => {
+      const root = join(dir, "memories");
+      const dbPath = join(dir, ".cache", "index.sqlite");
+      await writeNote(root, "viaje.md", "# Bariloche\n\nviaje de octubre");
+      t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+      let loads = 0;
+      const reranker = resilientReranker(new LocalReranker({
+        model: "broken/reranker",
+        load: async () => {
+          loads += 1;
+          throw new Error("GPU unavailable");
+        },
+      }));
+      const run = () => searchMemory({ memoryRoot: root, dbPath, embedder: FAKE, reranker, semantic: ["octubre"], keyword: ["viaje"], topK: 5 });
+      assert.equal((await run())[0]?.path, "viaje.md", "the fused order still answers");
+      assert.equal(loads, 1);
+      await run();
+      assert.equal(loads, 1, "cooldown avoids retrying on every search");
+      t.mock.timers.tick(300_001);
+      await run();
+      assert.equal(loads, 2, "the reranker retries after five minutes");
     }));
 });

@@ -71,15 +71,19 @@ export const DEFAULT_RERANKER_SIZE_MB = 1174;
 /** `q8` matches the embedder's dtype; the q4 export is smaller but quantized harder. */
 export const DEFAULT_RERANKER_DTYPE = "q8" as const;
 
+/** Chunks are capped at 1300 chars; 512 tokens keeps prompt, query and most chunks whole. */
+export const MAX_RERANK_TOKENS = 512;
+
 export type RerankTokenizer = (
   texts: string[],
-  options: { padding: true; truncation: true },
+  options: { padding: true; truncation: true; max_length: number },
 ) => unknown;
 
 /** Flat `[batch, seq, vocab]` logits of a causal LM. */
 export interface RerankLogits {
   data: Float32Array;
   dims: number[];
+  dispose?(): void;
 }
 
 export type RerankModel = (inputs: unknown) => Promise<{ logits: RerankLogits }>;
@@ -91,6 +95,17 @@ export interface RerankEncoder {
   /** Token ids the model answers "yes" (relevant) and "no" with. */
   yesId: number;
   noId: number;
+  dispose?(): unknown;
+}
+
+function disposeTensors(value: unknown): void {
+  if (typeof value !== "object" || value === null) return;
+  const dispose = (value as { dispose?: unknown }).dispose;
+  if (typeof dispose === "function") {
+    (dispose as () => void).call(value);
+    return;
+  }
+  for (const item of Object.values(value as Record<string, unknown>)) disposeTensors(item);
 }
 
 export type RerankEncoderLoader = (
@@ -176,6 +191,7 @@ async function loadRerankEncoder(
       `${PROMPT_PREFIX}<Instruct>: ${RERANK_INSTRUCTION}\n<Query>: ${query}\n<Document>: ${document}${PROMPT_SUFFIX}`,
     yesId,
     noId,
+    dispose: () => causal.dispose(),
   };
 }
 
@@ -218,22 +234,36 @@ export class LocalReranker implements Reranker {
 
   async rerank(query: string, documents: string[], topN?: number): Promise<RerankResult[]> {
     if (documents.length === 0) return [];
-    const encoder = await this.slot.get(() => this.load(this.model, this.sizeMb));
-    const scores: number[] = [];
-    // One document per forward pass: `[batch, seq, vocab]` logits over Qwen's 151,936-token
-    // vocabulary would ask ONNX for gigabytes at once (V8 aborts uncatchably), and padding moves
-    // the scores (0.89 alone vs 0.43 left-padded). The vocabulary projection dominates compute.
-    for (const document of documents) {
-      const inputs = encoder.tokenizer([encoder.prompt(query, document)], {
-        padding: true,
-        truncation: true,
-      });
-      const { logits } = await encoder.model(inputs);
-      scores.push(yesProbability(logits, encoder.yesId, encoder.noId)[0] ?? 0);
+    const release = this.slot.hold();
+    try {
+      const encoder = await this.slot.get(() => this.load(this.model, this.sizeMb));
+      const scores: number[] = [];
+      // One document per forward pass: `[batch, seq, vocab]` logits over Qwen's 151,936-token
+      // vocabulary would ask ONNX for gigabytes at once (V8 aborts uncatchably), and padding moves
+      // the scores (0.89 alone vs 0.43 left-padded). The vocabulary projection dominates compute.
+      for (const document of documents) {
+        const inputs = encoder.tokenizer([encoder.prompt(query, document)], {
+          padding: true,
+          truncation: true,
+          max_length: MAX_RERANK_TOKENS,
+        });
+        try {
+          const { logits } = await encoder.model(inputs);
+          try {
+            scores.push(yesProbability(logits, encoder.yesId, encoder.noId)[0] ?? 0);
+          } finally {
+            logits.dispose?.();
+          }
+        } finally {
+          disposeTensors(inputs);
+        }
+      }
+      const ranked = documents.map((_, index) => ({ index, score: scores[index] ?? 0 }));
+      ranked.sort((a, b) => b.score - a.score);
+      return topN !== undefined && topN >= 0 ? ranked.slice(0, topN) : ranked;
+    } finally {
+      release();
     }
-    const ranked = documents.map((_, index) => ({ index, score: scores[index] ?? 0 }));
-    ranked.sort((a, b) => b.score - a.score);
-    return topN !== undefined && topN >= 0 ? ranked.slice(0, topN) : ranked;
   }
 }
 
@@ -252,6 +282,38 @@ export function rerankerFromConfig(cfg: RerankerConfig): Reranker | null {
   if (baseUrl === "") return new LocalReranker({ model });
   if (model === "") return null;
   return new HttpReranker({ baseUrl, model, apiKey: cfg.apiKey });
+}
+
+/**
+ * The reranker is an enhancement: a failure keeps the fused order and is not retried on
+ * every search, so a broken GPU/CPU pipeline cannot stall or leak on repeated calls.
+ */
+export class ResilientReranker implements Reranker {
+  readonly name: string;
+  private readonly inner: Reranker;
+  private retryAt = 0;
+
+  constructor(inner: Reranker) {
+    this.inner = inner;
+    this.name = inner.name;
+  }
+
+  async rerank(query: string, documents: string[], topN?: number): Promise<RerankResult[]> {
+    if (Date.now() < this.retryAt) return [];
+    try {
+      return await this.inner.rerank(query, documents, topN);
+    } catch (err) {
+      this.retryAt = Date.now() + 5 * 60_000;
+      const reason = err instanceof Error ? err.message : String(err);
+      log.warn(`[memory] reranker ${this.name} unavailable (${reason}): keeping fused order for five minutes`);
+      return [];
+    }
+  }
+}
+
+/** null = no reranker. */
+export function resilientReranker(reranker: Reranker | null): Reranker | null {
+  return reranker === null ? null : new ResilientReranker(reranker);
 }
 
 /** Stable handle for a reranker that can be swapped live or turned off. */

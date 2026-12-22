@@ -212,16 +212,21 @@ export class LocalEmbedder implements Embedder {
 
   async embed(texts: string[]): Promise<Float32Array[]> {
     if (texts.length === 0) return [];
-    const extract = await this.slot.get(() => this.load(this.model, this.sizeMb));
-    const out = await extract(texts, { pooling: "mean", normalize: true });
-    const dim = out.dims[out.dims.length - 1] ?? 0;
-    if (dim <= 0) throw new Error(`local embedder ${this.model} returned an empty tensor`);
-    this.dimValue = dim;
-    const vectors: Float32Array[] = [];
-    for (let i = 0; i < texts.length; i += 1) {
-      vectors.push(out.data.slice(i * dim, (i + 1) * dim));
+    const release = this.slot.hold();
+    try {
+      const extract = await this.slot.get(() => this.load(this.model, this.sizeMb));
+      const out = await extract(texts, { pooling: "mean", normalize: true });
+      const dim = out.dims[out.dims.length - 1] ?? 0;
+      if (dim <= 0) throw new Error(`local embedder ${this.model} returned an empty tensor`);
+      this.dimValue = dim;
+      const vectors: Float32Array[] = [];
+      for (let i = 0; i < texts.length; i += 1) {
+        vectors.push(out.data.slice(i * dim, (i + 1) * dim));
+      }
+      return vectors;
+    } finally {
+      release();
     }
-    return vectors;
   }
 }
 

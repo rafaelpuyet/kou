@@ -1,5 +1,5 @@
 import { DEFAULT_EMBEDDING_MODEL, SwitchableEmbedder, embedderFromConfig, resilientEmbedder } from "../memory/search/embedder.js";
-import { DEFAULT_RERANKER_MODEL, SwitchableReranker, rerankerFromConfig } from "../memory/search/reranker.js";
+import { DEFAULT_RERANKER_MODEL, SwitchableReranker, rerankerFromConfig, resilientReranker } from "../memory/search/reranker.js";
 import { MemoryProvisioner } from "../memory/search/provisioning.js";
 import { log } from "../logger.js";
 import { safeLane } from "./config.js";
@@ -25,7 +25,7 @@ export function createMemorySubsystem({ config, dataDir, state, provisioningEnab
   const buildEmbedder = () =>
     resilientEmbedder(safeLane("embeddings", () => embedderFromConfig(embeddingsConfig())));
   const buildReranker = () =>
-    safeLane("reranker", () => rerankerFromConfig(rerankerConfig()));
+    resilientReranker(safeLane("reranker", () => rerankerFromConfig(rerankerConfig())));
   const memoryEmbedder = new SwitchableEmbedder(buildEmbedder());
   const memoryReranker = new SwitchableReranker(buildReranker());
   const memoryProvisioner = new MemoryProvisioner();

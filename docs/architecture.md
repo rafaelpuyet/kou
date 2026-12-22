@@ -295,7 +295,8 @@ schemas, not just message text.
   expressions. Reciprocal Rank Fusion (k = 60) adds 0.02 for a keyword and semantic match.
   The manual also checks exact IDs and routes before ranking. A standalone regex searches indexed
   Markdown in an isolated worker with a three-second deadline and skips embedding and reranking.
-  Failed embeddings cool down for five minutes while text search stays available.
+  Failed embeddings and reranker calls cool down for five minutes while text search stays available;
+  during cooldown the reranker keeps the fused order.
 - Notes are chunked by heading section (H1–H4); a section over 1300 chars is sub-split by paragraph
   with one paragraph of overlap. The index is refreshed on every search: unchanged files (content
   hash) are skipped, deleted ones removed. Vectors are only comparable within one embedding model,
@@ -307,7 +308,9 @@ schemas, not just message text.
   reported ready at startup without being loaded; the lanes load them lazily on first use through
   their TTL slots. They run on CPU, use the GPU when
   available (DirectML on Windows, CUDA on Linux with an NVIDIA device) and retry on CPU if loading
-  on the GPU fails. `EMBEDDINGS_*`/`RERANKER_*`, `embeddings.provider`/`reranker.provider` or the
+  on the GPU fails. The reranker caps each candidate at 512 tokens and releases its tokenizer
+  inputs and logits after every pass; idle eviction calls `dispose()` on the loaded model.
+  `EMBEDDINGS_*`/`RERANKER_*`, `embeddings.provider`/`reranker.provider` or the
   live `memory` settings in `data/search.json` point them at an external HTTP endpoint
   (OpenAI-compatible `/embeddings`; Jina/Cohere-style `/rerank`) and pin the model. Embeddings
   cannot be disabled: a missing or failing embedder skips the semantic lane and keeps keyword and

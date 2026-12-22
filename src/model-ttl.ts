@@ -4,10 +4,18 @@ import { log } from "./logger.js";
 
 const DEFAULT_TTL_MS = 60_000;
 
+function disposeLoaded(label: string, value: unknown): void {
+  const dispose = (value as { dispose?: unknown } | null | undefined)?.dispose;
+  if (typeof dispose !== "function") return;
+  void Promise.resolve((dispose as () => unknown).call(value)).catch((err: unknown) => {
+    log.warn(`[model-ttl] dispose failed for ${label}: ${err instanceof Error ? err.message : String(err)}`);
+  });
+}
+
 /**
  * A cache slot that loads `T` on first access and evicts it after `ttlMs`
- * of inactivity. Every `get()` resets the timer. The eviction only drops the
- * JS reference — ONNX Runtime frees the native buffers on GC.
+ * of inactivity. Every `get()` resets the timer. Eviction calls `dispose()` on
+ * the loaded value when it exposes one, releasing native ONNX memory.
  */
 export class ModelSlot<T> {
   private promise: Promise<T> | undefined;
@@ -48,10 +56,14 @@ export class ModelSlot<T> {
   /** Immediately evicts the cached pipeline without waiting for TTL. */
   evict(): void {
     this.clearTimer();
-    if (this.promise !== undefined) {
-      log.info(`[model-ttl] evicting ${this.label}`);
-      this.promise = undefined;
-    }
+    const pending = this.promise;
+    if (pending === undefined) return;
+    log.info(`[model-ttl] evicting ${this.label}`);
+    this.promise = undefined;
+    void pending.then(
+      (value) => disposeLoaded(this.label, value),
+      () => undefined,
+    );
   }
 
   /** True when a pipeline is loaded (or loading). */
