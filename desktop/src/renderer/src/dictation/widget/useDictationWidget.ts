@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useDictationEffects } from "./useDictationEffects";
+import { useLivePreview } from "./useLivePreview";
 import type { DictationCommand, DictationPhase } from "../../../../shared/dictation";
 import { useI18n } from "../../i18n";
 import { useVoiceRecording } from "../../components/chat/useVoiceRecording";
 import { getBridge } from "../../lib/bridge";
-import { cleanAudio } from "../../lib/audioCleanup";
-import { encodeWav } from "../../lib/voice";
-import { DICTATION_SAMPLE_RATE, hasSpeech, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS, normalizePeak, splitFinalChunks } from "../helpers";
-import { clearSavedDraft, DICTATION_RECORDER_OPTIONS, focusTargetWindow, localApi, prepareServerModel, releaseServerModel, transcribeWithRetry, type ErrorKey, type PendingDictation } from "./widgetHelpers";
+import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS, peakOf, splitFinalChunks, STREAM_CHUNK_SECONDS } from "../helpers";
+import { captureTargetWindow, clearSavedDraft, DICTATION_RECORDER_OPTIONS, focusTargetWindow, localApi, prepareAudio, prepareServerModel, releaseServerModel, saveDraft, transcribePieces, type ErrorKey, type PendingDictation } from "./widgetHelpers";
 
 export function useDictationWidget() {
   const { t } = useI18n();
@@ -20,6 +19,9 @@ export function useDictationWidget() {
   const stopRequestedRef = useRef(false);
   const pendingRef = useRef<PendingDictation | null>(null);
   const recordedRef = useRef<Int16Array[] | null>(null);
+  const heldRef = useRef(0);
+  const peakRef = useRef(0);
+  const earlyRef = useRef<Promise<void> | null>(null);
   const targetWindowRef = useRef<number | null>(null);
   const runningRef = useRef(false);
   const mountedRef = useRef(true);
@@ -40,7 +42,28 @@ export function useDictationWidget() {
   }, []);
 
   const handlePcm = useCallback((samples: Int16Array) => {
-    recordedRef.current?.push(samples);
+    const parts = recordedRef.current;
+    if (!parts) return;
+    parts.push(samples);
+    heldRef.current += samples.length;
+    peakRef.current = Math.max(peakRef.current, peakOf(samples));
+    if (heldRef.current < STREAM_CHUNK_SECONDS * DICTATION_SAMPLE_RATE) return;
+    // A finished chunk is transcribed while the person keeps talking, so stopping only waits
+    // for the last one. It is as long as the ones cut at the end: context decides the quality.
+    const pending = pendingRef.current;
+    if (!pending) return;
+    const [chunk, ...rest] = splitFinalChunks(joinSamples(parts));
+    if (!chunk) return;
+    const left = joinSamples(rest);
+    recordedRef.current = [left];
+    heldRef.current = left.length;
+    pending.audio.push(...prepareAudio(chunk, peakRef.current));
+    earlyRef.current ??= localApi()
+      .then((api) => (api ? transcribePieces(api, pending, () => pendingRef.current === pending) : null))
+      .then(() => undefined, () => undefined)
+      .finally(() => {
+        earlyRef.current = null;
+      });
   }, []);
 
   const voice = useVoiceRecording({
@@ -49,106 +72,6 @@ export function useDictationWidget() {
   });
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
-
-  const transcribePending = useCallback(async () => {
-    const pending = pendingRef.current;
-    if (!pending || runningRef.current) return;
-    runningRef.current = true;
-    if (phaseRef.current !== "transcribing") void report("transcribing");
-    setErrorKey(null);
-    setErrorDetail("");
-    try {
-      const api = await localApi();
-      if (!mountedRef.current) return;
-      if (!api) {
-        setErrorKey("dictation.noLocal");
-        setErrorDetail("");
-        void report("failed");
-        return;
-      }
-      while (pending.next < pending.audio.length) {
-        const segment = pending.audio[pending.next];
-        if (segment === undefined) break;
-        const response = await transcribeWithRetry(api, segment);
-        if (!mountedRef.current) return;
-        if (response.ok) {
-          pending.next += 1;
-          const text = response.text.trim();
-          if (text !== "") pending.texts.push(text);
-          continue;
-        }
-        if (response.error === "no speech was recognized") {
-          pending.next += 1;
-          continue;
-        }
-        setErrorDetail(response.error);
-        setErrorKey("dictation.failed");
-        void report("failed");
-        return;
-      }
-      const joined = joinDictationTexts(pending.texts).trim();
-      if (joined === "") {
-        pendingRef.current = null;
-        setErrorKey("dictation.empty");
-        setErrorDetail("no speech was recognized");
-        void report("error");
-        return;
-      }
-      let target: number | null = null;
-      try {
-        target = await api.dictationForeground();
-      } catch {
-        target = null;
-      }
-      if (!mountedRef.current) return;
-      targetWindowRef.current = target;
-      setDraft(joined);
-      void report("review");
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setErrorDetail(err instanceof Error ? err.message : String(err));
-      setErrorKey("dictation.failed");
-      void report("failed");
-    } finally {
-      runningRef.current = false;
-    }
-  }, [report]);
-
-  const stopAndTranscribe = useCallback(async () => {
-    if (phaseRef.current !== "recording") return;
-    const result = voiceRef.current.stop();
-    const parts = recordedRef.current ?? [];
-    recordedRef.current = null;
-    if (!result) {
-      pendingRef.current = null;
-      setErrorKey("dictation.failed");
-      setErrorDetail("");
-      void report("error");
-      return;
-    }
-    void report("transcribing");
-    if (!mountedRef.current) return;
-    // The whole recording is transcribed after stopping, in long chunks cut at real pauses:
-    // short pieces lack context and make the model confuse similar-sounding words. Quiet audio
-    // is normalized before the cleanup chain so the filters do not lose precision on low levels;
-    // the chain trims silences, filters rumble/hum/hiss, reduces steady noise (medium), gently
-    // compresses and normalizes the peak again.
-    const recorded = joinSamples(parts);
-    const normalized = normalizePeak(recorded);
-    const usable =
-      recorded.length >= MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE && hasSpeech(normalized);
-    const audio = usable
-      ? splitFinalChunks(cleanAudio(normalized))
-          .filter((chunk) => hasSpeech(chunk))
-          .map((chunk) => encodeWav(chunk))
-      : [];
-    pendingRef.current = {
-      texts: [],
-      audio,
-      next: 0,
-    };
-    void transcribePending();
-  }, [report, transcribePending]);
 
   const submitText = useCallback(
     async (text: string) => {
@@ -200,6 +123,85 @@ export function useDictationWidget() {
     [report],
   );
 
+  const transcribePending = useCallback(async () => {
+    const pending = pendingRef.current;
+    if (!pending || runningRef.current) return;
+    runningRef.current = true;
+    let dictated = "";
+    if (phaseRef.current !== "transcribing") void report("transcribing");
+    setErrorKey(null);
+    setErrorDetail("");
+    try {
+      const api = await localApi();
+      if (!mountedRef.current) return;
+      if (!api) {
+        setErrorKey("dictation.noLocal");
+        setErrorDetail("");
+        void report("failed");
+        return;
+      }
+      // Whatever failed while recording is still pending and gets its retries here.
+      await earlyRef.current;
+      const failure = await transcribePieces(api, pending, () => mountedRef.current);
+      if (!mountedRef.current) return;
+      if (failure !== null) {
+        setErrorDetail(failure);
+        setErrorKey("dictation.failed");
+        void report("failed");
+        return;
+      }
+      const joined = joinDictationTexts(pending.texts).trim();
+      if (joined === "") {
+        pendingRef.current = null;
+        setErrorKey("dictation.empty");
+        setErrorDetail("no speech was recognized");
+        void report("error");
+        return;
+      }
+      dictated = joined;
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setErrorDetail(err instanceof Error ? err.message : String(err));
+      setErrorKey("dictation.failed");
+      void report("failed");
+    } finally {
+      runningRef.current = false;
+    }
+    if (dictated === "") return;
+    // Kept until it is written, so closing the app halfway does not lose it.
+    saveDraft(dictated);
+    setDraft(dictated);
+    await submitText(dictated);
+  }, [report, submitText]);
+
+  const stopAndTranscribe = useCallback(async () => {
+    if (phaseRef.current !== "recording") return;
+    const result = voiceRef.current.stop();
+    const parts = recordedRef.current ?? [];
+    recordedRef.current = null;
+    if (!result) {
+      pendingRef.current = null;
+      setErrorKey("dictation.failed");
+      setErrorDetail("");
+      void report("error");
+      return;
+    }
+    void report("transcribing");
+    if (!mountedRef.current) return;
+    // What is left of the recording is transcribed after stopping, in long chunks cut at real pauses:
+    // short pieces lack context and make the model confuse similar-sounding words. Quiet audio
+    // is normalized before the cleanup chain so the filters do not lose precision on low levels;
+    // the chain trims silences, filters rumble/hum/hiss, reduces steady noise (medium), gently
+    // compresses and normalizes the peak again.
+    const recorded = joinSamples(parts);
+    const pending = pendingRef.current ?? { texts: [], audio: [], next: 0 };
+    pendingRef.current = pending;
+    if (pending.audio.length > 0 || recorded.length >= MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) {
+      pending.audio.push(...prepareAudio(recorded, peakRef.current));
+    }
+    void transcribePending();
+  }, [report, transcribePending]);
+
   const copyDraft = useCallback(() => {
     const text = draft.trim();
     if (text === "") return;
@@ -249,9 +251,17 @@ export function useDictationWidget() {
     setErrorDetail("");
     setRecovered(false);
     void report("starting");
+    // The text goes to the window where the person started, wherever they are when they finish.
+    const recording = { texts: [], audio: [], next: 0 };
+    void captureTargetWindow().then((window) => {
+      if (pendingRef.current === recording) targetWindowRef.current = window;
+    });
     // Warm the local STT model while the microphone starts so transcription is fast.
     prepareServerModel();
     recordedRef.current = [];
+    heldRef.current = 0;
+    peakRef.current = 0;
+    pendingRef.current = recording;
     let started = false;
     try {
       started = await voiceRef.current.start();
@@ -288,6 +298,7 @@ export function useDictationWidget() {
     if (phaseRef.current !== "starting" && phaseRef.current !== "recording") return;
     stopRequestedRef.current = false;
     recordedRef.current = null;
+    pendingRef.current = null;
     voiceRef.current.cancel();
     setErrorKey(null);
     setErrorDetail("");
@@ -331,7 +342,6 @@ export function useDictationWidget() {
   );
 
 
-
   useDictationEffects({
     report,
     handleCommand,
@@ -348,6 +358,8 @@ export function useDictationWidget() {
     voiceRef,
   });
 
+  const live = useLivePreview(phase, recordedRef, pendingRef, peakRef);
+
   const errorMessage =
     errorKey === "dictation.failed"
       ? t("dictation.failed", { error: errorDetail || t("common.error") })
@@ -358,10 +370,10 @@ export function useDictationWidget() {
   return {
     t,
     phase,
+    live,
     draft,
     setDraft,
     errorMessage,
-    inputBlocked: errorKey === "dictation.inputBlocked",
     copyDraft,
     recovered,
     inputRef,

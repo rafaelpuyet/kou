@@ -62,7 +62,7 @@ export async function handleDictationRoutes(
       json(res, 400, { error: "Expected a JSON object" });
       return true;
     }
-    const record = body as { audioBase64?: unknown; filename?: unknown };
+    const record = body as { audioBase64?: unknown; filename?: unknown; preview?: unknown };
     if (typeof record.audioBase64 !== "string" || record.audioBase64.trim() === "") {
       json(res, 400, { error: "audioBase64 is required" });
       return true;
@@ -77,7 +77,7 @@ export async function handleDictationRoutes(
         ? record.filename.trim()
         : "dictation.wav";
     try {
-      const result = await transcribe(new Uint8Array(audio), filename);
+      const result = await transcribe(new Uint8Array(audio), filename, { preview: record.preview === true });
       json(res, 200, result.ok ? { ok: true, text: result.text } : { ok: false, error: result.error });
     } catch (err) {
       json(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });

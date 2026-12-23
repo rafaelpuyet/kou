@@ -1,7 +1,9 @@
 import { KouApi } from "../../api/client";
+import { cleanAudio } from "../../lib/audioCleanup";
 import { getBridge } from "../../lib/bridge";
 import { readLocalJson, writeLocalJson } from "../../lib/storage";
-import { pickLocalInstance } from "../helpers";
+import { encodeWav } from "../../lib/voice";
+import { hasSpeech, normalizePeak, pickLocalInstance, splitFinalChunks } from "../helpers";
 
 export type ErrorKey =
   | "dictation.micDenied"
@@ -60,6 +62,24 @@ export async function transcribeWithRetry(api: KouApi, wav: Uint8Array) {
   }
 }
 
+/** Transcribes the pieces still waiting, in order; returns the error that stopped it, if any. */
+export async function transcribePieces(
+  api: KouApi,
+  pending: PendingDictation,
+  wanted: () => boolean,
+): Promise<string | null> {
+  while (wanted() && pending.next < pending.audio.length) {
+    const segment = pending.audio[pending.next];
+    if (segment === undefined) break;
+    const response = await transcribeWithRetry(api, segment);
+    if (!response.ok && response.error !== "no speech was recognized") return response.error;
+    pending.next += 1;
+    const text = response.ok ? response.text.trim() : "";
+    if (text !== "") pending.texts.push(text);
+  }
+  return null;
+}
+
 export async function localApi(): Promise<KouApi | null> {
   const kou = getBridge();
   if (!kou) return null;
@@ -80,6 +100,24 @@ export function releaseServerModel(): void {
   void localApi()
     .then((api) => api?.dictationRelease())
     .catch(() => undefined);
+}
+
+/** Raises, cleans and cuts a recording into the pieces the model takes; empty when nobody spoke. */
+export function prepareAudio(samples: Int16Array, peak: number): Uint8Array[] {
+  const normalized = normalizePeak(samples, undefined, undefined, peak);
+  if (!hasSpeech(normalized)) return [];
+  return splitFinalChunks(cleanAudio(normalized))
+    .filter((chunk) => hasSpeech(chunk))
+    .map((chunk) => encodeWav(chunk));
+}
+
+/** The window in the foreground now, or null when it cannot be known. */
+export async function captureTargetWindow(): Promise<number | null> {
+  try {
+    return (await (await localApi())?.dictationForeground()) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function focusTargetWindow(window: number): void {

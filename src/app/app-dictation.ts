@@ -25,16 +25,19 @@ export function createDictationHandlers({ voice, computer }: DictationDeps): Dic
       );
     },
     release: () => voice.releaseDictationHold(),
-    transcribe: async (audio, filename) => {
+    transcribe: async (audio, filename, options) => {
       const started = Date.now();
+      const runtime = voice.sttRuntime();
+      // The live preview hears the same words many times: only the local model does that for free.
+      if (options?.preview === true && runtime.provider !== "local") return { ok: false, error: "live preview needs the local model" };
       try {
-        const result = await transcribeAudio(audio, { filename, ...voice.sttRuntime() });
+        const result = await transcribeAudio(audio, { filename, ...runtime, ...(options?.preview === true ? { fallback: false } : {}) });
         if (!result.ok) {
           log.info(`[dictation] transcribe ${Date.now() - started}ms failed: ${result.message}`);
           return { ok: false, error: result.message };
         }
         const text = cleanDictationText(result.text);
-        log.info(`[dictation] transcribe ${Date.now() - started}ms (${audio.length}B, ${text.length} chars)`);
+        if (options?.preview !== true) log.info(`[dictation] transcribe ${Date.now() - started}ms (${audio.length}B, ${text.length} chars)`);
         if (text === "") return { ok: false, error: "no speech was recognized" };
         return { ok: true, text };
       } catch (err) {
@@ -71,7 +74,7 @@ export function createDictationHandlers({ voice, computer }: DictationDeps): Dic
           const focused = await restoreForegroundWindow(computer.backend, options.window);
           if (!focused) return { ok: false, error: "could not focus the target window" };
         }
-        await typeText(computer.backend, options?.continuation === true ? ` ${text}` : text);
+        await typeText(computer.backend, options?.continuation === true ? ` ${text}` : text, undefined, options?.window);
         log.info(`[dictation] type ${Date.now() - started}ms (${text.length} chars)`);
         return { ok: true, text };
       } catch (err) {

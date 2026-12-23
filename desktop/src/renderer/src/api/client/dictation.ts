@@ -53,10 +53,11 @@ export class KouApiDictation extends KouApiVoice {
     });
   }
 
-  async dictationTranscribe(audio: Uint8Array, filename = "dictation.wav"): Promise<SttTestResponse> {
+  async dictationTranscribe(audio: Uint8Array, filename = "dictation.wav", preview = false): Promise<SttTestResponse> {
     return this.dictationRequest("/dictation/transcribe", {
       audioBase64: bytesToBase64(audio),
       filename,
+      ...(preview ? { preview } : {}),
     });
   }
 

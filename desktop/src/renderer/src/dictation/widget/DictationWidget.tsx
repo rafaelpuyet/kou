@@ -1,17 +1,32 @@
+import { useLayoutEffect, useRef } from "react";
 import { formatDictationTime } from "../helpers";
+import { getBridge } from "../../lib/bridge";
 import { Icon } from "../../components/Icon";
 import { VoiceBars } from "../../components/VoiceBars";
 import { useDictationWidget } from "./useDictationWidget";
-import { WAVE_BARS } from "./widgetHelpers";
+import { WAVE_BARS, DICTATION_PANEL_PADDING } from "./widgetHelpers";
+
+/** The last lines of what is being said; the window grows with them. */
+function LiveText({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const line = ref.current;
+    if (!line) return;
+    line.scrollTop = line.scrollHeight;
+    const height = line.parentElement?.offsetHeight ?? 0;
+    if (height > 0) void getBridge()?.dictation.resize(height + DICTATION_PANEL_PADDING).catch(() => undefined);
+  }, [text]);
+  return <p ref={ref} className="dictation-live" aria-hidden="true">{text}</p>;
+}
 
 export function DictationWidget() {
   const {
     t,
     phase,
+    live,
     draft,
     setDraft,
     errorMessage,
-    inputBlocked,
     copyDraft,
     recovered,
     inputRef,
@@ -51,11 +66,9 @@ export function DictationWidget() {
             </p>
           ) : null}
           <div className="dictation-panel-actions">
-            {inputBlocked ? (
-              <button type="button" className="dictation-btn dictation-btn-ghost" onClick={copyDraft}>
-                {t("dictation.copy")}
-              </button>
-            ) : null}
+            <button type="button" className="dictation-btn dictation-btn-ghost" onClick={copyDraft}>
+              {t("dictation.copy")}
+            </button>
             <button type="button" className="dictation-btn dictation-btn-ghost" onClick={cancelReview}>
               {t("dictation.cancel")}
             </button>
@@ -72,11 +85,12 @@ export function DictationWidget() {
         </div>
       ) : (
         <div
-          className="dictation-pill"
+          className={live ? "dictation-pill has-live" : "dictation-pill"}
           role="status"
           aria-live="polite"
           aria-label={t("dictation.label")}
         >
+          {live ? <LiveText text={live} /> : null}
           {phase === "starting" ? (
             <>
               <span className="spinner dictation-spinner" aria-hidden="true" />

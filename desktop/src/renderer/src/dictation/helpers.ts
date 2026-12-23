@@ -7,6 +7,8 @@ export const MIN_DICTATION_SECONDS = 1;
 export const FINAL_CHUNK_MAX_SECONDS = 34;
 /** Avoid a final chunk under 4 s, where context and language detection are weaker. */
 const FINAL_CHUNK_MIN_TAIL_SECONDS = 4;
+/** Enough audio to close one chunk for good and still leave the next one a full tail. */
+export const STREAM_CHUNK_SECONDS = FINAL_CHUNK_MAX_SECONDS + FINAL_CHUNK_MIN_TAIL_SECONDS;
 const FINAL_CHUNK_SEARCH_SECONDS = 10;
 const FINAL_CHUNK_PAUSE_SECONDS = 0.4;
 const FINAL_CUT_PAUSE_SECONDS = 0.2;
@@ -29,20 +31,26 @@ export function joinSamples(parts: readonly Int16Array[]): Int16Array {
   return out;
 }
 
-/**
- * Scales quiet audio up so its peak reaches `target` (at most `maxGain` times): a low
- * microphone level degrades transcription. Loud audio is left untouched and nothing clips.
- */
-export function normalizePeak(
-  samples: Int16Array,
-  target = NORMALIZE_PEAK,
-  maxGain = NORMALIZE_MAX_GAIN,
-): Int16Array {
+export function peakOf(samples: Int16Array): number {
   let peak = 0;
   for (let index = 0; index < samples.length; index += 1) {
     const value = Math.abs(samples[index] ?? 0);
     if (value > peak) peak = value;
   }
+  return peak;
+}
+
+/**
+ * Scales quiet audio up so its peak reaches `target` (at most `maxGain` times): a low
+ * microphone level degrades transcription. Loud audio is left untouched and nothing clips.
+ * `peak` can come from a longer recording, so a silent piece of it is not turned into noise.
+ */
+export function normalizePeak(
+  samples: Int16Array,
+  target = NORMALIZE_PEAK,
+  maxGain = NORMALIZE_MAX_GAIN,
+  peak = peakOf(samples),
+): Int16Array {
   if (peak === 0 || peak >= target * 32767) return samples;
   const gain = Math.min(maxGain, (target * 32767) / peak);
   if (gain <= 1) return samples;

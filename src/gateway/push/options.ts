@@ -112,6 +112,7 @@ export interface PushOptions {
     transcribe?: (
       audio: Uint8Array,
       filename: string,
+      options?: { preview?: boolean },
     ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
     type?: (
       text: string,

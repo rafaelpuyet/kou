@@ -144,8 +144,6 @@ describe("DictationApp", () => {
     await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
     speak(SPEECH);
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(reviewInput().value).toBe("algo"));
-    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() =>
       expect(screen.getByText("Could not dictate: desktop input is not available")).toBeTruthy(),
     );
@@ -174,6 +172,7 @@ describe("DictationApp", () => {
   it("keeps the edited text in review after a typing failure and retries or cancels it", async () => {
     const { fetchMock, requests } = mockFetch(
       jsonResponse({ ok: true, text: "hola mundo" }),
+      jsonResponse({ ok: false, error: "blocked" }),
       new Error("network down"),
       jsonResponse({ ok: true, text: "hola mundo!" }),
       jsonResponse({ ok: true, text: "otra" }),
@@ -195,13 +194,14 @@ describe("DictationApp", () => {
       timeout: 3000,
     });
     expect(reviewInput().value).toBe("hola mundo!");
-    expect(reports).toEqual(["starting", "recording", "transcribing", "review", "sending", "review"]);
+    expect(reports).toEqual(["starting", "recording", "transcribing", "sending", "review", "sending", "review"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
     expect(voice.stopCalls).toBe(1);
     expect(requestBodies(requests, "/dictation/transcribe")).toHaveLength(1);
     expect(requestBodies(requests, "/dictation/type")).toEqual([
+      { text: "hola mundo", window: 4242 },
       { text: "hola mundo!", window: 4242 },
       { text: "hola mundo!", window: 4242 },
     ]);
@@ -210,8 +210,6 @@ describe("DictationApp", () => {
     await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
     speak(SPEECH);
     emit("stop");
-    await waitFor(() => expect(reviewInput().value).toBe("otra"));
-    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() => expect(screen.getByText("Could not dictate: still down")).toBeTruthy(), {
       timeout: 3000,
     });
@@ -219,7 +217,7 @@ describe("DictationApp", () => {
     await waitFor(() => expect(document.querySelector(".dictation-app")).toBeNull());
     expect(reports.at(-1)).toBe("idle");
     expect(requestBodies(requests, "/dictation/transcribe")).toHaveLength(2);
-    expect(requestBodies(requests, "/dictation/type")).toHaveLength(3);
+    expect(requestBodies(requests, "/dictation/type")).toHaveLength(4);
   });
 
   it("recovers an unsent edited dictation after a restart", async () => {
@@ -241,7 +239,6 @@ describe("DictationApp", () => {
     first.emit("stop");
     await waitFor(() => expect(reviewInput().value).toBe("hola mundo"));
     fireEvent.change(reviewInput(), { target: { value: "hola mundo!" } });
-    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() =>
       expect(
         screen.getByText(
@@ -271,7 +268,7 @@ describe("DictationApp", () => {
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
     expect(requestBodies(requests, "/dictation/type")).toEqual([
-      { text: "hola mundo!", window: 4242 },
+      { text: "hola mundo", window: 4242 },
       { text: "hola mundo!" },
     ]);
   });

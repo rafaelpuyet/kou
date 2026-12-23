@@ -39,7 +39,7 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
   let pending: DictationCommand[] = [];
   let hideTimer: NodeJS.Timeout | null = null;
   let lastToggle = 0;
-  let reviewWorkArea: DictationWorkArea | null = null;
+  let workArea: DictationWorkArea | null = null;
 
   const clearHideTimer = (): void => {
     if (hideTimer) {
@@ -53,7 +53,8 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
   };
 
   const position = (target: BrowserWindow): void => {
-    target.setBounds(dictationBounds(cursorWorkArea()));
+    workArea = cursorWorkArea();
+    target.setBounds(dictationBounds(workArea));
   };
 
   const create = (): BrowserWindow => {
@@ -91,7 +92,7 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
         ready = false;
         pending = [];
         phase = "idle";
-        reviewWorkArea = null;
+        workArea = null;
         clearHideTimer();
       }
     });
@@ -144,13 +145,12 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
 
       if (target) {
         if (next === "review") {
-          reviewWorkArea = cursorWorkArea();
-          target.setBounds(dictationBounds(reviewWorkArea, DICTATION_REVIEW_MAX_HEIGHT));
+          workArea ??= cursorWorkArea();
+          target.setBounds(dictationBounds(workArea, DICTATION_REVIEW_MAX_HEIGHT));
           target.setFocusable(true);
           target.show();
           target.focus();
         } else if (previous === "review") {
-          reviewWorkArea = null;
           target.setFocusable(false);
           target.hide();
           if (next !== "idle") {
@@ -158,10 +158,12 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
             // it before the review; wait for that before showing the status pill again.
             await new Promise((resolve) => setTimeout(resolve, DICTATION_FOCUS_RETURN_MS));
             if (win === target && !target.isDestroyed() && phase === next) {
-              target.setBounds(dictationBounds(cursorWorkArea()));
+              position(target);
               target.showInactive();
             }
           }
+        } else if (previous === "transcribing" && workArea) {
+          target.setBounds(dictationBounds(workArea));
         }
       }
 
@@ -178,10 +180,10 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
     },
 
     resize(height: number): void {
-      if (phase !== "review" || reviewWorkArea === null) return;
+      if ((phase !== "review" && phase !== "recording" && phase !== "transcribing") || workArea === null) return;
       const target = win && !win.isDestroyed() ? win : null;
       if (!target) return;
-      target.setBounds(dictationBounds(reviewWorkArea, clampDictationHeight(height)));
+      target.setBounds(dictationBounds(workArea, clampDictationHeight(height)));
     },
 
     owns(sender: WebContents): boolean {
@@ -193,7 +195,7 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
       pending = [];
       ready = false;
       phase = "idle";
-      reviewWorkArea = null;
+      workArea = null;
       if (win && !win.isDestroyed()) win.destroy();
       win = null;
     },
