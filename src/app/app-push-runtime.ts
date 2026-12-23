@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { VoiceChannel } from "../gateway/call/channel-state.js";
+import { CALL_STARTED } from "../gateway/call/call-mode.js";
 import { cleanSpokenText } from "../llm/messages.js";
 import { log } from "../logger.js";
 import type { PushChannel } from "../gateway/index.js";
@@ -78,7 +79,7 @@ export function setupPushRuntime({
             user: "owner",
             channel: systemChannel,
             name: "voice",
-            text,
+            text: `${CALL_STARTED}\n\n${text}`,
             sessionId: callSession,
             voice,
           })

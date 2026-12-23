@@ -1,8 +1,5 @@
+import { callEnded, type CallEnding } from "./call-mode.js";
 import type { VoiceTurn } from "./live.js";
-
-const DISCONNECTED = "[Voice channel closed. Continue from the latest results and finish any agreed work. " +
-  "Close with send_message on the original channel if available. Use [SILENT] when nothing needs delivery. " +
-  "Do not repeat what was already spoken. Follow your normal reporting and handoff rules.]";
 
 type Speech = { text: string; run: VoiceTurn; done: () => void };
 
@@ -17,6 +14,7 @@ export class VoiceChannel {
   private accepted?: () => void;
   callId?: string;
   closed = false;
+  private how: CallEnding = "hangup";
 
   get live() { return this.current !== undefined && !this.closed; }
   get connected() { return this.current !== undefined; }
@@ -59,7 +57,8 @@ export class VoiceChannel {
     if (this.live) this.current?.run.onProgress?.(event);
   }
 
-  close() {
+  close(how: CallEnding = "hangup") {
+    if (!this.closed) this.how = how;
     this.closed = true;
     if (!this.ctrl) this.current?.done();
     this.wake?.();
@@ -75,7 +74,7 @@ export class VoiceChannel {
         if (this.ending) {
           this.current?.done();
           this.current = undefined;
-          text += `\n${DISCONNECTED}`;
+          text += `\n${callEnded(this.how)}`;
         }
         const ctrl = new AbortController();
         this.ctrl = ctrl;
@@ -112,7 +111,7 @@ export class VoiceChannel {
           text = input.text;
         } else {
           this.current = undefined;
-          text = DISCONNECTED;
+          text = callEnded(this.how);
         }
       }
     } finally {

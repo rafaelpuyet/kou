@@ -22,7 +22,7 @@ import { currentRunScope, turnClosed } from "../../tools/run-scope.js";
 import type { ChosenModel, TurnContext } from "./turn-context.js";
 import { RETRY_CONTINUE_INSTRUCTION, RETRY_WORKER_INSTRUCTION, enforceContinuation, maybeWrapUp } from "./turn-continuation.js";
 import type { ContinuationBudget, Report } from "./turn-continuation.js";
-import { CALL_MODE, collectStream, type ProviderFor } from "./turn-stream.js";
+import { collectStream, type ProviderFor } from "./turn-stream.js";
 
 type Reasoning = "low" | "medium" | "high" | "none" | "minimal" | "xhigh" | undefined;
 
@@ -135,7 +135,7 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
     // The backup has its own prefix, so its notice can live in the prompt: the model tells the
     // user, in their language, that a backup answered.
     const notice = isFallback && !subagent ? FALLBACK_NOTICE_INSTRUCTION : undefined;
-    const runSystem = [state.active.system, systemSuffix, ctx.call ? CALL_MODE : undefined, notice].filter(Boolean).join("\n\n");
+    const runSystem = [state.active.system, systemSuffix, notice].filter(Boolean).join("\n\n");
     const captureRequest = (request: LanguageModelCallStartEvent): void => {
       if (ctx.afterClose === undefined || ctx.signal.aborted) return;
       state.lastRequest = {

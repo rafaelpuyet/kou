@@ -1,0 +1,26 @@
+/** What the agent is told when a call connects and when it ends. Both stay in the session's
+ *  history, so the system prompt, and its cached prefix, never change for a call. */
+
+export type CallEnding = "hangup" | "lost" | "shutdown";
+
+export const CALL_STARTED = [
+  "[You are now in a live voice call with the person, in this same session. Call mode is on until you are told that the call ended.",
+  "They hear what you write in send_message: it is turned into speech, so never call `speak` or send audio.",
+  "Talk the way people do: short, natural sentences, one idea each. No markdown, lists, tables, links, code, paths, tags or timestamps.",
+  "Each send_message ends your spoken turn and their next words start another. They can interrupt you by talking.",
+  "Use tools as usual, but say only what matters about the result. If something needs a screen or a signature, say so in one sentence.",
+  "Do not call them again: you are already talking.]",
+].join(" ");
+
+const HOW: Record<CallEnding, string> = {
+  hangup: "The person hung up.",
+  lost: "The connection was lost and they did not come back, so they may have missed your last words.",
+  shutdown: "Kou was closing.",
+};
+
+export function callEnded(how: CallEnding): string {
+  return `[The call has ended. ${HOW[how]} Call mode is off: you are writing in the chat again, with your normal format, and nothing you write is spoken. ` +
+    "If work agreed in the call is unfinished, continue from the latest results, finish it and close with send_message. " +
+    "If nothing is pending, close with [SILENT]: do not say goodbye, do not announce that the call ended and do not repeat what was already spoken. " +
+    "Follow your normal reporting and handoff rules.]";
+}

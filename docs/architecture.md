@@ -205,8 +205,8 @@ new message aborts only the turn of its session. Voice uses the initiating sessi
 tools and permissions. The call ID identifies the recording. An incoming call belongs to the
 session it was placed from. An outgoing call stays with the worker or agent that started it.
 Speech interrupts the current intervention. Hanging up queues a channel change after the active
-step or wakes an idle turn. The agent continues with the result and decides whether to send
-anything on the original channel.
+step or wakes an idle turn. The agent is told how the call ended, continues with the result and
+decides whether to send anything on the original channel.
 
 ### Turn metrics
 
@@ -938,8 +938,10 @@ the current audio and keeps the queue. Three positive frames in a five-frame win
 releases the pause after 350 ms. The detector retains up to 640 ms before onset and closes after
 25 quiet frames (800 ms). Other speakers can still trigger it. When speech resumes during
 transcription, the server retranscribes the combined audio up to the 30-second limit. It never
-resubmits text already passed to the agent. The audio is wrapped as WAV and transcribed with the channel's normal ladder. The caller's session switches
-to short spoken turns, without markdown or `speak`. The route speaks only what the agent sent with
+resubmits text already passed to the agent. The audio is wrapped as WAV and transcribed with the channel's normal ladder. A note
+(`src/gateway/call/call-mode.ts`) tells the agent that a call started, whoever placed it, with how to
+speak in it, and another that it ended, how it ended and that it writes in the chat again. Both stay
+in the session history, so the system prompt and its cached prefix never change. The route speaks only what the agent sent with
 `send_message`, never its internal text, and cuts it into sentences for synthesis. When packaged with
 `kou-phonon`, the server keeps one shared resident local worker (per data dir, language, voice
 and speed) reused by calls, the `speak` tool and the voice test; calls warm the local model and

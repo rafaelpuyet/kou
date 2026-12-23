@@ -128,10 +128,7 @@ export function createRoutineExecutor(deps: RoutineJobRuntimeDeps): RoutineExecu
     try {
       const text = await voice.drive(userMessage, opts?.signal, undefined, async (message, signal, first) => {
         if (!first) scope.sendRef = { used: false, silent: false };
-        const instruction = voice.live
-          ? `${system}\nYou are in a live call in this same session. Use tools as needed. Close each spoken turn with a brief send_message. After hangup, finish the agreed work and record the outcome.`
-          : system;
-        return withRunScope({ ...scope, signal }, () => runRoutineModel(() => chosen, instruction, message, tools, {
+        return withRunScope({ ...scope, signal }, () => runRoutineModel(() => chosen, system, message, tools, {
           createProviderFor,
           observe: deps.health && opts?.session
             ? (execute, abort) => deps.health!.routine(refresh, opts.session!, destination, execute, abort)

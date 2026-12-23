@@ -1,5 +1,6 @@
 import type { Tool } from "ai";
 import { randomUUID } from "node:crypto";
+import { CALL_STARTED } from "../gateway/call/call-mode.js";
 import { VoiceChannel } from "../gateway/call/channel-state.js";
 import { channelPreApprover } from "../gateway/channel.js";
 import type { ChannelDelivery } from "../gateway/channel.js";
@@ -87,7 +88,7 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
     await voice.drive(msg.text, signal, undefined, async (message, runSignal, first) => {
       if (!first) scope.sendRef = { used: false, silent: false };
       const instruction = voice.live
-        ? `${system}\nYou are in a live call in this same session. Use tools as needed. Close each spoken turn with a brief send_message. After hangup, finish the agreed work and record the outcome.`
+        ? `${system}\n${CALL_STARTED}`
         : system;
       return withRunScope({ ...scope, signal: runSignal }, () => runRoutineModel(() => ({ model, fallback }), instruction, message, tools, {
         createProviderFor,

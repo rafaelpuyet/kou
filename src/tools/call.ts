@@ -3,6 +3,7 @@ import type { Tool } from "ai";
 import { z } from "zod";
 import { gated } from "./context/context.js";
 import type { ToolContext } from "./context/context.js";
+import { CALL_STARTED } from "../gateway/call/call-mode.js";
 import { currentRunScope } from "./run-scope.js";
 
 const InputSchema = z.object({
@@ -28,7 +29,8 @@ export function createCallTool(ctx: ToolContext, start: StartCall): Tool {
         const args = InputSchema.safeParse(input);
         if (!args.success) return { answered: false, reason: "A call needs a reason." };
         const scope = currentRunScope();
-        if (scope?.voice?.connected || scope?.voice?.closed || scope?.sessionId?.startsWith("call-")) return { answered: false, reason: "An in-app call is already open." };
+        if (scope?.voice?.closed) return { answered: false, reason: "The call just ended. Continue in the chat." };
+        if (scope?.voice?.connected || scope?.sessionId?.startsWith("call-")) return { answered: false, reason: "An in-app call is already open." };
         scope?.setCallWaiting?.(true);
         try {
           const initiator = scope?.routineName ?? (scope?.worker === true || scope?.nonInteractive === true ? "worker" : "agent");
@@ -37,7 +39,7 @@ export function createCallTool(ctx: ToolContext, start: StartCall): Tool {
           const invite = start(args.data.reason, args.data.context, initiator, options?.abortSignal ?? scope?.signal, voice, scope?.chatSessionId);
           if (!answered) return await invite;
           return await Promise.race([invite, answered.then(() => ({
-            answered: true, id: voice?.callId, channel: "voice", instruction: "The owner answered. Speak first now using send_message. This is the same session.",
+            answered: true, id: voice?.callId, channel: "voice", instruction: `The person answered. Speak first now: say why you called. ${CALL_STARTED}`,
           }))]);
         } finally {
           scope?.setCallWaiting?.(false);

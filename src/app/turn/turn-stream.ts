@@ -6,21 +6,6 @@ import { toTranscriptMessage } from "../../llm/messages.js";
 import type { GeneratedMessage } from "../../llm/messages.js";
 import type { TranscriptMessage } from "../../session/index.js";
 
-/** What the agent knows about a call: it speaks, it does not write, and the channel sets the voice. */
-export const CALL_MODE = [
-  "YOU ARE ON A VOICE CALL WITH THE OWNER.",
-  "Answer the way people speak: short, natural sentences, one idea per sentence. No markdown,",
-  "lists, tables, links or code blocks. Do not say 'as a model' or describe the channel.",
-  "The call channel turns your text into speech by sentence: do not call `speak` or send audio.",
-  "The person can interrupt by speaking; if that happens, your turn is cut and a new one starts.",
-  "Say dates and times naturally when relevant. Omit internal timestamps, brackets, <system> tags, [SILENT] and tool syntax.",
-  "Answer directly in natural language; no metadata, no prefixes, no closing labels.",
-  "Send the spoken answer as the message; never send status updates like 'turn closed' or 'done'.",
-  "You may use tools, but do not read long results, paths or dumps: summarize what matters.",
-  "If they ask for something that needs a screen or a signature, say so in one sentence and move on.",
-  "The conversation is kept as a transcript in the thread; no need to repeat it at the end.",
-].join("\n");
-
 export type ProviderFor = (model: string) => ReturnType<typeof createProvider>;
 
 /** Content of one streamed step, tracked from the full stream: a failing step rejects

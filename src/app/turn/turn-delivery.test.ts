@@ -8,6 +8,7 @@ import { MockLanguageModelV3 } from "ai/test";
 import { withDir } from "../../testing/tmp.js";
 import { until, withEnv } from "../../testing/toolkit.js";
 import { CHAT_SESSION_ID } from "../config.js";
+import { CALL_STARTED } from "../../gateway/call/call-mode.js";
 import { VoiceChannel } from "../../gateway/call/channel-state.js";
 import { readConversation } from "../../session/conversation.js";
 import { Gateway } from "../../gateway/index.js";
@@ -140,7 +141,7 @@ describe("turn flow", () => {
       assert.equal(result.end, undefined);
     }));
 
-  it("speech interrupts a voice turn, idle hangup resumes silently, and the call prompt differs from chat", () =>
+  it("speech interrupts a voice turn, idle hangup resumes silently, and the call tells the agent when it starts and how it ends", () =>
     withDir("kou-voice-turn-", async (dir) => {
       const voice = new VoiceChannel();
       const heard: string[] = [];
@@ -159,18 +160,19 @@ describe("turn flow", () => {
       const speech = new AbortController();
       const run = { signal: speech.signal, onTextDelta: () => {}, onMessage: (t: string) => heard.push(t) };
       const first = voice.receive("First question", run);
-      const request = gateway.incoming({ id: "voice", user: "owner", channel: "push", text: "First question", name: "voice", voice });
+      const request = gateway.incoming({ id: "voice", user: "owner", channel: "push", text: `${CALL_STARTED}\n\nFirst question`, name: "voice", voice });
       try {
         await until(() => prompts.length === 1);
         speech.abort();
         await first;
         await voice.receive("Correction", { ...run, signal: new AbortController().signal });
-        voice.close();
+        voice.close("lost");
         await request;
         assert.deepEqual(heard, ["Confirmed."]);
         assert.equal(prompts.length, 3);
-        assert.match(prompts[0]!, /VOICE CALL/);
-        assert.match(prompts[2]!, /Previous request[\s\S]*First question[\s\S]*Correction[\s\S]*Confirmed[\s\S]*Voice channel closed/);
+        assert.match(prompts[2]!, /Previous request[\s\S]*You are now in a live voice call[\s\S]*First question[\s\S]*Correction[\s\S]*Confirmed[\s\S]*The call has ended\. The connection was lost/);
+        const systems = prompts.map((prompt) => JSON.stringify(JSON.parse(prompt)[0]));
+        assert.equal(new Set(systems).size, 1, "a call keeps the cached prefix");
         assert.equal(readConversation(dir, CHAT_SESSION_ID, 20).length, 1);
       } finally { voice.close(); gateway.close(); }
     }));
