@@ -110,6 +110,8 @@ jobs:
         env:
           KOU_UPDATE_SIGNING_KEY: ${{ secrets.KOU_UPDATE_SIGNING_KEY }}
         run: |
+          # The checkout replaces the annotated tag with its commit, which would lose the notes.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/^$/d')"
           ARGS=(
             --version "$VERSION"
