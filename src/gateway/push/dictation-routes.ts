@@ -57,7 +57,7 @@ export async function handleDictationRoutes(
     const audio = decodeAudio(res, body.audioBase64);
     if (!audio) return true;
     const filename = body.filename?.trim() || "dictation.wav";
-    return answer(res, () => transcribe(audio, filename, { preview: body.preview === true }));
+    return answer(res, () => transcribe(audio, filename, { preview: body.preview === true, signal: closedSignal(res) }));
   }
 
   if (url.pathname === "/dictation/foreground") {

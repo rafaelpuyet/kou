@@ -34,6 +34,9 @@ export interface TranscribeOpts {
   loadAsr?: AsrLoader;
 
   decoders?: AudioDecoderSeams;
+
+  /** Stops the work when nobody waits for the text any more. */
+  signal?: AbortSignal;
 }
 
 function resolveProvider(opts?: TranscribeOpts): SttProvider {
@@ -64,7 +67,10 @@ export async function transcribeLocal(
   const language = opts.language?.trim();
   const out = await asr(
     samples,
-    language !== undefined && language !== "" ? { language } : {},
+    {
+      ...(language !== undefined && language !== "" ? { language } : {}),
+      ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+    },
   );
   const text = (Array.isArray(out) ? out.map((part) => part.text) : [out.text]).join(" ").trim();
   if (text === "") throw new Error("local STT returned empty text");
@@ -111,6 +117,7 @@ async function transcribeOpenAI(
     method: "POST",
     headers,
     body: form,
+    ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -194,6 +201,7 @@ async function transcribeWhole(
       const out = await transcribeLocal(audio, {
         model: localModel,
         ...(language !== "" ? { language } : {}),
+        ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
         ...(opts?.loadAsr !== undefined ? { load: opts.loadAsr } : {}),
         ...(opts?.decoders !== undefined ? { decoders: opts.decoders } : {}),
       });
@@ -238,6 +246,7 @@ async function transcribeWhole(
 
   const failures: Array<{ name: string; message: string }> = [];
   for (const attempt of attempts) {
+    opts?.signal?.throwIfAborted();
     try {
       const text = await attempt.run();
       return { ok: true, text, provider: attempt.name };

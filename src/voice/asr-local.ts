@@ -18,7 +18,7 @@ export function resolveLocalSttModel(model: string | undefined): string {
 
 export type AsrPipeline = (
   audio: Float32Array,
-  options: { language?: string },
+  options: { language?: string; signal?: AbortSignal },
 ) => Promise<{ text: string } | Array<{ text: string }>>;
 
 export type AsrLoader = (
@@ -38,6 +38,7 @@ export async function loadAsr(
 export interface LocalTranscribeOpts {
   model?: string;
   language?: string;
+  signal?: AbortSignal;
 
   load?: AsrLoader;
 

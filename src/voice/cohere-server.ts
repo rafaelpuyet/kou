@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
-import { availableParallelism } from "node:os";
+import { availableParallelism, constants, setPriority } from "node:os";
 import { dirname, join } from "node:path";
 import { splitAudioForTranscription } from "./audio-chunks.js";
 import type { AsrPipeline } from "./asr-local.js";
@@ -121,6 +121,14 @@ async function startServer(model: string, variant: RuntimeVariant): Promise<stri
           exitHooked = true;
           process.once("exit", stopServer);
         }
+        // llama-server lowers its own priority while it loads, and then any busy program delays
+        // the text. On the CPU build it uses every core, so going above the rest would freeze them.
+        const { PRIORITY_ABOVE_NORMAL, PRIORITY_NORMAL } = constants.priority;
+        try {
+          setPriority(child.pid!, variant === "vulkan" ? PRIORITY_ABOVE_NORMAL : PRIORITY_NORMAL);
+        } catch {
+          // Linux only lets a privileged process raise it.
+        }
         server = { model, child, baseUrl };
         child.once("exit", () => {
           if (server?.child === child) stopServer();
@@ -214,6 +222,7 @@ export interface CohereRequestOpts {
   baseUrl: string;
   model: string;
   fetchFn?: typeof fetch;
+  signal?: AbortSignal;
 }
 
 /** Splits 16 kHz samples into <=35 s pieces and transcribes each one through llama-server. */
@@ -242,7 +251,7 @@ export async function transcribeCohereSamples(
     // hallucinate words and punctuation on short, silent or ambiguous pieces.
     form.append("temperature", "0");
     if (lang !== "") form.append("language", lang);
-    const res = await fetchFn(`${baseUrl}/v1/audio/transcriptions`, { method: "POST", body: form });
+    const res = await fetchFn(`${baseUrl}/v1/audio/transcriptions`, { method: "POST", body: form, ...(opts.signal ? { signal: opts.signal } : {}) });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
       throw new Error(
@@ -266,6 +275,6 @@ export async function loadCohereAsr(
   await ensureServer(model);
   return async (audio, options) => {
     const baseUrl = await ensureServer(model);
-    return { text: await transcribeCohereSamples(audio, options.language, { baseUrl, model }) };
+    return { text: await transcribeCohereSamples(audio, options.language, { baseUrl, model, ...(options.signal ? { signal: options.signal } : {}) }) };
   };
 }

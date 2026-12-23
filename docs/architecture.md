@@ -778,7 +778,7 @@ schemas, not just message text.
   the platform (Windows, Linux x64/arm64 and macOS arm64; elsewhere local transcription is
   unavailable), verified by SHA-256, plus the Q8_0 GGUF decoder and mmproj from a pinned revision,
   verified by size, into `<dataDir>/models/<model>/`, runs
-  `llama-server` on a loopback ephemeral port (one model at a time, resident while used, stopped
+  `llama-server` on a loopback ephemeral port, raised above normal priority with Vulkan and kept at normal on CPU because it lowers its own while loading (one model at a time, resident while used, stopped
   after 5 minutes idle), and sends it WAV pieces of at most 35 s split at quiet pauses
   (llama-server accepts a single media chunk per request and rejects anything longer) with `temperature=0` (greedy decoding:
   the default 0.8 makes the model invent words and punctuation on short, silent or ambiguous
@@ -802,7 +802,9 @@ schemas, not just message text.
   While recording, the latest seconds are transcribed again every moment with `preview: true` and
   shown live, while older words settle in 20 s pieces so a long stretch costs the same; it is display
   only, the typed text always comes from the long chunks. The server refuses previews unless the local
-  model is the chosen provider. A slow or failed preview spaces out the next one and never stops them. Each full 34 s chunk is transcribed in the background as soon as it closes, so
+  model is the chosen provider. A slow or failed preview spaces out the next one and never stops them. llama-server
+  handles one request at a time, so stopping closes the preview on its way: the engine drops it at its next
+  check, about once a second, and the final text does not wait behind it. Each full 34 s chunk is transcribed in the background as soon as it closes, so
   stopping only waits for the last one. Stopping waits 0.3 s only to collect what was already said, because the
   recorder delivers audio late, in 256 ms blocks, and the last word would be lost; the text is joined in order at the end. For every chunk
   it joins the samples, peak-normalizes quiet audio first (gain up to 32x, loud audio untouched)

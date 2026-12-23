@@ -145,6 +145,17 @@ describe("the formats", () => {
       assert.match(allDown.message, /local: local down/);
     }
 
+    clearAsrSlots();
+    const left = new AbortController();
+    const abandoned: AsrLoader = async () => async (_audio, { signal }) => {
+      left.abort();
+      signal?.throwIfAborted();
+      return { text: "late" };
+    };
+    await assert.rejects(transcribeAudio(wav([0.5]), { ...base, provider: "local", loadAsr: abandoned, fetchFn: remote.fetchFn, signal: left.signal }), { name: "AbortError" });
+    assert.equal(remote.calls.length, 2, "nobody waits any more, so no other provider is asked");
+    clearAsrSlots();
+
     for (const baseUrl of ["https://api.example.test", "https://api.example.test/v1/", "https://api.example.test/v1"]) {
       const { fetchFn, calls } = mockFetch({ ok: true, json: async () => ({ text: "genérico" }) });
       const result = await transcribeAudio(wav([0.2]), { ...openAi, baseUrl, language: "es", apiKey: "", filename: "sample.wav", fetchFn });

@@ -37,7 +37,7 @@ export function createDictationHandlers({ voice, computer, insertLimitMs = INSER
       // The live preview hears the same words many times: only the local model does that for free.
       if (options?.preview === true && runtime.provider !== "local") return { ok: false, error: "live preview needs the local model" };
       try {
-        const result = await transcribeAudio(audio, { filename, ...runtime, ...(options?.preview === true ? { fallback: false } : {}) });
+        const result = await transcribeAudio(audio, { filename, ...runtime, ...(options?.preview === true ? { fallback: false } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
         if (!result.ok) {
           log.info(`[dictation] transcribe ${Date.now() - started}ms failed: ${result.message}`);
           return { ok: false, error: result.message };

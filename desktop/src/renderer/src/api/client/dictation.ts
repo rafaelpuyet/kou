@@ -20,8 +20,9 @@ export class KouApiDictation extends KouApiVoice {
     path: string,
     json: Record<string, unknown>,
     timeoutMs = 180_000,
+    signal?: AbortSignal,
   ): Promise<SttTestResponse> {
-    const response = await this.request("POST", path, { json, timeoutMs });
+    const response = await this.request("POST", path, { json, timeoutMs, ...(signal ? { signal } : {}) });
     if (response.status === 401) {
       await this.fail(response);
     }
@@ -46,12 +47,17 @@ export class KouApiDictation extends KouApiVoice {
     };
   }
 
-  async dictationTranscribe(audio: Uint8Array, filename = "dictation.wav", preview = false): Promise<SttTestResponse> {
-    return this.dictationRequest("/dictation/transcribe", {
-      audioBase64: bytesToBase64(audio),
-      filename,
-      ...(preview ? { preview } : {}),
-    });
+  async dictationTranscribe(audio: Uint8Array, filename = "dictation.wav"): Promise<SttTestResponse> {
+    return this.dictationRequest("/dictation/transcribe", { audioBase64: bytesToBase64(audio), filename });
+  }
+
+  async dictationPreview(audio: Uint8Array, signal: AbortSignal): Promise<SttTestResponse> {
+    return this.dictationRequest(
+      "/dictation/transcribe",
+      { audioBase64: bytesToBase64(audio), filename: "preview.wav", preview: true },
+      undefined,
+      signal,
+    );
   }
 
   async dictationForeground(): Promise<number | null> {

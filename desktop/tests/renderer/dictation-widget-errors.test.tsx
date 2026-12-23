@@ -308,6 +308,31 @@ describe("DictationApp", () => {
     expect(third.slice(3).every((word) => !word.fixed)).toBe(true);
   });
 
+  it("drops the preview on its way when the recording stops, so the final text does not wait for it", async () => {
+    const { fetchMock, requests } = mockFetch();
+    let dropped = false;
+    requests.mockImplementation((_input: unknown, init: RequestInit) => {
+      if (!String(init.body).includes('"preview":true')) return Promise.resolve(jsonResponse({ ok: true, text: "hola" }));
+      return new Promise((_, reject) => {
+        init.signal!.addEventListener("abort", () => {
+          dropped = true;
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { bridge, emit } = setup();
+    render(<DictationApp />);
+    await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
+    emit("start");
+    await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
+    speak(SPEECH);
+    await waitFor(() => expect(requests).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    emit("stop");
+    await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
+    expect(dropped).toBe(true);
+  });
+
   it("keeps the live text going after a failed preview and through a long stretch", async () => {
     const { fetchMock, requests } = mockFetch(
       jsonResponse({ ok: false, error: "busy" }),

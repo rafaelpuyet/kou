@@ -26,6 +26,8 @@ export function useLivePreview(
     if (phase === "starting") setText("");
     if (phase !== "recording") return;
     let on = true;
+    // The model takes one request at a time: a preview nobody will see must not delay the final text.
+    const stop = new AbortController();
     void (async () => {
       const api = await localApi();
       let stretch: Int16Array[] | null = null;
@@ -53,7 +55,7 @@ export function useLivePreview(
         let said = "";
         if (audio) {
           const started = Date.now();
-          const response = await api.dictationTranscribe(audio, "preview.wav", true).catch(() => null);
+          const response = await api.dictationPreview(audio, stop.signal).catch(() => null);
           if (!on) return;
           if (response?.ok) said = response.text;
           else if (response?.error === PREVIEW_REFUSED) return;
@@ -76,6 +78,7 @@ export function useLivePreview(
     })().catch(() => undefined);
     return () => {
       on = false;
+      stop.abort();
     };
   }, [phase]);
 
