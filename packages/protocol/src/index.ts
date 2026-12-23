@@ -6,3 +6,4 @@ export * from "./call.js";
 export * from "./config.js";
 export * from "./tunnel.js";
 export * from "./update.js";
+export * from "./voice.js";

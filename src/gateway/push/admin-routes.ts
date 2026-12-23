@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { McpAccessRequestSchema } from "@kou/protocol";
 import { McpManifestError } from "../../mcp/manifest.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readBody } from "./http.js";
+import { json, readBody, readRequest } from "./http.js";
 import {
   applyModelProfilesPatch,
   applyPermissionsPatch,
@@ -94,21 +95,10 @@ export async function handleAdminRoutes(
       json(res, 404, { error: "MCP is not available on this instance" });
       return true;
     }
-    let body: unknown;
+    const body = await readRequest(req, res, McpAccessRequestSchema);
+    if (!body) return true;
     try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      json(res, 400, { error: "Expected a JSON object" });
-      return true;
-    }
-    const record = body as { name?: unknown; kouAccess?: unknown };
-    try {
-      await mcp.setAccess(record.name, record.kouAccess);
+      await mcp.setAccess(body.name, body.kouAccess);
       json(res, 200, { ok: true });
     } catch (err) {
       json(res, err instanceof McpManifestError ? err.status : 400, {

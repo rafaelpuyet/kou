@@ -1,7 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import {
+  DictationFocusRequestSchema,
+  DictationTranscribeRequestSchema,
+  DictationTypeRequestSchema,
+} from "@kou/protocol";
 import { log } from "../../logger.js";
 import type { PushChannelContext } from "./context.js";
-import { json, MAX_UPLOAD, readBody } from "./http.js";
+import { decodeAudio, json, MAX_UPLOAD, readRequest } from "./http.js";
 
 export async function handleDictationRoutes(
   ctx: PushChannelContext,
@@ -50,34 +55,13 @@ export async function handleDictationRoutes(
       json(res, 404, { error: "dictation is not available on this instance" });
       return true;
     }
-    let body: unknown;
+    const body = await readRequest(req, res, DictationTranscribeRequestSchema, undefined, MAX_UPLOAD);
+    if (!body) return true;
+    const audio = decodeAudio(res, body.audioBase64);
+    if (!audio) return true;
+    const filename = body.filename?.trim() || "dictation.wav";
     try {
-      body = JSON.parse((await readBody(req, MAX_UPLOAD)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      json(res, 400, { error: "Expected a JSON object" });
-      return true;
-    }
-    const record = body as { audioBase64?: unknown; filename?: unknown; preview?: unknown };
-    if (typeof record.audioBase64 !== "string" || record.audioBase64.trim() === "") {
-      json(res, 400, { error: "audioBase64 is required" });
-      return true;
-    }
-    const audio = Buffer.from(record.audioBase64, "base64");
-    if (audio.byteLength === 0) {
-      json(res, 400, { error: "audioBase64 is empty" });
-      return true;
-    }
-    const filename =
-      typeof record.filename === "string" && record.filename.trim() !== ""
-        ? record.filename.trim()
-        : "dictation.wav";
-    try {
-      const result = await transcribe(new Uint8Array(audio), filename, { preview: record.preview === true });
+      const result = await transcribe(audio, filename, { preview: body.preview === true });
       json(res, 200, result.ok ? { ok: true, text: result.text } : { ok: false, error: result.error });
     } catch (err) {
       json(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -109,29 +93,10 @@ export async function handleDictationRoutes(
       json(res, 404, { error: "dictation is not available on this instance" });
       return true;
     }
-    let body: unknown;
+    const body = await readRequest(req, res, DictationFocusRequestSchema);
+    if (!body) return true;
     try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      json(res, 400, { error: "Expected a JSON object" });
-      return true;
-    }
-    const record = body as { window?: unknown };
-    const window =
-      typeof record.window === "number" && Number.isInteger(record.window) && record.window > 0
-        ? record.window
-        : null;
-    if (window === null) {
-      json(res, 400, { error: "window must be a positive integer" });
-      return true;
-    }
-    try {
-      const focused = await focus(window);
+      const focused = await focus(body.window);
       if (focused) json(res, 200, { ok: true });
       else json(res, 200, { ok: false, error: "could not focus the target window" });
     } catch (err) {
@@ -146,38 +111,16 @@ export async function handleDictationRoutes(
       json(res, 404, { error: "dictation is not available on this instance" });
       return true;
     }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      json(res, 400, { error: "Expected a JSON object" });
-      return true;
-    }
-    const record = body as { text?: unknown; continuation?: unknown; window?: unknown };
-    if (typeof record.text !== "string" || record.text.trim() === "") {
+    const body = await readRequest(req, res, DictationTypeRequestSchema);
+    if (!body) return true;
+    const { text, continuation, window } = body;
+    if (text.trim() === "") {
       json(res, 400, { error: "text is required" });
       return true;
     }
-    let window: number | undefined;
-    if (record.window !== undefined) {
-      if (
-        typeof record.window !== "number" ||
-        !Number.isInteger(record.window) ||
-        record.window <= 0
-      ) {
-        json(res, 400, { error: "window must be a positive integer" });
-        return true;
-      }
-      window = record.window;
-    }
     try {
-      const result = await type(record.text, {
-        ...(record.continuation === true ? { continuation: true } : {}),
+      const result = await type(text, {
+        ...(continuation === true ? { continuation: true } : {}),
         ...(window !== undefined ? { window } : {}),
       });
       json(res, 200, result.ok ? { ok: true, text: result.text } : { ok: false, error: result.error });

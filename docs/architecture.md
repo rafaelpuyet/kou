@@ -1391,7 +1391,7 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
 
 - **Contract**: `packages/protocol` (`@kou/protocol`) holds the Zod schemas and types shared by
   the harness and the desktop client. The desktop imports only from that package, never from
-  `src/`.
+  `src/`. Request schemas are strict: a route answers 400 to a body with an unknown field.
 - **Sidecar host**: the main process (`HostController`) can own a local harness: it spawns
   `KouServer.exe`/`node` from `resources/server` (packaged) or the repo harness in development,
   polls `http://127.0.0.1:8788/health` (15 s timeout, so brief local-model work does not

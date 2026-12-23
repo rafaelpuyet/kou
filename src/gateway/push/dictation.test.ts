@@ -139,7 +139,9 @@ it("captures and restores the foreground window and forwards it when typing", ()
         ok: false,
         error: "could not focus the target window",
       });
-      assert.equal((await post(base, "/dictation/focus", { window: "x" }, token)).status, 400);
+      for (const body of [{ window: "x" }, { window: 4242, extra: true }]) {
+        assert.equal((await post(base, "/dictation/focus", body, token)).status, 400);
+      }
       const typedWithWindow = await post(base, "/dictation/type", { text: "hola", window: 4242 }, token);
       assert.deepEqual(await typedWithWindow.json(), { ok: true, text: "hola" });
       assert.equal((await post(base, "/dictation/type", { text: "hola", window: 0 }, token)).status, 400);

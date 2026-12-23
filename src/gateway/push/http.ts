@@ -77,11 +77,12 @@ export async function readRequest<T>(
   res: ServerResponse,
   schema: ZodType<T>,
   emptyBody?: T,
+  limit = MAX_BODY,
 ): Promise<T | undefined> {
-  const raw = await readBody(req);
+  const raw = await readBody(req, limit);
   let value: unknown;
   try {
-    value = raw === "" && emptyBody !== undefined ? emptyBody : JSON.parse(raw);
+    value = raw.trim() === "" && emptyBody !== undefined ? emptyBody : JSON.parse(raw);
   } catch {
     json(res, 400, { error: "Invalid JSON" });
     return undefined;
@@ -92,6 +93,20 @@ export async function readRequest<T>(
     return undefined;
   }
   return parsed.data;
+}
+
+/** Audio sent inside a JSON body; answers 400 itself when there is none. */
+export function decodeAudio(res: ServerResponse, base64: string): Uint8Array | undefined {
+  if (base64.trim() === "") {
+    json(res, 400, { error: "audioBase64 is required" });
+    return undefined;
+  }
+  const audio = Buffer.from(base64, "base64");
+  if (audio.byteLength === 0) {
+    json(res, 400, { error: "audioBase64 is empty" });
+    return undefined;
+  }
+  return new Uint8Array(audio);
 }
 
 /** The attachment marker of the product's other channels: `MEDIA:/path/to/file`. */

@@ -184,6 +184,13 @@ export const ConnectorImportResponseSchema = z.looseObject({
 });
 export type ConnectorImportResponse = z.infer<typeof ConnectorImportResponseSchema>;
 
+/** The server that owns the manifest validates the permissions themselves. */
+export const McpAccessRequestSchema = z.strictObject({
+  name: z.string(),
+  kouAccess: z.unknown(),
+});
+export type McpAccessRequest = z.infer<typeof McpAccessRequestSchema>;
+
 export const ProviderModelsRequestSchema = z.strictObject({
   baseURL: z.string().optional(),
   apiKey: z.string().optional(),

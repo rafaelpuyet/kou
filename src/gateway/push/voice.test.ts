@@ -58,7 +58,9 @@ it("serves memory preparation behind device auth", () =>
       const prepare = await post(base, "/memory/prepare", { embedderModel: "onnx-community/Qwen3-Embedding-0.6B-ONNX", reranker: true }, token);
       assert.equal(prepare.status, 200);
       assert.deepEqual(await prepare.json(), { ok: true, models: MEMORY_MODELS });
-      assert.equal((await post(base, "/memory/prepare", { reranker: "yes" }, token)).status, 400);
+      for (const body of [{ reranker: "yes" }, { extra: true }]) {
+        assert.equal((await post(base, "/memory/prepare", body, token)).status, 400);
+      }
       assert.deepEqual(calls, [{ embedderModel: "onnx-community/Qwen3-Embedding-0.6B-ONNX", reranker: true }]);
     } finally {
       channel.stop();
@@ -102,6 +104,16 @@ it("serves voice test and prepare routes behind device auth", () =>
         settings: { provider: "openai" },
       }, token);
       assert.deepEqual(await transcribe.json(), { ok: true, text: "hola", provider: "openai" });
+      for (const [path, body] of [
+        ["/voice/prepare", { extra: true }],
+        ["/voice/test", { text: "hola", settings: [] }],
+        ["/voice/test/transcribe", { audioBase64: "AQ==", extra: true }],
+      ] as const) {
+        assert.equal((await post(base, path, body, token)).status, 400, path);
+      }
+      const noBody = await fetch(`${base}/voice/prepare`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      assert.equal(noBody.status, 200);
+      assert.deepEqual(calls.pop(), { kind: "prepare", payload: {} });
       assert.deepEqual(calls, [
         { kind: "prepare", payload: { sttModel: "cohere-transcribe-2.0", tts: true } },
         { kind: "speak", payload: { text: "hola", settings: { provider: "openai" } } },
