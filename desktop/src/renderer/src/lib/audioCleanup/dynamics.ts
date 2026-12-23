@@ -1,46 +1,5 @@
 import { VOICE_SAMPLE_RATE } from "../voice";
 
-export interface TrimOptions {
-  sampleRate?: number;
-  paddingSeconds?: number;
-}
-
-/** Trims leading and trailing silence, keeping a short padding around speech. */
-export function trimSilence(samples: Int16Array, options: TrimOptions = {}): Int16Array {
-  const rate = options.sampleRate ?? VOICE_SAMPLE_RATE;
-  const frame = Math.max(1, Math.round(0.02 * rate));
-  const frames = Math.floor(samples.length / frame);
-  if (frames < 2) return samples;
-  const rms = new Float64Array(frames);
-  let peak = 0;
-  for (let index = 0; index < frames; index += 1) {
-    let sum = 0;
-    for (let offset = 0; offset < frame; offset += 1) {
-      const value = (samples[index * frame + offset] ?? 0) / 32768;
-      sum += value * value;
-    }
-    const level = Math.sqrt(sum / frame);
-    rms[index] = level;
-    if (level > peak) peak = level;
-  }
-  if (peak <= 0) return samples;
-  const threshold = Math.max(0.0015, peak * 0.06);
-  let first = -1;
-  let last = -1;
-  for (let index = 0; index < frames; index += 1) {
-    if ((rms[index] ?? 0) >= threshold) {
-      if (first < 0) first = index;
-      last = index;
-    }
-  }
-  if (first < 0) return samples;
-  const padding = Math.round((options.paddingSeconds ?? 0.25) * rate);
-  const start = Math.max(0, first * frame - padding);
-  const end = Math.min(samples.length, (last + 1) * frame + padding);
-  if (start === 0 && end === samples.length) return samples;
-  return samples.slice(start, end);
-}
-
 export interface CompressionOptions {
   sampleRate?: number;
   threshold?: number;

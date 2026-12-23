@@ -49,7 +49,7 @@ export function useLivePreview(
         if (closing || open.length === heard || open.length < MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) continue;
         const settles = open.length > (PREVIEW_PIECE_SECONDS + PREVIEW_TAIL_SECONDS) * DICTATION_SAMPLE_RATE;
         const piece = settles ? splitFinalChunks(open, { maxSeconds: PREVIEW_PIECE_SECONDS })[0]! : open;
-        const audio = prepareAudio(piece, peakRef.current)[0];
+        const audio = prepareAudio(piece, peakRef.current, 0)[0];
         let said = "";
         if (audio) {
           const started = Date.now();

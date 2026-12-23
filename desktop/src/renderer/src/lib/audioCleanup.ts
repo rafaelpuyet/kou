@@ -6,9 +6,7 @@ export {
 } from "./audioCleanup/filters";
 export {
   compressSpeech,
-  trimSilence,
   type CompressionOptions,
-  type TrimOptions,
 } from "./audioCleanup/dynamics";
 export {
   ADVANCED_CLEANUP_DEFAULTS,

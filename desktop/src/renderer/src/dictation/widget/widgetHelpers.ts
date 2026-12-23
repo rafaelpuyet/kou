@@ -3,7 +3,7 @@ import { cleanAudio } from "../../lib/audioCleanup";
 import { getBridge } from "../../lib/bridge";
 import { readLocalJson, writeLocalJson } from "../../lib/storage";
 import { encodeWav } from "../../lib/voice";
-import { hasSpeech, normalizePeak, pickLocalInstance, splitFinalChunks } from "../helpers";
+import { DICTATION_SAMPLE_RATE, hasSpeech, joinSamples, normalizePeak, pickLocalInstance, splitFinalChunks } from "../helpers";
 
 export type ErrorKey =
   | "dictation.micDenied"
@@ -38,8 +38,10 @@ export function clearSavedDraft(): void {
 export const WAVE_BARS = 16;
 export const DICTATION_WARM_INTERVAL_MS = 30_000;
 export const TRANSCRIBE_RETRY_DELAY_MS = 250;
-/** The recorder hands audio over in 256 ms blocks: closing at once would cut the last word. */
-export const DICTATION_TAIL_MS = 400;
+/** Not extra recording time: what was said right before stopping takes up to 258 ms to come out of the recorder. */
+export const DICTATION_TAIL_MS = 300;
+/** The model mishears the last words when the audio ends right after them. */
+const END_SILENCE_SECONDS = 0.5;
 export const DICTATION_PANEL_PADDING = 20;
 /** Capture the microphone untouched: the cleanup chain runs once on stop instead. */
 export const DICTATION_RECORDER_OPTIONS = {
@@ -104,13 +106,17 @@ export function releaseServerModel(): void {
     .catch(() => undefined);
 }
 
-/** Raises, cleans and cuts a recording into the pieces the model takes; empty when nobody spoke. */
-export function prepareAudio(samples: Int16Array, peak: number): Uint8Array[] {
+/**
+ * Raises, cleans and cuts a recording into the pieces the model takes; empty when nobody spoke.
+ * The live preview goes without the closing silence: after half a word it makes the model guess.
+ */
+export function prepareAudio(samples: Int16Array, peak: number, endSilence = END_SILENCE_SECONDS): Uint8Array[] {
   const normalized = normalizePeak(samples, undefined, undefined, peak);
   if (!hasSpeech(normalized)) return [];
+  const silence = new Int16Array(endSilence * DICTATION_SAMPLE_RATE);
   return splitFinalChunks(cleanAudio(normalized))
     .filter((chunk) => hasSpeech(chunk))
-    .map((chunk) => encodeWav(chunk));
+    .map((chunk) => encodeWav(joinSamples([chunk, silence])));
 }
 
 /** The window in the foreground now, or null when it cannot be known. */

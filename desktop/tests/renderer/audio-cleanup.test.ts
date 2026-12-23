@@ -36,7 +36,7 @@ function peak(samples: Int16Array): number {
 describe("audio cleanup", () => {
   it("reduces background noise while keeping speech and normalizing the peak", () => {
     const input = noiseAndTone(2);
-    const cleaned = cleanAudio(input, { trim: false });
+    const cleaned = cleanAudio(input);
     expect(Math.round((peak(cleaned) / 32768) * 100)).toBe(90);
     const noiseBefore = rms(input, 0, RATE / 2);
     const toneBefore = rms(input, RATE * 0.8, RATE * 1.2);
@@ -45,10 +45,15 @@ describe("audio cleanup", () => {
     expect(noiseAfter / toneAfter).toBeLessThan((noiseBefore / toneBefore) * 0.5);
   });
 
-  it("trims leading and trailing silence keeping padding", () => {
-    const samples = noiseAndTone(2);
-    const cleaned = cleanAudio(samples);
-    expect(cleaned.length).toBeLessThan(samples.length);
-    expect(Math.round((peak(cleaned) / 32768) * 100)).toBe(90);
+  it("keeps the last words when the voice falls at the end of a sentence", () => {
+    const input = noiseAndTone(2);
+    for (let index = 0; index < input.length; index += 1) {
+      const time = index / RATE;
+      const level = time < 0.5 ? 0 : time < 1 ? 0.45 : time < 1.9 ? 0.45 * 10 ** (-26 / 20) : 0;
+      input[index] = Math.round(level * Math.sin(2 * Math.PI * 440 * time) * 32767 + (input[index] ?? 0) * 0.02);
+    }
+    const cleaned = cleanAudio(input);
+    expect(cleaned.length).toBe(input.length);
+    expect(rms(cleaned, RATE * 1.2, RATE * 1.8)).toBeGreaterThan(rms(input, RATE * 1.2, RATE * 1.8));
   });
 });

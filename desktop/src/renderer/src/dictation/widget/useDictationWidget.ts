@@ -192,7 +192,7 @@ export function useDictationWidget() {
     // What is left of the recording is transcribed after stopping, in long chunks cut at real pauses:
     // short pieces lack context and make the model confuse similar-sounding words. Quiet audio
     // is normalized before the cleanup chain so the filters do not lose precision on low levels;
-    // the chain trims silences, filters rumble/hum/hiss, reduces steady noise (medium), gently
+    // the chain filters rumble/hum/hiss, reduces steady noise (medium), gently
     // compresses and normalizes the peak again.
     const recorded = joinSamples(parts);
     const pending = pendingRef.current ?? { texts: [], audio: [], next: 0 };

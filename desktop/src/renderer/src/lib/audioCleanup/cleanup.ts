@@ -1,7 +1,7 @@
 import { highPassFilter, lowPassFilter, removeHum } from "./filters";
 import { normalizePeak } from "../../dictation/helpers";
 import { VOICE_SAMPLE_RATE } from "../voice";
-import { compressSpeech, trimSilence } from "./dynamics";
+import { compressSpeech } from "./dynamics";
 import { reduceNoise } from "./dsp";
 
 export type NoiseStrength = "soft" | "medium" | "strong" | "cut";
@@ -15,7 +15,6 @@ export const NOISE_PRESETS: Record<NoiseStrength, { oversubtraction: number; flo
 
 export interface AdvancedCleanupOptions {
   sampleRate?: number;
-  trim?: boolean;
   /** High-pass cutoff in Hz; `null` or 0 disables it. */
   highPassHz?: number | null;
   humNotch?: boolean;
@@ -33,7 +32,6 @@ export interface AdvancedCleanupOptions {
 export const ADVANCED_CLEANUP_DEFAULTS: Required<
   Pick<
     AdvancedCleanupOptions,
-    | "trim"
     | "highPassHz"
     | "humNotch"
     | "lowPassHz"
@@ -44,7 +42,6 @@ export const ADVANCED_CLEANUP_DEFAULTS: Required<
     | "normalizeTarget"
   >
 > = {
-  trim: true,
   highPassHz: 80,
   humNotch: true,
   lowPassHz: 7000,
@@ -56,7 +53,7 @@ export const ADVANCED_CLEANUP_DEFAULTS: Required<
 };
 
 /**
- * Full speech cleanup chain: trim silences → high-pass → 50/60 Hz hum notches → low-pass →
+ * Full speech cleanup chain: high-pass → 50/60 Hz hum notches → low-pass →
  * spectral noise reduction → gentle compression → peak normalization. Noise reduction runs
  * before gain so it does not amplify the background floor.
  */
@@ -65,7 +62,6 @@ export function cleanAudio(
   options: AdvancedCleanupOptions = {},
 ): Int16Array {
   const rate = options.sampleRate ?? VOICE_SAMPLE_RATE;
-  const trim = options.trim ?? ADVANCED_CLEANUP_DEFAULTS.trim;
   const highPassHz =
     options.highPassHz === undefined ? ADVANCED_CLEANUP_DEFAULTS.highPassHz : options.highPassHz;
   const humNotch = options.humNotch ?? ADVANCED_CLEANUP_DEFAULTS.humNotch;
@@ -77,7 +73,6 @@ export function cleanAudio(
   const normalize = options.normalize ?? ADVANCED_CLEANUP_DEFAULTS.normalize;
   const normalizeTarget = options.normalizeTarget ?? ADVANCED_CLEANUP_DEFAULTS.normalizeTarget;
   let out = samples;
-  if (trim) out = trimSilence(out, { sampleRate: rate });
   if (highPassHz && highPassHz > 0) out = highPassFilter(out, highPassHz, rate);
   if (humNotch) out = removeHum(out, rate);
   if (lowPassHz && lowPassHz > 0) out = lowPassFilter(out, lowPassHz, rate);

@@ -166,8 +166,9 @@ describe("DictationApp", () => {
     await waitFor(() => expect(liveText()).toBe("ola mundo"), { timeout: 2000 });
     emit("stop");
     await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
-    const heard = requestBodies(requests, "/dictation/transcribe") as Array<{ preview?: boolean }>;
+    const heard = requestBodies(requests, "/dictation/transcribe") as Array<{ preview?: boolean; audioBase64: string }>;
     expect(heard.map((body) => body.preview === true)).toEqual([true, false]);
+    expect(heard.map((body) => body.audioBase64)).toEqual([wavBase64(processed(SPEECH), 0), wavBase64(processed(SPEECH))]);
     expect(requestBodies(requests, "/dictation/type")).toEqual([{ text: "hola mundo", window: 4242 }]);
   });
 

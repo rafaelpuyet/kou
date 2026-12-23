@@ -803,15 +803,16 @@ schemas, not just message text.
   shown live, while older words settle in 20 s pieces so a long stretch costs the same; it is display
   only, the typed text always comes from the long chunks. The server refuses previews unless the local
   model is the chosen provider. A slow or failed preview spaces out the next one and never stops them. Each full 34 s chunk is transcribed in the background as soon as it closes, so
-  stopping only waits for the last one. After stopping, the microphone stays open 0.4 s because the
-  recorder delivers audio in 256 ms blocks and the last word would be cut; the text is joined in order at the end. For every chunk
+  stopping only waits for the last one. Stopping waits 0.3 s only to collect what was already said, because the
+  recorder delivers audio late, in 256 ms blocks, and the last word would be lost; the text is joined in order at the end. For every chunk
   it joins the samples, peak-normalizes quiet audio first (gain up to 32x, loud audio untouched)
-  so the filters do not lose precision on low levels, runs the cleanup chain (trim silences →
-  80 Hz high-pass → 50/60 Hz hum notch → 7 kHz low-pass → medium spectral-gate noise reduction →
+  so the filters do not lose precision on low levels, runs the cleanup chain (80 Hz high-pass → 50/60 Hz hum notch → 7 kHz low-pass → medium spectral-gate noise reduction →
   gentle compression → peak normalization to 0.9) and splits it into chunks of at most 34 s cut in
   the middle of the
   latest real pause (≥400 ms of quiet) within the last 10 s, or at the quietest 200 ms window when
-  there is no pause, keeping a final tail of at least 4 s and skipping silent chunks. Short pieces
+  there is no pause, keeping a final tail of at least 4 s and skipping silent chunks.
+  Silence is never trimmed, because a voice that falls at the end of a sentence would go with it, and
+  each final chunk (not the preview) gets 0.5 s of silence appended so the model hears a clean ending. Short pieces
   lack context and make similar-word mistakes, so long chunks are used. Each chunk goes to
   `POST /dictation/transcribe` and is retried once on a transient failure; chunks are joined
   lowering a leading capital after a comma or an open sentence. The window in the

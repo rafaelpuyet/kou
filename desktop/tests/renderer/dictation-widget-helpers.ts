@@ -51,8 +51,11 @@ export function base64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function wavBase64(samples: Int16Array): string {
-  return base64(encodeWav(samples));
+/** Final audio carries half a second of silence at the end; the live preview does not. */
+export function wavBase64(samples: Int16Array, endSilence = 0.5): string {
+  const padded = new Int16Array(samples.length + endSilence * 16000);
+  padded.set(samples);
+  return base64(encodeWav(padded));
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {
