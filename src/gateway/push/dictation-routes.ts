@@ -186,51 +186,6 @@ export async function handleDictationRoutes(
     }
     return true;
   }
-
-  if (method === "POST" && url.pathname === "/dictation/insert") {
-    const insert = ctx.opts.dictation?.insert;
-    if (insert === undefined) {
-      json(res, 404, { error: "dictation is not available on this instance" });
-      return true;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req, MAX_UPLOAD)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      json(res, 400, { error: "Expected a JSON object" });
-      return true;
-    }
-    const record = body as { audioBase64?: unknown; filename?: unknown; continuation?: unknown };
-    if (typeof record.audioBase64 !== "string" || record.audioBase64.trim() === "") {
-      json(res, 400, { error: "audioBase64 is required" });
-      return true;
-    }
-    const audio = Buffer.from(record.audioBase64, "base64");
-    if (audio.byteLength === 0) {
-      json(res, 400, { error: "audioBase64 is empty" });
-      return true;
-    }
-    const filename =
-      typeof record.filename === "string" && record.filename.trim() !== ""
-        ? record.filename.trim()
-        : "dictation.wav";
-    try {
-      const result = await insert(
-        new Uint8Array(audio),
-        filename,
-        record.continuation === true ? { continuation: true } : undefined,
-      );
-      json(res, 200, result.ok ? { ok: true, text: result.text } : { ok: false, error: result.error });
-    } catch (err) {
-      json(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
-    }
-    return true;
-  }
   return false;
 }
 

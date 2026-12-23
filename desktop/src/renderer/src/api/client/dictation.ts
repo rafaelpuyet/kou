@@ -41,18 +41,6 @@ export class KouApiDictation extends KouApiVoice {
     };
   }
 
-  async dictationInsert(
-    audio: Uint8Array,
-    filename: string,
-    continuation = false,
-  ): Promise<SttTestResponse> {
-    return this.dictationRequest("/dictation/insert", {
-      audioBase64: bytesToBase64(audio),
-      filename,
-      ...(continuation ? { continuation: true } : {}),
-    });
-  }
-
   async dictationTranscribe(audio: Uint8Array, filename = "dictation.wav", preview = false): Promise<SttTestResponse> {
     return this.dictationRequest("/dictation/transcribe", {
       audioBase64: bytesToBase64(audio),

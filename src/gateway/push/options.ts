@@ -120,11 +120,6 @@ export interface PushOptions {
     ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
     foreground?: () => number | null;
     focus?: (window: number) => Promise<boolean> | boolean;
-    insert?: (
-      audio: Uint8Array,
-      filename: string,
-      options?: { continuation?: boolean },
-    ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
   };
   /** Active routines, as the apps list them. The prompt travels so one can
    *  read what each does without opening the computer. */

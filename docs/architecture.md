@@ -835,9 +835,8 @@ schemas, not just message text.
   recording shorter
   than 1 s or without speech sends nothing. `POST /dictation/transcribe`
   returns the cleaned text
-  without typing, `POST /dictation/type` cleans and types the finished text once with `typeText`,
-  and `POST /dictation/insert` remains as the combined transcribe-and-type call. `POST
-  /dictation/transcribe` and `/dictation/type` log their elapsed time in the server log. The fallback
+  without typing, and `POST /dictation/type` cleans and types the finished text once with
+  `typeText`. `POST /dictation/transcribe` and `/dictation/type` log their elapsed time in the server log. The fallback
   chain tries the chosen
   provider first, then the local default model, then any other configured remote provider,
   without duplicates; M4A/AAC skips local and needs an OpenAI-compatible provider,

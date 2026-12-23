@@ -83,20 +83,5 @@ export function createDictationHandlers({ voice, computer }: DictationDeps): Dic
         return { ok: false, error: message };
       }
     },
-    insert: async (audio, filename, options) => {
-      if (!computer.isAvailable()) {
-        return { ok: false, error: "desktop input is not available on this instance" };
-      }
-      try {
-        const result = await transcribeAudio(audio, { filename, ...voice.sttRuntime() });
-        if (!result.ok) return { ok: false, error: result.message };
-        const text = cleanDictationText(result.text);
-        if (text === "") return { ok: false, error: "no speech was recognized" };
-        await typeText(computer.backend, options?.continuation === true ? ` ${text}` : text);
-        return { ok: true, text };
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
-      }
-    },
   };
 }
