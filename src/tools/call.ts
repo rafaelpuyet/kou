@@ -19,7 +19,7 @@ export function createCallTool(ctx: ToolContext, start: StartCall): Tool {
     description:
       "Starts a voice call to the user inside the app. All devices ring; the first to answer keeps the call. " +
       "If no answer within 30s, returns { answered: false } and the agent proceeds with other tools. " +
-      "Use only for real urgency: the reason must justify interrupting the user. " +
+      "Use it when the user asks for a call, or for real urgency: the reason must justify interrupting them. " +
       "Workers may call only when the situation cannot wait for the base agent. " +
       "Answering opens voice in your current session. Speak first via send_message, which ends this turn. " +
       "Speech starts a new turn. Hangup leaves your work running. Do not call again just because the channel closed.",

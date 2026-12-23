@@ -23,7 +23,6 @@ export class LiveCall {
   private readonly reply: SpokenReply;
   private recording?: ReturnType<typeof recordCall>;
   private recordingFailed = false;
-  private context: string | undefined;
   /** Newer speech replaces the transcript in progress. */
   private heard = 0;
   private turnCount = 0;
@@ -38,7 +37,6 @@ export class LiveCall {
     private readonly send: (event: CallLiveServerEvent) => void,
     voiceLimit: () => number,
   ) {
-    this.context = call.context;
     this.channel = call.owner ?? new VoiceChannel();
     const { dataDir } = opts;
     if (dataDir !== undefined) this.record(() => {
@@ -62,6 +60,7 @@ export class LiveCall {
     // An answered invitation opens with Kou speaking first. A call the user starts waits for
     // the user to speak instead of greeting on its own.
     if (call.owner) void this.respond("[Call answered. Speak first.]");
+    else if (call.context) void this.respond(`[You placed this call for a background task and the person answered. Speak first: say why you called.\n${call.context}]`);
     void this.hearing.load().then(() => {
       if (!this.ended) this.send({ type: "listening" });
     }, (err: unknown) => {
@@ -186,15 +185,12 @@ export class LiveCall {
       messages.push({ id, text: clean });
       this.turns.push({ role: "assistant", text: clean, at });
     };
-    const context = this.context;
-    this.context = undefined;
     const joined = this.channel.connected || this.call.owner !== undefined;
     try {
       const finalText = await (joined ? this.channel.receive.bind(this.channel) : this.opts.turn)(text, {
         channel: this.channel,
         sessionId: this.call.id,
         ...(this.call.chatSessionId !== undefined ? { chatSessionId: this.call.chatSessionId } : {}),
-        context,
         signal: ctrl.signal,
         onTextDelta: () => undefined,
         onMessage: deliver,

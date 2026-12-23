@@ -16,7 +16,10 @@ export function configureCall(ctx: PushChannelContext, opts: { turn: (text: stri
 }
 
 export function ring(ctx: PushChannelContext, reason: string, context: string | undefined, initiator: string, signal?: AbortSignal, owner?: CallOwner, chatSessionId?: string) {
-  if (ctx.live === null || ctx.devices.count() === 0 || ctx.live.clients.size > 0) {
+  if (ctx.live !== null && ctx.live.clients.size > 0) {
+    return Promise.resolve({ answered: false, reason: "The user is already in an in-app call." });
+  }
+  if (ctx.live === null || ctx.devices.count() === 0) {
     return Promise.resolve({
       answered: false,
       reason: "No device is available for an in-app call.",

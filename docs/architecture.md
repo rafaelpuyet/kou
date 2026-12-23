@@ -203,7 +203,8 @@ path with an uncertainty note and never notify the parent.
 Each chat session has its own active turn slot: sessions can run turns at the same time, and a
 new message aborts only the turn of its session. Voice uses the initiating session, including its
 tools and permissions. The call ID identifies the recording. An incoming call belongs to the
-session it was placed from. An outgoing call stays with the worker or agent that started it.
+session it was placed from. An outgoing call stays with the agent or routine that started it; one
+placed by a background worker is spoken by the agent of its chat session, which opens with the reason.
 Speech interrupts the current intervention. Hanging up queues a channel change after the active
 step or wakes an idle turn. The agent is told how the call ended, continues with the result and
 decides whether to send anything on the original channel.

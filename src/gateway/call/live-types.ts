@@ -25,7 +25,6 @@ export interface VoiceTurn {
   channel?: CallOwner;
   sessionId?: string;
   chatSessionId?: string;
-  context?: string;
   signal: AbortSignal;
   onTextDelta: (delta: string) => void;
   onMessage?: (text: string) => void;

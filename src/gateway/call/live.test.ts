@@ -16,10 +16,10 @@ describe("live call", () => {
         port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false, callTimeout: 2000,
         transcribe: async () => "hello from the phone",
       });
-      const context: string[] = [];
+      const said: string[] = [];
       channel.configureCall({
-        turn: async (_text, run) => {
-          context.push(run.context ?? "");
+        turn: async (text, run) => {
+          said.push(text);
           run.onMessage?.("Hi.");
           return "";
         },
@@ -58,10 +58,11 @@ describe("live call", () => {
         await waitFor(ws, (event) => event.type === "listening");
         const other = new WebSocket(url, { headers: { authorization: `Bearer ${second.token}` } });
         assert.equal(await rejectionStatus(other), 409);
+        await until(() => said.length > 0);
+        assert.match(said[0]!, /Speak first[\s\S]*Decision due\n\nBring the confirmed date\./, "a worker's call opens with its reason");
         const done = waitFor(ws, (event) => event.type === "done");
         sendVoice(ws);
         await done;
-        assert.deepEqual(context, ["Decision due\n\nBring the confirmed date."]);
         ws.close();
         assert.deepEqual(await waiting, { id: invite.callId, answered: true });
         await until(() => channel.events.since(0).some((e) => e.kind === "call" && e.callId === invite.callId), 4000);
