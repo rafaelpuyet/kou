@@ -46,7 +46,7 @@ export function useSidebar({
   const sessionsByInstance = useSessionsStore((state) => state.byInstance);
   const sessionUnread = useSessionsStore((state) => state.unread);
   const [query, setQuery] = useState("");
-  const [collapsedId, setCollapsedId] = useState<string | null>(null);
+  const [closed, setClosed] = useState<string[]>([]);
   const [disconnect, setDisconnect] = useState<InstanceRecord | null>(null);
   const confirmRef = useRef<HTMLDialogElement>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
@@ -55,7 +55,7 @@ export function useSidebar({
   const [nameInput, setNameInput] = useState("");
   const [dialogError, setDialogError] = useState<MessageKey | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
-  const { deleted, purgeDeleted, restoreDeleted, restoring } = useDeletedSessions(activeId);
+  const { deleted, purgeDeleted, restoreDeleted, restoring } = useDeletedSessions();
   const searchRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
 
@@ -74,9 +74,8 @@ export function useSidebar({
     );
   }, [instances, query, sessionsByInstance]);
 
-  const activeSessions = activeId ? (sessionsByInstance[activeId]?.list ?? []) : [];
+  const sessionsOf = (instanceId: string) => sessionsByInstance[instanceId]?.list ?? [];
   const activeSessionId = activeId ? (sessionsByInstance[activeId]?.activeId ?? null) : null;
-  const sessionsStatus = activeId ? sessionsByInstance[activeId]?.status : undefined;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -137,15 +136,14 @@ export function useSidebar({
     setSidebarOpen(false);
   };
 
-  /** Clicking the active profile folds its sessions away; clicking it again (or another one) opens it. */
+  /** Each instance folds on its own; one without sessions to pick is selected by its heading. */
   const toggleInstance = (id: string) => {
-    setQuery("");
-    if (searching || id !== activeId || collapsedId === id || view !== "chat") {
-      setCollapsedId(null);
+    if (searching || compact || sessionsOf(id).length === 0) {
+      setClosed(closed.filter((item) => item !== id));
       select(id);
       return;
     }
-    setCollapsedId(id);
+    setClosed(closed.includes(id) ? closed.filter((item) => item !== id) : [...closed, id]);
   };
 
   const pickSession = (instanceId: string, sessionId: string) => {
@@ -172,25 +170,25 @@ export function useSidebar({
     setDialog({ kind: "create", instanceId });
   };
 
-  const openRename = (session: Session) => {
+  const openRename = (instanceId: string, session: Session) => {
     setSessionMenu(null);
     setNameInput(session.name);
     setDialogError(null);
     setDialogBusy(false);
-    setDialog({ kind: "rename", session });
+    setDialog({ kind: "rename", instanceId, session });
   };
 
-  const openDelete = (session: Session) => {
+  const openDelete = (instanceId: string, session: Session) => {
     setSessionMenu(null);
     setDialogError(null);
     setDialogBusy(false);
-    setDialog({ kind: "delete", session });
+    setDialog({ kind: "delete", instanceId, session });
   };
 
-  const openPurge = (session: DeletedSession) => {
+  const openPurge = (instanceId: string, session: DeletedSession) => {
     setDialogError(null);
     setDialogBusy(false);
-    setDialog({ kind: "purge", session });
+    setDialog({ kind: "purge", instanceId, session });
   };
 
   const openInstanceRename = (instance: InstanceRecord) => {
@@ -221,7 +219,6 @@ export function useSidebar({
       }
       return;
     }
-    if (!activeId) return;
     const invalid = validateSessionName(nameInput);
     if (invalid) {
       setDialogError(invalid);
@@ -238,7 +235,7 @@ export function useSidebar({
         setView("chat");
         setSidebarOpen(false);
       } else {
-        await renameSession(activeId, dialog.session.id, name);
+        await renameSession(dialog.instanceId, dialog.session.id, name);
         setDialog(null);
       }
     } catch (error) {
@@ -248,13 +245,13 @@ export function useSidebar({
   };
 
   const confirmDelete = async () => {
-    if ((dialog?.kind !== "delete" && dialog?.kind !== "purge") || dialogBusy || !activeId) return;
-    if (dialog.kind === "delete" && activeSessions.length <= 1) return;
+    if ((dialog?.kind !== "delete" && dialog?.kind !== "purge") || dialogBusy) return;
+    if (dialog.kind === "delete" && sessionsOf(dialog.instanceId).length <= 1) return;
     setDialogBusy(true);
     setDialogError(null);
     try {
-      if (dialog.kind === "purge") await purgeDeleted(dialog.session.id);
-      else await deleteSession(activeId, dialog.session.id);
+      if (dialog.kind === "purge") await purgeDeleted(dialog.instanceId, dialog.session.id);
+      else await deleteSession(dialog.instanceId, dialog.session.id);
       setDialog(null);
     } catch (error) {
       setDialogError(sessionErrorKey(error));
@@ -267,9 +264,8 @@ export function useSidebar({
     activeChatOf,
     activeId,
     activeSessionId,
-    activeSessions,
     chats,
-    collapsedId,
+    closed,
     compact,
     deleted,
     locale,
@@ -306,7 +302,7 @@ export function useSidebar({
     sessionMenu,
     sessionUnread,
     sessionsByInstance,
-    sessionsStatus,
+    sessionsOf,
     setActive,
     moveInstance,
     drag,

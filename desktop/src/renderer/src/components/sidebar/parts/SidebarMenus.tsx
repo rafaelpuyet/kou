@@ -7,7 +7,7 @@ import { useAppStore } from "../../../store/app";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
-  const { activeSessions, confirmRef, dialogBusy, disconnect, emblems, menu, menuProfile, openDelete, openInstanceRename, openProfile, openRename, picker, removeInstance, sessionMenu, sessionsByInstance, setActive, setDialogBusy, setDisconnect, setMenu, setPicker, setSessionMenu, setSidebarOpen, t } = props;
+  const { confirmRef, dialogBusy, disconnect, emblems, menu, menuProfile, openDelete, openInstanceRename, openProfile, openRename, picker, removeInstance, sessionMenu, sessionsByInstance, sessionsOf, setActive, setDialogBusy, setDisconnect, setMenu, setPicker, setSessionMenu, setSidebarOpen, t } = props;
 
   return (
     <>
@@ -134,9 +134,10 @@ export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
       onPointerDown={(event) => event.stopPropagation()}
     >
       {(() => {
-        const session = activeSessions.find((item) => item.id === sessionMenu.sessionId);
+        const sessions = sessionsOf(sessionMenu.instanceId);
+        const session = sessions.find((item) => item.id === sessionMenu.sessionId);
         if (!session) return null;
-        const lastOne = activeSessions.length <= 1;
+        const lastOne = sessions.length <= 1;
         return (
           <>
             <button type="button" role="menuitem" className="menu-item" onClick={() => {
@@ -153,7 +154,7 @@ export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
               type="button"
               role="menuitem"
               className="menu-item"
-              onClick={() => openRename(session)}
+              onClick={() => openRename(sessionMenu.instanceId, session)}
             >
               <Icon name="edit" size={16} />
               <span>{t("sessions.rename")}</span>
@@ -164,7 +165,7 @@ export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
               className="menu-item danger"
               disabled={lastOne}
               title={lastOne ? t("sessions.lastHint") : undefined}
-              onClick={() => openDelete(session)}
+              onClick={() => openDelete(sessionMenu.instanceId, session)}
             >
               <Icon name="trash" size={16} />
               <span>{t("sessions.delete")}</span>

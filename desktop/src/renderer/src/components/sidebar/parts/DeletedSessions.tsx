@@ -3,8 +3,9 @@ import { useNow } from "../../screens/useNow";
 
 const DAY_MS = 86_400_000;
 
-export function DeletedSessions(props: ReturnType<typeof useSidebar>) {
-  const { deleted, openPurge, restoreDeleted, restoring, t } = props;
+export function DeletedSessions({ instanceId, ...props }: ReturnType<typeof useSidebar> & { instanceId: string }) {
+  const { openPurge, restoreDeleted, restoring, t } = props;
+  const deleted = props.deleted[instanceId];
   const now = useNow(60_000);
   if (!deleted?.length) return null;
   return (
@@ -24,7 +25,7 @@ export function DeletedSessions(props: ReturnType<typeof useSidebar>) {
                 className="btn btn-ghost btn-sm"
                 aria-label={t("sessions.restoreNamed", { name: session.name })}
                 disabled={restoring !== null}
-                onClick={() => void restoreDeleted(session.id)}
+                onClick={() => void restoreDeleted(instanceId, session.id)}
               >
                 {t("sessions.restore")}
               </button>
@@ -33,7 +34,7 @@ export function DeletedSessions(props: ReturnType<typeof useSidebar>) {
                 className="btn btn-ghost btn-sm"
                 aria-label={t("sessions.purgeNamed", { name: session.name })}
                 disabled={restoring !== null}
-                onClick={() => openPurge(session)}
+                onClick={() => openPurge(instanceId, session)}
               >
                 {t("sessions.purge")}
               </button>

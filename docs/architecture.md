@@ -1428,6 +1428,8 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   playback-speed selector is a custom glass listbox with keyboard navigation.
 - **Sidebar**: instances are headings with their connection state and their sessions indented
   below. They reorder by drag or `Alt`+`↑`/`↓`; the order lives in `instances.json`.
+  Each heading folds only its own sessions and does not change the open conversation; an instance
+  without sessions, or any instance in the compact rail, is selected by its heading.
 - **Gateway additions**: `GET /tunnel` reports tunnel availability/state/URL/code and renews the
   pairing code on its own when it expires; `POST /tunnel {enabled}` starts or stops OpenTunnel
   at runtime (409 when a fixed `publicUrl` is configured) and `POST /tunnel/code` issues a fresh

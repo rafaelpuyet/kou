@@ -161,18 +161,30 @@ describe("sidebar sessions", () => {
     expect(container.querySelector(".sidebar-session.is-active .sidebar-session-name")?.textContent).toBe("First");
   });
 
-  it("collapses and expands the active profile folder", () => {
-    setup([session("s-1", "Kou", true)]);
+  it("folds each instance on its own and acts on the session's own instance", async () => {
+    setup([session("s-1", "Agenda", true)]);
+    const [first] = useAppStore.getState().instances;
+    if (!first) throw new Error("Missing instance");
+    useAppStore.setState({ instances: [first, { ...first, id: "inst-2", name: "Casa" }] });
+    useSessionsStore.getState().setSessions("inst-2", [session("s-2", "Compras", true), session("s-3", "Viaje")]);
+    deleteSession.mockResolvedValue({ deleted: "s-3", defaultId: "s-2" });
     render(<Sidebar />);
-    const folder = screen.getByTitle("kou");
-    expect(folder.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("Kou")).toBeTruthy();
-    fireEvent.click(folder);
-    expect(folder.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText("Kou")).toBeNull();
-    fireEvent.click(folder);
-    expect(folder.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("Kou")).toBeTruthy();
+    const casa = screen.getByTitle("Casa");
+    expect([screen.queryByText("Agenda"), screen.queryByText("Compras")]).not.toContain(null);
+
+    fireEvent.click(casa);
+    expect(casa.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Compras")).toBeNull();
+    expect(screen.getByText("Agenda")).toBeTruthy();
+    fireEvent.click(casa);
+    expect(screen.getByText("Compras")).toBeTruthy();
+    expect(screen.getByText("Agenda")).toBeTruthy();
+    expect(useAppStore.getState().activeId).toBe("inst-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Viaje" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteSession).toHaveBeenCalledWith("inst-2", "s-3"));
   });
 
   it("opens routines, tasks, integrations and settings from the sidebar", () => {

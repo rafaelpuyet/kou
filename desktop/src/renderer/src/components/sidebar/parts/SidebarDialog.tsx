@@ -3,9 +3,9 @@
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
-  const { activeSessions, confirmDelete, deleted, dialog, dialogBusy, dialogError, nameInput, nameRef, setDialog, setDialogError, setNameInput, submitName, t } = props;
+  const { confirmDelete, deleted, dialog, dialogBusy, dialogError, nameInput, nameRef, setDialog, setDialogError, setNameInput, sessionsOf, submitName, t } = props;
 
-  const onlySession = dialog?.kind === "delete" && activeSessions.length <= 1;
+  const onlySession = dialog?.kind === "delete" && sessionsOf(dialog.instanceId).length <= 1;
 
   return (
     <>
@@ -26,7 +26,7 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
               {t(
                 dialog.kind === "purge"
                   ? "sessions.purgeConfirm"
-                  : deleted
+                  : deleted[dialog.instanceId]
                     ? "sessions.deleteConfirmRecoverable"
                     : "sessions.deleteConfirm",
                 { name: dialog.session.name },

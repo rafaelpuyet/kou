@@ -1,29 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
-import type { DeletedSession } from "../../../api/models";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { DeletedSession, Session } from "../../../api/models";
 import { translateNow } from "../../../i18n";
 import { sessionErrorKey } from "../../../lib/sessions";
 import { apiFor, refreshSessions } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import { useSessionsStore } from "../../../store/sessions";
 
-/** `deleted` is null while the server has not confirmed that it keeps deleted sessions. */
-export function useDeletedSessions(instanceId: string | null) {
-  const sessions = useSessionsStore((state) => (instanceId ? state.byInstance[instanceId]?.list : undefined));
-  const [loaded, setLoaded] = useState<{ instanceId: string; items: DeletedSession[] | null } | null>(null);
+/** `deleted[instanceId]` is missing or null while that server has not confirmed that it keeps deleted sessions. */
+export function useDeletedSessions() {
+  const byInstance = useSessionsStore((state) => state.byInstance);
+  const seen = useRef<Record<string, Session[]>>({});
+  const [deleted, setDeleted] = useState<Record<string, DeletedSession[] | null>>({});
   const [restoring, setRestoring] = useState<string | null>(null);
 
-  const reload = useCallback(async (id: string) => {
-    const items = await (await apiFor(id)).deletedSessions();
-    if (useAppStore.getState().activeId === id) setLoaded({ instanceId: id, items });
+  const reload = useCallback(async (instanceId: string) => {
+    const items = await (await apiFor(instanceId)).deletedSessions();
+    setDeleted((current) => ({ ...current, [instanceId]: items }));
   }, []);
 
   // Deleting or restoring from any device refreshes the session list, and this one with it.
   useEffect(() => {
-    if (instanceId && sessions?.length) void reload(instanceId).catch(() => undefined);
-  }, [instanceId, sessions, reload]);
+    for (const [instanceId, { list }] of Object.entries(byInstance)) {
+      if (!list.length || seen.current[instanceId] === list) continue;
+      seen.current[instanceId] = list;
+      void reload(instanceId).catch(() => undefined);
+    }
+  }, [byInstance, reload]);
 
-  async function restoreDeleted(id: string) {
-    if (!instanceId || restoring) return;
+  async function restoreDeleted(instanceId: string, id: string) {
+    if (restoring) return;
     setRestoring(id);
     try {
       await (await apiFor(instanceId)).restoreSession(id);
@@ -35,16 +40,10 @@ export function useDeletedSessions(instanceId: string | null) {
     }
   }
 
-  async function purgeDeleted(id: string) {
-    if (!instanceId) return;
+  async function purgeDeleted(instanceId: string, id: string) {
     await (await apiFor(instanceId)).purgeSession(id);
     await reload(instanceId);
   }
 
-  return {
-    deleted: loaded?.instanceId === instanceId ? loaded.items : null,
-    restoring,
-    restoreDeleted,
-    purgeDeleted,
-  };
+  return { deleted, restoring, restoreDeleted, purgeDeleted };
 }

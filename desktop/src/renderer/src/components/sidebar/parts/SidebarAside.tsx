@@ -12,7 +12,7 @@ import { chatKey } from "../../../store/chat";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarAside(props: ReturnType<typeof useSidebar>) {
-  const { activeChatOf, activeId, activeSessionId, activeSessions, chats, collapsedId, compact, drag, emblems, filtered, goToOnboarding, locale, moveInstance, onCompact, openCreate, openSettings, pickSession, query, searchRef, searching, sessionUnread, sessionsByInstance, sessionsStatus, setDrag, setMenu, setQuery, setSessionMenu, setSidebarOpen, setView, t, toggleInstance, unread, view } = props;
+  const { activeChatOf, activeId, activeSessionId, chats, closed, compact, drag, emblems, filtered, goToOnboarding, locale, moveInstance, onCompact, openCreate, openSettings, pickSession, query, searchRef, searching, sessionUnread, sessionsByInstance, sessionsOf, setDrag, setMenu, setQuery, setSessionMenu, setSidebarOpen, setView, t, toggleInstance, unread, view } = props;
 
   return (
   <aside className="sidebar" aria-label={t("sidebar.instances")}>
@@ -71,7 +71,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
         const dropping = drag?.over === instance.id && drag.id !== instance.id;
         const dropAfter = dropping && filtered.findIndex((item) => item.id === drag.id) < index;
         const active = instance.id === activeId;
-        const collapsed = active && !searching && collapsedId === instance.id;
+        const open = !searching && !closed.includes(instance.id);
         const count = unread[instance.id] ?? 0;
         const chat = activeChatOf(instance.id);
         const attention = Object.entries(chats).reduce(
@@ -86,11 +86,9 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
         const status = chat?.status ?? sessionsByInstance[instance.id]?.status;
         const offline = status === "offline" || status === "unpaired";
         const matches = searching
-          ? (sessionsByInstance[instance.id]?.list.filter((session) =>
-              matchesQuery(session.name, query),
-            ) ?? [])
-          : active
-            ? activeSessions
+          ? sessionsOf(instance.id).filter((session) => matchesQuery(session.name, query))
+          : open
+            ? sessionsOf(instance.id)
             : [];
         const visibleSessions = matches.map((session) => {
           const message = lastMessageOf(chatKey(instance.id, session.id));
@@ -118,7 +116,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 type="button"
                 className={`sidebar-row${active ? " is-active" : ""}`}
                 aria-current={active ? "true" : undefined}
-                aria-expanded={active && !searching ? !collapsed : undefined}
+                aria-expanded={searching || compact ? undefined : open}
                 aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                 draggable={sortable}
                 onDragStart={(event) => {
@@ -155,7 +153,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                       {!status || status === "loading" ? t("common.loading") : t(offline ? "sidebar.disconnected" : "sidebar.online")}
                     </span>
                     <span className="sidebar-row-chevron" aria-hidden="true">
-                      <Icon name={active && !collapsed ? "chevronDown" : "chevronRight"} size={14} />
+                      <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />
                     </span>
                   </span>
                 </span>
@@ -192,12 +190,12 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 <Icon name="more" size={16} />
               </button>
             </div>
-            {(searching ? visibleSessions.length > 0 : active && !collapsed) && (
+            {(open || visibleSessions.length > 0) && (
               <section className="sidebar-sessions" aria-label={t("sessions.title")}>
                 <nav className="sidebar-session-list" aria-label={t("sessions.title")}>
                   {visibleSessions.length === 0 && (
                     <div className="sidebar-empty">
-                      {sessionsStatus === "loading" || !sessionsStatus
+                      {!status || status === "loading"
                         ? t("common.loading")
                         : t("sessions.empty")}
                     </div>
@@ -263,32 +261,30 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                             )}
                           </span>
                         </button>
-                        {active && (
-                          <button
-                            type="button"
-                            className="icon-btn icon-btn-sm sidebar-session-more"
-                            aria-label={t("sessions.actions", { name: session.name })}
-                            title={t("sessions.actions", { name: session.name })}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              const rect = event.currentTarget.getBoundingClientRect();
-                              setMenu(null);
-                              setSessionMenu({
-                                instanceId: activeId,
-                                sessionId: session.id,
-                                x: rect.right,
-                                y: rect.bottom,
-                              });
-                            }}
-                          >
-                            <Icon name="more" size={16} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-sm sidebar-session-more"
+                          aria-label={t("sessions.actions", { name: session.name })}
+                          title={t("sessions.actions", { name: session.name })}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            const rect = event.currentTarget.getBoundingClientRect();
+                            setMenu(null);
+                            setSessionMenu({
+                              instanceId: instance.id,
+                              sessionId: session.id,
+                              x: rect.right,
+                              y: rect.bottom,
+                            });
+                          }}
+                        >
+                          <Icon name="more" size={16} />
+                        </button>
                       </div>
                     );
                   })}
                 </nav>
-                {active && !searching && <DeletedSessions {...props} />}
+                {open && <DeletedSessions {...props} instanceId={instance.id} />}
               </section>
             )}
           </section>

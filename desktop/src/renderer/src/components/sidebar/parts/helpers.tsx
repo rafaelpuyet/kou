@@ -20,9 +20,9 @@ export interface SessionMenuState {
 
 export type SessionDialog =
   | { kind: "create"; instanceId: string }
-  | { kind: "rename"; session: Session }
-  | { kind: "delete"; session: Session }
-  | { kind: "purge"; session: DeletedSession }
+  | { kind: "rename"; instanceId: string; session: Session }
+  | { kind: "delete"; instanceId: string; session: Session }
+  | { kind: "purge"; instanceId: string; session: DeletedSession }
   | { kind: "instance"; instance: InstanceRecord };
 
 export function lastMessageOf(key: string | undefined): { text: string; at: number } | null {
