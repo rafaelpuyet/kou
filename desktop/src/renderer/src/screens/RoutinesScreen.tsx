@@ -1,7 +1,7 @@
 import { SessionEmblem, useEmblems } from "../components/SessionEmblem";
 import { chatKey } from "../store/chat";
 import { useEffect, useRef, useState } from "react";
-import type { Routine, Session } from "../api/models";
+import type { ModelProfile, Routine, Session } from "../api/models";
 import { Icon } from "../components/Icon";
 import {
   scheduleText,
@@ -11,6 +11,7 @@ import {
   routineNextMs,
   sortRoutines,
 } from "../components/screens/helpers";
+import { ProfileSelect } from "../components/screens/model-profiles/ProfileSelect";
 import { useNow } from "../components/screens/useNow";
 import "../styles/profile-routines.css";
 import { useI18n } from "../i18n";
@@ -65,6 +66,8 @@ function Agenda({ activeId }: { activeId: string | null }) {
   const sessionsKey = sessions.map((session) => session.id).join(",");
   const [filter, setFilter] = useState<"all" | "active" | "paused">("all");
   const [routines, setRoutines] = useState<Routine[] | null>(null);
+  const [profiles, setProfiles] = useState<ModelProfile[]>([]);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -85,6 +88,9 @@ function Agenda({ activeId }: { activeId: string | null }) {
       const api = await apiFor(activeId);
       const list = await api.routines();
       setRoutines(list);
+      if (list.some((routine) => routine.modelProfile !== undefined)) {
+        setProfiles((await api.modelProfiles().catch(() => null)) ?? []);
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -97,6 +103,18 @@ function Agenda({ activeId }: { activeId: string | null }) {
     setFailed(false);
     if (!offline) void load();
   }, [activeId, sessionsKey, offline]);
+
+  async function chooseProfile(id: string, profile: string) {
+    if (!activeId) return;
+    setSavingProfile(true);
+    try {
+      setRoutines(await (await apiFor(activeId)).setRoutineProfile(id, profile));
+    } catch {
+      useAppStore.getState().toast(t("chat.modelProfileFailed"), "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
 
   function toggle(name: string) {
     setOpen((current) => {
@@ -340,6 +358,18 @@ function Agenda({ activeId }: { activeId: string | null }) {
                                 }) : routineCron(routine.schedule) ?? scheduleText(routine, t, locale)}
                               </span>
                             </div>
+                            {routine.id && routine.modelProfile !== undefined && profiles.length > 0 ? (
+                              <div className="routine-meta-row">
+                                <span className="routine-meta-label">{t("chat.modelProfile")}</span>
+                                <ProfileSelect
+                                  profiles={profiles}
+                                  value={routine.modelProfile}
+                                  inherit={t("routines.profileInherit")}
+                                  disabled={savingProfile}
+                                  onChange={(profile) => void chooseProfile(routine.id!, profile)}
+                                />
+                              </div>
+                            ) : null}
                             {routine.prompt.trim() ? (
                               <div className="routine-meta-row">
                                 <span className="routine-meta-label">

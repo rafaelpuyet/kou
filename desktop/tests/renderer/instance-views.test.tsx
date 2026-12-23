@@ -249,7 +249,7 @@ it("chooses the session model profile, edits profiles and protects the local pro
   expect(screen.queryByText("calendar")).toBeNull();
   fireEvent.change(search, { target: { value: "missing" } });
   expect(screen.getByText("No servers or tools match.")).toBeTruthy();
-  expect(screen.queryByText("Unlink profile")).toBeNull();
+  expect(screen.queryByText("Unlink instance")).toBeNull();
   expect(screen.queryByText(/localhost/)).toBeNull();
 });
 
@@ -262,7 +262,7 @@ it("confirms the selected remote profile before unlinking", async () => {
   render(<ProfileScreen />);
   await screen.findByLabelText("Model profile");
   expect(screen.queryByText("Change or add")).toBeNull();
-  fireEvent.click(screen.getByText("Unlink profile"));
+  fireEvent.click(screen.getByText("Unlink instance"));
   expect(screen.getByRole("dialog", { name: "Unlink Home?" })).toBeTruthy();
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -341,7 +341,7 @@ it("shows remote devices read-only with the current device marked", async () => 
   expect(screen.getByText("Laptop")).toBeTruthy();
   expect(screen.getByText("This device")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
-  expect(screen.getByText("Unlink profile")).toBeTruthy();
+  expect(screen.getByText("Unlink instance")).toBeTruthy();
 });
 
 it("self-revokes remote profiles before removing them and ignores revocation failures", async () => {

@@ -4,7 +4,11 @@ import { withFallback } from "../../llm/fallback.js";
 import { beginRoutineSession, latestRoutineSession } from "../../routine/sessions.js";
 import { withDir } from "../../testing/tmp.js";
 import { routineRecord, routineSetupDeps } from "../../testing/toolkit.js";
-import { loadRoutineJobs, saveRoutineJobs } from "../../routine/store.js";
+import { defaultDreamingRecord } from "../../routine/defaults.js";
+import { loadRoutineJobs, saveRoutineJobs, setRoutineProfile } from "../../routine/store.js";
+import type { RoutineJobRecord } from "../../routine/store.js";
+import { createSession, defaultSessionId, setSessionProfile } from "../../session/index.js";
+import { routineAgenda } from "../routine/routine-model.js";
 import { setupRoutine } from "../routine/routine.js";
 import { ProfileHealth } from "./profile-health.js";
 
@@ -127,6 +131,49 @@ describe("Model profile health", () => {
         assert.deepEqual(calls.slice(0, 3), ["old", "old-backup", "new"]);
         assert.ok(calls.slice(2).every(used => used === "new"));
         assert.equal(health.isDown("daily"), false);
+      } finally {
+        registry.stop();
+        await registry.drain();
+      }
+    }));
+
+  it("runs a routine with its own profile or its session's, and Dreaming always with the default", () =>
+    withDir("profile-routine-", async dir => {
+      const chat = createSession(dir, "Work");
+      setSessionProfile(dir, chat.id, "work");
+      setSessionProfile(dir, defaultSessionId(dir), "work");
+      await saveRoutineJobs(dir, [
+        routineRecord({ name: "digest", prompt: "Report", sessionId: chat.id }),
+        routineRecord({ name: "notice", prompt: "", message: "Water the plants", schedule: { kind: "once", runAt: "2099-01-01T12:00:00Z" }, sessionId: chat.id }),
+        defaultDreamingRecord(),
+      ]);
+      const used: string[] = [];
+      const routineSyncRef: { fn?: (records: RoutineJobRecord[]) => void } = {};
+      const registry = await setupRoutine(routineSetupDeps(dir, {
+        routineSyncRef,
+        resolveModel: (profile = "default") => ({ model: profile, fallback: "", profile }),
+        runOnce: async ({ model }: { model: string }) => {
+          used.push(model);
+          return { text: "done", steps: [] };
+        },
+      }));
+      const modelOf = async (name: string) => {
+        used.length = 0;
+        await registry.runNow(name);
+        return [...new Set(used)];
+      };
+      const choice = async (name: string) => (await routineAgenda(dir, registry)).find(job => job.id === name)?.modelProfile;
+      try {
+        assert.equal(await choice("digest"), "");
+        assert.deepEqual(await modelOf("digest"), ["work"]);
+        routineSyncRef.fn!((await setRoutineProfile(dir, "digest", "cheap"))!);
+        assert.equal(await choice("digest"), "cheap");
+        assert.deepEqual(await modelOf("digest"), ["cheap"]);
+        assert.deepEqual(await modelOf("dreaming"), ["default"]);
+        for (const fixed of ["dreaming", "notice", "missing"]) {
+          assert.equal(await choice(fixed), undefined);
+          assert.equal(await setRoutineProfile(dir, fixed, "cheap"), undefined);
+        }
       } finally {
         registry.stop();
         await registry.drain();

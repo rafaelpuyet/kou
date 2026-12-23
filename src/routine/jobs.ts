@@ -204,11 +204,19 @@ export function routineSessionDestination(dataDir: string, sessionId: string | u
   return defaultSessionId(dataDir);
 }
 
-/** The routine's own model profile, or the one active in its destination session; undefined means the default. */
-export function effectiveRoutineProfile(dataDir: string, job: { profile?: string; sessionId?: string }): string | undefined {
+/** The routine's own model profile, or the one active in its destination session. Undefined means
+ *  the default, which every system routine uses. */
+export function effectiveRoutineProfile(dataDir: string, job: { profile?: string; sessionId?: string; system?: boolean }): string | undefined {
+  if (job.system === true) return undefined;
   return (job.profile ?? "").trim()
     || (getSession(dataDir, routineSessionDestination(dataDir, job.sessionId))?.modelProfile ?? "").trim()
     || undefined;
+}
+
+/** Prepared deliveries, plain scripts and cases handed to a chat never run a routine model. */
+export function canChooseRoutineProfile(job: RoutineJobDef & { system?: boolean }): boolean {
+  return job.system !== true && job.message === undefined && job.view === undefined
+    && job.noAgent !== true && job.notifications?.target !== "session";
 }
 
 export async function resolveRoutineSkills(

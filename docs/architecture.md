@@ -386,7 +386,7 @@ schemas, not just message text.
   expression. A job may carry skills and its own model profile (`profile`, stored as the canonical
   profile id; the tool accepts a name or id and rejects an unknown profile with the available names).
   Without its own profile a routine inherits the bound session's active profile; system routines
-  without a binding use the active profile of the default chat session. Scripts run from the process
+  always use the default profile. Scripts run from the process
   cwd.
 - **Session binding**: every person-created routine and every notification carries a `sessionId`
   naming the chat session that receives its delivery, reflection (`[routine:name @ timestamp]` in
@@ -394,8 +394,8 @@ schemas, not just message text.
   is created; the agent lists sessions with the `sessions` tool (id, name, default, last activity),
   creates or renames them only when the person explicitly asks, and picks one when configuring.
   System routines (`journal-close`, `dreaming`) have no binding of their own; their browser
-  `handoff` and approval cards fall back to the default chat session, and their runs use that
-  default session's active model profile.
+  `handoff` and approval cards fall back to the default chat session, and their runs use the
+  default model profile.
   Deleting a session stops its running turn, discards its checkpoint and moves everything else it
   owns, including the routines/notifications bound to it, to a seven-day trash (see Deleted chats), after a confirmation warning in the app; the default session falls
   back to the oldest remaining one, and the last session cannot be deleted.
@@ -972,9 +972,9 @@ The gateway does not intercept chat commands: every message, including text that
 `/`, is an ordinary user message that goes to the turn for its session. A failed turn the person
 started arrives as the structured `error` event described under Channels; the app error card
 offers Retry (`POST /retry`, which re-runs the same user message as a fresh turn in the same
-session) and Change model (which opens Settings → Models & profiles; the session profile screen opened
+session) and Change model (which opens Settings → Models; the session profile screen opened
 from the chat header has the per-session model-profile selector and an Edit model profiles button
-that opens Settings → Models & profiles focused on the model profiles editor), and text-only
+that opens Settings → Models focused on the model profiles editor), and text-only
 channels state the failure without suggesting commands. The raw provider text stays in the log. Model failures also retry and fall back
 automatically. New chats are sessions created from the app (`POST /sessions`).
 
@@ -1119,8 +1119,11 @@ or the service supervisor, never from chat.
   `start`/`send` by name or id (omitted on `start` inherits the delegating run's profile, `""`
   selects the default; stored in `agent_sessions.profile`), and the goal reviewer uses the same
   profile. A routine stores `profile` (id) when created or edited and otherwise inherits the bound
-  session's profile; Dreaming and journal-close, as system routines without a session, use the
-  active profile of the default chat session. The agent only sees profile names (tools read the
+  session's profile. `GET /routines` includes `modelProfile` (`""` when inherited) only for
+  routines that run a model of their own, and `POST /routines/profile` with `{ id, profile }`
+  changes it by profile id or name (`""` inherits again) and returns the updated list; an unknown
+  profile returns `400 unknown_model_profile` and any other routine `404 routine_not_found`.
+  Dreaming and every journal entry use the default profile. The agent only sees profile names (tools read the
   live list), never model ids. An unknown profile fails before any provider call listing the
   available names.
 - **Model media capabilities**: `vision`, `audio`, `video` and `documents` (PDF) follow the model
@@ -1394,15 +1397,15 @@ for received and pending attachments rendered page by page in the app, with a fu
 to zoom, pan and move between pages, audio and video players — voice
 notes, tasks, approvals, questions, search, selection), session list (create, rename, delete with confirmation, recently deleted sessions to restore or purge), calls
   (live WebSocket `/call/live`), routines, profile and settings
-  (editable profile name, also reachable from the sidebar profile menu; appearance/language,
-  a unified Models & profiles section with providers, a live model-profiles editor — name, primary
+  (editable instance name, also reachable from the sidebar instance menu; appearance/language,
+  a unified Models section with providers, a live model-profiles editor — name, primary
   provider/model/reasoning/optional context window and optional fallback — and compaction, with no
   global model/provider/reasoning/window fields, plus the chat's per-session model-profile
   selector; a Permissions section with per-tool and per-action Allow/Ask/Block controls, shell
   pattern editors and MCP tool permissions, voice, memory, vault, remote tunnel + QR, local server
   controls, notifications, version), with settings organized as tabs that show one section at a
   time; settings search switches to the tab containing the match and focuses the control, and
-  unsaved drafts persist across tabs. The Permissions and Models & profiles edits go through
+  unsaved drafts persist across tabs. The Permissions and Models edits go through
   `GET/POST /permissions` and `GET/POST /model-profiles`, and the session selector through
   `POST /sessions/profile`; all apply without restarting. Rows disable while saving and errors
   revert the optimistic state with a toast.

@@ -13,6 +13,7 @@ import { auth, post, providerSettings, rig } from "../push-test-helpers.js";
 
 it("the phone reads the model catalog and rejects the removed global model settings", async () => {
   await withDir("kou-push-config-", async (dir) => {
+    let routineProfile = "";
     const channel = new PushChannel({
       port: 0,
       host: "127.0.0.1",
@@ -27,8 +28,18 @@ it("the phone reads the model catalog and rejects the removed global model setti
         levels: ["low", "medium", "high"],
       }),
       routines: async () => [
-        { name: "daily report", schedule: "every day at 20:00", next: "2026-10-31T23:00:00.000Z", paused: false, system: false, prompt: "How is the day going?" },
+        { name: "daily report", schedule: "every day at 20:00", next: "2026-10-31T23:00:00.000Z", paused: false, system: false, prompt: "How is the day going?", modelProfile: routineProfile },
       ],
+      setRoutineProfile: async (id, profile) => {
+        if (id !== "daily") return false;
+        routineProfile = profile;
+        return true;
+      },
+      modelProfiles: {
+        configPath: join(dir, "kou.config.json"),
+        list: () => normalizeModelProfiles({ fast: { name: "Fast", primary: { provider: "openai", model: "gpt-4o-mini" } } }),
+        replace: () => undefined,
+      },
       settings: providerSettings(dir),
     });
     await channel.listen();
@@ -82,6 +93,12 @@ it("the phone reads the model catalog and rejects the removed global model setti
         ["daily report", "every day at 20:00", false, "How is the day going?"],
       ]);
       assert.equal((await fetch(`${base}/routines`)).status, 401, "and nobody else sees them");
+      const choose = (id: string, profile: string) => post(base, "/routines/profile", { id, profile }, paired.token);
+      const chosen = async (response: Response) => ((await response.json()) as { routines: Array<{ modelProfile?: string }> }).routines[0]?.modelProfile;
+      assert.equal(await chosen(await choose("daily", "Fast")), "fast", "a routine takes a profile by id or name");
+      assert.equal((await choose("daily", "nope")).status, 400);
+      assert.equal((await choose("missing", "fast")).status, 404);
+      assert.equal(await chosen(await choose("daily", "")), "", "and goes back to its session's");
     } finally {
       r.close();
     }

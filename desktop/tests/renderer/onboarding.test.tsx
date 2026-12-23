@@ -79,7 +79,7 @@ it("names the profile and first session and renames the profile on the server", 
   fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABCD" } });
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
-  const profileInput = (await screen.findByLabelText("Profile name")) as HTMLInputElement;
+  const profileInput = (await screen.findByLabelText("Instance name")) as HTMLInputElement;
   expect(profileInput.value).toBe("kou");
   const sessionInput = screen.getByLabelText("Session name") as HTMLInputElement;
   expect(sessionInput.value).toBe("Kou");

@@ -282,7 +282,7 @@ it("adds, saves and removes model profiles from the unified models section", asy
     ],
   });
   render(<SettingsScreen />);
-  fireEvent.click(screen.getByRole("button", { name: "Models & profiles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Models" }));
   const section = (await waitFor(() => {
     const node = document.querySelector("#settings-agent");
     if (!node) throw new Error("missing agent section");
@@ -374,7 +374,7 @@ it("shows the server error when a model profile is in use", async () => {
     ],
   });
   render(<SettingsScreen />);
-  fireEvent.click(screen.getByRole("button", { name: "Models & profiles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Models" }));
   const section = (await waitFor(() => {
     const node = document.querySelector("#settings-agent");
     if (!node) throw new Error("missing agent section");

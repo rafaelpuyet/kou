@@ -5,6 +5,7 @@ import { ProviderManager } from "../OnboardingScreen";
 import { Icon } from "../../components/Icon";
 import { KouAvatar } from "../../components/KouAvatar";
 import { ProviderLogo } from "../../components/ProviderLogo";
+import { ProfileSelect } from "../../components/screens/model-profiles/ProfileSelect";
 import { ProfileDevices } from "./ProfileDevices";
 import { ProfileInventory } from "./ProfileInventory";
 
@@ -179,20 +180,12 @@ export function InstanceProfile() {
                     {!activeSession ? (
                       <p className="empty-note">{t("profile.noSession")}</p>
                     ) : profiles && profiles.length > 0 ? (
-                      <select
-                        id="profile-session-model-profile"
-                        className="input"
-                        aria-label={t("chat.modelProfile")}
+                      <ProfileSelect
+                        profiles={profiles}
                         value={activeSession.modelProfile || "default"}
                         disabled={savingProfile || offline}
-                        onChange={(event) => void changeModelProfile(event.target.value)}
-                      >
-                        {profiles.map((profile) => (
-                          <option key={profile.id} value={profile.id}>
-                            {profile.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(profile) => void changeModelProfile(profile)}
+                      />
                     ) : (
                       <p className="empty-note">
                         {loadError

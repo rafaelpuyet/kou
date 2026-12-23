@@ -175,7 +175,7 @@ describe("usage settings panel", () => {
       <UsageSettings activeId={null} telemetryEnabled={true} onTelemetryUpdated={() => {}} />,
     );
     expect(
-      screen.getByText("Usage is not available while this profile is offline."),
+      screen.getByText("Usage is not available while this instance is offline."),
     ).toBeTruthy();
     expect(useAppStore.getState().toasts.length).toBe(0);
   });

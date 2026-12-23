@@ -89,7 +89,7 @@ test.describe("real harness", () => {
       await page.locator(".settings-nav-item", { hasText: "Desktop" }).click();
       await expect(page.locator("#settings-desktop .settings-updates")).toHaveCount(0);
 
-      await page.locator(".settings-nav-item", { hasText: "Models & profiles" }).click();
+      await page.locator(".settings-nav-item", { hasText: "Models" }).click();
       const manage = page.getByRole("button", { name: "Change or add" });
       await manage.click();
       const providers = page.getByRole("dialog", { name: "Providers" });

@@ -1,6 +1,7 @@
 import { asObject, instantString, list, str, toEpoch } from "./parse";
 
 export interface Routine {
+  id?: string;
   eventIntervalMs?: number;
   name: string;
   titleCode: string;
@@ -10,6 +11,8 @@ export interface Routine {
   system: boolean;
   prompt: string;
   sessionId?: string;
+  /** Its own model profile, "" when it follows its session. Absent when it cannot choose one. */
+  modelProfile?: string;
 }
 
 export interface Session {
@@ -32,7 +35,10 @@ export interface DeletedSession {
 export function parseRoutine(raw: unknown): Routine {
   const json = asObject(raw);
   const sessionId = str(json.sessionId).trim();
+  const id = str(json.id);
   return {
+    ...(id ? { id } : {}),
+    ...(id && typeof json.modelProfile === "string" ? { modelProfile: json.modelProfile } : {}),
     name: str(json.name),
     titleCode: str(json.titleCode),
     schedule: str(json.schedule),

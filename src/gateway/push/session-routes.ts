@@ -5,6 +5,7 @@ import {
   DeleteSessionRequestSchema,
   ReadSessionRequestSchema,
   RenameSessionRequestSchema,
+  SetRoutineProfileRequestSchema,
   SetSessionProfileRequestSchema,
 } from "@kou/protocol";
 import { deleteChat, listDeletedChats, purgeChat, restoreChat } from "../../trash/deleted-chats.js";
@@ -30,6 +31,13 @@ function withUnread(ctx: PushChannelContext, sessions: SessionInfo[]) {
     const { through, unread } = ctx.queue.readState(session.id, defaultId);
     return through === undefined ? session : { ...session, unread };
   });
+}
+
+/** Canonical id of a profile given by id or name; "" clears the choice and undefined is unknown. */
+function profileIdFor(ctx: PushChannelContext, input: string): string | undefined {
+  const wanted = input.trim();
+  const profiles = ctx.opts.modelProfiles?.list();
+  return wanted === "" || profiles === undefined ? wanted : findModelProfileId(profiles, wanted);
 }
 
 export async function handleSessionRoutes(
@@ -105,16 +113,10 @@ export async function handleSessionRoutes(
           json(res, 400, { error: "invalid_request" });
           return true;
         }
-        const wanted = parsed.data.profile.trim();
-        let profile = "";
-        if (wanted !== "") {
-          const profiles = ctx.opts.modelProfiles?.list();
-          const resolved = profiles === undefined ? wanted : findModelProfileId(profiles, wanted);
-          if (resolved === undefined) {
-            json(res, 400, { error: "unknown_model_profile" });
-            return true;
-          }
-          profile = resolved;
+        const profile = profileIdFor(ctx, parsed.data.profile);
+        if (profile === undefined) {
+          json(res, 400, { error: "unknown_model_profile" });
+          return true;
         }
         const session = setSessionProfile(dataDir, parsed.data.id, profile);
         await ctx.opts.onSessionsChanged?.();
@@ -164,6 +166,20 @@ export async function handleSessionRoutes(
   if (method === "GET" && url.pathname === "/routines") {
     const routines = ctx.opts.routines === undefined ? [] : await ctx.opts.routines();
     json(res, 200, { routines });
+    return true;
+  }
+  if (method === "POST" && url.pathname === "/routines/profile") {
+    const { routines, setRoutineProfile } = ctx.opts;
+    if (routines === undefined || setRoutineProfile === undefined) {
+      json(res, 404, { error: "not available on this instance" });
+      return true;
+    }
+    const body = await readRequest(req, res, SetRoutineProfileRequestSchema);
+    if (!body) return true;
+    const profile = profileIdFor(ctx, body.profile);
+    if (profile === undefined) json(res, 400, { error: "unknown_model_profile" });
+    else if (!(await setRoutineProfile(body.id, profile))) json(res, 404, { error: "routine_not_found" });
+    else json(res, 200, { routines: await routines() });
     return true;
   }
   if (method === "GET" && url.pathname === "/connectors") {

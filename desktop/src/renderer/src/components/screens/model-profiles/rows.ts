@@ -111,7 +111,7 @@ export function splitCatalogChoice(
   return { provider: fallbackProvider, model: trimmed };
 }
 
-export function targetSummary(target: TargetRow): string {
+export function targetSummary(target: Pick<TargetRow, "provider" | "model">): string {
   const model = target.model.trim();
   if (model === "") return "";
   const provider = target.provider.trim();

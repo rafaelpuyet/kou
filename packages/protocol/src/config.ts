@@ -10,6 +10,7 @@ export const RoutineSchema = z.looseObject({
   paused: z.boolean(),
   system: z.boolean(),
   prompt: z.string().optional(),
+  modelProfile: z.string().optional(),
 });
 export type Routine = z.infer<typeof RoutineSchema>;
 
@@ -17,6 +18,13 @@ export const RoutinesResponseSchema = z.looseObject({
   routines: z.array(RoutineSchema),
 });
 export type RoutinesResponse = z.infer<typeof RoutinesResponseSchema>;
+
+/** An empty profile makes the routine follow its session again. The answer is a RoutinesResponse. */
+export const SetRoutineProfileRequestSchema = z.strictObject({
+  id: z.string(),
+  profile: z.string(),
+});
+export type SetRoutineProfileRequest = z.infer<typeof SetRoutineProfileRequestSchema>;
 
 export const ConfigResponseSchema = z.looseObject({
   model: z.string(),

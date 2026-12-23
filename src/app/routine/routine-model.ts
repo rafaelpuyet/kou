@@ -2,6 +2,7 @@ import type { ModelMessage, Tool } from "ai";
 import { log } from "../../logger.js";
 import { withFallback } from "../../llm/fallback.js";
 import { resolveMaxIterations, runOnce } from "../../llm/loop.js";
+import { canChooseRoutineProfile } from "../../routine/jobs.js";
 import { describeSchedule, type RoutineRegistry } from "../../routine/registry.js";
 import { finishRoutineCall, resumeRoutineMessages, saveRoutineCall, saveRoutineSession } from "../../routine/sessions.js";
 import type { RoutineSession } from "../../routine/sessions.js";
@@ -148,6 +149,7 @@ export async function routineAgenda(dataDir: string, registry: RoutineRegistry) 
       system: job.system === true,
       ...(job.notifications ? { eventIntervalMs: job.notifications.intervalMs } : {}),
       ...(!job.system && job.sessionId ? { sessionId: job.sessionId } : {}),
+      ...(canChooseRoutineProfile(job) ? { modelProfile: job.profile ?? "" } : {}),
       ...(job.prompt.trim() ? { prompt: job.prompt.trim() } : {}),
     };
   });

@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { writeFileAtomic, withPathLock } from "../atomic.js";
-import { defineRoutineJob } from "./jobs.js";
+import { canChooseRoutineProfile, defineRoutineJob } from "./jobs.js";
 import type { RoutineJobDef } from "./jobs.js";
 import { defaultRoutineRecords, defaultJournalCloseRecord, JOURNAL_CLOSE_NAME, DREAMING_NAME, DREAMING_PROMPT } from "./defaults.js";
 import { readPathRepairs, type RoutinePathRepair } from "./path-repair.js";
@@ -201,6 +201,21 @@ export async function deleteRoutineJob(dataDir: string, name: string, version: s
     if (next.length === records.length) return false;
     await saveRoutineJobs(dataDir, next);
     return true;
+  });
+}
+
+/** Same effect as editing the routine from chat. An empty profile follows the bound session again. */
+export async function setRoutineProfile(dataDir: string, name: string, profile: string): Promise<RoutineJobRecord[] | undefined> {
+  return withPathLock(routineJobsFile(dataDir), async () => {
+    const records = await loadRoutineJobs(dataDir);
+    const record = records.find((job) => job.name === name);
+    if (record === undefined || !canChooseRoutineProfile(record)) return undefined;
+    if ((record.profile ?? "") === profile) return records;
+    if (profile === "") delete record.profile;
+    else record.profile = profile;
+    record.updatedAt = new Date().toISOString();
+    await saveRoutineJobs(dataDir, records);
+    return records;
   });
 }
 

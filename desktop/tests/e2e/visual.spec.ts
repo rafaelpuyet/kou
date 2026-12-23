@@ -255,7 +255,7 @@ test.describe("visual review", () => {
       for (const [label, name] of [
         ["Appearance", "appearance"],
         ["Desktop", "desktop"],
-        ["Models & profiles", "agent"],
+        ["Models", "agent"],
         ["Voice", "voice"],
         ["Remote", "remote"],
         ["This computer", "server"],

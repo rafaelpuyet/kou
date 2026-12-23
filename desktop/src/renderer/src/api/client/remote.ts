@@ -68,7 +68,15 @@ export class KouApiRemote extends KouApiMedia {
   }
 
   async routines(): Promise<Routine[]> {
-    const response = await this.request("GET", "/routines");
+    return this.routineList(await this.request("GET", "/routines"));
+  }
+
+  /** An empty profile makes the routine follow its session again. */
+  async setRoutineProfile(id: string, profile: string): Promise<Routine[]> {
+    return this.routineList(await this.request("POST", "/routines/profile", { json: { id, profile } }));
+  }
+
+  private async routineList(response: Response): Promise<Routine[]> {
     if (!response.ok) await this.fail(response);
     const body = (await response.json()) as { routines?: unknown };
     return Array.isArray(body.routines) ? body.routines.map(parseRoutine) : [];

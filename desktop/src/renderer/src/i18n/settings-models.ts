@@ -51,7 +51,7 @@ export const settingsModelsEn = {
   "reasoning.high": "High",
   "reasoning.xhigh": "Maximum",
   "reasoning.none": "None",
-  "settings.agentUnavailable": "Kou's settings are not available on this profile.",
+  "settings.agentUnavailable": "Kou's settings are not available on this instance.",
   "settings.reasoningDefault": "Default",
   "settings.reasoningPlaceholder": "low, medium, high",
 };
@@ -109,7 +109,7 @@ export const settingsModelsEs: typeof settingsModelsEn = {
   "reasoning.high": "Alto",
   "reasoning.xhigh": "Máximo",
   "reasoning.none": "Ninguno",
-  "settings.agentUnavailable": "La configuración de Kou no está disponible en este perfil.",
+  "settings.agentUnavailable": "La configuración de Kou no está disponible en esta instancia.",
   "settings.reasoningDefault": "Predeterminado",
   "settings.reasoningPlaceholder": "bajo, medio, alto",
 };

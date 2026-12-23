@@ -2,7 +2,7 @@ export const mcpEn = {
   "mcp.title": "MCP servers",
   "mcp.localHint": "Kou reconnects servers when you save changes.",
   "mcp.remoteReadOnly":
-    "This profile is remote. MCP servers are managed on the computer running the server and shown here read-only.",
+    "This instance is remote. MCP servers are managed on the computer running the server and shown here read-only.",
   "mcp.trust":
     "MCP servers can run local commands and access data on this computer. Only add servers you trust.",
   "mcp.refresh": "Refresh MCP servers",
@@ -73,7 +73,7 @@ export const mcpEs: typeof mcpEn = {
   "mcp.title": "Servidores MCP",
   "mcp.localHint": "Kou vuelve a conectar los servidores al guardar los cambios.",
   "mcp.remoteReadOnly":
-    "Este perfil es remoto. Los servidores MCP se gestionan en el equipo que ejecuta el servidor y aquí solo se muestran.",
+    "Esta instancia es remota. Los servidores MCP se gestionan en el equipo que ejecuta el servidor y aquí solo se muestran.",
   "mcp.trust":
     "Los servidores MCP pueden ejecutar comandos locales y acceder a datos de este equipo. Agrega solo servidores de confianza.",
   "mcp.refresh": "Actualizar servidores MCP",

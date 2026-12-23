@@ -11,7 +11,7 @@ import {
   setMcpServerAccess,
   upsertMcpServer,
 } from "../mcp/manifest.js";
-import { loadRoutineJobs } from "../routine/store.js";
+import { loadRoutineJobs, setRoutineProfile } from "../routine/store.js";
 import type { RoutineJobRecord } from "../routine/store.js";
 import type { RoutineRegistry } from "../routine/registry.js";
 import { routineAgenda } from "./routine/routine.js";
@@ -148,6 +148,11 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
     },
     catalog: catalogHandlers.catalog,
     routines: () => routineAgenda(dataDir, getRoutine()),
+    setRoutineProfile: async (id, profile) => {
+      const records = await setRoutineProfile(dataDir, id, profile);
+      if (records !== undefined) routineSyncRef.fn?.(records);
+      return records !== undefined;
+    },
     connectors: catalogHandlers.connectors,
     providers: catalogHandlers.providers,
   };

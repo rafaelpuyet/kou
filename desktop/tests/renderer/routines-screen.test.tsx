@@ -7,8 +7,20 @@ import { RoutinesScreen } from "../../src/renderer/src/screens/RoutinesScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
+const setRoutineProfile = vi.hoisted(() => vi.fn());
+const digest = (modelProfile: string) => ({
+  id: "digest-id", name: "Digest", titleCode: "", prompt: "Summarize", schedule: "Friday", next: "",
+  paused: false, system: false, sessionId: "s", modelProfile,
+});
+const target = (model: string) => ({ provider: "example", model, reasoning: "provider-default", contextWindow: null });
+
 vi.mock("../../src/renderer/src/session/manager", () => ({
   apiFor: async () => ({
+    setRoutineProfile,
+    modelProfiles: async () => [
+      { id: "default", name: "Main", primary: target("big"), fallback: null },
+      { id: "p_cheap", name: "Cheap", primary: target("small"), fallback: target("backup") },
+    ],
     routines: async () => [
       {
         name: "Inbox",
@@ -27,6 +39,7 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
         sessionId: "s",
         paused: true,
       },
+      digest(""),
     ],
   }),
 }));
@@ -64,6 +77,17 @@ it("combines routine filters with session search, opens the detail and recovers 
   fireEvent.change(search, { target: { value: "unknown" } });
   fireEvent.click(screen.getByText("Clear filters"));
   expect(screen.getByText("Weather")).toBeTruthy();
+});
+
+it("gives a routine its own model profile and leaves the others without the choice", async () => {
+  setRoutineProfile.mockResolvedValue([digest("p_cheap")]);
+  render(<RoutinesScreen />);
+  await screen.findByRole("button", { name: /Digest/ });
+  const select = (await screen.findByLabelText("Model profile")) as HTMLSelectElement;
+  expect(select.selectedOptions[0]?.text).toBe("Same as the session");
+  fireEvent.change(select, { target: { value: "p_cheap" } });
+  expect(await screen.findByText("example / small · Fallback: example / backup")).toBeTruthy();
+  expect(setRoutineProfile).toHaveBeenCalledWith("digest-id", "p_cheap");
 });
 
 it("shows the schedules worded by the server in the app language", () => {

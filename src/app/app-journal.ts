@@ -20,7 +20,7 @@ export function createJournal({ base, models }: { base: AppBase; models: ModelsS
     timing?: string,
   ): Promise<string | undefined> => {
     const session = defaultSessionId(dataDir);
-    const chosen = models.resolveModel({sessionId: session});
+    const chosen = models.resolveModel();
     if (chosen.modelError !== undefined || chosen.model === "") return Promise.resolve(undefined);
     if (!date && span.length === 0) return Promise.resolve("");
     const snapshot = span.map((m) => ({ ...m }));

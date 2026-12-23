@@ -126,7 +126,7 @@ export interface PushOptions {
       options?: { continuation?: boolean },
     ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
   };
-  /** Active routines, only to look at them from the phone. The prompt travels so one can
+  /** Active routines, as the apps list them. The prompt travels so one can
    *  read what each does without opening the computer. */
   routines?: () => Promise<
     Array<{
@@ -138,8 +138,12 @@ export interface PushOptions {
       paused: boolean;
       system: boolean;
       prompt?: string;
+      /** Its own model profile, "" when it follows its session. Absent when it runs no model of its own. */
+      modelProfile?: string;
     }>
   >;
+  /** False when the routine does not exist or cannot choose a model profile. */
+  setRoutineProfile?: (id: string, profile: string) => Promise<boolean>;
   /** The configured provider's catalog, to choose a model from the phone instead of
    *  typing the name. Empty when the provider does not publish it. */
   catalog?: () => Promise<Catalog>;

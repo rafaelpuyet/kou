@@ -15,7 +15,7 @@ import { deleteRoutineJob, ensureInternalRoutineJobs, loadRoutineJobs, routineJo
 import type { RoutineJobRecord } from "../../routine/store.js";
 import { runManualRoutine } from "../../routine/tool.js";
 import type { RoutineJobToolDeps } from "../../routine/tool.js";
-import { defaultSessionId, getSession, recordNotice, recordTurn } from "../../session/index.js";
+import { defaultSessionId, recordNotice, recordTurn } from "../../session/index.js";
 import { SKILL_TOOL, skillTool } from "../../skills/index.js";
 import { resumeSubagentRuns } from "../../subagents/delegate-task.js";
 import type { SubagentRun } from "../../subagents/sessions.js";
@@ -49,7 +49,7 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
   const todoReviewStop = new AbortController();
   let todoFollowup: TodoFollowupScheduler | undefined;
   const jobSessions = new Map<string, string | undefined>();
-  const journalProfile = () => modelFor(getSession(dataDir, defaultSessionId(dataDir))?.modelProfile || undefined).profile ?? "default";
+  const journalProfile = () => modelFor().profile ?? "default";
   const routine = new RoutineRegistry({
     dataDir,
     journalReady: journalSchedule(dataDir, () => deps.health?.isDown(journalProfile()) ?? false),

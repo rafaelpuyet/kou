@@ -93,9 +93,10 @@ describe("background model calls keep a stable provider cache key", () => {
     });
   });
 
-  it("keeps the journal fork cache identity when no turn scope is active", async () => {
+  it("writes the journal with the default profile and its own cache identity", async () => {
     await withDir("kou-journal-cache-", async (dir) => {
       const keys: Array<string | undefined> = [];
+      const used: string[] = [];
       const model = new MockLanguageModelV3({
         doStream: async () => ({ stream: textStream("Reported work") }),
         doGenerate: async () => { throw new Error("no generate"); },
@@ -103,8 +104,9 @@ describe("background model calls keep a stable provider cache key", () => {
       const journal = createJournal({
         base: { dataDir: dir, memoryOpts: {} } as never,
         models: {
-          resolveModel: () => ({ model: "test/model", fallback: "", modelError: undefined, observe: undefined }),
-          createProviderFor: () => {
+          resolveModel: (ctx?: { sessionId?: string }) => ({ model: ctx?.sessionId === undefined ? "test/default" : "test/session", fallback: "", modelError: undefined, observe: undefined }),
+          createProviderFor: (id: string) => {
+            used.push(id);
             keys.push(currentProviderSessionKey());
             return { model: model as unknown as LanguageModel };
           },
@@ -116,6 +118,7 @@ describe("background model calls keep a stable provider cache key", () => {
         at: new Date().toISOString(),
       }]);
       assert.deepEqual(keys, ["journal:kou"]);
+      assert.deepEqual(used, ["test/default"]);
     });
   });
 });
