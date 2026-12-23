@@ -51,6 +51,11 @@ export const DeviceKeyResponseSchema = z.looseObject({
 });
 export type DeviceKeyResponse = z.infer<typeof DeviceKeyResponseSchema>;
 
+export const TicketRequestSchema = z.strictObject({
+  scope: z.enum(["view-media", "call-live", "browser-live"]),
+});
+export type TicketRequest = z.infer<typeof TicketRequestSchema>;
+
 export const DeviceRevokeRequestSchema = z.strictObject({
   id: z.string().optional(),
 });

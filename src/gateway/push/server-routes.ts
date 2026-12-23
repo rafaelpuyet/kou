@@ -1,7 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { InstanceNameRequestSchema, TunnelPatchSchema } from "@kou/protocol";
+import {
+  DeviceRevokeRequestSchema,
+  InstanceNameRequestSchema,
+  TicketRequestSchema,
+  TunnelPatchSchema,
+} from "@kou/protocol";
 import { writeFileAtomicSync } from "../../atomic.js";
 import { MIN_ANDROID_VERSION_CODE } from "../../update/compat.js";
 import { readViewMedia } from "../../view/media.js";
@@ -67,13 +72,9 @@ export async function handleTicket(
       json(res, 401, { error: "unauthorized" });
       return true;
     }
-    const body = JSON.parse((await readBody(req)) || "{}") as { scope?: unknown };
-    const scope = typeof body.scope === "string" ? body.scope.trim() : "";
-    if (scope !== "view-media" && scope !== "call-live" && scope !== "browser-live") {
-      json(res, 400, { error: "invalid scope" });
-      return true;
-    }
-    json(res, 200, { ticket: issueTicket(ctx, bearer(ctx, req), scope) });
+    const body = await readRequest(req, res, TicketRequestSchema);
+    if (!body) return true;
+    json(res, 200, { ticket: issueTicket(ctx, bearer(ctx, req), body.scope) });
     return true;
   }
   return false;
@@ -124,9 +125,10 @@ export async function handleHostCommand(
       return true;
     }
     if (update) return handleServerAuthed(ctx, req, res, url, method);
-    const body = JSON.parse((await readBody(req)) || "{}") as { id?: unknown };
-    const id = typeof body.id === "string" ? body.id.trim() : "";
-    if (id === "") {
+    const body = await readRequest(req, res, DeviceRevokeRequestSchema);
+    if (!body) return true;
+    const id = body.id?.trim();
+    if (!id) {
       json(res, 400, { error: "missing device id" });
       return true;
     }

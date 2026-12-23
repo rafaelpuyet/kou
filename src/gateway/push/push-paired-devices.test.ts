@@ -110,6 +110,18 @@ describe("paired devices", () => {
         });
         assert.equal(wrongHost.status, 403);
 
+        for (const [path, headers] of [
+          ["/devices/revoke", { "x-kou-host-token": hostToken }],
+          ["/ticket", auth(r.token)],
+        ] as const) {
+          for (const body of ["{broken", "null", "{}"]) {
+            const response = await fetch(`${r.base}${path}`, { method: "POST", headers, body });
+            assert.equal(response.status, 400, `${path} ${body}`);
+          }
+        }
+        const ticket = await post(r.base, "/ticket", { scope: "view-media" }, r.token);
+        assert.equal(ticket.status, 200);
+
         const hostRevoked = await fetch(`${r.base}/devices/revoke`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-kou-host-token": hostToken },
