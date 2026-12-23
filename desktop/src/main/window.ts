@@ -20,6 +20,8 @@ export class WindowController {
   private saveTimer: NodeJS.Timeout | null = null;
   private listeners: Array<() => void> = [];
   private refresh: WindowRefresh | null = null;
+  /** What the person chose: a minimized or hidden window no longer reports itself as maximized. */
+  private maximized = false;
 
   constructor(private readonly deps: WindowControllerDeps) {}
 
@@ -34,6 +36,7 @@ export class WindowController {
   /** Takes over a window created by another build of the runtime. */
   adopt(win: BrowserWindow, refresh: boolean): void {
     this.mainWindow = win;
+    this.maximized = win.isMaximized() || this.loadBounds().maximized === true;
     this.attach(win);
     if (refresh) this.refresh = prepareRefresh(win, join(import.meta.dirname, "../renderer/cover.html"));
   }
@@ -56,6 +59,7 @@ export class WindowController {
     }
     if (!this.mainWindow.isVisible()) this.mainWindow.show();
     if (this.mainWindow.isMinimized()) this.mainWindow.restore();
+    if (this.maximized && !this.mainWindow.isMaximized()) this.mainWindow.maximize();
     this.mainWindow.focus();
   }
 
@@ -97,9 +101,7 @@ export class WindowController {
 
   saveBounds(): void {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    const maximized = this.mainWindow.isMaximized();
-    const bounds = maximized ? this.mainWindow.getNormalBounds() : this.mainWindow.getBounds();
-    writeJsonFile(this.statePath, { ...bounds, maximized });
+    writeJsonFile(this.statePath, { ...this.mainWindow.getNormalBounds(), maximized: this.maximized });
   }
 
   create(): void {
@@ -135,9 +137,9 @@ export class WindowController {
         relaunchDisplayName: "Kou",
       });
     }
-    if (bounds.maximized) this.mainWindow.maximize();
+    this.maximized = bounds.maximized === true;
     this.mainWindow.once("ready-to-show", () => {
-      if (!process.argv.includes("--tray")) this.mainWindow?.show();
+      if (!process.argv.includes("--tray")) this.show();
     });
 
     this.attach(this.mainWindow);
@@ -190,10 +192,12 @@ export class WindowController {
     on("resize", scheduleSave);
     on("move", scheduleSave);
     on("maximize", () => {
+      this.maximized = true;
       scheduleSave();
       notifyWindowState();
     });
     on("unmaximize", () => {
+      this.maximized = false;
       scheduleSave();
       notifyWindowState();
     });
