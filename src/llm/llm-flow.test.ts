@@ -12,7 +12,7 @@ import { withDir } from "../testing/tmp.js";
 import { gated } from "../tools/context/context.js";
 import type { ApprovalAnswer } from "../tools/policy.js";
 import { Policy } from "../tools/policy.js";
-import { boundTools, runContinue, runOnce, runWrapUp, watchModelStream } from "./loop.js";
+import { ModelCallTimeoutError, boundTools, runContinue, runOnce, runWrapUp, watchModelStream } from "./loop.js";
 import { retryBackoffMs, withFallback } from "./fallback.js";
 import type { FallbackAttempt } from "./fallback.js";
 import { ContentFilterError, MAX_TRUNCATION_ATTEMPTS, TRUNCATED_MARKER, TRUNCATION_OUTPUT_TOKENS_BASE, isContentFilter, resolveTruncation } from "./truncation.js";
@@ -267,6 +267,19 @@ describe("the retry and the backup model", () => {
     assert.deepEqual(attempts.map((a) => `${a.attempt}${a.isFallback ? " fallback" : ""}`), ["1", "2", "3", "1 fallback"]);
     assert.deepEqual(retries.map((r) => `${r.model}:${r.attempt}:${r.waitMs}`), ["broken:2:0", "broken:3:0"]);
     assert.deepEqual([retryBackoffMs(1), retryBackoffMs(2), retryBackoffMs(3), retryBackoffMs(1, 0)], [500, 1_000, 1_000, 0]);
+  });
+
+  it("repeats a call cut for silence only once before the backup", async () => {
+    const tried: string[] = [];
+    const answered = await withFallback({
+      primary: "silent", fallback: "backup", backoffMs: 0,
+      run: async (model) => {
+        tried.push(model);
+        if (model === "silent") throw new Error("llm error", { cause: new ModelCallTimeoutError("first-chunk", 180_000) });
+        return "ok";
+      },
+    });
+    assert.deepEqual([answered.result, tried], ["ok", ["silent", "silent", "backup"]]);
   });
 
   it("stops on an abort, skips the retry on a content filter, never leaks a listener and reports both failures", async () => {

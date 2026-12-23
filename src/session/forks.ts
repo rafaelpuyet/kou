@@ -7,6 +7,7 @@ import type { TranscriptMessage } from "./store.js";
 const FORK_TIMEOUT_MIN_MS = 20_000;
 const FORK_TIMEOUT_MAX_MS = 90_000;
 const FORK_TIMEOUT_DEFAULT_MS = 60_000;
+const UNATTENDED_SILENCE_MS = 900_000;
 
 class ForkTimeoutError extends Error {
   constructor(ms: number) {
@@ -124,7 +125,7 @@ export async function fork(
   const { signal, cancel } = withTimeout(opts.abortSignal, timeoutMs);
   const { firstChunkMs, chunkMs, stepMs } = resolveLoopTimeout();
   const maxSteps = Math.max(1, Math.floor(opts.maxSteps ?? 1));
-  const limits = opts.unattended ? { firstChunkMs: stepMs, chunkMs: stepMs, stepMs } : { firstChunkMs, chunkMs, stepMs };
+  const limits = opts.unattended ? { firstChunkMs: UNATTENDED_SILENCE_MS, chunkMs: UNATTENDED_SILENCE_MS, stepMs } : { firstChunkMs, chunkMs, stepMs };
   const watchdog = new AbortController();
   const abortSignal = AbortSignal.any([signal, watchdog.signal]);
   try {

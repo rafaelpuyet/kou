@@ -1092,7 +1092,8 @@ or the service supervisor, never from chat.
   configuration and history available; chat turns fail with the profile's configuration error and
   model-dependent routines record a `skipReason` (a skipped run) before running any script.
 - **Retry chain**: the same model is retried up to two times with fixed short waits (500 ms
-  and 1 s; `KOU_RETRY_BACKOFF_MS` sets the base), then the profile's fallback target answers
+  and 1 s; `KOU_RETRY_BACKOFF_MS` sets the base), or only once when the call was cut for silence,
+  because each cut already waited minutes; then the profile's fallback target answers
   under the same policy. `Retry-After` headers are ignored so a provider wait cannot stall the
   turn. Each new turn or top-level call starts with the primary model again. The fallback may use
   another provider and model, and applies its own reasoning and context window (the history is
@@ -1259,12 +1260,12 @@ Every call goes through `gated()`:
 
 ## Timeouts
 
-Per-operation limits, all env-overridable: tool 180 s (`KOU_TOOL_TIMEOUT_MS`), step 15 min
-(`KOU_STEP_TIMEOUT_MS`), no tokens for 30 s (`KOU_CHUNK_TIMEOUT_MS`) and first token 60 s
-(`KOU_FIRST_CHUNK_TIMEOUT_MS`). Any streamed content token, including reasoning and tool-argument
+Per-operation limits, all env-overridable: tool 180 s (`KOU_TOOL_TIMEOUT_MS`), step 30 min
+(`KOU_STEP_TIMEOUT_MS`), no tokens for 60 s (`KOU_CHUNK_TIMEOUT_MS`) and first token 3 min
+(`KOU_FIRST_CHUNK_TIMEOUT_MS`): a loaded provider is slow to start and then streams steadily. Any streamed content token, including reasoning and tool-argument
 deltas, resets the silence watchdog; tool execution is harness work, not silence. The same
 watchdogs cover the turn, continuations, rescue calls, forks, compaction summaries, reviews and
-classifiers. Journal forks run unattended, so only the step limit cuts them: a model may think for
+classifiers. Journal forks run unattended and tolerate 15 min of silence: a model may think for
 minutes without streaming anything. As a last
 resort, a turn with no activity (streamed output included) for 10 minutes (`KOU_TURN_INACTIVITY_MS`, 0 disables) is aborted by
 `gateway/turn-liveness.ts`, freeing the single-turn slot; the channel gets an inactivity notice

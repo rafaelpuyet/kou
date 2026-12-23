@@ -36,11 +36,11 @@ const DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
 /** Per-operation timeouts (ms), env-overridable: a hung tool or stalled stream would block the
  * turn forever. `toolMs` is enforced by `boundTools`, not the SDK: a tool may ignore the SDK's signal. */
 export const DEFAULT_TOOL_TIMEOUT_MS = 180_000;
-const DEFAULT_STEP_TIMEOUT_MS = 900_000;
-/** Silence between content chunks: any received token resets it; 30 s without one cuts the call. */
-export const DEFAULT_CHUNK_TIMEOUT_MS = 30_000;
-/** First content token deadline: a stream that does not start within 60 s is cut and retried. */
-export const DEFAULT_FIRST_CHUNK_TIMEOUT_MS = 60_000;
+const DEFAULT_STEP_TIMEOUT_MS = 1_800_000;
+/** Silence between content chunks: any received token resets it, however slow the model writes. */
+export const DEFAULT_CHUNK_TIMEOUT_MS = 60_000;
+/** First content token deadline: a loaded provider is slow to start, and cutting it loses the wait and the tokens. */
+export const DEFAULT_FIRST_CHUNK_TIMEOUT_MS = 180_000;
 
 function envMs(key: string, centralized: string | undefined, fallback: number, overrides: NodeJS.ProcessEnv): number {
   const n = Number.parseInt(overrides[key] ?? centralized ?? "", 10);

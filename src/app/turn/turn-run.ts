@@ -223,6 +223,7 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       signal: ctx.signal,
       shouldRetrySameModel: (err) => !outOfRounds() && !(err instanceof ContentFilterError),
       onRetry: (retry) => {
+        ctx.onActivity?.();
         ctx.onPhase?.("retrying", retry.isFallback ? "fallback" : "primary");
       },
       run: (m, attempt) => runStream(m, attempt.isFallback, attempt.attempt > 1 || attempt.isFallback),
