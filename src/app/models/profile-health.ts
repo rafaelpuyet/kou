@@ -21,6 +21,7 @@ export function isProviderFailure(error: unknown): boolean {
 export class ProfileHealth {
   private readonly active = new Map<string, number>();
   private readonly probing = new Map<string, boolean>();
+  private readonly revisions = new Map<string, number>();
   private readonly shutdown = new AbortController();
   private timer?: NodeJS.Timeout;
   private readonly sending = new Set<string>();
@@ -47,6 +48,13 @@ export class ProfileHealth {
     if (this.forget(profile)) this.recovered?.(profile);
   }
 
+  /** The profile points at other models: what the previous ones did no longer describes it. */
+  reconfigured(profile: string): void {
+    this.revisions.set(profile, (this.revisions.get(profile) ?? 0) + 1);
+    if (this.probing.has(profile)) this.probing.set(profile, false);
+    this.restore(profile);
+  }
+
   private async flush(profile: string, session: string): Promise<void> {
     if (!this.notify || this.sending.has(profile)) return;
     this.sending.add(profile);
@@ -63,6 +71,7 @@ export class ProfileHealth {
 
   async run<T>(profile: string, execute: () => Promise<T>, session = "", signal?: AbortSignal): Promise<T> {
     this.active.set(profile, (this.active.get(profile) ?? 0) + 1);
+    const revision = this.revisions.get(profile);
     try {
       const result = await execute();
       this.restore(profile);
@@ -72,6 +81,7 @@ export class ProfileHealth {
         // A newer real failure takes precedence over a slow probe.
         if (this.probing.has(profile)) this.probing.set(profile, false);
         markProfileFailure(error);
+        if (revision !== this.revisions.get(profile)) throw error;
         const row = withDb(this.dataDir, db => db.prepare(`
           INSERT INTO model_outages(profile,probe_at,notice) VALUES(?,?,?)
           ON CONFLICT(profile) DO UPDATE SET probe_at=excluded.probe_at RETURNING notice
@@ -145,13 +155,13 @@ export class ProfileHealth {
   }
 
   async routine<T>(
-    profile: string, session: RoutineSession, destination: string, execute: () => Promise<T>, signal?: AbortSignal,
+    profile: () => string, session: RoutineSession, destination: string, execute: () => Promise<T>, signal?: AbortSignal,
   ): Promise<T> {
     const stop = signal ? AbortSignal.any([signal, this.shutdown.signal]) : this.shutdown.signal;
     for (;;) {
       await this.due(session, stop);
       try {
-        const result = await this.run(profile, execute, destination, stop);
+        const result = await this.run(profile(), execute, destination, stop);
         delete session.retryAt;
         return result;
       } catch (error) {

@@ -69,12 +69,12 @@ describe("Model profile health", () => {
       const attempts: number[] = [];
       const execute = async () => { attempts.push(now); return offline(); };
       const first = new ProfileHealth(dir, async () => false, () => now, async () => { throw new Error("shutdown"); });
-      await assert.rejects(first.routine("a", session, "work", execute), /shutdown/);
+      await assert.rejects(first.routine(() => "a", session, "work", execute), /shutdown/);
       now += 100_000;
       const next = new ProfileHealth(dir, async () => false, () => now, async ms => { now += ms; });
       const saved = latestRoutineSession(dir, "digest", true)!;
       assert.equal(saved.id, session.id);
-      await assert.rejects(next.routine("a", saved, "work", execute), /503/);
+      await assert.rejects(next.routine(() => "a", saved, "work", execute), /503/);
       assert.deepEqual(attempts, [0, 300_000, 600_000]);
       assert.equal(latestRoutineSession(dir, "digest")?.phase, "complete");
       assert.equal(latestRoutineSession(dir, "digest", true), undefined);
@@ -100,6 +100,33 @@ describe("Model profile health", () => {
         assert.equal(result.ok, false);
         assert.deepEqual(calls, [0, 300_000, 600_000].flatMap(at => ["primary@" + at, "secondary@" + at]));
         assert.equal((await loadRoutineJobs(dir)).some(record => record.name === "once-model"), false);
+      } finally {
+        registry.stop();
+        await registry.drain();
+      }
+    }));
+
+  it("retries a waiting routine with the models its profile has by then", () =>
+    withDir("profile-edit-", async dir => {
+      let now = 0;
+      let model = "old";
+      const calls: string[] = [];
+      const health = new ProfileHealth(dir, async () => false, () => now, async ms => { now += ms; model = "new"; });
+      await saveRoutineJobs(dir, [routineRecord({ name: "digest", prompt: "Report" })]);
+      const registry = await setupRoutine(routineSetupDeps(dir, {
+        health,
+        resolveModel: () => ({ model, fallback: model + "-backup", profile: "daily" }),
+        runOnce: async ({ model: used }: { model: string }) => {
+          calls.push(used);
+          if (used.startsWith("old")) throw Object.assign(new Error("503 provider unavailable"), { isRetryable: false });
+          return { text: "done", steps: [] };
+        },
+      }));
+      try {
+        await registry.runNow("digest");
+        assert.deepEqual(calls.slice(0, 3), ["old", "old-backup", "new"]);
+        assert.ok(calls.slice(2).every(used => used === "new"));
+        assert.equal(health.isDown("daily"), false);
       } finally {
         registry.stop();
         await registry.drain();

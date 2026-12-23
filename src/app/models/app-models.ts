@@ -23,12 +23,13 @@ import {
   modelProfileNameList,
   modelRefFor,
   normalizeModelProfiles,
+  type ModelProfile,
   type ModelProfiles,
   type ResolvedModel,
 } from "../../llm/model-profiles.js";
 import { getSession } from "../../session/index.js";
 import { log } from "../../logger.js";
-import { NO_MODEL_CONFIGURED, safeLane } from "../config.js";
+import { NO_MODEL_CONFIGURED } from "../config.js";
 import type { AppBase } from "../app-bootstrap.js";
 
 import { ProfileHealth } from "./profile-health.js";
@@ -223,12 +224,17 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   };
 
   const replaceModelProfiles = async (next: ModelProfiles): Promise<void> => {
+    const targets = (profile: ModelProfile) => [profile.primary, profile.fallback].map((target) => target && modelRefFor(target)).join();
+    const retargeted = Object.values(modelProfiles)
+      .filter(({ id }) => next[id] !== undefined && targets(next[id]) !== targets(modelProfiles[id]!))
+      .map(({ id }) => id);
     for (const key of Object.keys(modelProfiles)) {
       if (!Object.hasOwn(next, key)) health.forget(key);
       delete modelProfiles[key];
     }
     for (const [id, profile] of Object.entries(next)) modelProfiles[id] = profile;
     profileNames.splice(0, profileNames.length, ...modelProfileNameList(modelProfiles));
+    for (const id of retargeted) health.reconfigured(id);
     await refreshCapabilities();
   };
 
@@ -308,7 +314,10 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     return false;
   });
 
-  let answerModel: ReturnType<typeof createProvider>["model"] | null = null;
+  const answerModel = () => {
+    const chosen = resolveModel();
+    return chosen.modelError === undefined ? createProviderFor(chosen.model).model : undefined;
+  };
 
   const initialize = async (): Promise<void> => {
     try {
@@ -322,10 +331,6 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     }
     const chosen = resolveModel();
     applyCapabilities(chosen.capabilities ?? UNKNOWN_MODEL_CAPABILITIES);
-    answerModel =
-      chosen.modelError === undefined && chosen.model !== ""
-        ? safeLane("answer", () => createProviderFor(chosen.model).model)
-        : null;
     void refreshCapabilities().then(
       () => {
         applyDefaultCapabilities();
@@ -356,9 +361,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     initialize,
     resolveProfileId: (input: string): string | undefined => findModelProfileId(modelProfiles, input),
     modelRefError,
-    get answerModel() {
-      return answerModel;
-    },
+    answerModel,
   };
 }
 

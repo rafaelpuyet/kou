@@ -56,6 +56,23 @@ describe("model profile resolution", () => {
       const unknown = models.resolveModel({ profile: "missing" });
       assert.equal(unknown.model, "");
       assert.match(unknown.modelError ?? "", /unknown model profile "missing".*Base, Rapido/);
+      const answered = () => models.answerModel() as { modelId?: string } | undefined;
+      const resumed: string[] = [];
+      models.health.recovered = (id) => resumed.push(id);
+      const outage = () => models.health.run("default", async () => { throw new Error("503 provider unavailable"); });
+      await assert.rejects(outage());
+      const base = models.modelProfiles["default"]!;
+      let failOld = (_error: Error): void => undefined;
+      const inFlight = models.health.run("default", () => new Promise((_resolve, reject) => { failOld = reject; }));
+      await models.replaceModelProfiles({ ...models.modelProfiles, default: { ...base, name: "Renamed" } });
+      assert.equal(models.health.isDown("default"), true, "a rename says nothing about the models");
+      await models.replaceModelProfiles({ ...models.modelProfiles, default: { ...base, primary: { ...base.primary, model: "gpt-next" } } });
+      failOld(new Error("503 provider unavailable"));
+      await assert.rejects(inFlight);
+      assert.equal(models.health.isDown("default"), false, "the outage belonged to the previous model");
+      assert.deepEqual(resumed, ["default"]);
+      assert.match(answered()?.modelId ?? "", /gpt-next/);
+      await models.replaceModelProfiles({ ...models.modelProfiles, default: base });
       const renamed = await models.replaceModelProfiles({
         ...models.modelProfiles,
         rapido: { ...models.modelProfiles["rapido"]!, name: "Veloz" },

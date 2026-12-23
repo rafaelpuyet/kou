@@ -45,7 +45,6 @@ export function startRoutine({
   workdirRoot,
 }: RoutineWiringDeps): ReturnType<typeof setupRoutine> {
   const { dataDir, policy, memoryLimits, sharedMemoryDir } = base;
-  const answerModel = models.answerModel;
   // Routine: active jobs → fresh session + delivery to the session and the person's channel.
   return setupRoutine({
     dataDir,
@@ -64,7 +63,7 @@ export function startRoutine({
     forkFn: wiring.forkFn,
     createProviderFor: models.createProviderFor,
     capabilities: models.capabilities,
-    ...(answerModel !== null ? { answerModel } : {}),
+    answerModel: models.answerModel,
     health: models.health,
     getModel: () => models.resolveModel().model,
     resolveModel: (profile?: string) => models.modelForProfile(profile),

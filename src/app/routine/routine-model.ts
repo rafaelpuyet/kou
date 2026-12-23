@@ -9,6 +9,7 @@ import { loadRoutineJobs } from "../../routine/store.js";
 import { routineTitle, routineTitleCode } from "../../routine/title.js";
 import { currentRunScope, turnClosed } from "../../tools/run-scope.js";
 import type { ProviderFor } from "../turn/turn.js";
+import type { RoutineModelChoice } from "./routine-types.js";
 
 const ROUTINE_LOG_HINT =
   "You finished without recording this run's outcome. Call `routine log` now with your own name, " +
@@ -22,74 +23,74 @@ interface RoutineModelRunDeps {
   session?: RoutineSession;
   /** Test seam: defaults to `runOnce`. */
   runOnce?: typeof runOnce;
-  /** Fallback for the run's model (a profile's fallback). */
-  fallback?: string;
-  /** Reasoning level for the primary and the fallback of the run's profile. */
-  reasoning?: string;
-  fallbackReasoning?: string;
 }
 
-/** One completion through the shared retry+fallback chain, with the profile's fallback. */
+/** One completion through the shared retry+fallback chain. `choose` is read again on every observed
+ *  attempt, because a persisted retry can start after the profile changed. */
 export async function runRoutineModel(
-  primary: string,
+  choose: () => RoutineModelChoice,
   system: string,
   userMessage: string,
   tools: Record<string, Tool>,
   deps: RoutineModelRunDeps,
   signal?: AbortSignal,
 ): Promise<string> {
-  const base = (primary ?? "").trim();
-  if (base === "" || base === "(no model)") throw new Error("no model configured");
   const run = deps.runOnce ?? runOnce;
   // Only the first request needs the new utterance. Retries resume its saved messages.
   let queued = deps.session?.messages !== undefined && userMessage !== deps.session.userMessage;
-  const fb = deps.fallback !== undefined ? deps.fallback.trim() : "";
   const toReasoning = (level: string | undefined) => level === undefined || level === "provider-default"
     ? undefined
     : (level as "low" | "medium" | "high" | "none" | "minimal" | "xhigh");
-  const reasoning = toReasoning(deps.reasoning);
-  const fallbackReasoning = toReasoning(deps.fallbackReasoning ?? deps.reasoning);
-  const result = await withFallback({
-    observe: deps.observe,
-    primary: base,
-    ...(fb !== "" ? { fallback: fb } : {}),
-    ...(signal !== undefined ? { signal } : {}),
-    run: async (m, attempt) => {
-      const level = attempt.isFallback ? fallbackReasoning : reasoning;
-      const session = deps.session;
-      const messages = session?.messages === undefined
-        ? [{ role: "user" as const, content: userMessage }]
-        : resumeRoutineMessages(session);
-      if (queued) {
-        messages.push({ role: "user", content: userMessage });
-      }
-      const scope = currentRunScope();
-      const maxSteps = resolveMaxIterations();
-      const r = await run({
-        stopWhen: ({ steps }) => steps.length >= maxSteps || turnClosed(scope?.sendRef) || scope?.voice?.ending === true,
-        model: deps.createProviderFor(m).model,
-        system,
-        messages,
-        tools,
-        ...(level !== undefined ? { reasoning: level } : {}),
-        ...(session !== undefined && deps.dataDir !== undefined ? {
-          onModelCall: (request) => {
-            queued = false;
-            session.messages = request.messages;
-            session.calls = [];
-            saveRoutineSession(deps.dataDir!, session);
-          },
-          onToolStart: (call) => saveRoutineCall(deps.dataDir!, session, call),
-          onToolEnd: (output) => finishRoutineCall(deps.dataDir!, session, output),
-        } : {}),
-        ...(signal !== undefined ? { abortSignal: signal } : {}),
+  const chain = <T>(attempt: (model: string, level: ReturnType<typeof toReasoning>) => Promise<T>, preferred?: string) => {
+    const execute = async () => {
+      const chosen = choose();
+      if (chosen.modelError !== undefined) throw new Error(chosen.modelError);
+      const model = chosen.model.trim();
+      const fallback = chosen.fallback.trim();
+      if (model === "" || model === "(no model)") throw new Error("no model configured");
+      return withFallback({
+        primary: preferred === fallback && fallback !== "" ? fallback : model,
+        ...(fallback !== "" ? { fallback } : {}),
+        ...(signal !== undefined ? { signal } : {}),
+        run: (m) => attempt(m, toReasoning(m === model ? chosen.reasoning : chosen.fallbackReasoning ?? chosen.reasoning)),
       });
-      if (session?.report && !session.report.summary) {
-        const called = new Set((r.steps ?? []).flatMap((step) => step.toolCalls.map((call) => call.toolName)));
-        if (called.size) session.report.tools = [...called].slice(0, 12);
-      }
-      return scope?.sendRef.stagedText ?? r.text;
-    },
+    };
+    return deps.observe !== undefined ? deps.observe(execute, signal) : execute();
+  };
+  const result = await chain(async (m, level) => {
+    const session = deps.session;
+    const messages = session?.messages === undefined
+      ? [{ role: "user" as const, content: userMessage }]
+      : resumeRoutineMessages(session);
+    if (queued) {
+      messages.push({ role: "user", content: userMessage });
+    }
+    const scope = currentRunScope();
+    const maxSteps = resolveMaxIterations();
+    const r = await run({
+      stopWhen: ({ steps }) => steps.length >= maxSteps || turnClosed(scope?.sendRef) || scope?.voice?.ending === true,
+      model: deps.createProviderFor(m).model,
+      system,
+      messages,
+      tools,
+      ...(level !== undefined ? { reasoning: level } : {}),
+      ...(session !== undefined && deps.dataDir !== undefined ? {
+        onModelCall: (request) => {
+          queued = false;
+          session.messages = request.messages;
+          session.calls = [];
+          saveRoutineSession(deps.dataDir!, session);
+        },
+        onToolStart: (call) => saveRoutineCall(deps.dataDir!, session, call),
+        onToolEnd: (output) => finishRoutineCall(deps.dataDir!, session, output),
+      } : {}),
+      ...(signal !== undefined ? { abortSignal: signal } : {}),
+    });
+    if (session?.report && !session.report.summary) {
+      const called = new Set((r.steps ?? []).flatMap((step) => step.toolCalls.map((call) => call.toolName)));
+      if (called.size) session.report.tools = [...called].slice(0, 12);
+    }
+    return scope?.sendRef.stagedText ?? r.text;
   });
   if (result.usedFallback) log.info(`[routine] fallback model "${result.model}"`);
 
@@ -109,30 +110,24 @@ export async function runRoutineModel(
     const logTools = Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, name === "routine"
       ? tool
       : { ...tool, execute: async () => ({ error: "Only `routine log` is available now." }) } as Tool]));
-    await withFallback({
-      observe: deps.observe,
-      primary: result.model,
-      ...(fb !== "" ? { fallback: fb } : {}),
-      ...(signal !== undefined ? { signal } : {}),
-      run: async (m, attempt) => run({
-        stopWhen: ({ steps }) => steps.length >= 2 || report.status !== undefined,
-        model: deps.createProviderFor(m).model,
-        system,
-        messages,
-        tools: logTools,
-        ...(attempt.isFallback && fallbackReasoning !== undefined ? { reasoning: fallbackReasoning } : reasoning !== undefined ? { reasoning } : {}),
-        ...(deps.dataDir !== undefined ? {
-          onModelCall: (request) => {
-            session.messages = request.messages;
-            session.calls = [];
-            saveRoutineSession(deps.dataDir!, session);
-          },
-          onToolStart: (call) => saveRoutineCall(deps.dataDir!, session, call),
-          onToolEnd: (output) => finishRoutineCall(deps.dataDir!, session, output),
-        } : {}),
-        ...(signal !== undefined ? { abortSignal: signal } : {}),
-      }),
-    });
+    await chain((m, level) => run({
+      stopWhen: ({ steps }) => steps.length >= 2 || report.status !== undefined,
+      model: deps.createProviderFor(m).model,
+      system,
+      messages,
+      tools: logTools,
+      ...(level !== undefined ? { reasoning: level } : {}),
+      ...(deps.dataDir !== undefined ? {
+        onModelCall: (request) => {
+          session.messages = request.messages;
+          session.calls = [];
+          saveRoutineSession(deps.dataDir!, session);
+        },
+        onToolStart: (call) => saveRoutineCall(deps.dataDir!, session, call),
+        onToolEnd: (output) => finishRoutineCall(deps.dataDir!, session, output),
+      } : {}),
+      ...(signal !== undefined ? { abortSignal: signal } : {}),
+    }), result.model);
   }
   return result.result;
 }

@@ -18,6 +18,7 @@ import type { RoutineReport } from "../../routine/sessions.js";
 import type { RoutineExecuteFn } from "../../routine/tool.js";
 import type { RoutineExecuteOptions } from "../../routine/runner.js";
 import { defaultSessionId, listSessions, loadTranscriptFrom, recordTurn } from "../../session/index.js";
+import type { ModelCapabilities } from "../../llm/provider.js";
 import { DEFAULT_MODEL_PROFILE_ID } from "../../llm/model-profiles.js";
 import type { TranscriptMessage } from "../../session/index.js";
 import { currentRunScope, withRunScope } from "../../tools/run-scope.js";
@@ -73,8 +74,9 @@ export function createRoutineExecutor(deps: RoutineJobRuntimeDeps): RoutineExecu
     userMessage: string,
     opts?: RoutineExecuteOptions,
   ): Promise<string> => {
-    const profile = effectiveRoutineProfile(dataDir, job) ?? DEFAULT_MODEL_PROFILE_ID;
-    const chosen = modelFor(profile);
+    const profileNow = () => effectiveRoutineProfile(dataDir, job) ?? DEFAULT_MODEL_PROFILE_ID;
+    const profile = profileNow();
+    let chosen = modelFor(profile);
     const mod = chosen.model.trim();
     const modelError = chosen.modelError;
     if (modelError !== undefined) throw new Error(modelError);
@@ -111,20 +113,29 @@ export function createRoutineExecutor(deps: RoutineJobRuntimeDeps): RoutineExecu
       ...(chosen.capabilities !== undefined ? { capabilities: { ...chosen.capabilities } } : {}),
       ...(signal !== undefined ? { signal } : {}),
     };
+    // A retry comes minutes later: it follows whatever the profile says by then.
+    const refresh = (): string => {
+      const id = profileNow();
+      const next = modelFor(id);
+      if (next.model !== chosen.model && scope.capabilities !== undefined) {
+        // The running tools hold this same object, so it changes in place.
+        for (const field of Object.keys(scope.capabilities) as (keyof ModelCapabilities)[]) delete scope.capabilities[field];
+        Object.assign(scope.capabilities, next.capabilities);
+      }
+      chosen = next;
+      return chosen.profile ?? id;
+    };
     try {
       const text = await voice.drive(userMessage, opts?.signal, undefined, async (message, signal, first) => {
         if (!first) scope.sendRef = { used: false, silent: false };
         const instruction = voice.live
           ? `${system}\nYou are in a live call in this same session. Use tools as needed. Close each spoken turn with a brief send_message. After hangup, finish the agreed work and record the outcome.`
           : system;
-        return withRunScope({ ...scope, signal }, () => runRoutineModel(mod, instruction, message, tools, {
+        return withRunScope({ ...scope, signal }, () => runRoutineModel(() => chosen, instruction, message, tools, {
           createProviderFor,
           observe: deps.health && opts?.session
-            ? (execute, abort) => deps.health!.routine(scope.modelProfile, opts.session!, destination, execute, abort)
+            ? (execute, abort) => deps.health!.routine(refresh, opts.session!, destination, execute, abort)
             : chosen.observe,
-          fallback: chosen.fallback,
-          ...(chosen.reasoning !== undefined ? { reasoning: chosen.reasoning } : {}),
-          ...(chosen.fallbackReasoning !== undefined ? { fallbackReasoning: chosen.fallbackReasoning } : {}),
           ...(opts?.session !== undefined ? { dataDir, session: opts.session } : {}),
           ...(deps.runOnce !== undefined ? { runOnce: deps.runOnce } : {}),
         }, signal));

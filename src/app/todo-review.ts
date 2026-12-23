@@ -64,7 +64,7 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
 
     const chosen = modelFor();
     if (chosen.modelError !== undefined) throw new Error(chosen.modelError);
-    const model = chosen.model.trim();
+    const { model, fallback } = chosen;
 
     const tools: Record<string, Tool> = { ...getRoutineTools() };
     const voice = new VoiceChannel();
@@ -72,7 +72,7 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
     voice.initiatorTitle = routineTitle(TODO_FOLLOWUP_MESSAGE_NAME, "Todo review");
     const sendRef: SendRef = { used: false, silent: false };
     tools["send_message"] = createRoutineSendTool({ dataDir, policy }, sendRef);
-    const system = await buildSystem(model, tools, "todo-review");
+    const system = await buildSystem(model.trim(), tools, "todo-review");
     const approver = channelPreApprover(channels, destination, signal);
     const scope = {
       voice,
@@ -89,9 +89,8 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
       const instruction = voice.live
         ? `${system}\nYou are in a live call in this same session. Use tools as needed. Close each spoken turn with a brief send_message. After hangup, finish the agreed work and record the outcome.`
         : system;
-      return withRunScope({ ...scope, signal: runSignal }, () => runRoutineModel(model, instruction, message, tools, {
+      return withRunScope({ ...scope, signal: runSignal }, () => runRoutineModel(() => ({ model, fallback }), instruction, message, tools, {
         createProviderFor,
-        fallback: chosen.fallback,
         ...(deps.runOnce !== undefined ? { runOnce: deps.runOnce } : {}),
       }, runSignal));
     });
