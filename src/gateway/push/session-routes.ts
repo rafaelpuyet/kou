@@ -1,11 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
-  ConnectorImportRequestSchema,
   CreateSessionRequestSchema,
   DeleteSessionRequestSchema,
   ReadSessionRequestSchema,
   RenameSessionRequestSchema,
-  SetRoutineProfileRequestSchema,
   SetSessionProfileRequestSchema,
 } from "@kou/protocol";
 import { deleteChat, listDeletedChats, purgeChat, restoreChat } from "../../trash/deleted-chats.js";
@@ -17,9 +15,9 @@ import {
   renameSession,
   setSessionProfile,
 } from "../../session/sessions.js";
-import { findModelProfileId } from "../../llm/model-profiles.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readJson, readRequest, validate } from "./http.js";
+import { json, readJson, validate } from "./http.js";
+import { profileIdFor } from "./live-config.js";
 import { sessionsChanged } from "./messages.js";
 import { markRead } from "./read-state.js";
 import { sessionOf } from "./session.js";
@@ -31,13 +29,6 @@ function withUnread(ctx: PushChannelContext, sessions: SessionInfo[]) {
     const { through, unread } = ctx.queue.readState(session.id, defaultId);
     return through === undefined ? session : { ...session, unread };
   });
-}
-
-/** Canonical id of a profile given by id or name; "" clears the choice and undefined is unknown. */
-function profileIdFor(ctx: PushChannelContext, input: string): string | undefined {
-  const wanted = input.trim();
-  const profiles = ctx.opts.modelProfiles?.list();
-  return wanted === "" || profiles === undefined ? wanted : findModelProfileId(profiles, wanted);
 }
 
 export async function handleSessionRoutes(
@@ -141,85 +132,6 @@ export async function handleSessionRoutes(
       }
       throw err;
     }
-  }
-  if (method === "GET" && url.pathname === "/routines") {
-    const routines = ctx.opts.routines === undefined ? [] : await ctx.opts.routines();
-    json(res, 200, { routines });
-    return true;
-  }
-  if (method === "POST" && url.pathname === "/routines/profile") {
-    const { routines, setRoutineProfile } = ctx.opts;
-    if (routines === undefined || setRoutineProfile === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
-    const body = await readRequest(req, res, SetRoutineProfileRequestSchema);
-    if (!body) return true;
-    const profile = profileIdFor(ctx, body.profile);
-    if (profile === undefined) json(res, 400, { error: "unknown_model_profile" });
-    else if (!(await setRoutineProfile(body.id, profile))) json(res, 404, { error: "routine_not_found" });
-    else json(res, 200, { routines: await routines() });
-    return true;
-  }
-  if (method === "GET" && url.pathname === "/connectors") {
-    const connectors = ctx.opts.connectors;
-    if (connectors === undefined) {
-      json(res, 200, { connectors: [] });
-      return true;
-    }
-    // Without `detect=1` only what is read is declared: that is consent, and it does not touch disk.
-    if (url.searchParams.get("detect") !== "1") {
-      json(res, 200, { connectors: connectors.declare() });
-      return true;
-    }
-    try {
-      json(res, 200, { connectors: await connectors.detect() });
-    } catch {
-      json(res, 200, { connectors: [] });
-    }
-    return true;
-  }
-  // The imported credential stays on the server: only nonsecret provider metadata travels back.
-  if (method === "POST" && url.pathname === "/connectors/import") {
-    const connectors = ctx.opts.connectors;
-    if (connectors === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
-    const body = await readRequest(req, res, ConnectorImportRequestSchema);
-    if (!body) return true;
-    const { connector, source } = body;
-    if (connector === "" || source === "") {
-      json(res, 400, { error: "missing connector or source" });
-      return true;
-    }
-    try {
-      const credential = await connectors.extract(connector, source);
-      // The account is already linked: a failed check is reported and does not undo it.
-      const test = await connectors.test?.(credential).catch(() => ({ ok: false, model: "", ms: 0 }));
-      res.setHeader("cache-control", "no-store");
-      json(res, 200, {
-        provider: credential.provider,
-        baseURL: credential.baseURL,
-        api: credential.api,
-        apiKeyEnv: credential.apiKeyEnv,
-        apiKey: "",
-        models: credential.models,
-        ...(test === undefined
-          ? {}
-          : {
-              test: {
-                ok: test.ok,
-                model: test.model,
-                ms: test.ms,
-                ...(test.ok ? {} : { error: "test_failed" }),
-              },
-            }),
-      });
-    } catch {
-      json(res, 400, { error: "import_failed" });
-    }
-    return true;
   }
   return false;
 }

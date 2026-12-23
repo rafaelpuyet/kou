@@ -2,6 +2,7 @@
 // persisted atomically into kou.config.json preserving every other key, and applied to the
 // running instance without restarting.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import type { PushChannelContext } from "./context.js";
 import { writeFileAtomicSync } from "../../atomic.js";
 import {
   normalizeToolRule,
@@ -13,6 +14,7 @@ import {
 import type { ToolRegistry } from "../../tools/registry.js";
 import { toolActions } from "../../tools/actions.js";
 import {
+  findModelProfileId,
   modelProfilesSnapshot as listProfiles,
   modelProfilesToConfig,
   parseModelProfilesPatch,
@@ -215,4 +217,11 @@ export async function applyModelProfilesPatch(
   writeConfigObject(opts.configPath, config);
   await opts.replace(parsed.profiles);
   return modelProfilesSnapshot(opts.list());
+}
+
+/** Canonical id of a profile given by id or name; "" clears the choice and undefined is unknown. */
+export function profileIdFor(ctx: PushChannelContext, input: string): string | undefined {
+  const wanted = input.trim();
+  const profiles = ctx.opts.modelProfiles?.list();
+  return wanted === "" || profiles === undefined ? wanted : findModelProfileId(profiles, wanted);
 }

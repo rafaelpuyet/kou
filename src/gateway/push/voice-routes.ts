@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
-  MemoryPrepareRequestSchema,
   VoicePrepareRequestSchema,
   VoiceTestRequestSchema,
   VoiceTestTranscribeRequestSchema,
@@ -21,13 +20,6 @@ export async function handleVoiceRoutes(
     if (voice?.prepare === undefined) return unavailable(res, "voice preparation");
     const { prepare } = voice;
     const body = await readRequest(req, res, VoicePrepareRequestSchema, {});
-    if (!body) return true;
-    return attempt(res, 400, async () => json(res, 200, { ok: true, models: await prepare(body) }));
-  }
-  if (method === "POST" && url.pathname === "/memory/prepare") {
-    const prepare = ctx.opts.memory?.prepare;
-    if (prepare === undefined) return unavailable(res, "memory preparation");
-    const body = await readRequest(req, res, MemoryPrepareRequestSchema, {});
     if (!body) return true;
     return attempt(res, 400, async () => json(res, 200, { ok: true, models: await prepare(body) }));
   }
