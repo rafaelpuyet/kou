@@ -5,6 +5,9 @@ import { KouApiVoice } from "./voice";
 /** The server stops inserting at 10 s; the rest is for its answer to arrive. */
 const INSERT_TIMEOUT_MS = 13_000;
 
+/** A live text older than this helps nobody, and the next one waits for it. */
+const PREVIEW_TIMEOUT_MS = 20_000;
+
 export class KouApiDictation extends KouApiVoice {
   async dictationPrepare(): Promise<void> {
     const response = await this.request("POST", "/dictation/prepare");
@@ -55,7 +58,7 @@ export class KouApiDictation extends KouApiVoice {
     return this.dictationRequest(
       "/dictation/transcribe",
       { audioBase64: bytesToBase64(audio), filename: "preview.wav", preview: true },
-      undefined,
+      PREVIEW_TIMEOUT_MS,
       signal,
     );
   }

@@ -4,7 +4,7 @@ import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_S
 import { localApi, prepareAudio, sleep, type PendingDictation } from "./widgetHelpers";
 
 const PREVIEW_PAUSE_MS = 600;
-const PREVIEW_MAX_PAUSE_MS = 5_000;
+const PREVIEW_MAX_PAUSE_MS = 2_000;
 /** Older words settle in pieces of this length, so a long stretch costs the same as a short one. */
 const PREVIEW_PIECE_SECONDS = 20;
 const PREVIEW_TAIL_SECONDS = 4;
@@ -28,18 +28,17 @@ export function useLivePreview(
     let on = true;
     // The model takes one request at a time: a preview nobody will see must not delay the final text.
     const stop = new AbortController();
+    let pause = PREVIEW_PAUSE_MS;
+    let api: Awaited<ReturnType<typeof localApi>> = null;
     void (async () => {
-      const api = await localApi();
       let stretch: Int16Array[] | null = null;
       let settled: string[] = [];
       let from = 0;
       let heard = 0;
-      let pause = PREVIEW_PAUSE_MS;
-      while (api) {
-        await sleep(pause);
+      const listen = async (): Promise<"finished" | undefined> => {
         const parts = recordedRef.current;
         const pending = pendingRef.current;
-        if (!on || !parts || !pending) return;
+        if (!parts || !pending) return "finished";
         if (parts !== stretch) {
           stretch = parts;
           settled = [];
@@ -48,34 +47,43 @@ export function useLivePreview(
         }
         const open = joinSamples(parts).subarray(from);
         const closing = pending.next < pending.audio.length;
-        if (closing || open.length === heard || open.length < MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) continue;
+        if (closing || open.length === heard || open.length < MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) return;
         const settles = open.length > (PREVIEW_PIECE_SECONDS + PREVIEW_TAIL_SECONDS) * DICTATION_SAMPLE_RATE;
         const piece = settles ? splitFinalChunks(open, { maxSeconds: PREVIEW_PIECE_SECONDS })[0]! : open;
         const audio = prepareAudio(piece, peakRef.current, 0)[0];
         let said = "";
         if (audio) {
           const started = Date.now();
-          const response = await api.dictationPreview(audio, stop.signal).catch(() => null);
-          if (!on) return;
-          if (response?.ok) said = response.text;
-          else if (response?.error === PREVIEW_REFUSED) return;
-          else if (response?.error !== "no speech was recognized") {
-            pause = Math.min(pause * 2, PREVIEW_MAX_PAUSE_MS);
-            continue;
-          }
+          api ??= await localApi();
+          if (!api) return;
+          const response = await api.dictationPreview(audio, stop.signal);
+          if (response.ok) said = response.text;
+          else if (response.error === PREVIEW_REFUSED) return "finished";
+          else if (response.error !== "no speech was recognized") throw new Error(response.error);
           pause = Math.min(Math.max(PREVIEW_PAUSE_MS, Date.now() - started), PREVIEW_MAX_PAUSE_MS);
         }
-        if (recordedRef.current !== stretch) continue;
+        if (!on || recordedRef.current !== stretch) return;
         if (settles) {
           settled.push(said);
           from += piece.length;
           heard = 0;
-          continue;
+          return;
         }
         heard = open.length;
         if (said !== "") setText(joinDictationTexts([...pending.texts, ...settled, said]));
+      };
+      while (on) {
+        await sleep(pause);
+        if (!on) return;
+        try {
+          if ((await listen()) === "finished") return;
+        } catch {
+          // The server may have restarted, so the next try asks for it again.
+          api = null;
+          pause = Math.min(pause * 2, PREVIEW_MAX_PAUSE_MS);
+        }
       }
-    })().catch(() => undefined);
+    })();
     return () => {
       on = false;
       stop.abort();

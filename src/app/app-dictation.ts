@@ -21,6 +21,7 @@ interface DictationDeps {
 }
 
 export function createDictationHandlers({ voice, computer, insertLimitMs = INSERT_LIMIT_MS, borrow }: DictationDeps): DictationHandlers {
+  let previews = { heard: 0, failed: 0, slowestMs: 0, lastError: "" };
   return {
     prepare: () => {
       voice.keepDictationWarm();
@@ -30,26 +31,38 @@ export function createDictationHandlers({ voice, computer, insertLimitMs = INSER
         ),
       );
     },
-    release: () => voice.releaseDictationHold(),
+    release: () => {
+      // One line per dictation: zero previews means the widget never asked for any.
+      const { heard, failed, slowestMs, lastError } = previews;
+      log.info(`[dictation] live text: ${heard} previews, ${failed} failed, slowest ${slowestMs}ms${lastError === "" ? "" : `, last error: ${lastError}`}`);
+      previews = { heard: 0, failed: 0, slowestMs: 0, lastError: "" };
+      voice.releaseDictationHold();
+    },
     transcribe: async (audio, filename, options) => {
       const started = Date.now();
+      const preview = options?.preview === true;
       const runtime = voice.sttRuntime();
-      // The live preview hears the same words many times: only the local model does that for free.
-      if (options?.preview === true && runtime.provider !== "local") return { ok: false, error: "live preview needs the local model" };
-      try {
-        const result = await transcribeAudio(audio, { filename, ...runtime, ...(options?.preview === true ? { fallback: false } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
-        if (!result.ok) {
-          log.info(`[dictation] transcribe ${Date.now() - started}ms failed: ${result.message}`);
-          return { ok: false, error: result.message };
+      const fail = (message: string): { ok: false; error: string } => {
+        if (!preview) log.info(`[dictation] transcribe ${Date.now() - started}ms failed: ${message}`);
+        else if (options?.signal?.aborted !== true && message !== "no speech was recognized") {
+          previews.failed += 1;
+          previews.lastError = message;
         }
-        const text = cleanDictationText(result.text);
-        if (options?.preview !== true) log.info(`[dictation] transcribe ${Date.now() - started}ms (${audio.length}B, ${text.length} chars)`);
-        if (text === "") return { ok: false, error: "no speech was recognized" };
-        return { ok: true, text };
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        log.info(`[dictation] transcribe ${Date.now() - started}ms error: ${message}`);
         return { ok: false, error: message };
+      };
+      // The live preview hears the same words many times: only the local model does that for free.
+      if (preview && runtime.provider !== "local") return fail("live preview needs the local model");
+      try {
+        const result = await transcribeAudio(audio, { filename, ...runtime, ...(preview ? { fallback: false } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
+        if (!result.ok) return fail(result.message);
+        const text = cleanDictationText(result.text);
+        if (preview) previews.heard += 1;
+        else log.info(`[dictation] transcribe ${Date.now() - started}ms (${audio.length}B, ${text.length} chars)`);
+        return text === "" ? fail("no speech was recognized") : { ok: true, text };
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : String(err));
+      } finally {
+        if (preview) previews.slowestMs = Math.max(previews.slowestMs, Date.now() - started);
       }
     },
     foreground: () => {

@@ -802,7 +802,8 @@ schemas, not just message text.
   While recording, the latest seconds are transcribed again every moment with `preview: true` and
   shown live, while older words settle in 20 s pieces so a long stretch costs the same; it is display
   only, the typed text always comes from the long chunks. The server refuses previews unless the local
-  model is the chosen provider. A slow or failed preview spaces out the next one and never stops them. llama-server
+  model is the chosen provider. A slow or failed preview, a server that is not there yet or a preview without an answer in 20 s spaces out
+  the next one (2 s at most) and never stops them; each dictation leaves one log line with how many previews were heard or failed. llama-server
   handles one request at a time, so stopping closes the preview on its way: the engine drops it at its next
   check, about once a second, and the final text does not wait behind it. Each full 34 s chunk is transcribed in the background as soon as it closes, so
   stopping only waits for the last one. Stopping waits 0.3 s only to collect what was already said, because the

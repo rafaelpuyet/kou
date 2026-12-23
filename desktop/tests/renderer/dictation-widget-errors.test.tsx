@@ -333,6 +333,19 @@ describe("DictationApp", () => {
     expect(dropped).toBe(true);
   });
 
+  it("shows the live text even when the server was not reachable at first", async () => {
+    const { fetchMock } = mockFetch(new Error("connection refused"), jsonResponse({ ok: true, text: "hola" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { bridge, emit } = setup();
+    render(<DictationApp />);
+    await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
+    emit("start");
+    await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
+    bridge.instances.list.mockResolvedValueOnce({ instances: [], activeId: null }).mockRejectedValueOnce(new Error("not ready"));
+    speak(SPEECH);
+    await waitFor(() => expect(document.querySelector(".dictation-live")?.textContent?.trim()).toBe("hola"), { timeout: 9000 });
+  }, 12_000);
+
   it("keeps the live text going after a failed preview and through a long stretch", async () => {
     const { fetchMock, requests } = mockFetch(
       jsonResponse({ ok: false, error: "busy" }),
