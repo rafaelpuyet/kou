@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, TodoSummary } from "../../api/models";
 import { useI18n } from "../../i18n";
+import { Markdown } from "../../lib/markdown";
 import { formatDueDate, formatRelative, parseDueDate } from "../../lib/format";
 import { apiFor } from "../../session/manager";
 import { chatKey } from "../../store/chat";
@@ -44,6 +45,8 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
   const loading = !offline && pending;
   const error = offline || failed;
   const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef(0);
   const emblemFor = useEmblems();
@@ -182,7 +185,6 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
             />
           </div>
         </div>
-        <p className="task-hint">{t("chat.taskPickHint")}</p>
         {loading && (
           <div className="routines-state" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
@@ -239,38 +241,50 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
               <ul className="routines-list tasks-list">
                 {group.items.map((todo) => {
                   const due = dueLabel(todo.due);
+                  const open = openId === todo.id;
+                  const late = dueTime(todo.due) < startOfToday;
                   return (
                     <li key={todo.id}>
                       <button
                         type="button"
                         className="task-row"
-                        onClick={() => {
-                          onPick(todo);
-                          onClose();
-                        }}
+                        aria-expanded={open}
+                        onClick={() => setOpenId(open ? null : todo.id)}
                       >
-                        <span className="task-row-icon" aria-hidden="true">
-                          <Icon name="task" size={16} />
+                        <span className="task-row-title">
+                          <HighlightedText text={todo.title} query={query} />
                         </span>
-                        <span className="task-row-main">
-                          <span className="task-row-head">
-                            <span className="task-row-title">
-                              <HighlightedText text={todo.title} query={query} />
-                            </span>
-                            {due && (
-                              <span className="task-row-due" title={dueHint(todo.due)}>
-                                <Icon name="calendar" size={12} />
-                                <span>{t("chat.taskDue", { date: due })}</span>
-                              </span>
-                            )}
+                        {due && (
+                          <span className={late ? "task-row-due late" : "task-row-due"} title={dueHint(todo.due)}>
+                            {due}
                           </span>
-                          {todo.description && (
-                            <span className="task-row-desc">
-                              <HighlightedText text={todo.description} query={query} />
-                            </span>
-                          )}
-                        </span>
+                        )}
+                        <Icon name="chevronRight" size={14} className="task-row-chevron" />
+                        {!open && todo.description && (
+                          <span className="task-row-desc">
+                            <HighlightedText text={todo.description} query={query} />
+                          </span>
+                        )}
                       </button>
+                      {open && (
+                        <div className="task-detail">
+                          {todo.description ? (
+                            <Markdown text={todo.description} />
+                          ) : (
+                            <p className="task-detail-empty">{t("chat.taskNoDetail")}</p>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            onClick={() => {
+                              onPick(todo);
+                              onClose();
+                            }}
+                          >
+                            {t("chat.taskUse")}
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

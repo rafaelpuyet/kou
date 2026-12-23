@@ -7,6 +7,7 @@ import { useSessionsStore } from "../store/sessions";
 import { ensureSessionLoaded, loadSessions, refreshAllHistories } from "./history";
 import { routeEvents } from "./notify";
 import { flushAll } from "./outbox";
+import { isViewing, markSessionRead } from "./read";
 import { activeSessionId, keyOf, markActiveOffline, markActiveUnpaired, markReachable, rejectCallbacksForInstance, restoreLocalState, runtimes, sessionsOf, sleep, starts } from "./state";
 import type { PendingStart, Runtime } from "./state";
 
@@ -29,6 +30,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
       const active = activeSessionId(instanceId);
       if (active) await ensureSessionLoaded(instanceId, active);
       if (signal.aborted) break;
+      if (active && isViewing(instanceId, active)) markSessionRead(instanceId, active);
       if (!runtime.synced) {
         await sleep(backoff, signal);
         backoff = Math.min(backoff * 2, 10_000);

@@ -1,10 +1,13 @@
 import { it } from "node:test";
 import { sign } from "node:crypto";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { until, withDir } from "../../testing/toolkit.js";
 import { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
 import type { BrowserSession } from "../../tools/browser/browser.js";
-import { deviceKey, enableNotifications, post, relayStub, rig } from "../push-test-helpers.js";
+import { ensureSessions, resolveSessionId } from "../../session/index.js";
+import { auth, deviceKey, enableNotifications, post, relayStub, rig } from "../push-test-helpers.js";
 
 it("notifies approvals and questions with safe extras and their resolution", () =>
   withDir("kou-push-notify-interventions-", async (dir) => {
@@ -201,6 +204,24 @@ it("routes notifications by session and stops waking revoked devices", () =>
         ["one", "two"],
       );
 
+      const photo = join(dir, "beach.png");
+      writeFileSync(photo, "png");
+      const beforePhoto = note.wakes().length;
+      await r.channel.sendBubbles({
+        user: "owner",
+        channel: "push",
+        text: "",
+        sessionId: "s-bubble",
+        bubbles: [{ text: "", media: [photo] }],
+      });
+      await until(() => note.wakes().length >= beforePhoto + 1);
+      const photoPush = note.payloads().at(-1);
+      const media = photoPush?.["media"] as { path: string; mime: string; count: number; caption: boolean } | undefined;
+      assert.equal(photoPush?.["body"], "beach.png");
+      assert.deepEqual([media?.mime, media?.count, media?.caption], ["image/png", 1, false]);
+      const shown = await fetch(`${r.base}/media?path=${encodeURIComponent(media?.path ?? "")}`, { headers: auth(r.token) });
+      assert.equal(await shown.text(), "png", "the phone can fetch the photo it was told about");
+
       const beforeView = note.wakes().length;
       r.channel.showView({
         sessionId: "s-view",
@@ -269,6 +290,52 @@ it("routes notifications by session and stops waking revoked devices", () =>
       const callDone = note.payloads().find((payload) => payload["kind"] === "call-request-done");
       assert.equal(callDone?.["sessionId"], "s-call");
       assert.equal(callDone?.["callId"], callRequest?.["callId"]);
+    } finally {
+      r.close();
+      relay.close();
+    }
+  }));
+it("shares what was read: other devices drop the count and the notice, and a chat on screen never notifies", () =>
+  withDir("kou-push-read-", async (dir) => {
+    ensureSessions(dir);
+    const relay = await relayStub();
+    const r = await rig(dir, { dataDir: dir, relayUrl: relay.url, resolveSession: (id) => resolveSessionId(dir, id) });
+    r.channel.receive(async () => undefined);
+    const say = (text: string) => r.channel.send({ user: "owner", channel: "push", text, sessionId: "kou" });
+    const unread = async () => {
+      const body = await (await fetch(`${r.base}/sessions`, { headers: auth(r.token) })).json() as { sessions: Array<{ unread?: number }> };
+      return body.sessions[0]?.unread;
+    };
+    const read = async (through: number) => (await post(r.base, "/sessions/read", { id: "kou", through }, r.token)).json();
+    try {
+      const note = await enableNotifications(r, relay);
+      await say("first");
+      await until(() => note.wakes().length === 1);
+      assert.equal(await unread(), undefined, "a session nobody marked leaves the count to each client");
+
+      const first = r.channel.events.cursor();
+      assert.deepEqual(await read(first), { unread: 0 });
+      await until(() => note.wakes().length === 2);
+      const withdrawn = note.payloads()[1];
+      assert.deepEqual([withdrawn?.["kind"], withdrawn?.["sessionId"], withdrawn?.["through"]], ["read", "kou", first]);
+
+      await say("second");
+      assert.equal(await unread(), 1);
+      assert.deepEqual(await read(first), { unread: 1 }, "an older mark never moves the shared one back");
+      assert.deepEqual(await read(r.channel.events.cursor()), { unread: 0 });
+      assert.equal(await unread(), 0);
+
+      await say("third");
+      assert.equal((await post(r.base, "/message", { text: "reply", sessionId: "kou" }, r.token)).status, 202);
+      assert.equal(await unread(), 0, "writing in the chat reads it");
+      const marks = r.channel.events.since(0).filter((event) => event.kind === "read").length;
+      await read(r.channel.events.cursor());
+      assert.equal(r.channel.events.since(0).filter((event) => event.kind === "read").length, marks, "nothing new, no event");
+
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      assert.equal(note.wakes().length, 2, "messages read at once never reach the phone");
+      assert.equal((await post(r.base, "/sessions/read", { id: "missing", through: 1 }, r.token)).status, 404);
+      assert.equal((await post(r.base, "/sessions/read", { id: "kou", through: -1 }, r.token)).status, 400);
     } finally {
       r.close();
       relay.close();

@@ -116,7 +116,7 @@
 /* Error card */
 
 .error-card {
-  --error-inset: 36px;
+  --error-inset: 28px;
   width: fit-content;
   max-width: min(100%, 510px);
   padding-block: 5px;
@@ -127,16 +127,12 @@
 .error-card-head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .error-card-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--risk) 10%, var(--paper-canvas));
+  flex: none;
+  height: 20px;
   color: var(--risk);
 }
 
@@ -144,7 +140,6 @@
   display: grid;
   gap: 3px;
   min-width: 0;
-  padding-top: 3px;
 }
 
 .error-card-title {

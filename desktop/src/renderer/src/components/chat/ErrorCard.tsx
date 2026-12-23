@@ -50,7 +50,7 @@ export function ErrorCard({
     <div className="error-card bubble-arrival" data-code={item.error.code}>
       <div className="error-card-head" role="status">
         <span className="error-card-icon" aria-hidden="true">
-          <Icon name={icon} size={17} />
+          <Icon name={icon} size={20} />
         </span>
         <div className="error-card-text">
           <span className="error-card-title">{title}</span>

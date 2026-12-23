@@ -3,7 +3,7 @@ import {
   parseHistoryPage,
   parsePushEvent,
 } from "../../src/renderer/src/api/models";
-import { groupToolRows } from "../../src/renderer/src/components/chat/ChatTimeline";
+import { groupFailureRows, groupToolRows } from "../../src/renderer/src/components/chat/ChatTimeline";
 import {
   buildTimelineRows,
 } from "../../src/renderer/src/components/chat/helpers";
@@ -252,6 +252,13 @@ describe("chat item state", () => {
     const third = applyServerEvent(second.chat, failed);
     expect(third.effects.notify).toBeUndefined();
     expect(third.chat.items).toHaveLength(3);
+    const exhausted = parsePushEvent({ id: 4, kind: "notice", code: "routine.exhausted", params: { job: "digest" } });
+    const quiet = parsePushEvent({ id: 5, kind: "error", code: "server", actions: ["model"] });
+    const all = [exhausted, quiet].reduce((chat, event) => applyServerEvent(chat, event).chat, second.chat);
+    const rows = groupFailureRows(groupToolRows(buildTimelineRows(all.items))).filter((row) => row.type !== "day");
+    expect(rows).toMatchObject([{ type: "failures", failures: [{ id: 1 }, { id: 2 }, { id: 4 }, { id: 5 }] }]);
+    const own = groupFailureRows(buildTimelineRows(third.chat.items)).filter((row) => row.type !== "day");
+    expect(own.at(-1)).toMatchObject({ type: "item", item: { kind: "error" } });
   });
 
   it("asks for attention on cards that need the person but not on plain replies", () => {

@@ -1,6 +1,21 @@
 import type { TimelineRow } from "../helpers";
-import type { ToolItem } from "../../../store/chat";
+import { isBackgroundFailure, type ToolItem } from "../../../store/chat";
 import type { RenderRow } from "./types";
+
+/** Consecutive failures of a day collapse into one row, however many the outage left behind. */
+export function groupFailureRows(rows: RenderRow[]): RenderRow[] {
+  const out: RenderRow[] = [];
+  for (const row of rows) {
+    if (row.type !== "item" || !isBackgroundFailure(row.item)) {
+      out.push(row);
+      continue;
+    }
+    const last = out.at(-1);
+    if (last?.type === "failures") last.failures.push(row.item);
+    else out.push({ type: "failures", key: `failures-${row.key}`, failures: [row.item] });
+  }
+  return out;
+}
 
 /** Consecutive tool items collapse into one group row; a single tool stays loose. */
 export function groupToolRows(rows: TimelineRow[]): RenderRow[] {

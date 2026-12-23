@@ -143,7 +143,6 @@
 
 .sidebar-add {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .sidebar-tools {
@@ -234,33 +233,40 @@
   white-space: nowrap;
 }
 
-.sidebar-subtitle {
-  margin: 0 8px 10px;
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--text-3);
-}
-
 .sidebar-group {
   flex: none;
+  position: relative;
   border-radius: var(--radius-lg);
 }
 
-.tools-profile {
-  margin: 0 12px 2px;
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sidebar-group + .sidebar-group {
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+}
+
+.sidebar-group.is-dragged {
+  opacity: 0.45;
+}
+
+.sidebar-group:is(.is-drop-before, .is-drop-after)::after {
+  content: "";
+  position: absolute;
+  inset: -2px 8px auto;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sidebar-group.is-drop-after::after {
+  inset: auto 8px -2px;
 }
 
 .sidebar-instance {
   display: flex;
   align-items: center;
+  margin-block: 4px;
   padding-right: 6px;
-  border-radius: inherit;
+  border-radius: var(--radius-lg);
 }
 
 .sidebar-instance:hover {
@@ -268,6 +274,7 @@
 }
 
 .sidebar-face {
+  display: none;
   position: relative;
 }
 
@@ -295,29 +302,9 @@
 }
 
 .sidebar-sessions {
-  margin: -6px 0 0 26px;
-  padding: 0 0 10px;
-  border-bottom: 1px solid var(--hair);
+  margin-left: 10px;
+  padding-bottom: 10px;
   animation: view-enter var(--motion-routines) var(--motion-settle);
-}
-
-.sidebar-subtitle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 2px 4px;
-}
-
-.sidebar-subtitle-row .sidebar-subtitle {
-  margin: 0 0 0 6px;
-  font-weight: 500;
-}
-
-.sidebar-subtitle-row .sidebar-session-add {
-  padding: 4px 10px;
-  gap: 4px;
-  font-size: var(--text-meta);
-  color: var(--accent);
 }
 
 .sidebar-session-list {

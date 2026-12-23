@@ -518,7 +518,9 @@ schemas, not just message text.
 - When a provider chain fails, each affected session records the error. Only the first failure
   per profile alerts devices. After one idle hour an unavailable profile gets a minimal check.
   Success from a real request or a probe clears the outage. A routine retries twice at five-minute
-  intervals, preserving the attempt and its deadline across restarts.
+  intervals, preserving the attempt and its deadline across restarts; each attempt reads the profile
+  again, so a model changed meanwhile is the one used. Pointing a profile at other models clears its
+  outage and resumes what was waiting for it.
 - A missed one-time job runs once. Repeating jobs recover the latest missed slot. Each scheduled
   prompt carries its planned and actual local start. Notification collectors retain the next poll time.
 - Journal keeps a durable cursor for missing dates, including a local entry for each inactive day.
@@ -684,9 +686,15 @@ schemas, not just message text.
   profile). Every create, rename, profile assignment, delete, restore or purge — from HTTP or the tool — pushes
   `{kind: "sessions-changed", id, at}` (no `sessionId`) so connected apps reload the session
   list. Message, history, retry and call requests carry `sessionId`, and other push events carry
-  it too. Encrypted push notifications add `sessionName` when the session exists so the phone
+  it too. Encrypted push notifications add `media` when the message carries files, and `sessionName` when the session exists so the phone
   can title alerts with the sender session. The pending event queue stays global; clients route
   each event to its session by `sessionId`.
+- **Read state** is shared by every client. `POST /sessions/read` (`id`, `through`: the last event id
+  shown) moves the session's mark forward only, returns `{ unread }` and, when there was something new,
+  pushes `{kind: "read", sessionId, through}` so the others clear their count. The mark is that event;
+  `GET /sessions` adds `unread` (messages and views after it) once a session has one. Writing in a
+  marked session also reads it. Message, view and question notifications wait 800 ms and are skipped
+  if the event is read meanwhile; a later read sends a `read` notification that withdraws them.
 - **Console** is delivery-only (routine output, tests); it is not a chat surface.
 - **Phone** reads the persistent event queue from `GET /pending?since=<cursor>&epoch=<epoch>`.
   Polls return up to 300 events per batch. Continue from the returned cursor even when
@@ -786,9 +794,12 @@ schemas, not just message text.
   releases it on `POST /dictation/release` when the dictation ends, fails or is cancelled; a live
   call holds it for the life of its `/call/live` socket and releases it on close. After release
   the normal idle TTL and llama-server idle stop apply again. The dictation widget captures the
-  microphone raw while recording (no system echo cancellation, noise suppression or auto gain; no
-  live transcription or preview text) and on stop transcribes the whole recording:
-  it joins every sample, peak-normalizes quiet audio first (gain up to 32x, loud audio untouched)
+  microphone raw while recording (no system echo cancellation, noise suppression or auto gain).
+  While recording, the open stretch is transcribed again whole every moment with `preview: true` and
+  shown live; it is display only, the typed text always comes from the long chunks. The server refuses
+  previews unless the local model is the chosen provider, and the widget gives up on a slow computer. Each full 34 s chunk is transcribed in the background as soon as it closes, so
+  stopping only waits for the last one; the text is joined in order at the end. For every chunk
+  it joins the samples, peak-normalizes quiet audio first (gain up to 32x, loud audio untouched)
   so the filters do not lose precision on low levels, runs the cleanup chain (trim silences →
   80 Hz high-pass → 50/60 Hz hum notch → 7 kHz low-pass → medium spectral-gate noise reduction →
   gentle compression → peak normalization to 0.9) and splits it into chunks of at most 34 s cut in
@@ -797,23 +808,22 @@ schemas, not just message text.
   there is no pause, keeping a final tail of at least 4 s and skipping silent chunks. Short pieces
   lack context and make similar-word mistakes, so long chunks are used. Each chunk goes to
   `POST /dictation/transcribe` and is retried once on a transient failure; chunks are joined
-  lowering a leading capital after a comma or an open sentence. The joined text is shown in an
-  editable review panel of the widget (height follows its content up to a cap, scrolling inside
-  the field) with Cancel and Insert buttons instead of being typed immediately. The review window
-  becomes focusable and focused so the text can be edited; the window stays non-focusable and
-  never steals focus while recording or transcribing. Before the review takes focus the renderer
-  captures the foreground window handle through `POST /dictation/foreground`; on Cancel it calls
-  `POST /dictation/focus` to give the foreground back, and on Insert the main process unfocuses and
-  hides the widget, then `POST /dictation/type` receives the captured `window` handle and the
+  lowering a leading capital after a comma or an open sentence. The window in the
+  foreground when the shortcut was pressed is captured through `POST /dictation/foreground`, and the
+  joined text is typed there without a review step, wherever the person is by then. The widget grows
+  upwards with its content and never takes focus unless typing fails; Cancel in that panel calls
+  `POST /dictation/focus` to give the foreground back. To type, `POST /dictation/type` receives the captured `window` handle and the
   server restores that window to the foreground first (`ShowWindow(SW_RESTORE)` if minimized,
   `SetForegroundWindow` with an Alt-tap unlock, `AttachThreadInput` and `SwitchToThisWindow`
   fallbacks, polling until `GetForegroundWindow` matches). If the foreground cannot be restored
   the server returns an error and types nothing; only after it is confirmed does it clean and type
-  the edited text once with `typeText` while the non-focusable "Inserting…" pill is shown
+  the edited text once with `typeText`, in bursts of 32 UTF-16 units 15 ms apart so a long text never
+  overflows the input queue of the target, stopping with an error if that window loses the
+  foreground halfway, while the non-focusable "Inserting…" pill is shown
   inactive. A typing failure (for example when Windows blocks synthetic input into an elevated
-  window) returns to the editable review panel with the error and keeps the edited text in local
+  window) opens an editable panel with Copy, Cancel and Insert, shows the error and keeps the edited text in local
   storage. When the target window runs as administrator, the panel explains that Kou cannot write
-  or paste into it automatically and offers a Copy action so the text can be pasted with Ctrl+V;
+  or paste into it automatically, so the text has to be copied and pasted with Ctrl+V;
   it can also be retried or recovered after a restart without re-transcribing. A
   recording shorter
   than 1 s or without speech sends nothing. `POST /dictation/transcribe`
@@ -1409,8 +1419,12 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   in-app alert toast. System banners for regular messages only appear in the background.
 - **Chat chrome**: while a turn runs, the chat header shows only a generic
   `Working…`/`Trabajando…` status (tool detail stays in the timeline), each sidebar session row
-  carries an accessible working indicator beside its unread badge, and the video player's
+  carries an accessible working indicator beside its unread badge, a question series is answered
+  one step at a time with a review before sending (dictation fills the current step through
+  `POST /dictation/transcribe`), and the video player's
   playback-speed selector is a custom glass listbox with keyboard navigation.
+- **Sidebar**: instances are headings with their connection state and their sessions indented
+  below. They reorder by drag or `Alt`+`↑`/`↓`; the order lives in `instances.json`.
 - **Gateway additions**: `GET /tunnel` reports tunnel availability/state/URL/code and renews the
   pairing code on its own when it expires; `POST /tunnel {enabled}` starts or stops OpenTunnel
   at runtime (409 when a fixed `publicUrl` is configured) and `POST /tunnel/code` issues a fresh

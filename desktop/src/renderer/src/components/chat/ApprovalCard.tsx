@@ -192,7 +192,7 @@ export function ApprovalCard({
       }`}
     >
       <div className="approval-label">
-        <Icon name="key" size={16} />
+        <Icon name="permission" size={20} />
         {t("chat.approvalTitle")}
         {instance && <span>{instance.name}</span>}
       </div>

@@ -19,7 +19,7 @@ export interface SessionMenuState {
 }
 
 export type SessionDialog =
-  | { kind: "create" }
+  | { kind: "create"; instanceId: string }
   | { kind: "rename"; session: Session }
   | { kind: "delete"; session: Session }
   | { kind: "purge"; session: DeletedSession }

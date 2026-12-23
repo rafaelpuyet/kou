@@ -163,9 +163,9 @@ it("ignores a stale task list failure after reconnecting and finishing a newer l
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("groups tasks by session and finds them by session name", async () => {
+it("groups tasks by session, opens one to read it and attaches it only on request", async () => {
   todos.mockResolvedValue([
-    { id: "t-1", title: "Plan", due: null, description: null, sessionId: "s-2" },
+    { id: "t-1", title: "Plan", due: null, description: "Review the **budget**", sessionId: "s-2" },
     { id: "t-2", title: "Legacy", due: null, description: null, sessionId: null },
   ]);
   const now = "2026-01-01T00:00:00.000Z";
@@ -195,11 +195,14 @@ it("groups tasks by session and finds them by session name", async () => {
   expect(screen.getByText("Plan")).toBeTruthy();
   expect(screen.queryByText("Legacy")).toBeNull();
   fireEvent.click(screen.getByText("Plan"));
+  expect(onPick).not.toHaveBeenCalled();
+  expect(document.querySelector(".task-detail strong")?.textContent).toBe("budget");
+  fireEvent.click(screen.getByRole("button", { name: "Use in the chat" }));
   expect(onPick).toHaveBeenCalledWith({
     id: "t-1",
     title: "Plan",
     due: null,
-    description: null,
+    description: "Review the **budget**",
     sessionId: "s-2",
   });
   expect(onClose).toHaveBeenCalledOnce();

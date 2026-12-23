@@ -53,11 +53,18 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
         : has(current.activeId)
           ? current.activeId
           : (list.find((session) => session.default)?.id ?? list[0]?.id ?? null);
+      const unread = { ...state.unread };
+      for (const session of list) {
+        if (session.unread === undefined) continue;
+        if (session.unread > 0) unread[`${instanceId}:${session.id}`] = session.unread;
+        else delete unread[`${instanceId}:${session.id}`];
+      }
       return {
         byInstance: {
           ...state.byInstance,
           [instanceId]: { list, activeId, status: "ready", error: null },
         },
+        unread,
       };
     });
   },

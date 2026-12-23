@@ -15,6 +15,7 @@ import { MAX_UPLOAD, mediaPaths, stripMedia } from "./http.js";
 import type { PushChannelContext } from "./context.js";
 import type { PushAttachment, PushEvent, PushTodo } from "./queue.js";
 import { describeReplyEvent, isRetiredDraftApproval } from "./events.js";
+import { notifyUnread, readByWriting } from "./read-state.js";
 import { sessionOf } from "./session.js";
 import { SessionError } from "../../session/sessions.js";
 import { createTurnCheckpointStore } from "../../session/turn-checkpoints.js";
@@ -27,12 +28,24 @@ export async function send(ctx: PushChannelContext, out: Outgoing): Promise<"que
   const [draft] = prepareDelivery(ctx, [out]);
   if (!draft) return "failed";
   const event = ctx.queue.push(draft);
-  void ctx.notify?.notify(out.text, event.id, "message", {
+  notifyMessage(ctx, event, {
     sessionId: event.sessionId ?? sessionOf(ctx, out.sessionId),
     ...(out.noticeCode !== undefined ? { noticeCode: out.noticeCode } : {}),
     ...(out.noticeParams !== undefined ? { noticeParams: out.noticeParams } : {}),
   });
   return "queued";
+}
+
+/** The notification names what was sent, so a photo without a caption is announced too. */
+function notifyMessage(ctx: PushChannelContext, event: PushEvent, extra: Record<string, unknown> & { sessionId: string }): void {
+  if (event.kind !== "message" && event.kind !== "notice") return;
+  const files = event.kind === "notice" ? [] : (event.attachments ?? (event.attachment ? [event.attachment] : []));
+  const first = files[0];
+  const text = event.text.trim();
+  notifyUnread(ctx, event, text || first?.name || "", "message", {
+    ...extra,
+    ...(first ? { media: { path: first.path, mime: first.mime, name: first.name, count: files.length, caption: text !== "" } } : {}),
+  });
 }
 
 export async function react(ctx: PushChannelContext, _user: string, messageId: number, emoji: string): Promise<void> {
@@ -56,7 +69,7 @@ export function showView(ctx: PushChannelContext, view: { title: string; code: s
     code: view.code,
     format: view.format,
   });
-  void ctx.notify?.notify(view.title.trim() || "View", event.id, "view", { sessionId });
+  notifyUnread(ctx, event, view.title.trim() || "View", "view", { sessionId });
 }
 
 export function replyContext(ctx: PushChannelContext, replyTo: number): string | undefined {
@@ -68,7 +81,7 @@ export function enqueueMessage(ctx: PushChannelContext, text: string, replyTo?: 
   const resolved = sessionOf(ctx, sessionId);
   const valid = replyTo !== undefined && replyContext(ctx, replyTo) !== undefined;
   const list = attachments !== undefined && attachments.length > 0 ? attachments : undefined;
-  return ctx.queue.pushMany([{
+  const event = ctx.queue.pushMany([{
     kind: "user",
     ...(receipt ? { uploadId: receipt.deliveryId, deliveryHash: receipt.deliveryHash } : {}),
     sessionId: resolved,
@@ -79,6 +92,8 @@ export function enqueueMessage(ctx: PushChannelContext, text: string, replyTo?: 
       ? { attachments: list, ...(list.length === 1 ? { attachment: list[0] } : {}) }
       : {}),
   }])[0] as Extract<PushEvent, { kind: "user" }>;
+  readByWriting(ctx, event);
+  return event;
 }
 
 /** Messages whose turn resumes from its checkpoint: dispatching them too would run them twice. */
@@ -117,11 +132,7 @@ export async function sendBubbles(ctx: PushChannelContext, out: Outgoing & { bub
   const events = prepareDelivery(ctx, out.bubbles.map(bubble => ({ ...bubble, replyTo: out.replyTo, sessionId })));
   if (events.length === 0) return "failed";
   for (const event of ctx.queue.pushMany(events)) {
-    if ("text" in event && event.text.trim() !== "") {
-      void ctx.notify?.notify(event.text, event.id, "message", {
-        sessionId: event.sessionId ?? sessionId,
-      });
-    }
+    notifyMessage(ctx, event, { sessionId: event.sessionId ?? sessionId });
   }
   return "delivered";
 }

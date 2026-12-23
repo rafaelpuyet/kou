@@ -81,6 +81,7 @@ export type PushEvent =
       items: Array<{ id: string; name: string }>;
     }
   | { id: number; kind: "sessions-changed"; at: number; sessionId?: string }
+  | { id: number; kind: "read"; at: number; sessionId?: string; through: number }
   | ({ id: number; kind: "turn-status"; at: number; sessionId?: string } & TurnStatus)
   | {
       id: number;
@@ -228,6 +229,23 @@ export class EventQueue {
         scope[0], cursor, ...scope, scope[1], cursor, ...scope, Math.trunc(limit)).reverse();
       const events = spoken.flatMap(e => related(db,e,scope) ?? []);
       return { spoken, events };
+    });
+  }
+
+  /** The shared read mark of a session and what arrived after it; no mark until a client sets one. */
+  readState(session: string, defaultId: string): { through?: number; unread: number; oldest?: { id: number; at: number } } {
+    const scope = sessionScope(session,defaultId);
+    return this.store.read(db => {
+      const mark = query(db,"SELECT body FROM events WHERE session=? AND kind='read' ORDER BY id DESC LIMIT 1",session)[0];
+      const through = mark?.kind === "read" ? mark.through : undefined;
+      const row = db.prepare(`SELECT count(CASE WHEN kind!='question' AND kind!='notice' THEN 1 END) AS unread, min(id) AS id
+        FROM events WHERE session IN (?,?) AND kind IN ('message','view','notice','question') AND id>?`).get(...scope,through ?? 0)!;
+      const oldest = row.id === null ? undefined : query(db,"SELECT body FROM events WHERE id=?",Number(row.id))[0];
+      return {
+        ...(through !== undefined ? { through } : {}),
+        unread: Number(row.unread),
+        ...(oldest ? { oldest: { id: oldest.id, at: oldest.at } } : {}),
+      };
     });
   }
 

@@ -7,7 +7,8 @@ import { applyServerEvents, groupEventsBySession } from "../store/chat";
 import type { EventEffects } from "../store/chat";
 import { useSessionsStore } from "../store/sessions";
 import { refreshSessions } from "./history";
-import { activeSessionId, defaultSessionId, keyOf, updateChatKey } from "./state";
+import { dropUnread, isViewing, markSessionRead } from "./read";
+import { defaultSessionId, keyOf, updateChatKey } from "./state";
 import type { Runtime } from "./state";
 
 export function instanceName(instanceId: string): string {
@@ -93,14 +94,9 @@ export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
     const notices = effects.flatMap((effect) => (effect.notify ? [effect.notify] : []));
     if (notices.length) {
       const app = useAppStore.getState();
-      const viewing =
-        app.screen === "app" &&
-        app.view === "chat" &&
-        app.activeId === instanceId &&
-        activeSessionId(instanceId) === sid &&
-        document.hasFocus() && !document.hidden &&
-        !document.querySelector(".call-page, .record-page");
-      if (!viewing) {
+      if (isViewing(instanceId, sid)) {
+        markSessionRead(instanceId, sid);
+      } else {
         useSessionsStore.getState().markUnread(key, notices.length);
         if (app.activeId !== instanceId || document.hidden) app.markUnread(instanceId);
       }
@@ -114,6 +110,12 @@ export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
           notifyFromEffect(instanceId, sid, notice);
         }
       }
+    }
+    const through = group.filter((event) => event.kind === "read").at(-1)?.through ?? 0;
+    if (through > 0) {
+      dropUnread(instanceId, sid);
+      const later = group.filter((event) => event.id > through && (event.kind === "message" || event.kind === "view"));
+      if (later.length > 0 && !isViewing(instanceId, sid)) useSessionsStore.getState().markUnread(key, later.length);
     }
   }
 }

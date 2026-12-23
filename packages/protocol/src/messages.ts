@@ -53,6 +53,7 @@ export const SessionSchema = z.looseObject({
   createdAt: z.string(),
   lastAt: z.string(),
   modelProfile: z.string().optional(),
+  unread: z.number().optional(),
 });
 export type SessionInfo = z.infer<typeof SessionSchema>;
 
@@ -81,6 +82,17 @@ export const RenameSessionResponseSchema = z.looseObject({
   session: SessionSchema,
 });
 export type RenameSessionResponse = z.infer<typeof RenameSessionResponseSchema>;
+
+export const ReadSessionRequestSchema = z.strictObject({
+  id: z.string().trim().min(1),
+  through: z.number().int().nonnegative(),
+});
+export type ReadSessionRequest = z.infer<typeof ReadSessionRequestSchema>;
+
+export const ReadSessionResponseSchema = z.looseObject({
+  unread: z.number(),
+});
+export type ReadSessionResponse = z.infer<typeof ReadSessionResponseSchema>;
 
 export const SetSessionProfileRequestSchema = z.strictObject({
   id: z.string(),

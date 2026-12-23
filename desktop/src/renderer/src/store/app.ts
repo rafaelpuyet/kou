@@ -41,6 +41,7 @@ interface AppState {
   removeInstance: (id: string) => Promise<void>;
   updateInstance: (id: string, patch: { name?: string; baseUrl?: string }) => Promise<void>;
   setActive: (id: string | null) => Promise<void>;
+  moveInstance: (id: string, targetId: string) => void;
   openSettings: (section?: string, focus?: string) => void;
   closeSettings: () => void;
   openProfile: () => void;
@@ -198,6 +199,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     await kou.instances.update(id, patch);
     const state = await kou.instances.list();
     set({ instances: state.instances });
+  },
+
+  /** The moved instance takes the place of the target one. */
+  moveInstance(id, targetId) {
+    const instances = [...get().instances];
+    const from = instances.findIndex((item) => item.id === id);
+    const to = instances.findIndex((item) => item.id === targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    instances.splice(to, 0, ...instances.splice(from, 1));
+    set({ instances });
+    void getBridge()?.instances.reorder(instances.map((item) => item.id));
   },
 
   async setActive(id) {

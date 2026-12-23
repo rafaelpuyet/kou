@@ -4,6 +4,7 @@ import { eventKey, type AssistantMessageItem, type UserMessageItem } from "../..
 import { Icon } from "../../Icon";
 import { SessionEmblem } from "../../SessionEmblem";
 import { ApprovalCard } from "../ApprovalCard";
+import { FailureGroup } from "../FailureGroup";
 import { bubbleSide, isSelectableItem, matchesQuery, replyPreview, searchableText } from "../helpers";
 import { TimelineItemView, ToolGroup } from "../TimelineItemView";
 import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
@@ -115,6 +116,13 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                     return (
                       <div key={row.key} className="chat-item tool-item">
                         <ToolGroup items={row.tools} />
+                      </div>
+                    );
+                  }
+                  if (row.type === "failures") {
+                    return (
+                      <div key={row.key} className="chat-item tool-item">
+                        <FailureGroup items={row.failures} />
                       </div>
                     );
                   }

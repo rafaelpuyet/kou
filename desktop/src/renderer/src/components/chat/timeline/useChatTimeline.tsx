@@ -14,7 +14,7 @@ import { isSessionRunning, loadEarlier, reloadHistory } from "../../../session/m
 import { chatKey } from "../../../store/chat";
 import { useEmblem } from "../../SessionEmblem";
 import { buildTimelineRows } from "../helpers";
-import { groupToolRows } from "./rows";
+import { groupFailureRows, groupToolRows } from "./rows";
 import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
 
 export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<ChatTimelineHandle>) {
@@ -210,13 +210,17 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
     }
   };
 
-  const rows = useMemo(() => groupToolRows(buildTimelineRows(chat.items)), [chat.items]);
+  const hasQuery = searchQuery.trim().length > 0;
+  const rows = useMemo(() => {
+    const grouped = groupToolRows(buildTimelineRows(chat.items));
+    // A search has to reach each failure on its own.
+    return hasQuery ? grouped : groupFailureRows(grouped);
+  }, [chat.items, hasQuery]);
   const itemByKey = useMemo(
     () => new Map(chat.items.map((item) => [item.key, item])),
     [chat.items],
   );
   const waitingForPerson = pendingActionKinds(chat).length > 0;
-  const hasQuery = searchQuery.trim().length > 0;
 
   const banner =
     chat.status === "offline" || chat.status === "unpaired" ? (

@@ -88,6 +88,31 @@ describe("sidebar sessions", () => {
     expect(screen.getByText("Agenda")).toBeTruthy();
   });
 
+  it("reorders instances by dragging or from the keyboard and saves the order", () => {
+    setup([session("s-1", "Agenda", true)]);
+    const [first] = useAppStore.getState().instances;
+    if (!first) throw new Error("Missing instance");
+    useAppStore.setState({
+      instances: [first, { ...first, id: "inst-2", name: "Casa" }, { ...first, id: "inst-3", name: "Taller" }],
+    });
+    const reorder = vi.fn(async () => undefined);
+    vi.stubGlobal("kou", { instances: { reorder } });
+    try {
+      render(<Sidebar />);
+      const row = (name: string) => screen.getByTitle(name);
+      const dataTransfer = {};
+      fireEvent.dragStart(row("Taller"), { dataTransfer });
+      fireEvent.dragOver(row("kou"), { dataTransfer });
+      fireEvent.drop(row("kou"), { dataTransfer });
+      expect(reorder).toHaveBeenLastCalledWith(["inst-3", "inst-1", "inst-2"]);
+
+      fireEvent.keyDown(row("Taller"), { key: "ArrowDown", altKey: true });
+      expect(reorder).toHaveBeenLastCalledWith(["inst-1", "inst-3", "inst-2"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps each session emblem, shows the current mark and supports auto", () => {
     setup([session("a", "Agenda", true), session("b", "Work")]);
     const restore = openModal();

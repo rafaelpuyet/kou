@@ -137,6 +137,8 @@ export interface PushEvent {
   callAudio: string;
   callInvitation: CallInvitation | null;
   messageId: number | null;
+  /** Last event another client read, on a `read` event. */
+  through: number;
   replyTo: number | null;
   todo: TodoSummary | null;
   emoji: string | null;
@@ -318,6 +320,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     callAudio: str(json.audio),
     callInvitation: kind === "call-request" ? parseCallInvitation(json) : null,
     messageId: numOrNull(json.messageId),
+    through: num(json.through),
     replyTo: numOrNull(json.replyTo),
     todo: parseTodoAttachment(json.todo),
     emoji: typeof json.emoji === "string" ? json.emoji : null,

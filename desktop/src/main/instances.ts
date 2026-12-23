@@ -63,6 +63,13 @@ export class InstanceStore {
     return record;
   }
 
+  /** Ids the caller did not know about keep their relative order at the end. */
+  reorder(ids: string[]): void {
+    const place = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+    this.state.instances.sort((a, b) => place(a.id) - place(b.id));
+    this.persistState();
+  }
+
   remove(id: string): void {
     if (this.get(id)?.mode === "local") throw new Error("Cannot unlink the local profile");
     this.state.instances = this.state.instances.filter((item) => item.id !== id);

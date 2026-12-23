@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { matchesQuery } from "../../chat/helpers";
 import { useEmblems } from "../../SessionEmblem";
 import { useI18n, type MessageKey } from "../../../i18n";
@@ -13,8 +13,7 @@ import {
 } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import { chatKey, useChatStore } from "../../../store/chat";
-import { pendingActionCount } from "../../../lib/attention";
-import { MessagePreview, lastMessageOf, type ContextMenuState, type SessionDialog, type SessionMenuState } from "./helpers";
+import { type ContextMenuState, type SessionDialog, type SessionMenuState } from "./helpers";
 import { useSessionsStore } from "../../../store/sessions";
 import type { InstanceRecord } from "../../../../../shared/types";
 import type { DeletedSession, Session } from "../../../api/models";
@@ -33,6 +32,8 @@ export function useSidebar({
   const activeId = useAppStore((state) => state.activeId);
   const unread = useAppStore((state) => state.unread);
   const setActive = useAppStore((state) => state.setActive);
+  const moveInstance = useAppStore((state) => state.moveInstance);
+  const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null);
   const updateInstance = useAppStore((state) => state.updateInstance);
   const clearUnread = useAppStore((state) => state.clearUnread);
   const removeInstance = useAppStore((state) => state.removeInstance);
@@ -73,7 +74,6 @@ export function useSidebar({
     );
   }, [instances, query, sessionsByInstance]);
 
-  const activeProfile = instances.find((item) => item.id === activeId);
   const activeSessions = activeId ? (sessionsByInstance[activeId]?.list ?? []) : [];
   const activeSessionId = activeId ? (sessionsByInstance[activeId]?.activeId ?? null) : null;
   const sessionsStatus = activeId ? sessionsByInstance[activeId]?.status : undefined;
@@ -164,44 +164,12 @@ export function useSidebar({
     return sessionId ? chats[chatKey(instanceId, sessionId)] : undefined;
   };
 
-  const statusLine = (instance: InstanceRecord): ReactNode => {
-    const needsAction = Object.entries(chats).some(
-      ([key, chat]) =>
-        (key === instance.id || key.startsWith(`${instance.id}:`)) && pendingActionCount(chat) > 0,
-    );
-    if (needsAction) return t("action.needed");
-    const working = Object.entries(chats).some(
-      ([key, chat]) => (key === instance.id || key.startsWith(`${instance.id}:`)) && chat.working,
-    );
-    if (working) return t("sidebar.working");
-    const chat = activeChatOf(instance.id);
-    const sessions = sessionsByInstance[instance.id];
-    if (
-      chat?.status === "offline" ||
-      chat?.status === "unpaired" ||
-      sessions?.status === "offline" ||
-      sessions?.status === "unpaired"
-    ) {
-      return t("sidebar.disconnected");
-    }
-    const sessionId = sessions?.activeId;
-    const last = lastMessageOf(sessionId ? chatKey(instance.id, sessionId) : undefined);
-    if (last?.text.trim()) return <MessagePreview text={last.text.trim()} />;
-    return instance.baseUrl.replace(/^https?:\/\//, "");
-  };
-
-  const rowTime = (instance: InstanceRecord): number => {
-    const chat = activeChatOf(instance.id);
-    const last = chat?.items[chat.items.length - 1];
-    return last?.at || instance.lastUsedAt || instance.createdAt;
-  };
-
-  const openCreate = () => {
+  const openCreate = (instanceId: string) => {
     setSessionMenu(null);
     setNameInput("");
     setDialogError(null);
     setDialogBusy(false);
-    setDialog({ kind: "create" });
+    setDialog({ kind: "create", instanceId });
   };
 
   const openRename = (session: Session) => {
@@ -264,7 +232,8 @@ export function useSidebar({
     setDialogError(null);
     try {
       if (dialog.kind === "create") {
-        await createSession(activeId, name);
+        const created = await createSession(dialog.instanceId, name);
+        if (dialog.instanceId !== activeId) await openSessionById(dialog.instanceId, created.id);
         setDialog(null);
         setView("chat");
         setSidebarOpen(false);
@@ -297,7 +266,6 @@ export function useSidebar({
   return {
     activeChatOf,
     activeId,
-    activeProfile,
     activeSessionId,
     activeSessions,
     chats,
@@ -314,7 +282,6 @@ export function useSidebar({
     emblems,
     filtered,
     goToOnboarding,
-    instances,
     menu,
     menuProfile,
     nameInput,
@@ -333,7 +300,6 @@ export function useSidebar({
     picker,
     query,
     removeInstance,
-    rowTime,
     searchRef,
     searching,
     select,
@@ -342,6 +308,9 @@ export function useSidebar({
     sessionsByInstance,
     sessionsStatus,
     setActive,
+    moveInstance,
+    drag,
+    setDrag,
     setDialog,
     setDialogBusy,
     setDialogError,
@@ -353,7 +322,6 @@ export function useSidebar({
     setSessionMenu,
     setSidebarOpen,
     setView,
-    statusLine,
     submitName,
     t,
     toggleInstance,

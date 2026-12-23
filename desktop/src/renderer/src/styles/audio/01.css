@@ -116,9 +116,9 @@
 }
 
 .voice-bubble .voice-play {
-  width: 40px;
-  height: 40px;
-  box-shadow: var(--card-shadow);
+  width: 36px;
+  height: 36px;
+  box-shadow: none;
 }
 
 .voice-play .spinner {
@@ -138,7 +138,7 @@
 
 .voice-body .voice-wave {
   position: relative;
-  height: 32px;
+  height: 26px;
   cursor: default;
 }
 
@@ -181,21 +181,17 @@
 }
 
 .audio-rate {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  min-height: 24px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text-2);
+  min-width: 34px;
+  min-height: 28px;
+  text-align: right;
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-meta);
   font-weight: 600;
 }
 
 .audio-rate:hover {
-  background: var(--action);
-  color: var(--action-ink);
+  color: var(--accent);
 }
 
 .voice-body :is(.voice-time, .voice-duration) {

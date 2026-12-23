@@ -19,6 +19,8 @@ export interface Session {
   createdAt: string;
   lastAt: string;
   modelProfile?: string;
+  /** Shared count; absent until a client marks the session as read. */
+  unread?: number;
 }
 
 export interface DeletedSession {
@@ -55,6 +57,7 @@ export function parseSession(raw: unknown): Session {
     createdAt: instantString(json.createdAt),
     lastAt: instantString(json.lastAt),
     ...(modelProfile ? { modelProfile } : {}),
+    ...(typeof json.unread === "number" ? { unread: json.unread } : {}),
   };
 }
 

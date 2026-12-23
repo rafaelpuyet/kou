@@ -61,6 +61,12 @@ export class KouApiChat extends KouApiBase {
     return parseSession(body.session);
   }
 
+  /** Shares with the other clients that this session was read up to an event. */
+  async readSession(id: string, through: number): Promise<void> {
+    const response = await this.request("POST", "/sessions/read", { json: { id, through } });
+    if (!response.ok) await this.fail(response);
+  }
+
   async setSessionProfile(id: string, profile: string): Promise<Session> {
     const response = await this.request("POST", "/sessions/profile", { json: { id, profile } });
     if (!response.ok) await this.fail(response);

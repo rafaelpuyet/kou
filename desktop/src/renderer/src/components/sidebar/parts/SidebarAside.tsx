@@ -12,7 +12,7 @@ import { chatKey } from "../../../store/chat";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarAside(props: ReturnType<typeof useSidebar>) {
-  const { activeChatOf, activeId, activeProfile, activeSessionId, activeSessions, chats, collapsedId, compact, emblems, filtered, goToOnboarding, instances, locale, onCompact, openCreate, openSettings, pickSession, query, rowTime, searchRef, searching, sessionUnread, sessionsByInstance, sessionsStatus, setMenu, setQuery, setSessionMenu, setSidebarOpen, setView, statusLine, t, toggleInstance, unread, view } = props;
+  const { activeChatOf, activeId, activeSessionId, activeSessions, chats, collapsedId, compact, drag, emblems, filtered, goToOnboarding, locale, moveInstance, onCompact, openCreate, openSettings, pickSession, query, searchRef, searching, sessionUnread, sessionsByInstance, sessionsStatus, setDrag, setMenu, setQuery, setSessionMenu, setSidebarOpen, setView, t, toggleInstance, unread, view } = props;
 
   return (
   <aside className="sidebar" aria-label={t("sidebar.instances")}>
@@ -38,7 +38,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
           title={t("sidebar.addInstance")}
           onClick={() => goToOnboarding("remote")}
         >
-          <Icon name="plus" size={20} />
+          <Icon name="instanceAdd" size={20} />
         </button>
       </span>
     </div>
@@ -66,7 +66,10 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
 
     <nav className="sidebar-list" aria-label={t("sidebar.instances")}>
       {filtered.length === 0 && <div className="sidebar-empty">{t("sidebar.noMatches")}</div>}
-      {filtered.map((instance) => {
+      {filtered.map((instance, index) => {
+        const sortable = !searching && filtered.length > 1;
+        const dropping = drag?.over === instance.id && drag.id !== instance.id;
+        const dropAfter = dropping && filtered.findIndex((item) => item.id === drag.id) < index;
         const active = instance.id === activeId;
         const collapsed = active && !searching && collapsedId === instance.id;
         const count = unread[instance.id] ?? 0;
@@ -78,7 +81,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
               : sum,
           0,
         );
-        const activeAttention = chat ? pendingActionCount(chat) > 0 : false;
         const badgeCount = Math.max(count, attention);
         const badgeTitle = attention > 0 ? t("action.needed") : undefined;
         const status = chat?.status ?? sessionsByInstance[instance.id]?.status;
@@ -96,7 +98,20 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
           return { session, message, lastAt };
         }).sort((a, b) => b.lastAt - a.lastAt);
         return (
-          <div key={instance.id} className={`sidebar-group${active ? " is-current" : ""}`}>
+          <section key={instance.id} aria-label={instance.name}
+            className={`sidebar-group${active ? " is-current" : ""}${dropping ? (dropAfter ? " is-drop-after" : " is-drop-before") : ""}${drag?.id === instance.id ? " is-dragged" : ""}`}
+            onDragOver={(event) => {
+              if (!drag) return;
+              event.preventDefault();
+              if (drag.over !== instance.id) setDrag({ ...drag, over: instance.id });
+            }}
+            onDrop={(event) => {
+              if (!drag) return;
+              event.preventDefault();
+              moveInstance(drag.id, instance.id);
+              setDrag(null);
+            }}
+          >
             <div className="sidebar-instance">
               <button
                 title={instance.name}
@@ -104,6 +119,20 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 className={`sidebar-row${active ? " is-active" : ""}`}
                 aria-current={active ? "true" : undefined}
                 aria-expanded={active && !searching ? !collapsed : undefined}
+                aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                draggable={sortable}
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = "move";
+                  setDrag({ id: instance.id, over: null });
+                }}
+                onDragEnd={() => setDrag(null)}
+                onKeyDown={(event) => {
+                  const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                  const target = event.altKey && sortable && step ? filtered[index + step] : undefined;
+                  if (!target) return;
+                  event.preventDefault();
+                  moveInstance(instance.id, target.id);
+                }}
                 onClick={() => toggleInstance(instance.id)}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -122,31 +151,33 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 <span className="sidebar-row-main">
                   <span className="sidebar-row-top">
                     <span className="sidebar-row-name">{instance.name}</span>
-                    <span className="sidebar-row-time">
-                      {formatRelative(rowTime(instance), locale)}
+                    <span className={`sidebar-row-status${offline ? " is-offline" : ""}`}>
+                      {!status || status === "loading" ? t("common.loading") : t(offline ? "sidebar.disconnected" : "sidebar.online")}
                     </span>
                     <span className="sidebar-row-chevron" aria-hidden="true">
                       <Icon name={active && !collapsed ? "chevronDown" : "chevronRight"} size={14} />
                     </span>
                   </span>
-                  <span className="sidebar-row-bottom">
-                    <span className={`sidebar-row-preview${offline ? " is-offline" : ""}`}>
-                      {active && !offline && !chat?.working && !activeAttention
-                        ? t(instance.mode === "local" ? "sidebar.local" : "sidebar.remote")
-                        : statusLine(instance)}
-                    </span>
-                    {badgeCount > 0 && (
-                      <span
-                        className="badge sidebar-unread"
-                        {...(badgeTitle
-                          ? { role: "img", title: badgeTitle, "aria-label": badgeTitle }
-                          : {})}
-                      >
-                        {badgeCount > 99 ? "99+" : badgeCount}
-                      </span>
-                    )}
-                  </span>
                 </span>
+                {badgeCount > 0 && (
+                  <span
+                    className="badge sidebar-unread"
+                    {...(badgeTitle
+                      ? { role: "img", title: badgeTitle, "aria-label": badgeTitle }
+                      : {})}
+                  >
+                    {badgeCount > 99 ? "99+" : badgeCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="icon-btn icon-btn-sm sidebar-options sidebar-session-add"
+                title={t("sessions.new")}
+                aria-label={t("sessions.new")}
+                onClick={() => openCreate(instance.id)}
+              >
+                <Icon name="plus" size={17} />
               </button>
               <button
                 type="button"
@@ -163,19 +194,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
             </div>
             {(searching ? visibleSessions.length > 0 : active && !collapsed) && (
               <section className="sidebar-sessions" aria-label={t("sessions.title")}>
-                <div className="sidebar-subtitle-row">
-                  <span className="sidebar-subtitle">{t("sessions.title")}</span>
-                  {active && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm sidebar-session-add"
-                      onClick={openCreate}
-                    >
-                      <Icon name="plus" size={14} />
-                      <span>{t("sessions.new")}</span>
-                    </button>
-                  )}
-                </div>
                 <nav className="sidebar-session-list" aria-label={t("sessions.title")}>
                   {visibleSessions.length === 0 && (
                     <div className="sidebar-empty">
@@ -273,7 +291,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 {active && !searching && <DeletedSessions {...props} />}
               </section>
             )}
-          </div>
+          </section>
         );
       })}
     </nav>
@@ -281,7 +299,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
     <div className="sidebar-tools">
       {activeId && (
         <>
-          {instances.length > 1 && <span className="tools-profile">{activeProfile?.name}</span>}
           <button type="button" title={t("chat.tabRoutines")} aria-label={t("chat.tabRoutines")}
             aria-current={view === "routines" ? "page" : undefined}
             onClick={() => setView(view === "routines" ? "chat" : "routines")}>

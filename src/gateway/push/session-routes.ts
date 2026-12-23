@@ -3,12 +3,14 @@ import {
   ConnectorImportRequestSchema,
   CreateSessionRequestSchema,
   DeleteSessionRequestSchema,
+  ReadSessionRequestSchema,
   RenameSessionRequestSchema,
   SetSessionProfileRequestSchema,
 } from "@kou/protocol";
 import { deleteChat, listDeletedChats, purgeChat, restoreChat } from "../../trash/deleted-chats.js";
 import {
   SessionError,
+  type SessionInfo,
   createSession,
   listSessions,
   renameSession,
@@ -18,6 +20,17 @@ import { findModelProfileId } from "../../llm/model-profiles.js";
 import type { PushChannelContext } from "./context.js";
 import { json, readBody, readRequest } from "./http.js";
 import { sessionsChanged } from "./messages.js";
+import { markRead } from "./read-state.js";
+import { sessionOf } from "./session.js";
+
+/** Sessions no client has marked yet omit the count, so each client keeps its own. */
+function withUnread(ctx: PushChannelContext, sessions: SessionInfo[]) {
+  const defaultId = sessionOf(ctx, undefined);
+  return sessions.map((session) => {
+    const { through, unread } = ctx.queue.readState(session.id, defaultId);
+    return through === undefined ? session : { ...session, unread };
+  });
+}
 
 export async function handleSessionRoutes(
   ctx: PushChannelContext,
@@ -32,12 +45,12 @@ export async function handleSessionRoutes(
       json(res, 503, { error: "sessions unavailable" });
       return true;
     }
-    json(res, 200, { sessions: url.pathname === "/sessions" ? listSessions(dataDir) : listDeletedChats(dataDir) });
+    json(res, 200, { sessions: url.pathname === "/sessions" ? withUnread(ctx, listSessions(dataDir)) : listDeletedChats(dataDir) });
     return true;
   }
   if (
     method === "POST" &&
-    ["/sessions", "/sessions/rename", "/sessions/delete", "/sessions/restore", "/sessions/purge", "/sessions/profile"].includes(url.pathname)
+    ["/sessions", "/sessions/read", "/sessions/rename", "/sessions/delete", "/sessions/restore", "/sessions/purge", "/sessions/profile"].includes(url.pathname)
   ) {
     const dataDir = ctx.opts.dataDir;
     if (dataDir === undefined) {
@@ -63,6 +76,15 @@ export async function handleSessionRoutes(
         await ctx.opts.onSessionsChanged?.();
         sessionsChanged(ctx, );
         json(res, 201, { session });
+        return true;
+      }
+      if (url.pathname === "/sessions/read") {
+        const parsed = ReadSessionRequestSchema.safeParse(body);
+        if (!parsed.success) {
+          json(res, 400, { error: "invalid_request" });
+          return true;
+        }
+        json(res, 200, { unread: markRead(ctx, parsed.data.id, parsed.data.through) });
         return true;
       }
       if (url.pathname === "/sessions/rename") {

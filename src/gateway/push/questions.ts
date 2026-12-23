@@ -4,6 +4,7 @@ import { json, MAX_AUDIO_UPLOAD, MAX_TEXT, readBytes } from "./http.js";
 import { dispatchUserEvent } from "./messages.js";
 import type { PushChannelContext } from "./context.js";
 import type { PushQuestion } from "./queue.js";
+import { notifyUnread } from "./read-state.js";
 import { sessionOf } from "./session.js";
 import { transcribeSafely } from "./voice-uploads.js";
 import { log } from "../../logger.js";
@@ -22,7 +23,7 @@ export async function ask(ctx: PushChannelContext, request: AskQuestion, signal?
     options: [...(options ?? [])],
     ...(questions ? { questions } : {}),
   });
-  void ctx.notify?.notify(question, event.id, "question", { sessionId: session });
+  notifyUnread(ctx, event, question, "question", { sessionId: session });
   return { status: "pending", id: event.id };
 }
 

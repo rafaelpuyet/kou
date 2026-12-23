@@ -46,7 +46,7 @@ describe("session list refresh from push events", () => {
       kou: {
         instances: { token: async () => "device-token" },
         deviceKey: { publicKey: async () => Promise.reject(new Error("no key")) },
-        notifications: { show: notificationsShow },
+        notifications: { show: notificationsShow, clear: async () => undefined },
       },
     };
     useAppStore.setState({
@@ -72,6 +72,48 @@ describe("session list refresh from push events", () => {
       }
     ).window.kou;
   }
+
+  it("reads the chat on screen for every device and clears one read elsewhere", async () => {
+    vi.stubGlobal("document", { hasFocus: () => true, hidden: false, querySelector: () => null });
+    useAppStore.setState({ screen: "app", view: "chat" });
+    const reads: unknown[] = [];
+    const message = (id: number, sessionId: string) => ({ id, kind: "message", at: id, sessionId, text: "Hi" });
+    const batches = [
+      { cursor: 2, events: [message(1, "s1"), message(2, "s2")] },
+      { cursor: 5, events: [message(3, "s2"), { id: 4, kind: "read", at: 4, sessionId: "s2", through: 3 }, message(5, "s2")] },
+    ];
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+      switch (new URL(input).pathname) {
+        case "/sessions":
+          return jsonResponse({ sessions: [
+            { id: "s1", name: "Kou", default: true, createdAt: 1, lastAt: 1 },
+            { id: "s2", name: "Work", default: false, createdAt: 1, lastAt: 1, unread: 4 },
+          ] });
+        case "/history":
+          return jsonResponse({ messages: [], cursor: 0, epoch: "e1" });
+        case "/sessions/read":
+          reads.push(JSON.parse(String(init.body)));
+          return jsonResponse({ unread: 0 });
+        case "/pending": {
+          const next = batches.shift();
+          if (next) return jsonResponse({ ...next, epoch: "e1" });
+          return new Promise<Response>((_resolve, reject) =>
+            init.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+        }
+        default:
+          return jsonResponse({});
+      }
+    });
+    const manager = await import("../../src/renderer/src/session/manager");
+    void manager.startSession(INSTANCE);
+    try {
+      await until(() => batches.length === 0 && useSessionsStore.getState().unread[`${INSTANCE}:s2`] === 1);
+      expect(useSessionsStore.getState().unread).toEqual({ [`${INSTANCE}:s2`]: 1 });
+      expect(reads).toContainEqual({ id: "s1", through: 2 });
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
 
   it.each([true, false])("sounds once per focused reply and new approval with notifications %s", async (enabled) => {
     const sound = await import("../../src/renderer/src/lib/sound");

@@ -38,6 +38,7 @@ const bridge: KouBridge = {
     update: (id, patch) => invoke("instances:update", id, patch),
     remove: (id) => invoke("instances:remove", id),
     setActive: (id) => invoke("instances:setActive", id),
+    reorder: (ids) => invoke("instances:reorder", ids),
     token: (id) => invoke("instances:token", id),
   },
   devices: {
@@ -76,6 +77,7 @@ const bridge: KouBridge = {
   },
   notifications: {
     show: (request: NotifyRequest) => invoke("notifications:show", request),
+    clear: (instanceId, sessionId) => invoke("notifications:clear", instanceId, sessionId),
   },
   tray: {
     setState: (working, unread, attention = 0) =>

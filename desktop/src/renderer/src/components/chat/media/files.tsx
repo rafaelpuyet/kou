@@ -41,7 +41,7 @@ export function FileAttachment({ instanceId, attachment }: FileAttachmentProps) 
         title={attachment.name}
         onClick={() => void run("open")}
       >
-        {busy === "open" ? <span className="spinner" /> : <Icon name="file" size={18} />}
+        {busy === "open" ? <span className="spinner" /> : <Icon name="file" size={22} />}
         <span className="attachment-file-name">{attachment.name}</span>
         <span className="attachment-file-size">{formatBytes(attachment.bytes)}</span>
       </button>

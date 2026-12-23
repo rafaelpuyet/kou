@@ -266,6 +266,15 @@ export const SessionsChangedEventSchema = z.looseObject({
 });
 export type SessionsChangedEvent = z.infer<typeof SessionsChangedEventSchema>;
 
+export const ReadEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("read"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  through: z.number(),
+});
+export type ReadEvent = z.infer<typeof ReadEventSchema>;
+
 export const PushEventSchema = z.discriminatedUnion("kind", [
   PushMessageEventSchema,
   NoticeEventSchema,
@@ -287,6 +296,7 @@ export const PushEventSchema = z.discriminatedUnion("kind", [
   CallEventSchema,
   SubagentsEventSchema,
   SessionsChangedEventSchema,
+  ReadEventSchema,
 ]);
 export type PushEvent = z.infer<typeof PushEventSchema>;
 

@@ -13,8 +13,9 @@ import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ShellScreen } from "./screens/ShellScreen";
 import { apiFor, openSessionById, startAllSessions, stopSession } from "./session/manager";
+import { isViewing, markSessionRead } from "./session/read";
 import { useAppStore } from "./store/app";
-import { chatKey, useChatStore } from "./store/chat";
+import { useChatStore } from "./store/chat";
 import { useSessionsStore } from "./store/sessions";
 import { useUpdateStore } from "./store/update";
 import { useResolvedTheme } from "./theme";
@@ -28,11 +29,9 @@ export function App() {
   const view = useAppStore((state) => state.view);
   const activeId = useAppStore((state) => state.activeId);
   const instances = useAppStore((state) => state.instances);
-  const clearUnread = useAppStore((state) => state.clearUnread);
   const activeSessionId = useSessionsStore((state) =>
     activeId ? (state.byInstance[activeId]?.activeId ?? null) : null,
   );
-  const clearSessionUnread = useSessionsStore((state) => state.clearUnread);
   const updateStorm = useUpdateStore((state) => state.storm && state.status?.busy !== true);
   const updateVersion = useUpdateStore((state) => state.status?.latest ?? "");
 
@@ -98,9 +97,7 @@ export function App() {
   useEffect(() => {
     if (!activeId || screen !== "app" || view !== "chat") return;
     const clearAll = () => {
-      if (document.hidden || !document.hasFocus() || document.querySelector(".call-page, .record-page")) return;
-      clearUnread(activeId);
-      if (activeSessionId) clearSessionUnread(chatKey(activeId, activeSessionId));
+      if (activeSessionId && isViewing(activeId, activeSessionId)) markSessionRead(activeId, activeSessionId);
     };
     clearAll();
     window.addEventListener("focus", clearAll);
@@ -111,7 +108,7 @@ export function App() {
       document.removeEventListener("visibilitychange", clearAll);
       document.removeEventListener("focusin", clearAll);
     };
-  }, [activeId, activeSessionId, clearUnread, clearSessionUnread, screen, view]);
+  }, [activeId, activeSessionId, screen, view]);
 
   const activeIsLocal = instances.find((item) => item.id === activeId)?.mode === "local";
   useEffect(() => {

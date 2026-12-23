@@ -39,6 +39,8 @@ export interface AssistantMessageItem {
   reaction?: string | null;
   replyTo?: number | null;
   notice?: boolean;
+  /** An outage notice; `job` names the routine it stopped, if any. */
+  failure?: { job: string };
 }
 
 export interface ToolItem {
@@ -187,6 +189,20 @@ export function eventKey(id: number): string {
 
 // Older servers sent routine deliveries as untagged notices; they are chat messages. Approval
 // failures, call starts and failed turns stay system notice lines.
+const FAILURE_NOTICES = new Set(["model.unavailable", "routine.retry", "routine.exhausted"]);
+
+export function noticeFailure(code: string, params: Record<string, unknown>): Pick<AssistantMessageItem, "failure"> {
+  if (!FAILURE_NOTICES.has(code)) return {};
+  return { failure: { job: typeof params.job === "string" ? params.job.trim() : "" } };
+}
+
+/** Something that failed on its own, with no message of the person to send again. */
+export function isBackgroundFailure(item: TimelineItem): item is AssistantMessageItem | ErrorItem {
+  if (item.kind === "assistant") return item.failure !== undefined;
+  if (item.kind !== "error" || item.userMessageId !== undefined) return false;
+  return !item.error.retryable && !item.error.actions.some((action) => action.toLowerCase() === "retry");
+}
+
 export function isRoutineNotice(kind: string, text: string, code = ""): boolean {
   if (kind !== "notice" || code !== "") return false;
   return !/^(?:Approval \S+:|\[call started by [^\]]+\]|the turn (?:was )?stopped)/.test(text);

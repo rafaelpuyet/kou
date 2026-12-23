@@ -5,7 +5,7 @@ import { approvalReasonText, localizedError, noticeText } from "../../lib/server
 import { isSilentToolProgress, toolDisplayName } from "../../lib/tools";
 import { useAppStore } from "../app";
 import { matchOptimisticUser, upsertItem } from "./history";
-import { eventKey, isRoutineNotice } from "./types";
+import { eventKey, isRoutineNotice, noticeFailure } from "./types";
 import type { ApprovalItem, InstanceChat, UserMessageItem } from "./types";
 
 function currentTranslate(key: MessageKey): string {
@@ -82,6 +82,7 @@ export function applyServerEvent(
         attachments: mediaOf(event),
         replyTo: event.replyTo,
         notice: event.kind === "notice" && !isRoutineNotice(event.kind, event.text, event.noticeCode),
+        ...noticeFailure(event.noticeCode, event.noticeParams),
       });
       effects.messageId = event.id;
       if (event.noticeCode !== "routine.retry" && event.noticeCode !== "routine.exhausted") {

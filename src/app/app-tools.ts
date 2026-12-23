@@ -69,7 +69,6 @@ export async function registerTools(deps: RegisterToolsDeps) {
   const registry = new ToolRegistry();
   const sendRef: SendRef = { used: false, silent: false };
   const reactRef: ReactRef = {};
-  const answerModel = models.answerModel;
   const pushAvailable =
     opts.channels?.some((channel) => channel instanceof PushChannel) ??
     channelNames.includes("push");
@@ -99,7 +98,7 @@ export async function registerTools(deps: RegisterToolsDeps) {
               Promise.resolve({ answered: false, reason: "The push channel is unavailable." }),
           }
         : {}),
-      ...(answerModel !== null ? { answerModel } : {}),
+      answerModel: models.answerModel,
       capabilities: models.capabilities,
       // Same model as the session, backup included, in a clean context: it only reads what the
       // page declares, never a value and never a write. A failed call leaves the heuristics.

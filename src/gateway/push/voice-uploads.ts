@@ -14,6 +14,7 @@ import { UPLOAD_ID } from "./http.js";
 import type { PushChannelContext } from "./context.js";
 import type { PushAttachment, PushTodo } from "./queue.js";
 import { sanitizeTodo } from "./events.js";
+import { readByWriting } from "./read-state.js";
 import { sessionOf } from "./session.js";
 import { checkpointedMessages, dispatchUserEvent, replyContext } from "./messages.js";
 
@@ -136,6 +137,7 @@ export function processVoiceUpload(ctx: PushChannelContext, id: string): void {
           ...(replyTo !== undefined ? { replyTo } : {}),
           ...(metadata.todo !== undefined ? { todo: metadata.todo } : {}),
         });
+        readByWriting(ctx, event);
       }
       // After the turn starts it may perform actions. The queue surfaces interrupted turns.
       const source = `push-${event.id}`;

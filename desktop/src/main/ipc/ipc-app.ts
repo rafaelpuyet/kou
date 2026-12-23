@@ -98,7 +98,12 @@ export function registerAppHandlers(ctx: IpcContext): void {
     }),
   );
   handle("instances:setActive", trusted((_event, id: string | null) => instances.setActive(id)));
+  handle("instances:reorder", (_event, ids: unknown) => {
+    if (Array.isArray(ids)) instances.reorder(ids.filter((id) => typeof id === "string"));
+  });
   handle("instances:token", (_event, id: string) => instances.getToken(id));
+  /** Toasts still in the action center, so reading the chat anywhere withdraws them. */
+  const live = new Set<{ notification: Notification; instanceId?: string; sessionId?: string }>();
   handle("notifications:show", (_event, request: NotifyRequest): boolean => {
     if (!prefs.get().notifications) return false;
     const win = getWindow();
@@ -117,8 +122,18 @@ export function registerAppHandlers(ctx: IpcContext): void {
         broadcast({ type: "open-instance", instanceId: request.instanceId });
       }
     });
+    const shown = { notification, instanceId: request?.instanceId, sessionId: request?.sessionId };
+    live.add(shown);
+    notification.on("close", () => live.delete(shown));
     notification.show();
     return true;
+  });
+  handle("notifications:clear", (_event, instanceId: unknown, sessionId: unknown) => {
+    for (const shown of live) {
+      if (shown.instanceId !== instanceId || shown.sessionId !== sessionId) continue;
+      live.delete(shown);
+      shown.notification.close();
+    }
   });
   handle("tray:setState", (event, working: unknown, unread: unknown, attention: unknown) => {
     if (event.sender !== getWindow()?.webContents) return;

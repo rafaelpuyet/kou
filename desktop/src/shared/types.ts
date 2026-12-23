@@ -148,6 +148,7 @@ export interface KouBridge {
     update(id: string, patch: { name?: string; baseUrl?: string }): Promise<InstanceRecord>;
     remove(id: string): Promise<void>;
     setActive(id: string | null): Promise<void>;
+    reorder(ids: string[]): Promise<void>;
     token(id: string): Promise<string | null>;
   };
   devices: {
@@ -186,6 +187,7 @@ export interface KouBridge {
   };
   notifications: {
     show(request: NotifyRequest): Promise<boolean>;
+    clear(instanceId: string, sessionId: string): Promise<void>;
   };
   tray: {
     setState(working: boolean, unread: number, attention?: number): Promise<void>;
