@@ -17,6 +17,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { UPDATE_PUBLIC_KEY } from "../../src/main/updater-manifest";
 import type { KouBridge } from "../../src/shared/types";
 import { desktopRoot } from "./helpers";
 
@@ -56,7 +57,7 @@ function writeBuild(root: string, version: string, port: number, patch: (runtime
   const file = join(root, "app", "out", "main", "runtime.js");
   let runtime = readFileSync(file, "utf8");
   runtime = replaceAll(runtime, "http://127.0.0.1:8788", `http://127.0.0.1:${port}`);
-  runtime = replaceAll(runtime, "JOGxMdIdEC03SwjN/Qxa/iuJGA8o7shqtrOL2P7+oDM=", publicKey);
+  runtime = replaceAll(runtime, UPDATE_PUBLIC_KEY, publicKey);
   // The real autostart entry of this Windows user must stay untouched.
   runtime = replaceAll(runtime, "app.setLoginItemSettings(", "void (");
   writeFileSync(file, patch(runtime));
