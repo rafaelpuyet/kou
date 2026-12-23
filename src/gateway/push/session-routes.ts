@@ -19,7 +19,7 @@ import {
 } from "../../session/sessions.js";
 import { findModelProfileId } from "../../llm/model-profiles.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readBody, readRequest } from "./http.js";
+import { json, readJson, readRequest, validate } from "./http.js";
 import { sessionsChanged } from "./messages.js";
 import { markRead } from "./read-state.js";
 import { sessionOf } from "./session.js";
@@ -65,71 +65,50 @@ export async function handleSessionRoutes(
       json(res, 503, { error: "sessions unavailable" });
       return true;
     }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
     try {
       if (url.pathname === "/sessions") {
-        const parsed = CreateSessionRequestSchema.safeParse(body);
-        if (!parsed.success) {
-          json(res, 400, { error: "invalid_request" });
-          return true;
-        }
-        const session = createSession(dataDir, parsed.data.name);
+        const input = validate(res, CreateSessionRequestSchema, body);
+        if (!input) return true;
+        const session = createSession(dataDir, input.name);
         await ctx.opts.onSessionsChanged?.();
-        sessionsChanged(ctx, );
+        sessionsChanged(ctx);
         json(res, 201, { session });
         return true;
       }
       if (url.pathname === "/sessions/read") {
-        const parsed = ReadSessionRequestSchema.safeParse(body);
-        if (!parsed.success) {
-          json(res, 400, { error: "invalid_request" });
-          return true;
-        }
-        json(res, 200, { unread: markRead(ctx, parsed.data.id, parsed.data.through) });
+        const input = validate(res, ReadSessionRequestSchema, body);
+        if (!input) return true;
+        json(res, 200, { unread: markRead(ctx, input.id, input.through) });
         return true;
       }
       if (url.pathname === "/sessions/rename") {
-        const parsed = RenameSessionRequestSchema.safeParse(body);
-        if (!parsed.success) {
-          json(res, 400, { error: "invalid_request" });
-          return true;
-        }
-        const session = renameSession(dataDir, parsed.data.id, parsed.data.name);
+        const input = validate(res, RenameSessionRequestSchema, body);
+        if (!input) return true;
+        const session = renameSession(dataDir, input.id, input.name);
         await ctx.opts.onSessionsChanged?.();
-        sessionsChanged(ctx, );
+        sessionsChanged(ctx);
         json(res, 200, { session });
         return true;
       }
       if (url.pathname === "/sessions/profile") {
-        const parsed = SetSessionProfileRequestSchema.safeParse(body);
-        if (!parsed.success) {
-          json(res, 400, { error: "invalid_request" });
-          return true;
-        }
-        const profile = profileIdFor(ctx, parsed.data.profile);
+        const input = validate(res, SetSessionProfileRequestSchema, body);
+        if (!input) return true;
+        const profile = profileIdFor(ctx, input.profile);
         if (profile === undefined) {
           json(res, 400, { error: "unknown_model_profile" });
           return true;
         }
-        const session = setSessionProfile(dataDir, parsed.data.id, profile);
+        const session = setSessionProfile(dataDir, input.id, profile);
         await ctx.opts.onSessionsChanged?.();
-        sessionsChanged(ctx, );
+        sessionsChanged(ctx);
         json(res, 200, { session });
         return true;
       }
-      const parsed = DeleteSessionRequestSchema.safeParse(body);
-      if (!parsed.success) {
-        json(res, 400, { error: "invalid_request" });
-        return true;
-      }
-      const { id } = parsed.data;
+      const input = validate(res, DeleteSessionRequestSchema, body);
+      if (!input) return true;
+      const { id } = input;
       if (url.pathname === "/sessions/purge") {
         await purgeChat(dataDir, id);
         sessionsChanged(ctx);
@@ -146,7 +125,7 @@ export async function handleSessionRoutes(
       }
       const result = await deleteChat(dataDir, id, ctx.opts.stopSession);
       await ctx.opts.onSessionsChanged?.();
-      sessionsChanged(ctx, );
+      sessionsChanged(ctx);
       json(res, 200, { deleted: result.deleted, defaultId: result.defaultId });
       return true;
     } catch (err) {

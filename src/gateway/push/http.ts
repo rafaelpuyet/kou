@@ -1,4 +1,4 @@
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 export const UPLOAD_ID = /^[a-f0-9]{32}$/;
@@ -25,7 +25,11 @@ export class TooLarge extends Error {
   }
 }
 
-export function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> {
+export function readBytes(
+  req: IncomingMessage,
+  limit: number,
+  excess = `the file exceeds ${Math.round(limit / (1024 * 1024))} MB`,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     let size = 0;
     let overflow = false;
@@ -42,34 +46,15 @@ export function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> 
       chunks.push(chunk);
     });
     req.on("end", () => {
-      if (overflow)
-        reject(new TooLarge(413, `the file exceeds ${Math.round(limit / (1024 * 1024))} MB`));
+      if (overflow) reject(new TooLarge(413, excess));
       else resolve(Buffer.concat(chunks));
     });
     req.on("error", reject);
   });
 }
 
-export function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    let overflow = false;
-    const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        overflow = true;
-        if (size > limit * 4) req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => {
-      if (overflow) reject(new TooLarge(413, "the request is too large"));
-      else resolve(Buffer.concat(chunks).toString("utf-8"));
-    });
-    req.on("error", reject);
-  });
+export async function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<string> {
+  return (await readBytes(req, limit, "the request is too large")).toString("utf-8");
 }
 
 export async function readRequest<T>(
@@ -87,12 +72,42 @@ export async function readRequest<T>(
     json(res, 400, { error: "Invalid JSON" });
     return undefined;
   }
+  return validate(res, schema, value);
+}
+
+/** A JSON body whose owner validates it and explains what is wrong; an empty one counts as {}. */
+export function readJson(req: IncomingMessage, res: ServerResponse): Promise<unknown> {
+  return readRequest(req, res, z.unknown(), {});
+}
+
+export function validate<T>(res: ServerResponse, schema: ZodType<T>, value: unknown): T | undefined {
   const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    json(res, 400, { error: "invalid_request" });
-    return undefined;
-  }
+  if (!parsed.success) json(res, 400, { error: "invalid_request" });
   return parsed.data;
+}
+
+/** Runs a handler whose failure is answered with its own reason. */
+export async function attempt(
+  res: ServerResponse,
+  status: number | ((err: unknown) => number),
+  run: () => void | Promise<void>,
+  extra: Record<string, unknown> = {},
+): Promise<true> {
+  try {
+    await run();
+  } catch (err) {
+    json(res, typeof status === "number" ? status : status(err), {
+      ...extra,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  return true;
+}
+
+export function unavailable(res: ServerResponse, what?: string): true {
+  const subject = what === undefined ? "" : `${what} is `;
+  json(res, 404, { error: `${subject}not available on this instance` });
+  return true;
 }
 
 /** Audio sent inside a JSON body; answers 400 itself when there is none. */

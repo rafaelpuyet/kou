@@ -2,13 +2,17 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { McpAccessRequestSchema } from "@kou/protocol";
 import { McpManifestError } from "../../mcp/manifest.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readBody, readRequest } from "./http.js";
+import { attempt, json, readJson, readRequest, unavailable } from "./http.js";
 import {
   applyModelProfilesPatch,
   applyPermissionsPatch,
   modelProfilesSnapshot,
   permissionsSnapshot,
 } from "./live-config.js";
+
+function mcpStatus(err: unknown): number {
+  return err instanceof McpManifestError ? err.status : 400;
+}
 
 export async function handleAdminRoutes(
   ctx: PushChannelContext,
@@ -17,230 +21,110 @@ export async function handleAdminRoutes(
   url: URL,
   method: string,
 ): Promise<boolean> {
+  const { mcp, usage, settings, permissions, modelProfiles } = ctx.opts;
   if (method === "GET" && url.pathname === "/inventory" && ctx.opts.inventory) {
     json(res, 200, { plugins: [], ...ctx.opts.inventory() });
     return true;
   }
 
   if (method === "GET" && url.pathname === "/mcp") {
-    const mcp = ctx.opts.mcp;
-    if (mcp === undefined) {
-      json(res, 404, { error: "MCP is not available on this instance" });
-      return true;
-    }
+    if (mcp === undefined) return unavailable(res, "MCP");
     json(res, 200, { servers: await mcp.list() });
     return true;
   }
 
   if (method === "POST" && url.pathname === "/mcp") {
-    const mcp = ctx.opts.mcp;
-    if (mcp === undefined) {
-      json(res, 404, { error: "MCP is not available on this instance" });
-      return true;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    try {
+    if (mcp === undefined) return unavailable(res, "MCP");
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
+    return attempt(res, mcpStatus, async () => {
       await mcp.add(body);
       json(res, 200, { ok: true });
-    } catch (err) {
-      json(res, err instanceof McpManifestError ? err.status : 400, {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-    return true;
+    });
   }
 
   if (method === "DELETE" && url.pathname === "/mcp") {
-    const mcp = ctx.opts.mcp;
-    if (mcp === undefined) {
-      json(res, 404, { error: "MCP is not available on this instance" });
-      return true;
-    }
-    let name: unknown = url.searchParams.get("name") ?? undefined;
-    const rawBody = await readBody(req);
-    if (rawBody.trim() !== "") {
-      let body: unknown;
-      try {
-        body = JSON.parse(rawBody);
-      } catch (err) {
-        if (!(err instanceof SyntaxError)) throw err;
-        json(res, 400, { error: "Invalid JSON" });
-        return true;
-      }
-      if (typeof body === "object" && body !== null && !Array.isArray(body) && "name" in body) {
-        name = (body as { name?: unknown }).name;
-      }
-    }
-    try {
+    if (mcp === undefined) return unavailable(res, "MCP");
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
+    const name =
+      typeof body === "object" && body !== null && !Array.isArray(body) && "name" in body
+        ? body.name
+        : (url.searchParams.get("name") ?? undefined);
+    return attempt(res, mcpStatus, async () => {
       await mcp.remove(name);
       json(res, 200, { ok: true });
-    } catch (err) {
-      json(res, err instanceof McpManifestError ? err.status : 400, {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-    return true;
+    });
   }
 
   if (method === "POST" && url.pathname === "/mcp/access") {
-    const mcp = ctx.opts.mcp;
-    if (mcp === undefined) {
-      json(res, 404, { error: "MCP is not available on this instance" });
-      return true;
-    }
+    if (mcp === undefined) return unavailable(res, "MCP");
     const body = await readRequest(req, res, McpAccessRequestSchema);
     if (!body) return true;
-    try {
+    return attempt(res, mcpStatus, async () => {
       await mcp.setAccess(body.name, body.kouAccess);
       json(res, 200, { ok: true });
-    } catch (err) {
-      json(res, err instanceof McpManifestError ? err.status : 400, {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-    return true;
+    });
   }
 
   if (method === "POST" && url.pathname === "/mcp/reload") {
-    const mcp = ctx.opts.mcp;
-    if (mcp === undefined) {
-      json(res, 404, { error: "MCP is not available on this instance" });
-      return true;
-    }
-    try {
+    if (mcp === undefined) return unavailable(res, "MCP");
+    return attempt(res, mcpStatus, async () => {
       await mcp.reload();
       json(res, 200, { servers: await mcp.list() });
-    } catch (err) {
-      json(res, err instanceof McpManifestError ? err.status : 400, {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-    return true;
+    });
   }
 
   if (method === "GET" && url.pathname === "/usage") {
-    const usage = ctx.opts.usage;
-    if (usage === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
+    if (usage === undefined) return unavailable(res);
     const raw = (url.searchParams.get("days") ?? "").trim();
-    let days = 0;
-    if (raw !== "") {
-      if (!/^\d+$/.test(raw)) {
-        json(res, 400, { error: "days must be 7, 30 or 0" });
-        return true;
-      }
-      days = Number(raw);
-      if (days !== 0 && days !== 7 && days !== 30) {
-        json(res, 400, { error: "days must be 7, 30 or 0" });
-        return true;
-      }
+    const days = Number(raw);
+    if (!/^\d*$/.test(raw) || ![0, 7, 30].includes(days)) {
+      json(res, 400, { error: "days must be 7, 30 or 0" });
+      return true;
     }
     json(res, 200, await usage(days));
     return true;
   }
 
   if (method === "GET" && url.pathname === "/settings") {
-    const settings = ctx.opts.settings;
     json(res, 200, settings === undefined ? {} : settings.read());
     return true;
   }
 
   if (method === "POST" && url.pathname === "/settings") {
-    const settings = ctx.opts.settings;
-    if (settings === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
-    let patch: unknown;
-    try {
-      patch = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    try {
-      // The reason is returned as is: whoever asks is looking at the screen, and "400" only
-      // does not say which setting is extra.
-      json(res, 200, settings.apply(patch));
-    } catch (err) {
-      json(res, 400, { error: err instanceof Error ? err.message : String(err) });
-    }
-    return true;
+    if (settings === undefined) return unavailable(res);
+    const patch = await readJson(req, res);
+    if (patch === undefined) return true;
+    return attempt(res, 400, () => json(res, 200, settings.apply(patch)));
   }
 
   if (method === "GET" && url.pathname === "/permissions") {
-    const permissions = ctx.opts.permissions;
-    if (permissions === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
+    if (permissions === undefined) return unavailable(res);
     json(res, 200, permissionsSnapshot(permissions));
     return true;
   }
 
   if (method === "POST" && url.pathname === "/permissions") {
-    const permissions = ctx.opts.permissions;
-    if (permissions === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    try {
-      json(res, 200, applyPermissionsPatch(body, permissions));
-    } catch (err) {
-      json(res, 400, { error: err instanceof Error ? err.message : String(err) });
-    }
-    return true;
+    if (permissions === undefined) return unavailable(res);
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
+    return attempt(res, 400, () => json(res, 200, applyPermissionsPatch(body, permissions)));
   }
 
   if (method === "GET" && url.pathname === "/model-profiles") {
-    const modelProfiles = ctx.opts.modelProfiles;
-    if (modelProfiles === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
+    if (modelProfiles === undefined) return unavailable(res);
     json(res, 200, modelProfilesSnapshot(modelProfiles.list()));
     return true;
   }
 
   if (method === "POST" && url.pathname === "/model-profiles") {
-    const modelProfiles = ctx.opts.modelProfiles;
-    if (modelProfiles === undefined) {
-      json(res, 404, { error: "not available on this instance" });
-      return true;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse((await readBody(req)) || "{}");
-    } catch (err) {
-      if (!(err instanceof SyntaxError)) throw err;
-      json(res, 400, { error: "Invalid JSON" });
-      return true;
-    }
-    try {
-      json(res, 200, await applyModelProfilesPatch(body, modelProfiles));
-    } catch (err) {
-      json(res, 400, { error: err instanceof Error ? err.message : String(err) });
-    }
-    return true;
+    if (modelProfiles === undefined) return unavailable(res);
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
+    return attempt(res, 400, async () =>
+      json(res, 200, await applyModelProfilesPatch(body, modelProfiles)),
+    );
   }
   return false;
 }
-
