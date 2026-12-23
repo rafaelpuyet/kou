@@ -5,11 +5,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { runExecFile } from "../tools/context/context.js";
 import { openAiEndpoint } from "./openai-compatible.js";
+import { phononChoice } from "./phonon-release.js";
 import { residentPhonon } from "./phonon-resident.js";
 import type { PhononRequest, PhononRunner } from "./phonon-runtime.js";
 import {
-  DEFAULT_PHONON_VOICE,
-  DEFAULT_SPEECH_LANGUAGE,
   openAiVoiceSettings,
   type SpeechFormat,
   type TtsDegraded,
@@ -39,7 +38,7 @@ async function defaultPhononRunner(input: PhononRequest): Promise<{ voice: strin
   if (process.env["NODE_TEST_CONTEXT"] !== undefined) {
     throw new Error("the local voice is disabled in tests; inject a Phonon test runner");
   }
-  return residentPhonon.run(input);
+  return residentPhonon.runAside(input);
 }
 
 export interface AttemptFailure {
@@ -58,8 +57,9 @@ async function synthesizePhononAttempt(
   input: { voice?: string; language?: string },
 ): Promise<AttemptOutcome> {
   try {
-    const language = (input.language ?? settings.language ?? DEFAULT_SPEECH_LANGUAGE).trim() || DEFAULT_SPEECH_LANGUAGE;
-    const voice = (input.voice ?? settings.voice ?? DEFAULT_PHONON_VOICE).trim();
+    const chosen = phononChoice(input.language ?? settings.language, settings.voice);
+    const language = input.language?.trim() || chosen.language;
+    const voice = input.voice?.trim() ?? chosen.voice;
     const output = localAudioPath(dir, "wav");
     await mkdir(join(dir, "voice"), { recursive: true });
     const runner = deps.phonon ?? defaultPhononRunner;

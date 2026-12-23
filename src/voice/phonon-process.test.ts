@@ -1,8 +1,10 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PhononProcess } from "./phonon-process.js";
+import { ResidentPhonon } from "./phonon-resident.js";
+import type { PhononRequest } from "./phonon-runtime.js";
 import { withDir } from "../testing/tmp.js";
 
 const script = `
@@ -53,3 +55,42 @@ it("unblocks synthesis when a call ends", async () => {
   worker.close();
   await assert.rejects(pending);
 });
+
+it("keeps the call voice after a crash, a voice change or another call hanging up", () =>
+  withDir("kou-resident-", async dir => {
+    const flaky = script.replace("busy = true;", 'busy = true;\n  if (JSON.parse(line)[0] === "crash" && !fs.existsSync("crashed")) { fs.writeFileSync("crashed", ""); process.exit(1); }\n  if (JSON.parse(line)[0] === "poison") process.exit(1);')
+      .replaceAll('"crashed"', JSON.stringify(join(dir, "crashed")));
+    let starts = 0;
+    const alone: string[] = [];
+    const resident = new ResidentPhonon({
+      install: async () => "",
+      single: async ({ text, output }) => { alone.push(text); await writeFile(output, "alone"); return { voice: "" }; },
+      start: () => { starts += 1; return new PhononProcess(process.execPath, ["-e", flaky]); },
+    });
+    const say = async (text: string, over: Partial<PhononRequest> = {}): Promise<string> => {
+      const output = join(dir, `${text}.wav`);
+      await resident.run({ dataDir: dir, text, language: "es", voice: "", speed: 1, output, ...over });
+      return readFile(output, "utf8");
+    };
+    const first = resident.hold();
+    const second = resident.hold();
+    try {
+      const pid = (spoken: string): string | undefined => spoken.split(":")[0];
+      const before = await say("one");
+      assert.match(await say("crash"), /:crash$/, "the sentence that met the crash is still spoken");
+      assert.equal(await say("poison"), "alone");
+      const after = await say("two");
+      assert.match(after, /:two$/, "one impossible sentence does not end the shared voice");
+      assert.notEqual(pid(after), pid(before));
+      const running = starts;
+      first();
+      assert.equal(pid(await say("three")), pid(after), "the call that hung up earlier leaves this one alone");
+      assert.equal(starts, running);
+      assert.deepEqual(await Promise.all([say("four"), say("five", { speed: 2 })]).then((all) => all.map((s) => s.split(":")[1])), ["four", "five"]);
+      await resident.runAside({ dataDir: dir, text: "file", language: "es", voice: "", speed: 1, output: join(dir, "file") });
+      assert.deepEqual(alone, ["poison", "file"], "a recording never makes the call wait");
+    } finally {
+      first();
+      second();
+    }
+  }));

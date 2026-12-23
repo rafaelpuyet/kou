@@ -203,6 +203,14 @@ export function phononVoiceSpec(language: string, name: string): PhononVoiceSpec
   return undefined;
 }
 
+/** The closest language and voice this engine has: a saved choice it does not know, from a
+ *  regional code or another engine, must not leave the person without audio. */
+export function phononChoice(language: string, voice: string): { language: PhononLanguage; voice: string } {
+  const base = language.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+  const known = isPhononLanguage(base) ? base : "en";
+  return { language: known, voice: phononVoiceSpec(known, voice) === undefined ? "" : voice.trim() };
+}
+
 export function phononVoiceNames(language: string): string[] {
   return isPhononLanguage(language) ? Object.keys(PHONON_VOICES[language]) : [];
 }

@@ -5,14 +5,13 @@ import {
   warmAsr,
 } from "../voice/transcribe.js";
 import type { SttProvider, TranscribeRuntimeSettings } from "../voice/transcribe.js";
+import { phononChoice } from "../voice/phonon-release.js";
 import type { VoiceSettings } from "../voice/speak.js";
 import { VoiceProvisioner } from "../voice/provisioning.js";
 import { log } from "../logger.js";
 import { readSttChoice, readVoiceChoice, writeSttChoice, writeVoiceChoice } from "./settings/settings-store.js";
 import type { SttChoice, VoiceChoice } from "./settings/settings-store.js";
 import type { AppBase } from "./app-bootstrap.js";
-
-const LEGACY_VOICE_STYLE = /^[FM][1-5]$/;
 
 function normalizeProvider(value: string | undefined): string {
   const provider = (value ?? "").trim();
@@ -24,12 +23,13 @@ export function createVoiceSubsystem({ config, dataDir, state, provisioningEnabl
   const voiceSettings = (): VoiceSettings => {
     const openai = state.voiceChoice.openai ?? {};
     const provider = normalizeProvider(state.voiceChoice.provider ?? config.voice.provider);
-    const rawVoice = (state.voiceChoice.voice ?? config.voice.voice ?? "").trim();
-    const voice = provider === "phonon" && LEGACY_VOICE_STYLE.test(rawVoice) ? "" : rawVoice;
+    const saved = {
+      voice: (state.voiceChoice.voice ?? config.voice.voice ?? "").trim(),
+      language: state.voiceChoice.language ?? config.voice.language,
+    };
     return {
       provider,
-      voice,
-      language: state.voiceChoice.language ?? config.voice.language,
+      ...(provider === "phonon" ? phononChoice(saved.language, saved.voice) : saved),
       speed: state.voiceChoice.speed ?? config.voice.speed,
       providers: { ...config.voice.providers, ...(state.voiceChoice.providers ?? {}) },
       openai: {

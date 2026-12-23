@@ -4,6 +4,7 @@ import type { NonRealTimeVAD } from "@ricky0123/vad-node";
 import type { CallTurn } from "../push/queue.js";
 import { log } from "../../logger.js";
 import { cleanSpokenText } from "../../llm/messages.js";
+import { spokenText } from "../../voice/spoken-text.js";
 import { SpeechGate } from "./speech-gate.js";
 import { VoiceChannel } from "./channel-state.js";
 import { isSilentText } from "../../tools/send-message.js";
@@ -160,7 +161,7 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
           send({ type: "text", id, delta: clean, at });
           const { sentences, rest } = takeSentences(clean);
           for (const sentence of [...sentences, rest]) {
-            const spoken = cleanSpokenText(sentence).replace(/MEDIA:\S+/gi, "").trim();
+            const spoken = spokenText(sentence);
             if (spoken !== "") audioChain = audioChain.then(() => speakSentence(spoken, ctrl.signal));
           }
           send({ type: "message", id, text: clean, at });

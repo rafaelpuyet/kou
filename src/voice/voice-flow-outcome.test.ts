@@ -228,6 +228,13 @@ describe("the outgoing voice", () => {
       const live = await synthesizeVoiceBytes("hola", broken, dir, { phonon: runner });
       assert.deepEqual(await readdir(join(dir, "voice")), kept, "call audio is not left on disk");
       assert.deepEqual([live.format, [...live.audio]], ["wav", [82, 73, 70, 70]]);
+      const said: string[] = [];
+      const elsewhere = defaultVoiceSettings({ language: "es-CL", voice: "alloy" });
+      await synthesizeVoiceBytes("- **Listo** 👍 [guía](https://example.com)", elsewhere, dir, {
+        phonon: async (request) => { said.push(request.text, request.language, request.voice); return runner(request); },
+      });
+      assert.deepEqual(said, ["**Listo** guía", "es", ""], "a choice the engine does not know still speaks");
+      await assert.rejects(synthesizeVoiceBytes("👍 …", broken, dir, { phonon: runner }), /nothing to pronounce/);
 
       const failing = mockFetch({ ok: false, status: 500, text: async () => "boom" });
       const openAiVoice = defaultVoiceSettings({
@@ -244,11 +251,11 @@ describe("the outgoing voice", () => {
 
   it("reuses the shared resident Phonon worker for the speak tool and the voice test", () =>
     withDir("kou-speak-resident-", async (dir) => {
-      const resident = residentPhonon as unknown as { run: PhononRunner };
-      const originalRun = resident.run;
+      const resident = residentPhonon as unknown as { runAside: PhononRunner };
+      const originalRun = resident.runAside;
       const originalTestContext = process.env["NODE_TEST_CONTEXT"];
       const calls: Array<{ text: string; output: string }> = [];
-      resident.run = async (input) => {
+      resident.runAside = async (input) => {
         calls.push({ text: input.text, output: input.output });
         await writeFile(input.output, new Uint8Array([82, 73, 70, 70]));
         return { voice: input.voice || "default" };
@@ -265,7 +272,7 @@ describe("the outgoing voice", () => {
         assert.ok(calls.every((call) => call.output.endsWith(".wav")));
         assert.deepEqual(calls.map((call) => existsSync(call.output)), [true, false], "only a spoken message keeps its file");
       } finally {
-        resident.run = originalRun;
+        resident.runAside = originalRun;
         if (originalTestContext === undefined) delete process.env["NODE_TEST_CONTEXT"];
         else process.env["NODE_TEST_CONTEXT"] = originalTestContext;
       }

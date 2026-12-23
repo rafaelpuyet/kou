@@ -114,7 +114,7 @@ export function createVoiceHandlers(deps: VoiceHandlersDeps): VoiceHandlers {
   return {
     testSpeak: async (text, draft) => {
       const clean = (text ?? "").trim();
-      if (clean === "") return { ok: false, error: "empty text: nothing to synthesize" };
+      if (clean === "") return { ok: false, error: "nothing to pronounce in the text" };
       if (clean.length > 5000) return { ok: false, error: `text of ${clean.length} chars exceeds the 5000 max` };
       const effective = mergeVoiceTestSettings(deps.voiceSettings(), draft ?? {});
       try {

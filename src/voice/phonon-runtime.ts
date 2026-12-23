@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { runExecFile } from "../tools/context/context.js";
+import { synthesisLimit } from "./phonon-process.js";
 import {
   PHONON_RELEASE,
   PHONON_VOICES_REPO,
@@ -292,9 +293,10 @@ export async function runPhonon(request: PhononRequest): Promise<{ voice: string
   const delta = phononDurationDelta(request.speed);
   if (delta !== "") args.push("--condition", `duration_delta=${delta}`);
   args.push("-o", request.output, "--", request.text);
-  const result = await runExecFile(binary, args, { cwd: request.dataDir, timeoutMs: SYNTH_TIMEOUT_MS });
+  const result = await runExecFile(binary, args, { cwd: request.dataDir, timeoutMs: synthesisLimit(SYNTH_TIMEOUT_MS, request.text) });
   if (result.exitCode !== 0) {
-    const detail = (result.stderr.trim() || result.stdout.trim() || "no output").slice(0, 300);
+    // Only the last line: the ones before it repeat the text.
+    const detail = (result.stderr.trim().split("\n").at(-1) || "no output").slice(0, 300);
     throw new Error(`ptts exited ${result.exitCode}: ${detail}`);
   }
   return { voice: voice === "" ? "default" : voice };

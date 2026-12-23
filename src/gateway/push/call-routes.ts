@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { callAudioPath } from "../call/recording.js";
 import { takeSentences } from "../call/sentences.js";
 import type { PushChannelContext } from "./context.js";
+import { spokenText } from "../../voice/spoken-text.js";
 import { json, MAX_AUDIO_UPLOAD, readBytes } from "./http.js";
 import { sessionForRoute } from "./session.js";
 import { transcribeSafely } from "./voice-uploads.js";
@@ -109,13 +110,14 @@ export async function handleCallRoutes(
     let audioChain: Promise<void> = Promise.resolve();
     const speakSentence = (sentence: string): void => {
       const speak = ctx.opts.callSpeak;
-      if (speak === undefined || closed.signal.aborted) return;
+      const words = spokenText(sentence);
+      if (speak === undefined || closed.signal.aborted || words === "") return;
       spoken = true;
       audioChain = audioChain
         .then(async () => {
           if (closed.signal.aborted) return;
           try {
-            const audio = await speak(sentence);
+            const audio = await speak(words);
             send({ type: "audio", format: "wav", data: Buffer.from(audio).toString("base64") });
           } catch (err) {
             send({

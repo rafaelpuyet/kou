@@ -8,6 +8,7 @@ import {
   type AttemptFailure,
   type VoiceRuntimeDeps,
 } from "./speak-engines.js";
+import { spokenText } from "./spoken-text.js";
 import { openAiVoiceSettings, type SpeechFormat, type TtsResult, type VoiceSettings } from "./speak-types.js";
 
 /** Picks the engine and synthesizes; every engine returns the same shape. */
@@ -18,8 +19,8 @@ export async function synthesize(
   dir: string,
   deps: VoiceRuntimeDeps = {},
 ): Promise<TtsResult> {
-  const clean = (text ?? "").trim();
-  if (clean === "") throw new Error("empty text: nothing to synthesize");
+  const clean = spokenText(text ?? "");
+  if (clean === "") throw new Error("nothing to pronounce in the text");
   if (clean.length > 5000) throw new Error(`text of ${clean.length} chars exceeds the 5000 max`);
   const chosen = (input.provider ?? settings.provider ?? "phonon").trim() || "phonon";
   const openAiFormat = openAiVoiceSettings(settings).format;
@@ -39,8 +40,8 @@ export async function testSynthesize(
   dir: string,
   deps: VoiceRuntimeDeps = {},
 ): Promise<{ ok: true; audio: Uint8Array; format: SpeechFormat } | { ok: false; error: string }> {
-  const clean = (text ?? "").trim();
-  if (clean === "") return { ok: false, error: "empty text: nothing to synthesize" };
+  const clean = spokenText(text ?? "");
+  if (clean === "") return { ok: false, error: "nothing to pronounce in the text" };
   if (clean.length > 5000) return { ok: false, error: `text of ${clean.length} chars exceeds the 5000 max` };
   const chosen = (settings.provider ?? "phonon").trim() || "phonon";
   const openAiFormat = openAiVoiceSettings(settings).format;
@@ -66,8 +67,8 @@ export async function synthesizeVoiceBytes(
   dir: string,
   deps: VoiceRuntimeDeps = {},
 ): Promise<{ audio: Uint8Array; format: "wav" }> {
-  const clean = (text ?? "").trim();
-  if (clean === "") throw new Error("empty text: nothing to synthesize");
+  const clean = spokenText(text ?? "");
+  if (clean === "") throw new Error("nothing to pronounce in the text");
   const chosen = (settings.provider || "phonon").trim() || "phonon";
   const failures: AttemptFailure[] = [];
   for (const provider of attemptProviders(chosen, settings, true)) {

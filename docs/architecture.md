@@ -943,10 +943,11 @@ to short spoken turns, without markdown or `speak`. The route speaks only what t
 and speed) reused by calls, the `speak` tool and the voice test; calls warm the local model and
 prime inference during connection. A private stdin/stdout pipe serializes sentences through one
 CPU process per voice, language and speed. The helper writes each WAV to a server-generated path.
-Hangup releases the process, the worker is replaced when voice, language or speed changes,
-closes after 45 seconds idle, and an unanswered invitation still expires after 45 seconds. A
-missing or failed helper falls back to the per-use CLI. Other voice providers retain their
-existing selection order.
+The process stays while any call holds it, closes after 45 seconds idle, and is replaced once its
+queue ends when voice, language or speed changes. A sentence that kills or hangs it is retried on a
+fresh one and then with the per-use CLI, which also serves computers without the helper and, during
+a call, the `speak` tool and long texts. Text without a word or number is skipped. A saved language
+or voice the local engine does not have falls back to its base language and default voice.
 Speech while the answer is playing aborts the turn and the app stops its audio queue. On close the
 route records a `call` event with its duration and the ordered sequence of speech and tool activity.
 The phone renders this as a block in the thread. The call WebSocket owns transient call status.

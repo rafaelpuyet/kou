@@ -2,11 +2,16 @@ import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
+/** Long texts take longer, also on a busy computer. */
+export function synthesisLimit(base: number, text: string): number {
+  return base + text.length * 100;
+}
+
 /** Private line protocol: load once, then acknowledge each completed WAV in order. */
 export class PhononProcess {
   private readonly child: ChildProcessByStdio<Writable, Readable, null>;
   private reply?: (line: string) => void;
-  private closed = false;
+  closed = false;
   readonly ready: Promise<void>;
   private tail: Promise<void>;
 
@@ -26,14 +31,18 @@ export class PhononProcess {
   private expect(expected: string, timeout: number): Promise<void> {
     return new Promise((resolve, reject) => {
       if (this.closed) return reject(new Error("Voice process closed"));
-      const timer = setTimeout(() => this.close(), timeout);
+      const timer = setTimeout(() => {
+        this.reply = undefined;
+        this.close();
+        reject(new Error(`Voice process gave no answer in ${timeout} ms`));
+      }, timeout);
       this.reply = (line) => {
         clearTimeout(timer);
         this.reply = undefined;
         if (line === expected) resolve();
         else {
           this.close();
-          reject(new Error("Voice process unavailable"));
+          reject(new Error("Voice process stopped"));
         }
       };
     });
@@ -42,12 +51,17 @@ export class PhononProcess {
   synthesize(text: string, output: string): Promise<void> {
     const task = this.tail.then(async () => {
       if (this.closed) throw new Error("Voice process closed");
-      const done = this.expect("done", 30_000);
+      const done = this.expect("done", synthesisLimit(15_000, text));
       this.child.stdin.write(JSON.stringify([text, output]) + "\n");
       await done;
     });
-    this.tail = task;
+    this.tail = task.catch(() => undefined);
     return task;
+  }
+
+  /** Finishes what was already asked for and closes. */
+  retire(): void {
+    void this.tail.catch(() => undefined).then(() => this.close());
   }
 
   close(): void {
