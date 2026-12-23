@@ -932,7 +932,7 @@ The phone channel exposes `/call/live`, a WebSocket that carries continuous PCM1
 the call is open. The server runs Silero VAD (the model ships inside `@ricky0123/vad-node`, ~2 MB,
 one detector per call) over 512-sample frames. A candidate emits `speech-pending`. Desktop pauses
 the current audio and keeps the queue. Three positive frames in a five-frame window confirm
-`speech-start` and cancel playback. Otherwise `speech-discarded` resumes it. A stalled stream
+`speech-start` and stop playback. Otherwise `speech-discarded` resumes it. A stalled stream
 releases the pause after 350 ms. The detector retains up to 640 ms before onset and closes after
 25 quiet frames (800 ms). Other speakers can still trigger it. When speech resumes during
 transcription, the server retranscribes the combined audio up to the 30-second limit. It never
@@ -948,7 +948,11 @@ queue ends when voice, language or speed changes. A sentence that kills or hangs
 fresh one and then with the per-use CLI, which also serves computers without the helper and, during
 a call, the `speak` tool and long texts. Text without a word or number is skipped. A saved language
 or voice the local engine does not have falls back to its base language and default voice.
-Speech while the answer is playing aborts the turn and the app stops its audio queue. On close the
+Speech while the answer is playing pauses the reply and the app drops its audio queue, while the turn
+goes on. Once the transcript has words the turn is aborted and a new one starts. A noise without words
+emits `speech-discarded`, and the server sends again every sentence the person had not finished
+hearing, estimated from its length and when it was sent. A sentence without audio emits `error` and the
+reply continues with the next one. On close the
 route records a `call` event with its duration and the ordered sequence of speech and tool activity.
 The phone renders this as a block in the thread. The call WebSocket owns transient call status.
 The server pings `/call/live` and `/browser/live` clients every 15 seconds and drops one that stays
