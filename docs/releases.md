@@ -12,7 +12,9 @@ Docker image. Android updates through its own repository and Play Store release.
    pushing.
 2. If the change touches persisted data (SQLite schema, JSON files, folder layout, stored paths
    or config keys), include its automatic, idempotent migration with backup and rollback in the
-   same change.
+   same change. Never edit a published migration. When the schema changed, add
+   `src/testing/fixtures/release-<version>.sql` with the new shape and synthetic rows, so later
+   releases prove they can upgrade it.
 3. If the change breaks the client protocol, raise `MIN_ANDROID_VERSION_CODE` in
    `src/update/compat.ts`.
 4. Commit and push `main` with all checks green.

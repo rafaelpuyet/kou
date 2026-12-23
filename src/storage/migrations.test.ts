@@ -13,7 +13,41 @@ import { ensureMigrations, MIGRATIONS, type Migration } from "./migrations.js";
 const userVersion = (db: DatabaseSync): number => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 const valueIn = (db: DatabaseSync, table: string): string => (db.prepare(`SELECT value FROM ${table}`).get() as { value: string }).value;
 
+const releases = new URL("../testing/fixtures/", import.meta.url);
+const tablesOf = (db: DatabaseSync): string[] => (db.prepare(
+  "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+).all() as { name: string }[]).map((row) => row.name);
+const shapeOf = (db: DatabaseSync): unknown => ({
+  tables: tablesOf(db).map((table) => [table, db.prepare(
+    'SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?) ORDER BY name',
+  ).all(table)]),
+  indexes: db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name").all(),
+});
+const rowsOf = (db: DatabaseSync, tables: string[]): unknown => tables.map((table) => [table, db.prepare(`SELECT * FROM ${table}`).all().length]);
+
 describe("data migrations", () => {
+  for (const fixture of readdirSync(releases).filter((name) => /^release-.*\.sql$/.test(name))) {
+    it(`upgrades ${fixture} to the shape of a clean installation without losing rows`, async () => {
+      await withDir("kou-release-", async (dir) => {
+        const db = new DatabaseSync(join(dir, "kou.db"));
+        const clean = new DatabaseSync(":memory:");
+        try {
+          db.exec(readFileSync(new URL(fixture, releases), "utf8"));
+          const tables = tablesOf(db);
+          const before = rowsOf(db, tables);
+          ensureMigrations(db, join(dir, "kou.db"));
+          ensureMigrations(clean, join(dir, "clean", "kou.db"));
+          assert.deepEqual(rowsOf(db, tables), before);
+          assert.deepEqual(shapeOf(db), shapeOf(clean));
+          assert.deepEqual(ensureMigrations(db, join(dir, "kou.db")).applied, []);
+        } finally {
+          db.close();
+          clean.close();
+        }
+      });
+    });
+  }
+
   it("restores the prior schema and rows when a migrated server fails to boot", async () => {
     await withDir("kou-rollback-schema-", async dir => {
       const file = join(dir, "kou.db");
