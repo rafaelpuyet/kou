@@ -20,6 +20,9 @@ export interface TranscribeOpts {
   filename?: string;
   language?: string;
 
+  /** What the person probably speaks, for audio too short to tell the language by itself. */
+  likelyLanguage?: string;
+
   apiKey?: string;
   env?: NodeJS.ProcessEnv;
   model?: string;
@@ -56,6 +59,9 @@ export function sttLanguage(source: NodeJS.ProcessEnv = processEnv()): string | 
   return v === "" ? undefined : v;
 }
 
+/** Below four seconds the model confuses languages and may answer in another script. */
+const DETECTABLE_SAMPLES = 4 * 16_000;
+
 export async function transcribeLocal(
   audio: Uint8Array | Float32Array,
   opts: LocalTranscribeOpts = {},
@@ -64,7 +70,7 @@ export async function transcribeLocal(
   if (samples.length === 0) throw new Error("empty audio: nothing to transcribe");
   const model = resolveLocalSttModel(opts.model);
   const asr = await asrFor(model, opts.load ?? loadAsr);
-  const language = opts.language?.trim();
+  const language = opts.language?.trim() || (samples.length < DETECTABLE_SAMPLES ? opts.likelyLanguage?.trim() : undefined);
   const out = await asr(
     samples,
     {
@@ -201,6 +207,7 @@ async function transcribeWhole(
       const out = await transcribeLocal(audio, {
         model: localModel,
         ...(language !== "" ? { language } : {}),
+        ...(opts?.likelyLanguage !== undefined ? { likelyLanguage: opts.likelyLanguage } : {}),
         ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
         ...(opts?.loadAsr !== undefined ? { load: opts.loadAsr } : {}),
         ...(opts?.decoders !== undefined ? { decoders: opts.decoders } : {}),

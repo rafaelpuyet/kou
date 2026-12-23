@@ -46,12 +46,14 @@ export function createVoiceSubsystem({ config, dataDir, state, provisioningEnabl
     const provider: SttProvider =
       raw === "local" || raw === "openai" || raw === "auto" ? raw : "local";
     const language = (state.sttChoice.language ?? process.env["STT_LANGUAGE"] ?? "").trim();
+    const spoken = state.voiceChoice.language;
     const sttModel = (state.sttChoice.model ?? "").trim();
     const baseUrl = (state.sttChoice.baseUrl ?? "").trim();
     const apiKey = (state.sttChoice.apiKey ?? "").trim();
     return {
       provider,
       ...(language !== "" ? { language } : {}),
+      ...(spoken !== undefined ? { likelyLanguage: spoken.split(/[-_]/)[0] ?? "" } : {}),
       ...(sttModel !== "" ? { model: sttModel } : {}),
       ...(baseUrl !== "" ? { baseUrl } : {}),
       ...(apiKey !== "" ? { apiKey } : {}),

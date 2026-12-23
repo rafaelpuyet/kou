@@ -113,6 +113,12 @@ describe("transcribing an incoming audio", () => {
     await transcribeLocal(new Float32Array([0.25]), { model: COHERE_NANO_MODEL, load });
     assert.deepEqual(first, { ok: true, text: "a b", provider: "local" });
     assert.deepEqual([languages[0], models.length], ["es", 1], "the warm model is reused");
+    const guess = { model: COHERE_NANO_MODEL, likelyLanguage: "es", load };
+    languages.length = 0;
+    await transcribeLocal(new Float32Array(16_000), guess);
+    await transcribeLocal(new Float32Array(16_000), { ...guess, language: "pt" });
+    await transcribeLocal(new Float32Array(5 * 16_000), guess);
+    assert.deepEqual(languages, ["es", "pt", undefined], "only audio too short to tell its language is given a guess");
     clearAsrSlots();
     await transcribeLocal(new Float32Array([0.25]), { model: "Xenova/whisper-small", load });
     await transcribeLocal(new Float32Array([0.25]), { model: COHERE_BIG_MODEL, load });

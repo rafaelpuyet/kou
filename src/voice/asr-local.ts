@@ -38,6 +38,7 @@ export async function loadAsr(
 export interface LocalTranscribeOpts {
   model?: string;
   language?: string;
+  likelyLanguage?: string;
   signal?: AbortSignal;
 
   load?: AsrLoader;

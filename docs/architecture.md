@@ -857,7 +857,9 @@ schemas, not just message text.
   without duplicates; M4A/AAC skips local and needs an OpenAI-compatible provider,
   otherwise the error says so. A failure returns `{ok: false, reason, message}` with the concrete
   detail of every attempt, and a missing remote key never stops local transcription. Embeddings
-  and the reranker do not have that ladder: their vectors are not interchangeable. Local decoding
+  and the reranker do not have that ladder: their vectors are not interchangeable. Without a
+transcription language, the local model detects it, but below 4 s it confuses languages and may
+answer in another script, so shorter audio is given the language saved for the voice. Local decoding
   covers WAV, Ogg/Opus and MP3. Both paths are bounded: 25 MB per file, 60 s.
 
 ### Voice out

@@ -10,6 +10,7 @@ import { sttLanguage, transcribeAudio, type SttProvider } from "./transcribe-cor
 export interface TranscribeRuntimeSettings {
   provider?: SttProvider;
   language?: string;
+  likelyLanguage?: string;
   model?: string;
   baseUrl?: string;
   apiKey?: string;
@@ -106,6 +107,7 @@ export function createTranscribeTool(deps?: TranscribeToolDeps): Tool {
       return transcribeAudio(audio, {
         filename,
         language: input.language ?? (liveLanguage !== "" ? liveLanguage : sttLanguage(deps?.env)),
+        likelyLanguage: live?.likelyLanguage,
         apiKey: liveKey !== "" ? liveKey : deps?.apiKey,
         env: deps?.env,
         model: liveModel !== "" ? liveModel : deps?.model,
