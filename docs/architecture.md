@@ -535,7 +535,7 @@ schemas, not just message text.
   bound to it, in chronological order, under `### HH:MM` blocks. A session with no activity that
   day still appears with its name and an explicit empty marker; sessions deleted during the day
   are not listed. The model can check ambiguities with `search_day`, a read-only phrase lookup
-  confined to that day's conversation. It writes one chronological account, atomically replacing
+  confined to that day's conversation; its last step always writes the account. It writes one chronological account, atomically replacing
   the file only after a complete response. An empty day closes without inference. A retry reuses
   completed reports and skips an unchanged publication.
 - The scheduled `dreaming` run follows successful publication on the same tick. Older factory
@@ -1264,7 +1264,8 @@ Per-operation limits, all env-overridable: tool 180 s (`KOU_TOOL_TIMEOUT_MS`), s
 (`KOU_FIRST_CHUNK_TIMEOUT_MS`). Any streamed content token, including reasoning and tool-argument
 deltas, resets the silence watchdog; tool execution is harness work, not silence. The same
 watchdogs cover the turn, continuations, rescue calls, forks, compaction summaries, reviews and
-classifiers. As a last
+classifiers. Journal forks run unattended, so only the step limit cuts them: a model may think for
+minutes without streaming anything. As a last
 resort, a turn with no activity (streamed output included) for 10 minutes (`KOU_TURN_INACTIVITY_MS`, 0 disables) is aborted by
 `gateway/turn-liveness.ts`, freeing the single-turn slot; the channel gets an inactivity notice
 naming the deadline. App clarification cards have no time limit. Tool approvals retain their own configurable deadline:

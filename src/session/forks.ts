@@ -28,6 +28,8 @@ export interface ForkOptions {
   /** Tool-calling steps before stopping; default 1 (a single model call), enough for the journal
    * fork. The subagent sets a real budget so it can use its tools, see results and report. */
   maxSteps?: number;
+  /** Nobody waits for it: long silent thinking is not cut, and the last step answers instead of calling a tool. */
+  unattended?: boolean;
 }
 
 export interface ForkResult {
@@ -121,6 +123,8 @@ export async function fork(
 
   const { signal, cancel } = withTimeout(opts.abortSignal, timeoutMs);
   const { firstChunkMs, chunkMs, stepMs } = resolveLoopTimeout();
+  const maxSteps = Math.max(1, Math.floor(opts.maxSteps ?? 1));
+  const limits = opts.unattended ? { firstChunkMs: stepMs, chunkMs: stepMs, stepMs } : { firstChunkMs, chunkMs, stepMs };
   const watchdog = new AbortController();
   const abortSignal = AbortSignal.any([signal, watchdog.signal]);
   try {
@@ -142,13 +146,16 @@ export async function fork(
           await opts.onToolStep(step.response.messages.map(toTranscriptMessage));
         }
       },
-      stopWhen: stepCountIs(Math.max(1, Math.floor(opts.maxSteps ?? 1))),
+      stopWhen: stepCountIs(maxSteps),
+      ...(opts.unattended && maxSteps > 1
+        ? { prepareStep: ({ stepNumber }) => (stepNumber === maxSteps - 1 ? { toolChoice: "none" as const } : undefined) }
+        : {}),
       // Inside the shared retry chain (fork-chain.ts): the SDK's default retries would multiply it.
       maxRetries: 0,
       ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
       abortSignal,
     });
-    const result = await collectOnce(watchModelResult(pending, watchdog, { firstChunkMs, chunkMs, stepMs }));
+    const result = await collectOnce(watchModelResult(pending, watchdog, limits));
     return {
       text: result.text,
       finishReason: result.finishReason,

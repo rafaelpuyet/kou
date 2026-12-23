@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { getFrozenSystem } from "../agent/system.js";
 import { withDir } from "../testing/tmp.js";
-import { runExecute, ungatedTools } from "../testing/toolkit.js";
+import { runExecute, ungatedTools, withEnv } from "../testing/toolkit.js";
 import { appendActivityReport, activityPathFor, journalPathFor, localDate, runJournalFork } from "./journal.js";
 import { MockLanguageModelV3, convertArrayToReadableStream } from "ai/test";
 import { appendMessages, createSession, defaultSessionId, loadTranscriptFrom } from "../session/index.js";
@@ -155,6 +155,30 @@ describe("saving memory", () => {
       assert.equal(prompts.length, 4, "an unchanged close makes no model call");
       assert.equal(await readFile(journalPathFor(dir, date), "utf-8"), journal);
     }));
+
+  it("closes the day with a model that thinks in silence and keeps searching", () =>
+    withEnv({ KOU_FIRST_CHUNK_TIMEOUT_MS: "20", KOU_CHUNK_TIMEOUT_MS: "20" }, () =>
+      withDir("kou-journal-slow-", async (dir) => {
+        const at = new Date(2026, 9, 9, 9, 0);
+        const date = localDate(at);
+        const sessionId = defaultSessionId(dir);
+        await appendMessages(dir, sessionId, [{ role: "user", at: at.toISOString(), content: "buy bread" }]);
+        const messages = await loadTranscriptFrom(dir, sessionId, 0, { start: new Date(2026, 9, 9), end: new Date(2026, 9, 10) });
+        const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
+        const model = new MockLanguageModelV3({ doStream: async ({ tools, toolChoice }) => {
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          const searching = Boolean(tools?.length) && toolChoice?.type !== "none";
+          return { stream: convertArrayToReadableStream([
+            { type: "stream-start", warnings: [] },
+            ...(searching
+              ? [{ type: "tool-call", toolCallId: `c${Math.random()}`, toolName: "search_day", input: JSON.stringify({ phrase: "bread" }) }]
+              : [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Bought bread" }, { type: "text-end", id: "t" }]),
+            { type: "finish", usage, finishReason: { unified: searching ? "tool-calls" : "stop", raw: "" } },
+          ] as never) as never };
+        } });
+        await runJournalFork({ dataDir: dir, date, model, messages });
+        assert.match(await readFile(journalPathFor(dir, date), "utf-8"), /Bought bread/);
+      })));
 });
 
 describe("searching memory", () => {

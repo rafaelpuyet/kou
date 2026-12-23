@@ -119,7 +119,7 @@ async function summarize(o: JournalForkOptions, date: string, input: string, day
   // No output-token cap and no deadline: a capped reconstruction is cut mid-account and retried
   // against the same cap. The model finishes the entry when the day is fully accounted for.
   const result = await fork([{ role: "user", content: input }], {
-    model: o.model, abortSignal: o.abortSignal, timeoutMs: 0,
+    model: o.model, abortSignal: o.abortSignal, timeoutMs: 0, unattended: true,
     system: (day
       ? `Reconstruct the local day ${date}${sessionName === undefined ? "" : ` for the chat session "${sessionName}"`} for Dreaming. The input combines that session's chat reports with the routine and notification reports bound to it. Compare them all before writing one chronological account under ### HH:MM headings. Use event times over report times. Connect related work, remove duplicate notices and include silent outcomes even when absent from chat. If a decision is ambiguous, check a specific phrase with search_day. Preserve each [review] change as attributed evidence with its target, rationale, scope, verification and unresolved questions. Keep proposed changes separate from confirmed writes. Mark unresolved conflicts explicitly. Leave proposals and interpretation to Dreaming.`
       : `Report only this activity span from ${date} for the daily Journal. Include decisions made on calls and their follow-through. Preserve event order and specific facts the next reader cannot infer from the outcome.`)
