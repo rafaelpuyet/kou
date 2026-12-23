@@ -89,8 +89,8 @@ async function writeStereoWav(micPath: string, voicePath: string, outputPath: st
     const micBuf = Buffer.alloc(chunkBytes);
     const voiceBuf = Buffer.alloc(chunkBytes);
     let offset = 0;
-    while (offset < dataBytes) {
-      const chunk = Math.min(chunkBytes, dataBytes - offset);
+    while (offset < pcmBytes) {
+      const chunk = Math.min(chunkBytes, pcmBytes - offset);
       const [m, v] = await Promise.all([
         mic.read(micBuf, 0, chunk, offset),
         voice.read(voiceBuf, 0, chunk, offset),

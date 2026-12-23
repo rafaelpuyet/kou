@@ -77,3 +77,20 @@ export function wav(pcm: Buffer): Uint8Array {
   pcm.copy(out, 44);
   return out;
 }
+
+/** Adds what was just said to what the agent has not heard yet, in clips of at most 30 s. */
+export function addClip(clips: Buffer[], pcm: Buffer): Buffer[] {
+  if (pcm.length < SAMPLE_RATE * 2 * 0.25) return clips;
+  const last = clips.at(-1);
+  return last && last.length + pcm.length <= PENDING_MIC_BYTES
+    ? [...clips.slice(0, -1), Buffer.concat([last, pcm])] : [...clips, pcm];
+}
+
+export async function transcribeClips(
+  clips: Buffer[],
+  transcribe: (audio: Uint8Array, name: string) => Promise<string | null>,
+): Promise<string | null> {
+  const texts: string[] = [];
+  for (const pcm of clips) texts.push((await transcribe(wav(pcm), `live-${Date.now()}.wav`))?.trim() ?? "");
+  return texts.filter((text) => text !== "").join(" ") || null;
+}

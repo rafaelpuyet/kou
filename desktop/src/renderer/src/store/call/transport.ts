@@ -380,6 +380,7 @@ export function setDeviceAction(deviceId: string | null): void {
         return;
       }
       oldMic.stop();
+      next.setMuted(useCallStore.getState().muted);
       mic = next;
     })
     .catch(() => {

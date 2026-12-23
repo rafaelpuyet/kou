@@ -19,10 +19,11 @@ import {
   SPEECH_THRESHOLD,
   VAD_FRAME_BYTES,
   VAD_FRAME_SAMPLES,
+  addClip,
   floatToPcm16,
   loadVad,
   pcmToFloat32,
-  wav,
+  transcribeClips,
   waitForVoicePhase,
 } from "./live-audio.js";
 import type { VadModule } from "./live-audio.js";
@@ -90,8 +91,8 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
     let pending = Buffer.alloc(0);
     const gate = new SpeechGate();
     let guard: ReturnType<typeof setTimeout> | undefined;
-    let transcribing: Buffer | undefined;
-    let continuation: Buffer | undefined;
+    let transcribing: { clips: Buffer[]; text: Promise<string | null> } | undefined;
+    let continuation: Buffer[] | undefined;
     const dismiss = (): void => {
       clearTimeout(guard);
       if (gate.pending) gate.reset();
@@ -125,16 +126,16 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
       }
     };
 
-    const runTurn = async (pcm?: Buffer, opening?: string): Promise<void> => {
+    const runTurn = async (clips?: Buffer[], opening?: string): Promise<void> => {
       const myGeneration = ++generation;
       current?.abort();
       const ctrl = new AbortController();
       current = ctrl;
-      transcribing = pcm;
+      transcribing = clips && { clips, text: transcribeClips(clips, opts.transcribe) };
       let audioChain = Promise.resolve();
       try {
-        const text = pcm === undefined ? (opening ?? "[Call answered. Speak first.]") : await waitForVoicePhase(opts.transcribe(wav(pcm), `live-${Date.now()}.wav`), ctrl.signal, 35_000, "transcription took too long");
-        if (pcm && gate.pending) await gate.pending;
+        const text = transcribing === undefined ? (opening ?? "[Call answered. Speak first.]") : await waitForVoicePhase(transcribing.text, ctrl.signal, 35_000 * transcribing.clips.length, "transcription took too long");
+        if (clips && gate.pending) await gate.pending;
         if (ctrl.signal.aborted || myGeneration !== generation) return;
         transcribing = undefined;
         if (text === null || text.trim() === "") {
@@ -144,7 +145,7 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
         }
         log.info(`[call] transcript ${text.length} chars`);
         const at = Date.now();
-        if (pcm) {
+        if (clips) {
           send({ type: "transcript", text, at });
           turns.push({ role: "user", text, at });
         }
@@ -215,7 +216,7 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
     const startSpeech = (): void => {
       clearTimeout(guard);
       // Only audio that has not reached the agent may be replayed.
-      continuation = transcribing;
+      continuation = transcribing?.clips;
       speech = true;
       speechStartedAt = Date.now();
       current?.abort();
@@ -225,20 +226,36 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
       captureAudio(() => recording?.interrupt(Date.now()));
     };
 
-    const endSpeech = (pcm: Buffer): void => {
-      if (!speech) return;
+    const takeSpeech = (pcm: Buffer): Buffer[] => {
+      const clips = addClip(continuation ?? [], pcm);
+      continuation = undefined;
       speech = false;
       speechStartedAt = 0;
+      return clips;
+    };
+
+    const endSpeech = (pcm: Buffer): void => {
+      if (!speech) return;
       log.info(`[call] speech end (${pcm.length} bytes)`);
-      if (pcm.length < SAMPLE_RATE * 2 * 0.25) {
-        send({ type: "speech-discarded" });
-        return;
+      const clips = takeSpeech(pcm);
+      send({ type: clips.length > 0 ? "speech-end" : "speech-discarded" });
+      if (clips.length > 0) void runTurn(clips);
+    };
+
+    /** Hanging up must not lose the last sentence from the call history. */
+    const hearLastWords = async (): Promise<void> => {
+      let text = transcribing?.text;
+      if (speech) {
+        const end = processor?.endSegment();
+        text = transcribeClips(takeSpeech(end?.audio ? floatToPcm16(end.audio) : Buffer.alloc(0)), opts.transcribe);
       }
-      send({ type: "speech-end" });
-      const previous = continuation;
-      continuation = undefined;
-      void runTurn(previous && previous.length + pcm.length <= PENDING_MIC_BYTES
-        ? Buffer.concat([previous, pcm]) : pcm);
+      if (text === undefined) return;
+      try {
+        const said = await waitForVoicePhase(text, new AbortController().signal, 35_000, "transcription took too long");
+        if (said) turns.push({ role: "user", text: said, at: Date.now() });
+      } catch (err) {
+        log.warn(`[call] last words lost: ${String(err)}`);
+      }
     };
 
     const queueFrame = (frame: Buffer): void => {
@@ -265,9 +282,8 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
             endSpeech(result.audio ? floatToPcm16(result.audio) : Buffer.alloc(0));
           }
           if (result.msg === currentMessage.VADMisfire) {
-            speech = false;
-            speechStartedAt = 0;
             log.info("[call] vad misfire");
+            endSpeech(Buffer.alloc(0));
             if (gate.pending) dismiss();
           }
           if (speech && speechStartedAt > 0 && Date.now() - speechStartedAt > 30000) {
@@ -339,24 +355,31 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
       clearTimeout(guard);
       gate.reset();
       generation += 1;
-      speech = false;
-      releaseVoiceModels?.();
+      const lastWords = transcribing || speech ? hearLastWords().finally(() => releaseVoiceModels?.()) : undefined;
+      if (!lastWords) releaseVoiceModels?.();
       opts.onHangUp?.(call.id);
       if (!recorded) {
         recorded = true;
         const endedAt = Date.now();
         const event = { id: call.id, startedAt, endedAt, turns, ...(call.chatSessionId !== undefined ? { chatSessionId: call.chatSessionId } : {}) };
+        const persist = (write: Promise<void>): void => {
+          const saved = write.catch(error => log.error("[call] failed to persist call", error));
+          writes.add(saved);
+          void saved.finally(() => writes.delete(saved));
+        };
         if (recording === undefined) {
-          if (turns.length > 0 || opts.dataDir !== undefined) opts.onCall?.({ ...event, ...(recordingFailed ? { audio: "incomplete" } : {}) });
+          const save = (): void => {
+            if (turns.length > 0 || opts.dataDir !== undefined) opts.onCall?.({ ...event, ...(recordingFailed ? { audio: "incomplete" } : {}) });
+          };
+          if (lastWords) persist(lastWords.then(save));
+          else save();
         } else {
-          const write = recording.finish(endedAt, !recordingFailed).then(() => {
+          persist(recording.finish(endedAt, !recordingFailed).finally(() => lastWords).then(() => {
             opts.onCall?.({ ...event, audio: recordingFailed ? "incomplete" : "ready" });
           }, (err: unknown) => {
             log.warn(`[call] could not finish recording: ${String(err)}`);
             opts.onCall?.({ ...event, audio: "incomplete" });
-          }).catch(error => log.error("[call] failed to persist call", error));
-          writes.add(write);
-          void write.finally(() => writes.delete(write));
+          }));
         }
       }
     });

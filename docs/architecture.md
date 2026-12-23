@@ -946,6 +946,10 @@ An agent-initiated call publishes a `call-request` with a 30-second answer windo
 paired device to open `/call/live?id=…` takes the invitation. In-app recordings include the
 incoming microphone and the synthesized voice with their pauses, in `data/calls/<id>.opus`.
 SQLite tracks the call and recording path. The runtime image includes FFmpeg for Opus encoding.
+Speech resumed while the previous stretch is still being transcribed is joined with it; past 30 s the
+stretches are transcribed separately and delivered as one message. A muted client sends silence, so
+the sentence end is still detected. After hanging up, the last utterance is transcribed into the call
+history without being answered.
 The older `POST /call` remains as a one-shot fallback. The app records from the microphone with echo
 cancellation, noise suppression and automatic gain; echo remains a phone/headphone matter. It plays
 through the selected communication device (Bluetooth SCO when present, otherwise the earpiece; the

@@ -1,4 +1,4 @@
-import { pcm16FromFloat } from "../voice";
+import { pcm16FromFloat, VOICE_SAMPLE_RATE } from "../voice";
 
 export interface MicrophoneHandlers {
   onFrame: (bytes: Uint8Array) => void;
@@ -28,12 +28,13 @@ export class CallMicrophone {
     };
     const stream = await navigator.mediaDevices.getUserMedia({ audio });
     this.stream = stream;
-    const context = new AudioContext();
+    // At the call rate the browser resamples with its anti-alias filter.
+    const context = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
     this.context = context;
     void context.resume().catch(() => undefined);
     const source = context.createMediaStreamSource(stream);
     this.source = source;
-    const processor = context.createScriptProcessor(4096, 1, 1);
+    const processor = context.createScriptProcessor(1024, 1, 1);
     this.processor = processor;
     processor.onaudioprocess = (event) => {
       const input = event.inputBuffer.getChannelData(0);
@@ -45,7 +46,8 @@ export class CallMicrophone {
       const level = Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * 4);
       const muted = this.muted;
       this.handlers?.onLevel(muted ? 0 : level);
-      if (muted) return;
+      // Silence instead of nothing: without it the server never hears the sentence end.
+      if (muted) input.fill(0);
       const pcm = pcm16FromFloat(input, context.sampleRate);
       this.handlers?.onFrame(new Uint8Array(pcm.buffer));
     };

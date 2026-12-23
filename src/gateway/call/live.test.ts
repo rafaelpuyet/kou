@@ -279,6 +279,62 @@ describe("live call", () => {
       }
     }));
 
+  it("keeps everything said when speech goes past 30 seconds or the call ends before the transcript", () =>
+    withDir("kou-call-long-", async (dir) => {
+      const releases: Array<() => void> = [];
+      const channel = new PushChannel({
+        port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false,
+        transcribe: () => {
+          const text = `part ${releases.length + 1}`;
+          return new Promise<string>((resolve) => releases.push(() => resolve(text)));
+        },
+      });
+      const inputs: string[] = [];
+      channel.configureCall({
+        turn: async (text) => { inputs.push(text); return "OK."; },
+        speak: async () => voiceNote,
+      });
+      await channel.listen();
+      const device = channel.store.redeem(channel.store.newPairCode(), "test")!;
+      const ws = await connect(channel.port, device.token);
+      const sendLong = (): void => {
+        for (let bytes = 0; bytes < 17 * 32_000; bytes += speech.length) {
+          for (let offset = 0; offset + 1024 <= speech.length; offset += 1024) ws.send(Buffer.from(speech.subarray(offset, offset + 1024)));
+        }
+        for (let i = 0; i < 60; i += 1) ws.send(silence());
+      };
+      try {
+        await waitFor(ws, (event) => event.type === "listening");
+        sendLong();
+        await until(() => releases.length === 1, 8000);
+        sendLong();
+        await until(() => releases.length === 2, 8000);
+        const done = waitFor(ws, (event) => event.type === "done");
+        releases[1]!();
+        await until(() => releases.length === 3, 4000);
+        releases[2]!();
+        await done;
+        assert.deepEqual(inputs, ["part 2 part 3"], "both stretches reach the agent, in order");
+
+        sendVoice(ws);
+        await until(() => releases.length === 4, 4000);
+        await closeSocket(ws);
+        const status = `http://127.0.0.1:${channel.port}/call/status`;
+        const headers = { authorization: `Bearer ${device.token}` };
+        while (((await (await fetch(status, { headers })).json()) as { busy: boolean }).busy) await new Promise((next) => setTimeout(next, 20));
+        releases[3]!();
+        await until(() => channel.events.since(0).some((event) => event.kind === "call"), 4000);
+        const call = channel.events.since(0).find((event) => event.kind === "call");
+        assert.ok(call?.kind === "call");
+        assert.equal(call.turns.at(-1)?.text, "part 4", "the last sentence stays in the history");
+        assert.equal(inputs.length, 1, "nothing is answered after hanging up");
+      } finally {
+        for (const release of releases) release();
+        ws.terminate();
+        await channel.stop();
+      }
+    }));
+
   it("detects speech, transcribes the utterance and streams the answer by sentence", () =>
     withDir("kou-live-call-", async (dir) => {
       const queue = new EventQueue(join(dir, "queue.json"));
