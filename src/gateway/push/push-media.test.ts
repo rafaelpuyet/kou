@@ -333,10 +333,10 @@ it("the file the phone sent comes back as it was, and nothing else on disk does"
     const sneaky = await fetch(`${r.base}/media?path=${encodeURIComponent(traversal)}`, { headers: auth(r.token) });
     assert.equal(sneaky.status, 403, "getting out of the inbox with dots does not work either");
 
-    const missing = await fetch(`${r.base}/media?path=${encodeURIComponent(join(dir, "inbox", "no-existe.jpg"))}`, {
-      headers: auth(r.token),
-    });
-    assert.equal(missing.status, 404, "a file that is not there is not a server error");
+    for (const path of [join(dir, "inbox", "no-existe.jpg"), join(dir, "inbox")]) {
+      const missing = await fetch(`${r.base}/media?path=${encodeURIComponent(path)}`, { headers: auth(r.token) });
+      assert.equal(missing.status, 404, "what is not a file there is not a server error");
+    }
 
     assert.equal((await fetch(`${r.base}${saved.media}`)).status, 401, "and not without its token");
     r.close();

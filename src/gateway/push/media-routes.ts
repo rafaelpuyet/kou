@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { createHash, randomBytes } from "node:crypto";
 import { TodoRequestSchema, UploadQuerySchema } from "@kou/protocol";
 import { readUserAttachment } from "../../session/conversation.js";
@@ -203,19 +205,20 @@ export async function handleMediaRoutes(
       json(res, 403, { error: "outside the inbox" });
       return true;
     }
-    let bytes: Buffer;
-    try {
-      bytes = readFileSync(path);
-    } catch {
+    const file = await open(path).catch(() => undefined);
+    const info = await file?.stat();
+    if (!file || !info?.isFile()) {
+      await file?.close();
       json(res, 404, { error: "not found" });
       return true;
     }
     res.writeHead(200, {
       "content-type": mediaType(path),
-      "content-length": String(bytes.length),
+      "content-length": String(info.size),
       "cache-control": "private, max-age=3600",
     });
-    res.end(bytes);
+    // The client leaving midway is normal; either end failing closes the file and the response.
+    await pipeline(file.createReadStream(), res).catch(() => undefined);
     return true;
   }
   if (method === "GET" && url.pathname === "/todos") {
