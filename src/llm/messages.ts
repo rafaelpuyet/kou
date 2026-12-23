@@ -85,9 +85,10 @@ function cleanMessage(m: ModelMessage): ModelMessage {
 /** Transcript name of what Kou notes about a call: never the person's words or authorization. */
 export const CALL_NOTE_NAME = "call";
 
-/** Marks text from outside as data, not orders; it cannot close its own marking. */
+/** Marks text from outside as data, not orders. It keeps no `<` at all, so nothing removed from it
+ *  later can put a closing tag together. */
 export function untrustedBlock(text: string): string {
-  return `<untrusted>\n${text.replace(/<\/\s*untrusted\s*>/gi, "&lt;/untrusted&gt;")}\n</untrusted>`;
+  return `<untrusted>\n${text.replaceAll("<", "&lt;")}\n</untrusted>`;
 }
 
 export function backgroundEvidence(m: TranscriptMessage): string | undefined {

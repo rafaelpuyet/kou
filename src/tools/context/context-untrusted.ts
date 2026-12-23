@@ -22,7 +22,8 @@ function wrap(value: unknown, name: string, key?: string): unknown {
     return out;
   }
   if (typeof value === "string" && (key === undefined || !METADATA_KEYS.has(key))) {
-    return `<untrusted tool="${name}">\n${value}\n</untrusted>`;
+    // Only a closing tag is escaped: pages and code keep the rest of their markup.
+    return `<untrusted tool="${name}">\n${value.replace(/<(?=\s*\/\s*untrusted)/gi, "&lt;")}\n</untrusted>`;
   }
   return value;
 }
