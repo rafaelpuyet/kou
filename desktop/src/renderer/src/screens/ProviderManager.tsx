@@ -26,14 +26,13 @@ export function ProviderManager({ id, refresh }: { id: string; refresh: () => vo
       ]);
       const defaultProfile = profiles?.find((profile) => profile.id === "default") ?? profiles?.[0];
       if (!defaultProfile && !config) throw new Error(translateNow("error.missingProvider"));
-      const primary = defaultProfile?.primary ?? {
-        provider: config?.provider ?? "",
-        model: config?.model ?? "",
-        reasoning: "provider-default",
-        contextWindow: null,
-      };
+      const profile = defaultProfile?.primary;
+      // A provider linked without a model is active on the host before any profile points at it.
+      const linked = config && config.provider !== "" && config.provider !== profile?.provider
+        && (!profile?.provider || config.model === "");
+      const primary = profile && !linked ? profile : { provider: config?.provider ?? "", model: config?.model ?? "" };
       const configMatch = config && config.provider === primary.provider ? config : null;
-      const fallback = defaultProfile?.fallback;
+      const fallback = linked ? undefined : defaultProfile?.fallback;
       setSetup({
         api, saved: saved.map((item, slot) => ({ ...item, slot })),
         current: {
