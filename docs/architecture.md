@@ -714,7 +714,9 @@ schemas, not just message text.
   The start includes `phase: "thinking"`. A `running` event marks each subsequent phase change.
   Phases are `thinking`, `retrying`, `tool`, `subagent`, `approval` and `delivering`.
   `tool` includes the tool name in `detail`; `retrying` includes `primary` or `fallback`.
-  A `failed` event includes a readable `reason`. Startup marks any open turn as interrupted.
+  A `failed` event includes a readable `reason`. Startup marks any open turn as interrupted
+  in its own session. `GET /history` includes `turn`, the `started` event of the turn still open in
+  that session or `null`, so a client that missed the end of a turn stops showing it as working.
   A failed turn the person started is reported as `{kind: "error", id, at, code, message,
   retryable, actions}`: `code` is one of `timeout`, `network`, `auth`, `rate_limit`, `model`,
   `server` or `unknown`; clients translate it to their own copy and keep `message` as the English

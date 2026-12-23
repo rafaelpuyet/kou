@@ -10,7 +10,7 @@ import {
   TurnErrorActionSchema,
   TurnErrorCodeSchema,
 } from "../common.js";
-import { ProgressOutcomeSchema, QuestionEventSchema } from "./push.js";
+import { ProgressOutcomeSchema, QuestionEventSchema, TurnStatusEventSchema } from "./push.js";
 
 export const HistoryApprovalSchema = z.looseObject({
   requestId: z.string(),
@@ -168,5 +168,6 @@ export const HistoryResponseSchema = z.looseObject({
   epoch: z.string(),
   before: z.number().nullable(),
   sessionId: z.string().optional(),
+  turn: TurnStatusEventSchema.nullable().optional(),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;

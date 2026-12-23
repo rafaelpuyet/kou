@@ -66,6 +66,21 @@ async function notifyResumedTurn(
   }
 }
 
+function closeUnresumed(state: GatewayState, saved: TurnCheckpoint): void {
+  for (const target of state.channels.values()) {
+    try {
+      target.turnStatus?.({
+        turnId: saved.turnId,
+        sessionId: saved.sessionId,
+        state: "failed",
+        reason: "Turn could not be resumed",
+      });
+    } catch {
+      // A status is informational and other channels may still receive it.
+    }
+  }
+}
+
 async function resumeTurn(state: GatewayState, saved: TurnCheckpoint): Promise<void> {
   if (state.closed) return;
   const channel = state.channels.get(saved.channel);
@@ -80,18 +95,7 @@ async function resumeTurn(state: GatewayState, saved: TurnCheckpoint): Promise<v
   if (channel === undefined || sessionId === undefined) {
     state.turnStore?.clear(saved.sessionId, saved.turnId);
     await notifyResumedTurn(state, saved, { ok: false, error: new Error("Turn could not be resumed") });
-    for (const target of state.channels.values()) {
-      try {
-        target.turnStatus?.({
-          turnId: saved.turnId,
-          sessionId: saved.sessionId,
-          state: "failed",
-          reason: "Turn could not be resumed",
-        });
-      } catch {
-        // A status is informational and other channels may still receive it.
-      }
-    }
+    closeUnresumed(state, saved);
     return;
   }
   const msg: Incoming = {
@@ -110,7 +114,10 @@ async function resumeTurn(state: GatewayState, saved: TurnCheckpoint): Promise<v
   while (currentSlot.inProgress !== undefined) await currentSlot.last;
   if (state.closed) return;
   // A new message may have cancelled the checkpoint while this resume waited for the slot.
-  if (state.turnStore === undefined || !state.turnStore.list("chat").some((item) => item.turnId === saved.turnId && item.sessionId === saved.sessionId)) return;
+  if (state.turnStore === undefined || !state.turnStore.list("chat").some((item) => item.turnId === saved.turnId && item.sessionId === saved.sessionId)) {
+    closeUnresumed(state, saved);
+    return;
+  }
   try {
     await begin(state, msg, channel, undefined, undefined, saved);
   } catch (error) {

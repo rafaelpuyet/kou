@@ -156,7 +156,8 @@ export class EventQueue {
     this.nextId = Number(meta.next);
     for (const event of this.pending()) {
       if (event.kind !== "turn-status" || resumable.has(event.turnId)) continue;
-      this.push({ kind: "turn-status", turnId: event.turnId, state: "failed", reason: "Turn interrupted by server restart" });
+      this.push({ kind: "turn-status", turnId: event.turnId, state: "failed", reason: "Turn interrupted by server restart",
+        ...(event.sessionId !== undefined ? { sessionId: event.sessionId } : {}) });
     }
   }
 
@@ -164,6 +165,9 @@ export class EventQueue {
   get empty(): boolean { return this.store.read(db => !db.prepare("SELECT 1 FROM events LIMIT 1").get()); }
   cursor(): number { return this.nextId - 1; }
   pending(): PushEvent[] { return this.store.pending(); }
+  openTurn(session: string, defaultId: string): PushEvent | undefined {
+    return this.pending().reverse().find(e => e.kind === "turn-status" && (e.sessionId ?? defaultId) === session);
+  }
 
   private append(events: NewEvent[], seed = false, dispatch = false): PushEvent[] {
     const epoch = seed ? randomUUID() : this.generation;

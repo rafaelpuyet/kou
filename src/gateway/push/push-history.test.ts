@@ -148,7 +148,7 @@ it("seeds an empty queue from the chat and pairs under the configured name", asy
         assert.ok(epoch);
         if (restart) assert.equal(epoch, seededEpoch);
         seededEpoch = epoch;
-        assert.deepEqual(page, { messages: expected, approvals: [], questions: [], cursor: 6, before: 1, sessionId: "kou" });
+        assert.deepEqual(page, { messages: expected, approvals: [], questions: [], cursor: 6, before: 1, sessionId: "kou", turn: null });
         const pending = await fetch(`${base}/pending?since=4`, { headers: auth(paired.token) });
         assert.deepEqual(await pending.json(), { cursor: 6, epoch, instanceName: name, events: [
           { id: 5, kind: "user", sessionId: "kou", text: "hola", at: Date.parse(last), attachment },

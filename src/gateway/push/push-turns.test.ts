@@ -288,8 +288,12 @@ it("keeps internal turns out of the chat progress and turn-status stream while n
 it("closes an open turn on restart and replays the terminal event once to a reconnecting phone", () =>
   withDir("kou-push-turn-restart-", async (dir) => {
     const r = await rig(dir);
-    r.channel.turnStatus({ turnId: "crashed", state: "started" });
-    r.channel.turnStatus({ turnId: "crashed", state: "running", phase: "tool", detail: "read" });
+    const openTurn = async (base: string, sessionId: string) =>
+      ((await (await fetch(`${base}/history?sessionId=${sessionId}`, { headers: auth(r.token) })).json()) as { turn: { turnId: string } | null }).turn;
+    r.channel.turnStatus({ turnId: "crashed", state: "started", sessionId: "work" });
+    r.channel.turnStatus({ turnId: "crashed", state: "running", phase: "tool", detail: "read", sessionId: "work" });
+    assert.equal((await openTurn(r.base, "work"))?.turnId, "crashed");
+    assert.equal(await openTurn(r.base, "other"), null);
     const pending = await fetch(`${r.base}/pending`, { headers: auth(r.token) });
     const before = await pending.json() as { cursor: number; epoch: string };
     assert.equal(before.cursor, 2);
@@ -305,8 +309,9 @@ it("closes an open turn on restart and replays the terminal event once to a reco
       assert.equal(body.cursor, 3);
       assert.deepEqual(body.events, [{
         kind: "turn-status", turnId: "crashed", state: "failed", reason: "Turn interrupted by server restart",
-        at: body.events[0]?.at, id: 3,
+        sessionId: "work", at: body.events[0]?.at, id: 3,
       }]);
+      assert.equal(await openTurn(restarted.base, "work"), null, "the session that was working learns its turn ended");
       assert.deepEqual(new EventQueue(join(dir, "queue.json")).since(3), [], "reopening does not close the same turn twice");
     } finally {
       restarted.close();
