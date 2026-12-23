@@ -19,7 +19,7 @@ export interface ComputerBackend {
   wheel(deltaX: number, deltaY: number): void;
   key(vk: number, down: boolean, extended: boolean): void;
   unicode(codeUnit: number, down: boolean): void;
-  /** Types a whole string at once: down/up events for every code unit in one SendInput call. */
+  /** Sends down/up events for every code unit in one SendInput call; `typeText` paces long text. */
   text(text: string): void;
   captureScreen(): ScreenCapture;
   foregroundWindow(): number | null;

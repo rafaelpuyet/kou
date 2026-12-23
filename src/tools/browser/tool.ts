@@ -106,7 +106,7 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
               url: page.url,
               title: page.title,
             }));
-            const answerModel = ctx.answerModel;
+            const answerModel = ctx.answerModel?.();
             if (answerModel === undefined) {
               return {
                 action: "ask",

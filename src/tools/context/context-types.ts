@@ -62,7 +62,7 @@ export interface ToolContext {
   viewRef?: import("../run-scope.js").ViewRef;
   reactRef?: ReactRef;
   /** Text-only auxiliary model wired to the main model (for example browser `ask`). */
-  answerModel?: LanguageModel;
+  answerModel?: () => LanguageModel | undefined;
   /** Input modalities the active model accepts; unset means unknown (try it), false refuses it. */
   capabilities?: ModelCapabilities;
   /** Live transcription settings chosen in the app; overrides environment defaults. */

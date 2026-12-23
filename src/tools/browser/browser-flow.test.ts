@@ -204,7 +204,7 @@ describe("the browser", () => {
 
   it("answers ask with verified quotes, drops invented ones, and uses brief mode for several URLs", async () => {
     const ask = async (model: string, args: Record<string, unknown>) => {
-      const tool = browserTool({ browser: session(fakeBrowser()), answerModel: answerModel(model) });
+      const tool = browserTool({ browser: session(fakeBrowser()), answerModel: () => answerModel(model) });
       return (await tool({ action: "ask", ...args })) as { answer: string | null; quotes?: string[]; mode: string; sources_read?: number };
     };
     const got = await ask('{"answer":"Dice usuario y clave","quotes":["usuario y clave visible"]}', { question: "¿Qué dice?" });

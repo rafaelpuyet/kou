@@ -22,10 +22,28 @@ function recordingBackend(over: Partial<ComputerBackend> = {}) {
 }
 
 describe("typeText", () => {
-  it("types the whole text in one call, mapping newlines to carriage returns", async () => {
+  it("types text mapping newlines to carriage returns", async () => {
     const { backend, events } = recordingBackend();
     assert.equal(await typeText(backend, "aé\r\nb\nc"), 6);
     assert.deepEqual(events.filter((event) => event.down).map((event) => event.unit), [97, 0xe9, 0x0d, 98, 0x0d, 99]);
+  });
+
+  it("feeds a long text in bursts the window can absorb and stops if it loses the foreground", async () => {
+    let current = 7;
+    const bursts: string[] = [];
+    const { backend } = recordingBackend({
+      foregroundWindow: () => current,
+      text: (part) => { bursts.push(part); },
+    });
+    const long = "transcripción ".repeat(20);
+    await typeText(backend, long, undefined, 7);
+    assert.equal(bursts.join(""), long);
+    assert.ok(bursts.every((part) => part.length <= 32));
+    bursts.length = 0;
+    const typing = typeText(backend, long, undefined, 7);
+    current = 8;
+    await assert.rejects(() => typing, /lost focus after 32 of/);
+    assert.equal(bursts.length, 1);
   });
 
   it("aborts before typing anything when the signal is already aborted", async () => {
