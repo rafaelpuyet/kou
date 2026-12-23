@@ -162,61 +162,59 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                             }}
                           />
                         </div>
-                        <>
-                            <div className="onboarding-row-actions">
+                        <div className="onboarding-row-actions">
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            onClick={() => void fetchManualModels()}
+                            disabled={busy || lookingModels}
+                          >
+                            {lookingModels
+                              ? t("onboarding.providerFetching")
+                              : t("onboarding.providerFetchModels")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            onClick={() => void probeManualModel()}
+                            disabled={busy || probing}
+                          >
+                            {probing
+                              ? t("onboarding.providerTesting")
+                              : t("onboarding.providerTest")}
+                          </button>
+                        </div>
+                        {manualFound.length > 0 ? (
+                          <div className="model-chips">
+                            {manualFound.map((model) => (
                               <button
+                                key={model}
                                 type="button"
-                                className="btn btn-soft btn-sm"
-                                onClick={() => void fetchManualModels()}
-                                disabled={busy || lookingModels}
+                                className={`model-chip${manualModel.trim() === model ? " is-selected" : ""}`}
+                                onClick={() => {
+                                  setManualModel(model);
+                                  setManualTest(null);
+                                }}
+                                disabled={busy}
                               >
-                                {lookingModels
-                                  ? t("onboarding.providerFetching")
-                                  : t("onboarding.providerFetchModels")}
+                                {model}
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-soft btn-sm"
-                                onClick={() => void probeManualModel()}
-                                disabled={busy || probing}
-                              >
-                                {probing
-                                  ? t("onboarding.providerTesting")
-                                  : t("onboarding.providerTest")}
-                              </button>
-                            </div>
-                            {manualFound.length > 0 ? (
-                              <div className="model-chips">
-                                {manualFound.map((model) => (
-                                  <button
-                                    key={model}
-                                    type="button"
-                                    className={`model-chip${manualModel.trim() === model ? " is-selected" : ""}`}
-                                    onClick={() => {
-                                      setManualModel(model);
-                                      setManualTest(null);
-                                    }}
-                                    disabled={busy}
-                                  >
-                                    {model}
-                                  </button>
-                                ))}
-                              </div>
-                            ) : null}
-                            {manualModelsError ? (
-                              <span className="error-text" role="alert">
-                                {manualModelsError}
-                              </span>
-                            ) : null}
-                            {manualTest ? (
-                              <span
-                                className={`test-result ${manualTest.ok ? "is-ok" : "is-fail"}`}
-                                role="status"
-                              >
-                                {manualTest.text}
-                              </span>
-                            ) : null}
-                        </>
+                            ))}
+                          </div>
+                        ) : null}
+                        {manualModelsError ? (
+                          <span className="error-text" role="alert">
+                            {manualModelsError}
+                          </span>
+                        ) : null}
+                        {manualTest ? (
+                          <span
+                            className={`test-result ${manualTest.ok ? "is-ok" : "is-fail"}`}
+                            role="status"
+                          >
+                            {manualTest.text}
+                          </span>
+                        ) : null}
                       </div>
                       </details>
                       {canSummarizeManual && !setup && changeOptions(t("welcome.change"))}
