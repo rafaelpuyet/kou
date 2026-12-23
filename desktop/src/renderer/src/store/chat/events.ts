@@ -2,7 +2,7 @@ import { mediaOf, parseAgentError, parseQuestion, parseView, toEpoch } from "../
 import type { CallInvitation, PushEvent, QuestionResult } from "../../api/models";
 import { resolveLocale, translate, type MessageKey } from "../../i18n";
 import { approvalReasonText, localizedError, noticeText } from "../../lib/serverText";
-import { isSilentToolProgress, toolDisplayName } from "../../lib/tools";
+import { activityKey, isSilentToolProgress, toolDisplayName } from "../../lib/tools";
 import { useAppStore } from "../app";
 import { matchOptimisticUser, upsertItem } from "./history";
 import { eventKey, isRoutineNotice, noticeFailure } from "./types";
@@ -92,8 +92,7 @@ export function applyServerEvent(
     }
     case "progress": {
       if (isSilentToolProgress(event.tool)) break;
-      const toolName = toolDisplayName(event.tool, currentTranslate);
-      activity = event.detail ? `${toolName}: ${event.detail}` : toolName;
+      activity = currentTranslate("chat.statusTool");
       items = upsertItem(items, {
         kind: "tool",
         key: eventKey(event.id),
@@ -112,9 +111,7 @@ export function applyServerEvent(
     case "turn-status": {
       if (event.state === "started" || event.state === "running") {
         working = true;
-        activity = event.state === "running" && event.phase === "retrying"
-          ? currentTranslate(event.detail === "fallback" ? "chat.retryingFallback" : "chat.retryingPrimary")
-          : null;
+        activity = currentTranslate(activityKey(event.phase, event.detail));
       } else if (event.state === "done" || event.state === "failed") {
         working = false;
         activity = null;

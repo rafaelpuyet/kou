@@ -26,6 +26,7 @@ const TOOL_ICONS: Record<string, IconName> = {
   web_search: "search",
   search_files: "search",
   search_history: "search",
+  vision_analyze: "image",
   clarify: "chat",
   routine: "clock",
   transcribe: "mic",
@@ -47,6 +48,7 @@ const TOOL_LABELS: Record<string, MessageKey> = {
   web_search: "chat.tool.webSearch",
   search_files: "chat.tool.searchFiles",
   search_history: "chat.tool.searchHistory",
+  vision_analyze: "chat.tool.visionAnalyze",
   clarify: "chat.tool.clarify",
   routine: "chat.tool.routine",
   transcribe: "chat.tool.transcribe",
@@ -73,7 +75,10 @@ export function ToolRow({ item, nested = false }: { item: ToolItem; nested?: boo
   const { t } = useI18n();
   if (item.outcome) {
     return (
-      <div className="chat-outcome">{t(OUTCOME_LABELS[item.outcome], { title: item.detail })}</div>
+      <div className="chat-outcome">
+        <Icon name={item.outcome.startsWith("routine-") ? "clock" : "task"} size={15} />
+        <span>{t(OUTCOME_LABELS[item.outcome], { title: item.detail })}</span>
+      </div>
     );
   }
   const tool = item.tool || item.detail;

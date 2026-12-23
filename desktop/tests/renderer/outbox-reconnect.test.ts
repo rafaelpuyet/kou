@@ -65,6 +65,7 @@ describe("outbox after reconnect", () => {
 
   it("sends items queued while offline as soon as the next poll succeeds without events", async () => {
     let polls = 0;
+    const waits: (string | null)[] = [];
     const sent: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -80,6 +81,7 @@ describe("outbox after reconnect", () => {
       }
       if (url.pathname === "/pending") {
         polls += 1;
+        waits.push(url.searchParams.get("wait"));
         if (polls === 1) throw new TypeError("Network error");
         if (polls === 2) return jsonResponse({ cursor: 0, epoch: "e1", events: [] });
         return new Promise<Response>((_, reject) => {
@@ -110,6 +112,8 @@ describe("outbox after reconnect", () => {
     expect(sent[0]).toContain("audio en cola");
     expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).outbox).toHaveLength(0);
     expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).status).toBe("ready");
+    // The first answer after an outage never waits for news, so "offline" clears at once.
+    expect(waits[1] ?? "0").toBe("0");
     manager.stopSession(INSTANCE);
   });
 

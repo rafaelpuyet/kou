@@ -188,16 +188,16 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
   });
   gatewayBusy = () => gateway.isBusy();
   pushChannel = channels.find((c): c is PushChannel => c instanceof PushChannel);
-  models.health.notify = async (id, sessionId) => {
-    const profile = models.modelProfiles[id]?.name ?? id;
+  const profileName = (id: string) => models.modelProfiles[id]?.name ?? id;
+  models.health.notify = async (id, sessionId, reason) => {
     return await pushChannel?.send({
       channel: "push", user: "owner", sessionId: sessionId || defaultSessionId(dataDir), notice: true,
-      noticeCode: "model.unavailable", noticeParams: { profile },
+      noticeCode: "model.unavailable", noticeParams: { profile: profileName(id), ...(reason !== undefined ? { reason } : {}) },
       text: "The model profile is unavailable.",
     }) === "queued";
   };
-  models.health.routineError = (sessionId, job, attempt) => {
-    pushChannel?.routineFailure(sessionId, job, attempt);
+  models.health.routineError = (sessionId, job, attempt, profile, reason) => {
+    pushChannel?.routineFailure(sessionId, job, attempt, { profile: profileName(profile), reason });
   };
   setupPushRuntime({
     base,

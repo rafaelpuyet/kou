@@ -11,6 +11,19 @@ export function isSilentToolProgress(tool: string): boolean {
   return SILENT_PROGRESS_TOOLS.has(tool);
 }
 
+/** What a turn is doing, in the same words as the phone. */
+export function activityKey(phase: string | undefined, detail: string | undefined): MessageKey {
+  switch (phase) {
+    case "thinking": return "chat.statusThinking";
+    case "retrying": return detail === "fallback" ? "chat.retryingFallback" : "chat.retryingPrimary";
+    case "tool": return "chat.statusTool";
+    case "subagent": return "chat.subagentActive";
+    case "approval": return "chat.waitingApproval";
+    case "delivering": return "chat.statusDelivering";
+    default: return "chat.thinking";
+  }
+}
+
 export function toolDisplayName(tool: string, t: (key: MessageKey) => string): string {
   const key = TOOL_DISPLAY_KEYS[tool];
   return key ? t(key) : tool;

@@ -54,7 +54,7 @@ export function ChatHeader({
             <span className="chat-header-status" title={statusText || instanceName}>
               {sessionName && instanceName}
               {sessionName && statusText && " · "}
-              {statusText}
+              {statusText && <span className={attention && status === "ready" ? "is-waiting" : undefined}>{statusText}</span>}
             </span>
           )}
         </span>

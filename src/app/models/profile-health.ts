@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { classifyTurnError, markProfileFailure } from "../../gateway/turn-error.js";
+import { classifyTurnError, markProfileFailure, type TurnErrorCode } from "../../gateway/turn-error.js";
 import { log } from "../../logger.js";
 import { withDb } from "../../session/store.js";
 import { saveRoutineSession, type RoutineSession } from "../../routine/sessions.js";
@@ -25,9 +25,9 @@ export class ProfileHealth {
   private readonly shutdown = new AbortController();
   private timer?: NodeJS.Timeout;
   private readonly sending = new Set<string>();
-  notify?: (profile: string, session: string) => Promise<boolean>;
+  notify?: (profile: string, session: string, reason?: TurnErrorCode) => Promise<boolean>;
   recovered?: (profile: string) => void;
-  routineError?: (session: string, job: string, attempt: number) => void;
+  routineError?: (session: string, job: string, attempt: number, profile: string, reason: TurnErrorCode) => void;
 
   constructor(
     private readonly dataDir: string,
@@ -55,11 +55,11 @@ export class ProfileHealth {
     this.restore(profile);
   }
 
-  private async flush(profile: string, session: string): Promise<void> {
+  private async flush(profile: string, session: string, reason?: TurnErrorCode): Promise<void> {
     if (!this.notify || this.sending.has(profile)) return;
     this.sending.add(profile);
     try {
-      if (await this.notify(profile, session)) {
+      if (await this.notify(profile, session, reason)) {
         withDb(this.dataDir, db => db.prepare("UPDATE model_outages SET notice=NULL WHERE profile=? AND notice=?").run(profile, session));
       }
     } catch (error) {
@@ -86,7 +86,7 @@ export class ProfileHealth {
           INSERT INTO model_outages(profile,probe_at,notice) VALUES(?,?,?)
           ON CONFLICT(profile) DO UPDATE SET probe_at=excluded.probe_at RETURNING notice
         `).get(profile, this.now() + HOUR, session)) as { notice: string | null };
-        if (row.notice !== null) await this.flush(profile, row.notice);
+        if (row.notice !== null) await this.flush(profile, row.notice, classifyTurnError(error).code);
       }
       throw error;
     } finally {
@@ -160,8 +160,9 @@ export class ProfileHealth {
     const stop = signal ? AbortSignal.any([signal, this.shutdown.signal]) : this.shutdown.signal;
     for (;;) {
       await this.due(session, stop);
+      const used = profile();
       try {
-        const result = await this.run(profile(), execute, destination, stop);
+        const result = await this.run(used, execute, destination, stop);
         delete session.retryAt;
         return result;
       } catch (error) {
@@ -173,7 +174,7 @@ export class ProfileHealth {
           session.phase = "complete";
         }
         saveRoutineSession(this.dataDir, session);
-        this.routineError?.(destination, session.job, failures);
+        this.routineError?.(destination, session.job, failures, used, classifyTurnError(error).code);
         if (failures >= 3) throw error;
       }
     }

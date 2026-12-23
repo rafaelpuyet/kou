@@ -60,6 +60,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
 
   return (
     <>
+      {banner}
       <div
         className={`chat-timeline${isEmpty ? " is-empty" : ""}`}
         ref={scrollRef}
@@ -72,7 +73,6 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
           </div>
         ) : (
           <div className={`chat-reading${isEmpty ? " is-empty" : ""}`}>
-            {banner}
             {isEmpty ? (
               <div className="chat-empty">
                 <div className="shell-avatar">

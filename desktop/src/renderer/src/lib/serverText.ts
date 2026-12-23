@@ -74,6 +74,26 @@ const APPROVAL_FAILURE_KEYS: Record<string, MessageKey> = {
   "tool-failed": "approval.failure.toolFailed",
 };
 
+const ERROR_TITLE_KEYS: Record<string, MessageKey> = {
+  timeout: "chat.errorTitleTimeout",
+  network: "chat.errorTitleNetwork",
+  auth: "chat.errorTitleAuth",
+  rate_limit: "chat.errorTitleRateLimit",
+  model: "chat.errorTitleModel",
+  server: "chat.errorTitleServer",
+};
+
+export function errorTitleKeyOf(code: string): MessageKey {
+  return ERROR_TITLE_KEYS[code] ?? "chat.errorTitleUnknown";
+}
+
+/** Which profile failed and why; older servers do not say it. */
+function withCause(text: string, params: Params): string {
+  const reason = param(params, "reason");
+  if (!reason) return text;
+  return `${text} ${translateNow("notice.cause", { profile: param(params, "profile"), reason: translateNow(errorTitleKeyOf(reason)) })}`;
+}
+
 function approvalFailureText(params: Params): string {
   const key = APPROVAL_FAILURE_KEYS[param(params, "reason")] ?? "approval.failure.unknown";
   if (key === "approval.failure.toolUnavailable") {
@@ -85,11 +105,11 @@ function approvalFailureText(params: Params): string {
 export function noticeText(code: string, params: Params, fallback: string): string {
   switch (code) {
     case "model.unavailable":
-      return translateNow("notice.modelUnavailable", { profile: param(params, "profile") });
+      return withCause(translateNow("notice.modelUnavailable", { profile: param(params, "profile") }), params);
     case "routine.retry":
-      return translateNow("notice.routineRetry", { job: param(params, "job"), attempt: param(params, "attempt") });
+      return withCause(translateNow("notice.routineRetry", { job: param(params, "job"), attempt: param(params, "attempt") }), params);
     case "routine.exhausted":
-      return translateNow("notice.routineExhausted", { job: param(params, "job") });
+      return withCause(translateNow("notice.routineExhausted", { job: param(params, "job") }), params);
     case "approval.expired":
       return translateNow("notice.approvalExpired", { requestId: param(params, "requestId") });
     case "approval.failed":

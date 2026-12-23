@@ -15,6 +15,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
   const { instanceId, api, controller } = runtime;
   const signal = controller.signal;
   let backoff = 1000;
+  let lost = false;
   while (!signal.aborted) {
     if (runtime.unpaired) break;
     if (sessionsOf(instanceId).length === 0 || !runtime.restored || !runtime.synced) {
@@ -39,7 +40,8 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
     }
     try {
       const pending = await api.pending(runtime.cursor, {
-        wait: 25,
+        // Right after an outage the answer must come at once: a long wait would keep showing it as offline.
+        wait: lost ? 0 : 25,
         epoch: runtime.epoch ?? undefined,
         signal,
       });
@@ -55,6 +57,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
         if (pending.events.length > 0) routeEvents(runtime, pending.events);
       }
       markReachable(runtime);
+      lost = false;
       const active = activeSessionId(instanceId);
       if (active && !runtime.loaded.has(keyOf(instanceId, active))) {
         void ensureSessionLoaded(instanceId, active);
@@ -79,6 +82,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
             : translateNow("error.network");
       useSessionsStore.getState().setStatus(instanceId, "offline", message);
       markActiveOffline(instanceId, message);
+      lost = true;
       await sleep(backoff, signal);
       backoff = Math.min(backoff * 2, 10_000);
     }

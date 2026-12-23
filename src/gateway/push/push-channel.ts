@@ -229,9 +229,9 @@ export class PushChannel implements Channel {
 
   readonly supportsReplies = true;
 
-  routineFailure(sessionId: string, job: string, attempt: number): void {
+  routineFailure(sessionId: string, job: string, attempt: number, cause: { profile: string; reason: string }): void {
     this.queue.push({
-      kind: "notice", sessionId, params: { job, attempt: String(attempt) },
+      kind: "notice", sessionId, params: { job, attempt: String(attempt), ...cause },
       code: attempt < 3 ? "routine.retry" : "routine.exhausted",
       text: attempt < 3 ? "Model unavailable. Retrying in five minutes." : "The routine failed after three attempts.",
     });

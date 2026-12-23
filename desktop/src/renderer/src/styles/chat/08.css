@@ -269,6 +269,9 @@
 
 
 .chat-outcome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   max-width: min(560px, 100%);
   padding: 2px 0;
   font-size: var(--text-meta);
@@ -276,4 +279,9 @@
   color: var(--text-2);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.chat-outcome svg {
+  flex: none;
+  color: var(--accent);
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "../../i18n";
 import { formatClock } from "../../lib/format";
+import { errorTitleKeyOf } from "../../lib/serverText";
 import { useAppStore } from "../../store/app";
 import type { AssistantMessageItem, ErrorItem } from "../../store/chat";
 import { Icon } from "../Icon";
@@ -17,11 +18,12 @@ export function FailureGroup({ items }: { items: (AssistantMessageItem | ErrorIt
     item.kind === "error" ? t(errorTitleKey(item.error)) : item.text;
   const jobs = [...new Set(items.flatMap((item) => (item.kind === "assistant" && item.failure?.job ? [item.failure.job] : [])))];
   const [job] = jobs;
+  const reasonCode = items.flatMap((item) => (item.kind === "assistant" && item.failure?.reason ? [item.failure.reason] : [])).at(-1);
   const label =
     job === undefined
       ? textOf(last)
       : jobs.length === 1
-        ? t("chat.failedRoutine", { job })
+        ? t("chat.failedRoutine", { job, reason: t(reasonCode ? errorTitleKeyOf(reasonCode) : "chat.noModelReply") })
         : t("chat.failedRoutines", { count: jobs.length });
   return (
     <div className="tool-group failure-group">

@@ -149,8 +149,11 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 <span className="sidebar-row-main">
                   <span className="sidebar-row-top">
                     <span className="sidebar-row-name">{instance.name}</span>
-                    <span className={`sidebar-row-status${offline ? " is-offline" : ""}`}>
-                      {!status || status === "loading" ? t("common.loading") : t(offline ? "sidebar.disconnected" : "sidebar.online")}
+                    <span
+                      className={`sidebar-row-status${status === "ready" ? " is-online" : ""}`}
+                      title={status === "ready" ? t("sidebar.online") : undefined}
+                    >
+                      {offline && t("sidebar.disconnected")}
                     </span>
                     <span className="sidebar-row-chevron" aria-hidden="true">
                       <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />

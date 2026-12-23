@@ -228,7 +228,7 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
         <span>{chat.status === "unpaired" ? t("error.401") : t("chat.reconnecting")}</span>
         <button
           type="button"
-          className="btn btn-soft btn-sm"
+          className="btn btn-ghost btn-sm"
           onClick={() => void reloadHistory(activeId, sessionId)}
         >
           {t("common.retry")}

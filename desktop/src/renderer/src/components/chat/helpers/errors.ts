@@ -1,6 +1,6 @@
 import type { AgentError } from "../../../api/models";
 import type { MessageKey } from "../../../i18n";
-import { errorBodyKey } from "../../../lib/serverText";
+import { errorBodyKey, errorTitleKeyOf } from "../../../lib/serverText";
 import type { IconName } from "../../Icon";
 
 export function errorTextKey(error: AgentError): MessageKey | null {
@@ -8,22 +8,7 @@ export function errorTextKey(error: AgentError): MessageKey | null {
 }
 
 export function errorTitleKey(error: AgentError): MessageKey {
-  switch (errorTextKey(error)) {
-    case "chat.errorTimeout":
-      return "chat.errorTitleTimeout";
-    case "chat.errorNetwork":
-      return "chat.errorTitleNetwork";
-    case "chat.errorAuth":
-      return "chat.errorTitleAuth";
-    case "chat.errorRateLimit":
-      return "chat.errorTitleRateLimit";
-    case "chat.errorModel":
-      return "chat.errorTitleModel";
-    case "chat.errorServer":
-      return "chat.errorTitleServer";
-    default:
-      return "chat.errorTitleUnknown";
-  }
+  return errorTitleKeyOf(error.code);
 }
 
 export function errorIconName(error: AgentError): IconName {

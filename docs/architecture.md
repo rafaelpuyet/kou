@@ -520,7 +520,9 @@ schemas, not just message text.
   Success from a real request or a probe clears the outage. A routine retries twice at five-minute
   intervals, preserving the attempt and its deadline across restarts; each attempt reads the profile
   again, so a model changed meanwhile is the one used. Pointing a profile at other models clears its
-  outage and resumes what was waiting for it.
+  outage and resumes what was waiting for it. The notices of a failed routine name the profile and
+  the kind of failure (`timeout`, `auth`, `rate_limit`, …), since a routine can use a different
+  profile than the chat it reports to.
 - A missed one-time job runs once. Repeating jobs recover the latest missed slot. Each scheduled
   prompt carries its planned and actual local start. Notification collectors retain the next poll time.
 - Journal keeps a durable cursor for missing dates, including a local entry for each inactive day.

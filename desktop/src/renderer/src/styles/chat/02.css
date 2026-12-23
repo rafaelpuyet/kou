@@ -52,19 +52,12 @@
 }
 
 .chat-banner {
-  position: sticky;
-  top: 8px;
-  z-index: 5;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--air-md);
-  margin-bottom: var(--air-md);
-  padding: 8px 10px 8px 14px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--card-shadow);
+  padding: 8px calc(var(--thread-margin) + 10px) 0;
   font-size: 13px;
   color: var(--text-2);
 }
@@ -78,21 +71,11 @@
 }
 
 .chat-day {
-  display: flex;
-  align-items: center;
-  gap: var(--air-lg);
+  text-align: center;
   margin: var(--air-md) 0 0;
   color: var(--text-3);
   font-size: var(--text-meta);
   font-weight: 500;
-}
-
-.chat-day::before,
-.chat-day::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: var(--border);
 }
 
 /* Items */

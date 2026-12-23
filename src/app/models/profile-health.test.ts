@@ -89,6 +89,8 @@ describe("Model profile health", () => {
       let now = 0;
       const calls: string[] = [];
       const health = new ProfileHealth(dir, async () => false, () => now, async ms => { now += ms; });
+      const told: unknown[] = [];
+      health.routineError = (_session, job, attempt, profile, reason) => { told.push([job, attempt, profile, reason]); };
       const job = routineRecord({ name: "once-model", prompt: "Report", schedule: { kind: "once", runAt: "2099-01-01T12:00:00Z" } });
       await saveRoutineJobs(dir, [job]);
       const registry = await setupRoutine(routineSetupDeps(dir, {
@@ -103,6 +105,7 @@ describe("Model profile health", () => {
         const result = await registry.runNow("once-model");
         assert.equal(result.ok, false);
         assert.deepEqual(calls, [0, 300_000, 600_000].flatMap(at => ["primary@" + at, "secondary@" + at]));
+        assert.deepEqual(told, [1, 2, 3].map(attempt => ["once-model", attempt, "daily", "server"]));
         assert.equal((await loadRoutineJobs(dir)).some(record => record.name === "once-model"), false);
       } finally {
         registry.stop();

@@ -175,11 +175,11 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--presence);
+  background: var(--text-4);
 }
 
-.sidebar-row-status.is-offline::before {
-  background: var(--text-4);
+.sidebar-row-status.is-online::before {
+  background: var(--presence);
 }
 
 .sidebar-unread {

@@ -58,7 +58,9 @@ describe("chat item state", () => {
     chat = applyServerEvent(chat, status(2, "retrying", "fallback")).chat;
     expect(chat.activity).toMatch(/backup|respaldo/i);
     chat = applyServerEvent(chat, parsePushEvent({ id: 3, kind: "progress", at: 3, tool: "read", detail: "notes.md" })).chat;
-    expect(chat.activity).toBe("read: notes.md");
+    expect(chat.activity).toMatch(/tools|herramientas/i);
+    chat = applyServerEvent(chat, status(4, "delivering")).chat;
+    expect(chat.activity).toMatch(/writing|escribiendo/i);
     expect(chat.working).toBe(true);
   });
 
@@ -123,7 +125,7 @@ describe("chat item state", () => {
       detail: "notes.md",
     });
     const second = applyServerEvent(chat, tool).chat;
-    expect(second.activity).toBe("read: notes.md");
+    expect(second.activity).toMatch(/tools|herramientas/i);
 
     const at = new Date(2026, 0, 10, 10, 0).getTime();
     const row = (id: number): TimelineItem => ({
@@ -245,9 +247,10 @@ describe("chat item state", () => {
     const down = parsePushEvent({ id: 1, kind: "notice", code: "model.unavailable", params: { profile: "Daily" } });
     const first = applyServerEvent(emptyChat(), down);
     expect(first.effects.notify?.text).toContain("Daily");
-    const retry = parsePushEvent({ id: 2, kind: "notice", code: "routine.retry", params: { job: "digest", attempt: "1" } });
+    const retry = parsePushEvent({ id: 2, kind: "notice", code: "routine.retry", params: { job: "digest", attempt: "1", profile: "Night", reason: "rate_limit" } });
     const second = applyServerEvent(first.chat, retry);
     expect(second.effects.notify).toBeUndefined();
+    expect(second.chat.items.at(-1)).toMatchObject({ failure: { job: "digest", reason: "rate_limit" }, text: expect.stringMatching(/Night: (Usage limit reached|Límite de uso alcanzado)/) });
     const failed = parsePushEvent({ id: 3, kind: "error", code: "server", profileFailure: true, retryable: true });
     const third = applyServerEvent(second.chat, failed);
     expect(third.effects.notify).toBeUndefined();

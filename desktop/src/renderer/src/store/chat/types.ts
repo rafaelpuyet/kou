@@ -40,7 +40,7 @@ export interface AssistantMessageItem {
   replyTo?: number | null;
   notice?: boolean;
   /** An outage notice; `job` names the routine it stopped, if any. */
-  failure?: { job: string };
+  failure?: { job: string; reason: string };
 }
 
 export interface ToolItem {
@@ -193,7 +193,8 @@ const FAILURE_NOTICES = new Set(["model.unavailable", "routine.retry", "routine.
 
 export function noticeFailure(code: string, params: Record<string, unknown>): Pick<AssistantMessageItem, "failure"> {
   if (!FAILURE_NOTICES.has(code)) return {};
-  return { failure: { job: typeof params.job === "string" ? params.job.trim() : "" } };
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  return { failure: { job: text(params.job), reason: text(params.reason) } };
 }
 
 /** Something that failed on its own, with no message of the person to send again. */
