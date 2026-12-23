@@ -6,9 +6,8 @@ import { useAppStore } from "../store/app";
 import { applyServerEvents, groupEventsBySession } from "../store/chat";
 import type { EventEffects } from "../store/chat";
 import { useSessionsStore } from "../store/sessions";
-import { refreshSessions } from "./history";
 import { dropUnread, isViewing, markSessionRead } from "./read";
-import { defaultSessionId, keyOf, updateChatKey } from "./state";
+import { defaultSessionId, keyOf, sessionsOf, updateChatKey } from "./state";
 import type { Runtime } from "./state";
 
 export function instanceName(instanceId: string): string {
@@ -64,8 +63,9 @@ function inHistory(event: PushEvent, cursor: number): boolean {
 
 export function routeEvents(runtime: Runtime, events: PushEvent[]): void {
   const { instanceId } = runtime;
-  if (events.some((event) => event.kind === "sessions-changed")) {
-    void refreshSessions(instanceId).catch(() => []);
+  const known = new Set(sessionsOf(instanceId).map((session) => session.id));
+  if (events.some((event) => event.kind === "sessions-changed" || (event.sessionId && !known.has(event.sessionId)))) {
+    runtime.staleList = true;
   }
   const chatEvents = events.filter((event) => event.kind !== "sessions-changed");
   if (chatEvents.length === 0) return;

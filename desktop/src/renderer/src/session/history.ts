@@ -1,4 +1,4 @@
-import { ApiError } from "../api/client";
+import { ApiError, type KouApi } from "../api/client";
 import { translateNow } from "../i18n";
 import type { HistoryPage, Session } from "../api/models";
 import { useAppStore } from "../store/app";
@@ -6,6 +6,7 @@ import { chatFromHistoryPage, prependHistoryPage, useChatStore } from "../store/
 import { useSessionsStore } from "../store/sessions";
 import { apiFor } from "./actions";
 import { clearLocalOutbox, flushOutbox } from "./outbox";
+import { dropUnread } from "./read";
 import { startSession } from "./runtime";
 import { activeSessionId, chatOf, keyOf, persistDrafts, rejectCallbacksForSession, runtimes, sessionsOf, targetSessionId, updateChat, updateChatKey } from "./state";
 import type { Runtime } from "./state";
@@ -38,17 +39,51 @@ export async function refreshAllHistories(runtime: Runtime, signal: AbortSignal)
       try {
         await refreshSessionHistory(runtime, sessionId, signal);
       } catch {
-        // Keep the previous history of a session that failed to refresh.
+        // Keep the previous history of a session that failed to refresh, and load it again when it is opened.
+        runtime.loaded.delete(keyOf(runtime.instanceId, sessionId));
       }
     }),
   );
 }
 
+const listRequests = new Map<string, number>();
+
+/** Loads the list, keeps the open session if it still exists and forgets what was deleted elsewhere. */
+async function fetchSessions(instanceId: string, api: KouApi): Promise<Session[]> {
+  const request = (listRequests.get(instanceId) ?? 0) + 1;
+  listRequests.set(instanceId, request);
+  const list = await api.listSessions();
+  // A slower, older answer must not undo a newer one.
+  if (listRequests.get(instanceId) !== request) return list;
+  const before = sessionsOf(instanceId).map((session) => keyOf(instanceId, session.id));
+  useSessionsStore.getState().setSessions(instanceId, list, activeSessionId(instanceId));
+  if (list.length === 0) return list;
+  const alive = new Set(list.map((session) => keyOf(instanceId, session.id)));
+  const prefix = keyOf(instanceId, "");
+  const local = new Set([...before, ...Object.keys(useChatStore.getState().chats), ...Object.keys(useSessionsStore.getState().unread)]);
+  for (const key of local) {
+    if (key.startsWith(prefix) && key !== prefix && !alive.has(key)) forgetSession(instanceId, key.slice(prefix.length));
+  }
+  return list;
+}
+
+/** Drops everything this device keeps about a deleted session, drafts included. */
+function forgetSession(instanceId: string, id: string): void {
+  const key = keyOf(instanceId, id);
+  clearLocalOutbox(instanceId, id);
+  // Saved while the emptied chat is still there: that is what erases its stored draft.
+  persistDrafts();
+  useChatStore.getState().removeChat(key);
+  dropUnread(instanceId, id);
+  rejectCallbacksForSession(instanceId, id, new Error(translateNow("error.sessionDeleted")));
+  const runtime = runtimes.get(instanceId);
+  runtime?.loaded.delete(key);
+  runtime?.loading.delete(key);
+}
+
 export async function loadSessions(runtime: Runtime): Promise<boolean> {
   try {
-    const list = await runtime.api.listSessions();
-    const current = useSessionsStore.getState().byInstance[runtime.instanceId]?.activeId ?? null;
-    useSessionsStore.getState().setSessions(runtime.instanceId, list, current);
+    await fetchSessions(runtime.instanceId, runtime.api);
     return true;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
@@ -66,11 +101,7 @@ export async function loadSessions(runtime: Runtime): Promise<boolean> {
 }
 
 export async function refreshSessions(instanceId: string): Promise<Session[]> {
-  const api = await apiFor(instanceId);
-  const list = await api.listSessions();
-  const current = useSessionsStore.getState().byInstance[instanceId]?.activeId ?? null;
-  useSessionsStore.getState().setSessions(instanceId, list, current);
-  return list;
+  return fetchSessions(instanceId, await apiFor(instanceId));
 }
 
 export function selectSession(instanceId: string, sessionId: string): void {
@@ -124,17 +155,7 @@ export async function deleteSession(
   const api = await apiFor(instanceId);
   const wasActive = activeSessionId(instanceId) === id;
   const result = await api.deleteSession(id);
-  const key = keyOf(instanceId, id);
-  clearLocalOutbox(instanceId, id);
-  persistDrafts();
-  useChatStore.getState().removeChat(key);
-  useSessionsStore.getState().clearUnread(key);
-  rejectCallbacksForSession(instanceId, id, new Error(translateNow("error.sessionDeleted")));
-  const runtime = runtimes.get(instanceId);
-  if (runtime) {
-    runtime.loaded.delete(key);
-    runtime.loading.delete(key);
-  }
+  forgetSession(instanceId, id);
   const list = await refreshSessions(instanceId);
   const next = result.defaultId || list.find((item) => item.default)?.id || list[0]?.id || null;
   if (wasActive && next) selectSession(instanceId, next);

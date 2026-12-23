@@ -4,7 +4,7 @@ import { getBridge } from "../lib/bridge";
 import { useAppStore } from "../store/app";
 import { useChatStore } from "../store/chat";
 import { useSessionsStore } from "../store/sessions";
-import { ensureSessionLoaded, loadSessions, refreshAllHistories } from "./history";
+import { ensureSessionLoaded, loadSessions, refreshAllHistories, refreshSessions } from "./history";
 import { routeEvents } from "./notify";
 import { flushAll } from "./outbox";
 import { isViewing, markSessionRead } from "./read";
@@ -41,20 +41,28 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
     try {
       const pending = await api.pending(runtime.cursor, {
         // Right after an outage the answer must come at once: a long wait would keep showing it as offline.
-        wait: lost ? 0 : 25,
+        wait: lost || runtime.staleList ? 0 : 25,
         epoch: runtime.epoch ?? undefined,
         signal,
       });
       if (signal.aborted) break;
-      if (pending.reset || (runtime.epoch && pending.epoch && pending.epoch !== runtime.epoch)) {
+      const reset = pending.reset || Boolean(runtime.epoch && pending.epoch && pending.epoch !== runtime.epoch);
+      if (lost || reset) runtime.staleList = true;
+      if (!reset) {
+        runtime.cursor = Math.max(runtime.cursor, pending.cursor);
+        runtime.epoch = pending.epoch ?? runtime.epoch;
+        if (pending.events.length > 0) routeEvents(runtime, pending.events);
+      }
+      // After the events: the list brings the server's unread counts, which already include them.
+      if (runtime.staleList) {
+        runtime.staleList = !(await refreshSessions(instanceId).then(() => true, () => false));
+        if (signal.aborted) break;
+      }
+      if (reset) {
         runtime.epoch = pending.epoch ?? runtime.epoch;
         runtime.cursor = pending.cursor;
         await refreshAllHistories(runtime, signal);
         if (signal.aborted) break;
-      } else {
-        runtime.cursor = Math.max(runtime.cursor, pending.cursor);
-        runtime.epoch = pending.epoch ?? runtime.epoch;
-        if (pending.events.length > 0) routeEvents(runtime, pending.events);
       }
       markReachable(runtime);
       lost = false;
@@ -65,7 +73,10 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
       // A successful poll means the server is reachable again: drain anything that was
       // queued while offline, even when no new event arrived to trigger it.
       flushAll(instanceId);
-      backoff = 1000;
+      if (runtime.staleList) {
+        await sleep(backoff, signal);
+        backoff = Math.min(backoff * 2, 10_000);
+      } else backoff = 1000;
     } catch (error) {
       if (signal.aborted) break;
       if (error instanceof ApiError && error.status === 401) {
@@ -145,6 +156,7 @@ export async function startSessionRuntime(instanceId: string, controller: AbortC
     unpaired: false,
     flushing: new Set(),
     retryTimers: new Map(),
+    staleList: false,
     loaded: new Set(),
     loading: new Map(),
   };

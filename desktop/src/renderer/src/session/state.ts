@@ -20,6 +20,8 @@ export interface Runtime {
   unpaired: boolean;
   flushing: Set<string>;
   retryTimers: Map<string, ReturnType<typeof setTimeout>>;
+  /** The session list may have changed; the poll loop reloads it until it succeeds. */
+  staleList: boolean;
   loaded: Set<string>;
   loading: Map<string, Promise<void>>;
 }

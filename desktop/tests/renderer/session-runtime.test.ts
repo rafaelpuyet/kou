@@ -47,7 +47,7 @@ describe("session list refresh from push events", () => {
       kou: {
         instances: { token: async () => "device-token" },
         deviceKey: { publicKey: async () => Promise.reject(new Error("no key")) },
-        notifications: { show: notificationsShow },
+        notifications: { show: notificationsShow, clear: async () => undefined },
       },
     };
     useAppStore.setState({

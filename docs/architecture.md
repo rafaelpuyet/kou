@@ -690,7 +690,10 @@ schemas, not just message text.
   list. Message, history, retry and call requests carry `sessionId`, and other push events carry
   it too. Encrypted push notifications add `media` when the message carries files, and `sessionName` when the session exists so the phone
   can title alerts with the sender session. The pending event queue stays global; clients route
-  each event to its session by `sessionId`.
+  each event to its session by `sessionId`. The desktop reloads the list on that event, on an event of a
+  session it does not know and after a reconnection or queue reset, retrying from the poll loop until it
+  succeeds; what it kept about a session that is gone (drafts, outbox, unread, notifications) is dropped, and
+  if it was open the default one takes its place.
 - **Read state** is shared by every client. `POST /sessions/read` (`id`, `through`: the last event id
   shown) moves the session's mark forward only, returns `{ unread }` and, when there was something new,
   pushes `{kind: "read", sessionId, through}` so the others clear their count. The mark is that event;

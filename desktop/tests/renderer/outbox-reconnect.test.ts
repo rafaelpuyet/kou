@@ -33,6 +33,7 @@ describe("outbox after reconnect", () => {
       kou: {
         instances: { token: async () => "device-token" },
         deviceKey: { publicKey: async () => Promise.reject(new Error("no key")) },
+        notifications: { show: async () => undefined, clear: async () => undefined },
       },
     };
     useAppStore.setState({
@@ -211,4 +212,58 @@ describe("outbox after reconnect", () => {
       manager.stopSession(INSTANCE);
     }
   });
+
+  it("catches up with sessions created, renamed, read and deleted elsewhere, even if the list fails at first", async () => {
+    const session = (id: string, name: string, unread?: number) => ({ id, name, default: id === "s1", createdAt: 1, lastAt: 1, ...(unread === undefined ? {} : { unread }) });
+    let sessions = [session("s1", "Kou"), session("s2", "Casa"), session("s3", "Viajes", 2)];
+    let offline = false;
+    let listFailures = 0;
+    let pending: { cursor: number; epoch: string; reset?: boolean; events: unknown[] } | null = null;
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (offline) throw new TypeError("Network error");
+      const url = new URL(input);
+      if (url.pathname === "/sessions") return listFailures-- > 0 ? jsonResponse({}, 500) : jsonResponse({ sessions });
+      if (url.pathname === "/history") return jsonResponse({ messages: [], cursor: 5, epoch: "e1" });
+      if (url.pathname !== "/pending") return jsonResponse({}, 404);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (offline) throw new TypeError("Network error");
+      const answer = pending ?? { cursor: 5, epoch: "e1", events: [] };
+      pending = null;
+      return jsonResponse(answer);
+    });
+    const manager = await import("../../src/renderer/src/session/manager");
+    const { persistDrafts } = await import("../../src/renderer/src/session/state");
+    const store = () => useSessionsStore.getState();
+    const names = () => store().byInstance[INSTANCE]?.list.map((item) => item.name);
+    const status = () => store().byInstance[INSTANCE]?.status;
+    try {
+      await manager.startSession(INSTANCE);
+      manager.selectSession(INSTANCE, "s2");
+      await until(() => chat("s2").status === "ready");
+      useChatStore.getState().updateChat(chatKey(INSTANCE, "s2"), (current) => ({ ...current, draftText: "borrador" }));
+      persistDrafts();
+      expect(window.localStorage.getItem("kou.drafts.v1")).toContain("borrador");
+
+      offline = true;
+      await until(() => status() === "offline");
+      sessions = [session("s1", "Kou"), session("s3", "Viaje a Lima", 0), session("s4", "Nueva", 1)];
+      listFailures = 1;
+      offline = false;
+      await until(() => names()?.join() === "Kou,Viaje a Lima,Nueva", 8000);
+      expect(store().byInstance[INSTANCE]?.activeId).toBe("s1");
+      expect([store().unread[chatKey(INSTANCE, "s3")], store().unread[chatKey(INSTANCE, "s4")]]).toEqual([undefined, 1]);
+      expect(Object.keys(useChatStore.getState().chats)).not.toContain(chatKey(INSTANCE, "s2"));
+      expect(window.localStorage.getItem("kou.drafts.v1")).not.toContain("borrador");
+
+      sessions = [...sessions, session("s5", "Desde el móvil")];
+      pending = { cursor: 6, epoch: "e1", events: [{ id: 6, kind: "message", at: 2, sessionId: "s5", text: "hola" }] };
+      await until(() => names()?.includes("Desde el móvil") === true);
+
+      sessions = [session("s1", "Kou")];
+      pending = { cursor: 0, epoch: "e2", reset: true, events: [] };
+      await until(() => names()?.join() === "Kou");
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  }, 15_000);
 });
