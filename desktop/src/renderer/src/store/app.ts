@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { AppInfo, InstanceRecord, Prefs } from "../../../shared/types";
 import { translateNow } from "../i18n";
+import { resumePoint } from "../lib/resume";
 import { defaultPrefs, getBridge, subscribeMainEvents } from "../lib/bridge";
 
 export type AppScreen = "boot" | "onboarding" | "app";
@@ -95,6 +96,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       instances: instances.instances,
       activeId: instances.activeId ?? instances.instances[0]?.id ?? null,
       screen,
+      view: resumePoint?.view ?? "chat",
+      settingsSection: resumePoint?.settingsSection ?? null,
     });
     subscribeMainEvents((event) => {
       if (event.type === "prefs") set({ prefs: event.prefs });

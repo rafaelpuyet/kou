@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -32,6 +33,8 @@ import {
 export { DEFAULT_UPDATE_FEED_URL, waitForServerIdle, writeBridgeStatus } from "./updater-manifest";
 export type { UpdaterHooks, UpdaterOptions } from "./updater-manifest";
 
+const removeTree = (path: string) => rm(path, { recursive: true, force: true, maxRetries: 3 });
+
 export class DesktopUpdater {
   private readonly userDataDir: string;
   private readonly resourcesDir: string | null;
@@ -40,7 +43,7 @@ export class DesktopUpdater {
   private readonly updatePublicKey: string;
   private readonly fetchImpl: typeof fetch;
   private readonly hooks: UpdaterHooks | undefined;
-  private readonly extract: (zip: string, dest: string) => void;
+  private readonly extract: NonNullable<UpdaterOptions["extract"]>;
   private readonly now: () => number;
   private readonly ttlMs: number;
   private readonly onStatus: ((status: UpdateStatus) => void) | undefined;
@@ -190,7 +193,7 @@ export class DesktopUpdater {
     this.emit();
     this.downloadTask = (async () => {
       try {
-        rmSync(dir, { recursive: true, force: true });
+        await removeTree(dir);
         mkdirSync(dir, { recursive: true });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
@@ -217,7 +220,7 @@ export class DesktopUpdater {
           if (bytes !== asset.size || hash.digest("hex") !== asset.sha256) {
             throw new Error("The update download failed verification.");
           }
-          this.extract(zipPath, stageDir);
+          await this.extract(zipPath, stageDir);
           if (!existsSync(join(stageDir, "app")) || !existsSync(join(stageDir, "server"))) {
             throw new Error("The update package is incomplete.");
           }
@@ -230,7 +233,7 @@ export class DesktopUpdater {
           clearTimeout(timer);
         }
       } catch (err) {
-        rmSync(dir, { recursive: true, force: true });
+        await removeTree(dir).catch(() => undefined);
         this.downloadedVersion = null;
         this.state = "failed";
         const timedOut = err instanceof Error && err.name === "AbortError";
@@ -290,7 +293,7 @@ export class DesktopUpdater {
         if (!existsSync(source)) throw new Error("The update package is incomplete.");
         const target = join(resources, name);
         const previous = `${target}.prev`;
-        rmSync(previous, { recursive: true, force: true });
+        await removeTree(previous);
         const hadPrevious = existsSync(target);
         if (hadPrevious) renameSync(target, previous);
         moved.push({ name, hadPrevious });
@@ -313,13 +316,8 @@ export class DesktopUpdater {
       this.error = undefined;
       this.errorCode = undefined;
       this.emit();
-      try {
-        for (const item of moved) rmSync(join(resources, item.name + ".prev"), { recursive: true, force: true });
-        rmSync(join(this.userDataDir, "updates"), { recursive: true, force: true });
-      } catch {
-        // Cleanup must never undo a healthy server after a backup was removed.
-      }
       hooks.reloadRenderer();
+      await this.removeLeftovers(resources);
       return this.snapshot();
     } catch (err) {
       if (committed) throw err;
@@ -358,6 +356,21 @@ export class DesktopUpdater {
       this.emit();
       throw err;
     }
+  }
+
+  /** Thousands of files: they go after the window is back, and never undo a healthy update. */
+  private async removeLeftovers(resources: string): Promise<void> {
+    const downloads = join(this.userDataDir, "updates");
+    const discarded = `${downloads}.prev`;
+    try {
+      // The replaced runtime may already be downloading a newer release into the same folder.
+      renameSync(downloads, discarded);
+    } catch {
+      // A leftover of an earlier cleanup is removed below.
+    }
+    await Promise.allSettled(
+      [join(resources, "app.prev"), join(resources, "server.prev"), discarded].map(removeTree),
+    );
   }
 
   private pollRequest(): void {

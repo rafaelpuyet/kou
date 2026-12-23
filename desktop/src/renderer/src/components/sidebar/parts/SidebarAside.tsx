@@ -197,7 +197,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
               <section className="sidebar-sessions" aria-label={t("sessions.title")}>
                 <nav className="sidebar-session-list" aria-label={t("sessions.title")}>
                   {visibleSessions.length === 0 && (
-                    <div className="sidebar-empty">
+                    <div className="sidebar-empty" aria-busy={!status || status === "loading"}>
                       {!status || status === "loading"
                         ? t("common.loading")
                         : t("sessions.empty")}
@@ -294,8 +294,8 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
         );
       })}
     </nav>
-    <UpdateBanner />
     <div className="sidebar-tools">
+      <UpdateBanner />
       {activeId && (
         <>
           <button type="button" title={t("chat.tabRoutines")} aria-label={t("chat.tabRoutines")}

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Session } from "../api/models";
+import { resumePoint } from "../lib/resume";
 
 export type SessionsStatus = "loading" | "ready" | "offline" | "unpaired";
 
@@ -24,7 +25,7 @@ interface SessionsState {
 }
 
 function initial(instanceId: string): InstanceSessions {
-  return { list: [], activeId: null, status: "loading", error: null };
+  return { list: [], activeId: resumePoint?.sessions[instanceId] ?? null, status: "loading", error: null };
 }
 
 export const useSessionsStore = create<SessionsState>((set, get) => ({

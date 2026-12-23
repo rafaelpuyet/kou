@@ -90,6 +90,7 @@ export function useSettingsCore() {
 
   function selectSection(id: SectionId) {
     setActiveSection(id);
+    useAppStore.setState({ settingsSection: id });
     screenRef.current?.scrollTo({ top: 0 });
   }
 

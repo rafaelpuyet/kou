@@ -117,6 +117,11 @@ The payload holds only `app/` and `server/`. Applying it replaces, in the same p
 the local server, the main process runtime (`out/main/runtime.js`: IPC, tray, shortcuts, capture,
 dictation and overlay windows, updater and server host), the preload script and the renderer.
 
+The update is offered once it is downloaded, verified and extracted. While the new server starts, the
+new runtime prepares a transparent view (`cover.html`) over the window; it holds a picture of the
+interface during the reload and then uncovers the new one, which reopens the same view and session.
+The replaced folders are deleted in the background afterwards.
+
 Three things keep their previous version:
 
 - **The Electron runtime** (`Kou.exe`) and the icons next to it are not in the payload. A release

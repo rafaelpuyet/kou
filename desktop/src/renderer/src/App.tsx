@@ -8,6 +8,7 @@ import { I18nProvider, resolveLocale } from "./i18n";
 import { getBridge, subscribeMainEvents } from "./lib/bridge";
 import { pendingActionCount } from "./lib/attention";
 import { createComputerOverlaySync } from "./lib/computer-status";
+import { saveResumePoint } from "./lib/resume";
 import { AppShell } from "./screens/AppShell";
 import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
@@ -32,13 +33,27 @@ export function App() {
   const activeSessionId = useSessionsStore((state) =>
     activeId ? (state.byInstance[activeId]?.activeId ?? null) : null,
   );
-  const updateStorm = useUpdateStore((state) => state.storm && state.status?.busy !== true);
-  const updateVersion = useUpdateStore((state) => state.status?.latest ?? "");
+  const updateStorm = useUpdateStore((state) => state.storm && state.status?.state !== "ready" && state.status?.busy !== true);
 
   useEffect(() => {
     void init();
     void useUpdateStore.getState().load();
   }, [init]);
+
+  useEffect(() => {
+    const save = () => {
+      const { view, settingsSection } = useAppStore.getState();
+      saveResumePoint({
+        view,
+        settingsSection,
+        sessions: Object.fromEntries(
+          Object.entries(useSessionsStore.getState().byInstance).map(([id, sessions]) => [id, sessions.activeId]),
+        ),
+      });
+    };
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, []);
 
   useEffect(() => {
     return subscribeMainEvents((event) => {
@@ -139,7 +154,7 @@ export function App() {
         {!previewShell && <CallOverlay />}
         {!previewShell && <HandoffViewer />}
         {!previewShell && <Toasts />}
-        {!previewShell && updateStorm && <UpdateStorm version={updateVersion} />}
+        {!previewShell && updateStorm && <UpdateStorm />}
       </div>
     </I18nProvider>
   );

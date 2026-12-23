@@ -221,7 +221,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                   disabled={
                     updateStatus.state !== "ready" || updateStorm || !updateStatus.canUpdate
                   }
-                  onClick={() => void applyUpdate()}
+                  onClick={(event) => void applyUpdate(event.currentTarget)}
                 >
                   {updateStorm || updateStatus.state === "applying"
                     ? t("update.applying")

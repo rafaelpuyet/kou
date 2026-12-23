@@ -13,3 +13,23 @@ export interface UpdateStatus {
   errorCode?: string;
   checkedAt?: string;
 }
+
+export interface UpdateScene {
+  /** Point the lightning struck; null when the update did not start from this window. */
+  x: number | null;
+  y: number | null;
+  accent: string;
+  dark: boolean;
+}
+
+export interface UpdateCover {
+  start: (scene: UpdateScene) => void;
+  hold: (picture: string) => Promise<void>;
+  reveal: () => Promise<void>;
+}
+
+declare global {
+  interface Window {
+    kouCover?: UpdateCover;
+  }
+}

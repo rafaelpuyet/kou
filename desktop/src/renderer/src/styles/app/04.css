@@ -362,4 +362,5 @@
 .sidebar-session.is-working .sidebar-session-working {
   color: var(--accent);
 }
+.sidebar-tools button:disabled { opacity: 1; background: none; color: var(--accent); }
 .sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }

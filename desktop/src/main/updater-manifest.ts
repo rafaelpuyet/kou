@@ -1,7 +1,7 @@
 // Desktop updater: reads the release manifest, downloads and verifies the update payload in
 // the background, and swaps the bundled app and server in place while keeping the window open.
 // Any failure during apply restores the previous folders and restarts the old server.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createPublicKey, verify } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -71,7 +71,7 @@ export interface UpdaterOptions {
   updatePublicKey?: string;
   fetchImpl?: typeof fetch;
   hooks?: UpdaterHooks;
-  extract?: (zip: string, dest: string) => void;
+  extract?: (zip: string, dest: string) => void | Promise<void>;
   now?: () => number;
   ttlMs?: number;
   onStatus?: (status: UpdateStatus) => void;
@@ -129,15 +129,16 @@ export function parseManifest(raw: unknown): UpdateManifest | null {
   };
 }
 
-export function extractZip(zip: string, dest: string): void {
+export async function extractZip(zip: string, dest: string): Promise<void> {
   mkdirSync(dest, { recursive: true });
   const bundledTar = join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
   const tarCommand = existsSync(bundledTar) ? bundledTar : "tar";
-  const result = spawnSync(tarCommand, ["-xf", zip, "-C", dest], {
-    stdio: "ignore",
-    windowsHide: true,
+  const code = await new Promise<number | null>((done, reject) => {
+    const tar = spawn(tarCommand, ["-xf", zip, "-C", dest], { stdio: "ignore", windowsHide: true });
+    tar.once("error", reject);
+    tar.once("exit", done);
   });
-  if (result.status !== 0) throw new Error("The update package could not be extracted.");
+  if (code !== 0) throw new Error("The update package could not be extracted.");
 }
 
 /** Waits until the local server reports no turn in progress; an unreachable server has none. */

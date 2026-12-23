@@ -8,7 +8,7 @@ import { writeJsonFile } from "./storage";
 export const LOCAL_SERVER_URL = "http://127.0.0.1:8788";
 
 export const WAIT_FOR_HEALTH_MS = 60_000;
-export const POLL_STEP_MS = 500;
+export const POLL_STEP_MS = 100;
 export const HEALTH_STEP_MS = 20_000;
 export const STABLE_AFTER_MS = 60_000;
 export const BACKOFF_MS = [2_000, 5_000, 15_000, 30_000];

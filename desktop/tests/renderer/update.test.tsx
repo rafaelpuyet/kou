@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdateBanner } from "../../src/renderer/src/components/UpdateBanner";
-import { UpdateStorm } from "../../src/renderer/src/components/UpdateStorm";
 import { I18nProvider } from "../../src/renderer/src/i18n";
+import { useAppStore } from "../../src/renderer/src/store/app";
 import { useUpdateStore } from "../../src/renderer/src/store/update";
 import type { UpdateStatus } from "../../src/shared/update";
 
@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe("desktop update notice", () => {
-  it("shows the update in the sidebar and runs the storm while applying", async () => {
+  it("offers the update once it is downloaded and strikes the button that starts it", async () => {
     render(
       <I18nProvider locale="en">
         <UpdateBanner />
@@ -61,26 +61,51 @@ describe("desktop update notice", () => {
     await act(async () => {
       await useUpdateStore.getState().load();
     });
+    act(() => useUpdateStore.setState({ status: { ...available, state: "downloading" } }));
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => useUpdateStore.setState({ status: available }));
     const button = screen.getByRole("button", { name: "Update to 2.0.0" });
+    button.querySelector("svg")!.getBoundingClientRect = () => ({ left: 20, top: 600, width: 20, height: 20 }) as DOMRect;
     expect((button as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(button);
     expect(apply).toHaveBeenCalledTimes(1);
-    expect(useUpdateStore.getState().storm).toBe(true);
+    expect(useUpdateStore.getState()).toMatchObject({ storm: true, origin: { x: 30, y: 610 } });
     await act(async () => {
       await applyPromise;
-      await new Promise((resolve) => setTimeout(resolve, 400));
     });
-    expect(useUpdateStore.getState().storm).toBe(false);
-    expect(useUpdateStore.getState().status?.current).toBe("2.0.0");
+    expect(useUpdateStore.getState().storm).toBe(true);
   });
 
-  it("renders the storm overlay with the version", () => {
-    render(
-      <I18nProvider locale="en">
-        <UpdateStorm version="2.0.0" />
-      </I18nProvider>,
+  it("returns to the same view and session after the window reloads", async () => {
+    window.sessionStorage.setItem(
+      "kou.resume",
+      JSON.stringify({ view: "tasks", settingsSection: null, sessions: { home: "s2" } }),
     );
-    expect(screen.getByText("Updating…")).toBeTruthy();
-    expect(screen.getByText("Version 2.0.0")).toBeTruthy();
+    vi.resetModules();
+    const { useAppStore: app } = await import("../../src/renderer/src/store/app");
+    const { useSessionsStore: sessions } = await import("../../src/renderer/src/store/sessions");
+    const instance = { id: "home", name: "Home", baseUrl: "http://192.0.2.1", mode: "remote" };
+    Object.assign(window.kou, {
+      prefs: { get: async () => ({}) },
+      app: { info: async () => ({}) },
+      instances: { list: async () => ({ instances: [instance], activeId: "home" }) },
+    });
+    await app.getState().init();
+    expect(app.getState()).toMatchObject({ screen: "app", view: "tasks" });
+    const session = { name: "", createdAt: "", lastAt: "" };
+    sessions.getState().setSessions("home", [
+      { ...session, id: "s1", default: true },
+      { ...session, id: "s2", default: false },
+    ]);
+    expect(sessions.getState().byInstance.home?.activeId).toBe("s2");
+    expect(window.sessionStorage.getItem("kou.resume")).toBeNull();
+  });
+
+  it("ends the storm and says so when the update fails", async () => {
+    apply.mockImplementationOnce(() => Promise.reject(new Error("The updated server did not start.")));
+    useUpdateStore.setState({ status: available });
+    await act(() => useUpdateStore.getState().apply(document.body));
+    expect(useUpdateStore.getState()).toMatchObject({ storm: false, status: { state: "failed" } });
+    expect(useAppStore.getState().toasts.at(-1)?.message).toBe("Update failed");
   });
 });

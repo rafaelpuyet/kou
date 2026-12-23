@@ -1,29 +1,25 @@
 import { create } from "zustand";
 import type { UpdateStatus } from "../../../shared/update";
+import { translateNow } from "../i18n";
 import { getBridge, subscribeMainEvents } from "../lib/bridge";
+import { useAppStore } from "./app";
 
 interface UpdateStore {
   status: UpdateStatus | null;
   storm: boolean;
+  /** Point of the window the lightning strikes. */
+  origin: { x: number; y: number };
   load: () => Promise<void>;
   check: () => Promise<void>;
-  apply: () => Promise<void>;
-  endStorm: () => void;
+  apply: (button: Element) => Promise<void>;
 }
 
 let subscribed = false;
 
-function reducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
-
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
   status: null,
   storm: false,
+  origin: { x: 0, y: 0 },
 
   async load() {
     const kou = getBridge();
@@ -51,28 +47,22 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
     }
   },
 
-  async apply() {
+  async apply(button) {
     const kou = getBridge();
     if (!kou?.update) return;
     if (get().storm) return;
-    set({ storm: true });
-    const started = Date.now();
+    const box = (button.querySelector("svg") ?? button).getBoundingClientRect();
+    set({ storm: true, origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
     try {
-      const status = await kou.update.apply();
-      const minimum = reducedMotion() ? 350 : 1900;
-      const remaining = minimum - (Date.now() - started);
-      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-      set({ status, storm: false });
+      // The updated window replaces this page, and the storm with it.
+      await kou.update.apply();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       set((state) => ({
         storm: false,
         status: state.status ? { ...state.status, state: "failed", error: message } : state.status,
       }));
+      useAppStore.getState().toast(translateNow("update.failed"), "error");
     }
-  },
-
-  endStorm() {
-    set({ storm: false });
   },
 }));

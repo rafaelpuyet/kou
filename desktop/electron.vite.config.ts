@@ -65,7 +65,10 @@ export default defineConfig({
     plugins: [react(), cspPlugin],
     build: {
       rollupOptions: {
-        input: { index: entry("./src/renderer/index.html") },
+        input: {
+          index: entry("./src/renderer/index.html"),
+          cover: entry("./src/renderer/cover.html"),
+        },
       },
     },
   },

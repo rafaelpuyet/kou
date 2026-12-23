@@ -239,7 +239,7 @@ export async function startRuntime(shell: RuntimeShell, handover: RuntimeHandove
     shortcuts.applyDictation(prefsStore.get().dictationShortcut);
 
     Menu.setApplicationMenu(null);
-    if (handover.window) windows.adopt(handover.window);
+    if (handover.window) windows.adopt(handover.window, handover.updater === undefined);
     else windows.create();
     trayController.build();
     if (captureFixture !== "") {

@@ -1,22 +1,25 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useI18n } from "../i18n";
+import { startStorm } from "../lib/storm";
+import { useUpdateStore } from "../store/update";
 import "../styles/update-storm.css";
 
-export function UpdateStorm({ version }: { version: string }) {
-  const { t } = useI18n();
+export function UpdateStorm() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { x, y } = useUpdateStore((state) => state.origin);
+  useEffect(() => {
+    if (!canvas.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const root = document.documentElement;
+    const storm = startStorm(canvas.current, {
+      x, y, strike: true,
+      accent: getComputedStyle(root).getPropertyValue("--accent").trim(),
+      dark: root.dataset.theme === "dark",
+    });
+    return storm.stop;
+  }, [x, y]);
+  // The main process reads the point to continue from it while the window reloads.
   return createPortal(
-    <div className="update-storm" role="status" aria-live="assertive">
-      <div className="update-storm-rain" aria-hidden="true" />
-      <div className="update-storm-burst" aria-hidden="true" />
-      <svg className="update-storm-bolt" viewBox="0 0 200 320" aria-hidden="true">
-        <path d="M118 6 L54 170 L96 170 L72 314 L154 128 L108 128 L142 6 Z" />
-      </svg>
-      <div className="update-storm-flash" aria-hidden="true" />
-      <div className="update-storm-label">
-        <span>{t("update.applying")}</span>
-        {version !== "" && <small>{t("update.toVersion", { version })}</small>}
-      </div>
-    </div>,
+    <canvas ref={canvas} className="update-storm" data-x={x} data-y={y} />,
     document.body,
   );
 }

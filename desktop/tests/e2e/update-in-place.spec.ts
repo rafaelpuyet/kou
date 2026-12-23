@@ -169,7 +169,9 @@ test.describe("in-place update", () => {
       expect(await appInfo(page)).toMatchObject({ version: "2.0.0", platform: "new-main-code" });
       expect(await mainState(app)).toEqual(before);
       expect(await serverVersion()).toBe("2.0.0");
-      expect(existsSync(join(resources, "app.prev"))).toBe(false);
+      await expect.poll(() => existsSync(join(resources, "app.prev"))).toBe(false);
+      // The picture that covered the reload leaves once the new interface is shown.
+      await expect.poll(() => app?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.contentView.children.length)).toBe(0);
 
       const breakages: Array<[string, string, (runtime: string) => string]> = [
         ["3.0.0", "Unexpected token", (runtime) => `${runtime}\n}`],

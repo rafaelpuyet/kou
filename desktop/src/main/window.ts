@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app, BrowserWindow, screen, shell } from "electron";
 import type { MainEvent, Prefs, WindowBounds } from "../shared/types";
+import { prepareRefresh, type WindowRefresh } from "./refresh";
 import { appIconPath } from "./resources";
 import { readJsonFile, writeJsonFile } from "./storage";
 
@@ -18,6 +19,7 @@ export class WindowController {
   private statePath = "";
   private saveTimer: NodeJS.Timeout | null = null;
   private listeners: Array<() => void> = [];
+  private refresh: WindowRefresh | null = null;
 
   constructor(private readonly deps: WindowControllerDeps) {}
 
@@ -30,9 +32,10 @@ export class WindowController {
   }
 
   /** Takes over a window created by another build of the runtime. */
-  adopt(win: BrowserWindow): void {
+  adopt(win: BrowserWindow, refresh: boolean): void {
     this.mainWindow = win;
     this.attach(win);
+    if (refresh) this.refresh = prepareRefresh(win, join(import.meta.dirname, "../renderer/cover.html"));
   }
 
   /** Stops managing the window without closing it. */
@@ -40,6 +43,8 @@ export class WindowController {
     const win = this.mainWindow;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     for (const remove of this.listeners.splice(0)) remove();
+    this.refresh?.dispose();
+    this.refresh = null;
     this.mainWindow = null;
     return win && !win.isDestroyed() ? win : null;
   }
@@ -55,7 +60,9 @@ export class WindowController {
   }
 
   reload(): void {
-    if (this.mainWindow && !this.mainWindow.isDestroyed()) this.mainWindow.webContents.reload();
+    const refresh = this.refresh;
+    this.refresh = null;
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) void refresh?.run();
   }
 
   loadBounds(): WindowBounds {
