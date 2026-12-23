@@ -19,6 +19,11 @@ const defaultProfile = {
   fallback: null,
 };
 
+const clearVoiceDrafts = vi.hoisted(() => vi.fn(async (_prefix: string) => undefined));
+vi.mock("../../src/renderer/src/session/voice-drafts", async (original) => ({
+  ...(await original<typeof import("../../src/renderer/src/session/voice-drafts")>()),
+  clearVoiceDrafts,
+}));
 vi.mock("../../src/renderer/src/session/manager", () => ({
   apiFor: async () => ({
     connectors: async () => [],
@@ -361,6 +366,7 @@ it("self-revokes remote profiles before removing them and ignores revocation fai
   await useAppStore.getState().removeInstance("remote");
   expect(revokeSelf).toHaveBeenCalledTimes(1);
   expect(remove).toHaveBeenCalledWith("remote");
+  expect(clearVoiceDrafts).toHaveBeenCalledWith("remote:");
 
   revokeSelf.mockRejectedValueOnce(new Error("offline"));
   remove.mockClear();

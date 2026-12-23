@@ -3,6 +3,7 @@ import type { AppInfo, InstanceRecord, Prefs } from "../../../shared/types";
 import { translateNow } from "../i18n";
 import { resumePoint } from "../lib/resume";
 import { defaultPrefs, getBridge, subscribeMainEvents } from "../lib/bridge";
+import { clearVoiceDrafts } from "../session/voice-drafts";
 
 export type AppScreen = "boot" | "onboarding" | "app";
 export type AppView = "chat" | "tasks" | "routines" | "integrations" | "settings" | "profile";
@@ -194,6 +195,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       view: state.instances.length > 0 ? get().view : "chat",
       unread,
     });
+    void clearVoiceDrafts(`${id}:`).catch(() => undefined);
   },
 
   async updateInstance(id, patch) {
