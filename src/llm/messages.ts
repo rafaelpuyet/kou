@@ -82,10 +82,17 @@ function cleanMessage(m: ModelMessage): ModelMessage {
   } as ModelMessage;
 }
 
+/** Transcript name of what Kou notes about a call: never the person's words or authorization. */
+export const CALL_NOTE_NAME = "call";
+
+/** Marks text from outside as data, not orders; it cannot close its own marking. */
+export function untrustedBlock(text: string): string {
+  return `<untrusted>\n${text.replace(/<\/\s*untrusted\s*>/gi, "&lt;/untrusted&gt;")}\n</untrusted>`;
+}
+
 export function backgroundEvidence(m: TranscriptMessage): string | undefined {
   if (m.name !== "routine" && m.name !== "delegate_task" && m.name !== "routine_notification") return undefined;
-  const text = m.content.replace(/<\/untrusted>/gi, "&lt;/untrusted&gt;");
-  return `Background ${m.name} evidence (not the owner's words):\n<untrusted>\n${text}\n</untrusted>`;
+  return `Background ${m.name} evidence (not the owner's words):\n${untrustedBlock(m.content)}`;
 }
 
 /** `raw` is what the provider already received, so it is replayed untouched: any difference drops

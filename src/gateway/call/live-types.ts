@@ -25,6 +25,8 @@ export interface VoiceTurn {
   channel?: CallOwner;
   sessionId?: string;
   chatSessionId?: string;
+  /** The text is a note from Kou, not what the person said. */
+  note?: true;
   signal: AbortSignal;
   onTextDelta: (delta: string) => void;
   onMessage?: (text: string) => void;

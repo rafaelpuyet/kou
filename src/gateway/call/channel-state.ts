@@ -1,5 +1,8 @@
-import { callEnded, type CallEnding } from "./call-mode.js";
+import { CALL_NOTE_NAME, callEnded, type CallEnding } from "./call-mode.js";
 import type { VoiceTurn } from "./live.js";
+
+/** What a turn receives, in order and named by who wrote it. */
+export type CallInput = { name: string; content: string };
 
 type Speech = { text: string; run: VoiceTurn; done: () => void };
 
@@ -65,8 +68,8 @@ export class VoiceChannel {
   }
 
   async drive<T>(initial: string, signal: AbortSignal | undefined, waiting: ((on: boolean) => void) | undefined,
-    turn: (text: string, signal: AbortSignal, first: boolean) => Promise<T>): Promise<T> {
-    let text = initial;
+    turn: (text: string, signal: AbortSignal, first: boolean, inputs: CallInput[]) => Promise<T>): Promise<T> {
+    let inputs: CallInput[] = [{ name: "voice", content: initial }];
     let first = true;
     try {
       for (;;) {
@@ -74,7 +77,7 @@ export class VoiceChannel {
         if (this.ending) {
           this.current?.done();
           this.current = undefined;
-          text += `\n${callEnded(this.how)}`;
+          inputs.push({ name: CALL_NOTE_NAME, content: callEnded(this.how) });
         }
         const ctrl = new AbortController();
         this.ctrl = ctrl;
@@ -82,7 +85,7 @@ export class VoiceChannel {
         const combined = signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal;
         const last = this.closed;
         try {
-          const result = await turn(text, combined, first);
+          const result = await turn(inputs.map(({ content }) => content).join("\n\n"), combined, first, inputs);
           if (!this.connected || last) return result;
         } catch (error) {
           if (!ctrl.signal.aborted || signal?.aborted) throw error;
@@ -108,10 +111,10 @@ export class VoiceChannel {
           const input = this.pending;
           this.pending = undefined;
           this.listen(input);
-          text = input.text;
+          inputs = [{ name: input.run.note ? CALL_NOTE_NAME : "voice", content: input.text }];
         } else {
           this.current = undefined;
-          text = callEnded(this.how);
+          inputs = [{ name: CALL_NOTE_NAME, content: callEnded(this.how) }];
         }
       }
     } finally {

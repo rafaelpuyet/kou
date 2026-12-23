@@ -4,6 +4,7 @@ import { log } from "../../logger.js";
 import { isSilentText } from "../../tools/send-message.js";
 import { spokenText } from "../../voice/spoken-text.js";
 import type { CallTurn } from "../push/queue.js";
+import { workerCallOpening } from "./call-mode.js";
 import { VoiceChannel } from "./channel-state.js";
 import { addClip, transcribeClips, waitForVoicePhase } from "./live-audio.js";
 import { Hearing } from "./live-hearing.js";
@@ -59,8 +60,8 @@ export class LiveCall {
     });
     // An answered invitation opens with Kou speaking first. A call the user starts waits for
     // the user to speak instead of greeting on its own.
-    if (call.owner) void this.respond("[Call answered. Speak first.]");
-    else if (call.context) void this.respond(`[You placed this call for a background task and the person answered. Speak first: say why you called.\n${call.context}]`);
+    if (call.owner) void this.respond("[Call answered. Speak first.]", true);
+    else if (call.context) void this.respond(workerCallOpening(call.context), true);
     void this.hearing.load().then(() => {
       if (!this.ended) this.send({ type: "listening" });
     }, (err: unknown) => {
@@ -162,7 +163,7 @@ export class LiveCall {
     await this.respond(said);
   }
 
-  private async respond(text: string): Promise<void> {
+  private async respond(text: string, note = false): Promise<void> {
     this.silence();
     const ctrl = new AbortController();
     this.current = ctrl;
@@ -191,6 +192,7 @@ export class LiveCall {
         channel: this.channel,
         sessionId: this.call.id,
         ...(this.call.chatSessionId !== undefined ? { chatSessionId: this.call.chatSessionId } : {}),
+        ...(note ? { note: true } : {}),
         signal: ctrl.signal,
         onTextDelta: () => undefined,
         onMessage: deliver,

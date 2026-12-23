@@ -8,7 +8,7 @@ import { MockLanguageModelV3 } from "ai/test";
 import { withDir } from "../../testing/tmp.js";
 import { until, withEnv } from "../../testing/toolkit.js";
 import { CHAT_SESSION_ID } from "../config.js";
-import { CALL_STARTED } from "../../gateway/call/call-mode.js";
+import { CALL_NOTE_NAME, CALL_STARTED } from "../../gateway/call/call-mode.js";
 import { VoiceChannel } from "../../gateway/call/channel-state.js";
 import { readConversation } from "../../session/conversation.js";
 import { Gateway } from "../../gateway/index.js";
@@ -16,7 +16,8 @@ import { TestChannel } from "../../testing/channel.js";
 import type { TurnStatus } from "../../gateway/channel.js";
 import { PushChannel } from "../../gateway/push/channel.js";
 import { isSilentText } from "../../tools/send-message.js";
-import { appendMessages, Session } from "../../session/index.js";
+import { buildStructuredSummary } from "../../session/summary.js";
+import { appendMessages, loadTranscript, Session } from "../../session/index.js";
 import { ModelCallTimeoutError } from "../../llm/loop.js";
 import { createHandleTurn } from "./turn.js";
 import { collector, depsFor, errorStream, gen, run, textStream, toolCallStream, toolCallsStream } from "./turn-test-helpers.js";
@@ -160,7 +161,7 @@ describe("turn flow", () => {
       const speech = new AbortController();
       const run = { signal: speech.signal, onTextDelta: () => {}, onMessage: (t: string) => heard.push(t) };
       const first = voice.receive("First question", run);
-      const request = gateway.incoming({ id: "voice", user: "owner", channel: "push", text: `${CALL_STARTED}\n\nFirst question`, name: "voice", voice });
+      const request = gateway.incoming({ id: "voice", user: "owner", channel: "push", preface: { name: CALL_NOTE_NAME, content: CALL_STARTED }, text: "First question", name: "voice", voice });
       try {
         await until(() => prompts.length === 1);
         speech.abort();
@@ -174,6 +175,9 @@ describe("turn flow", () => {
         const systems = prompts.map((prompt) => JSON.stringify(JSON.parse(prompt)[0]));
         assert.equal(new Set(systems).size, 1, "a call keeps the cached prefix");
         assert.equal(readConversation(dir, CHAT_SESSION_ID, 20).length, 1);
+        const rows = (await loadTranscript(dir, CHAT_SESSION_ID)).filter((row) => row.role === "user").slice(1);
+        assert.deepEqual(rows.map((row) => row.name), ["call", "voice", "voice", "call"], "Kou's notes are not stored as the person's words");
+        assert.match(buildStructuredSummary(rows), /# Goal\nFirst question/);
       } finally { voice.close(); gateway.close(); }
     }));
 

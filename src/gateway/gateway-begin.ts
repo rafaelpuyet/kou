@@ -48,7 +48,9 @@ export async function begin(
     ...(msg.name !== undefined ? { name: msg.name } : {}),
   };
   let stored: Promise<void> | undefined;
+  const preface: TranscriptMessage | undefined = msg.preface && { role: "user", ...msg.preface };
   if (resume === undefined && userMessageStored && beforeTurn === undefined) {
+    if (preface !== undefined) currentSlot.unrecorded.push({ message: preface, stored: () => undefined });
     stored = new Promise((resolve) => currentSlot.unrecorded.push({ message: userMessage, stored: resolve }));
   }
   // A live call (voice) never leaves a checkpoint: it is cut on shutdown and stays chat.
@@ -110,7 +112,7 @@ export async function begin(
     publish({ turnId, state: "running", phase, ...(detail !== undefined ? { detail } : {}) });
   };
   const dropUnrecorded = (): void => {
-    currentSlot.unrecorded = currentSlot.unrecorded.filter((item) => item.message !== userMessage);
+    currentSlot.unrecorded = currentSlot.unrecorded.filter((item) => item.message !== userMessage && item.message !== preface);
   };
   const run = async (): Promise<Outgoing> => {
     let status: TurnStatus = { turnId, state: "done" };

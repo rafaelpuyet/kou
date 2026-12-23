@@ -1,5 +1,6 @@
 import type { LanguageModel, LanguageModelCallStartEvent, ModelMessage, ToolSet } from "ai";
 import { withFallback } from "../llm/fallback.js";
+import { CALL_NOTE_NAME } from "../llm/messages.js";
 import { fork } from "./forks.js";
 import type { TranscriptMessage } from "./store.js";
 import { estimateTokens, estimateToolsTokens } from "./token-estimate.js";
@@ -112,12 +113,12 @@ export function createCompactionSummarizer(deps: {
   };
 }
 
-export function buildStructuredSummary(window: Array<{ role: string; content: string; at?: string }>): string {
+export function buildStructuredSummary(window: Array<{ role: string; name?: string; content: string; at?: string }>): string {
   const human = window.filter((m) => m.role !== "tool");
   const byRole = new Map<string, number>();
   for (const m of human) byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1);
   const roles = [...byRole.entries()].map(([r, c]) => `${r}:${c}`).join(" ");
-  const firstUser = human.find((m) => m.role === "user");
+  const firstUser = human.find((m) => m.role === "user" && m.name !== CALL_NOTE_NAME);
   const lastAssistantList = human.filter((m) => m.role === "assistant");
   const lastResponse = lastAssistantList[lastAssistantList.length - 1];
   const goal = firstUser ? firstUser.content.slice(0, 300).trim() || "(empty)" : "(no goal recorded)";

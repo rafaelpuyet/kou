@@ -23,6 +23,8 @@ export interface Incoming {
   /** Set for harness-injected messages (a subagent result), so the turn is not mistaken for
    * the user's. */
   name?: string;
+  /** Note from Kou stored right before the message. */
+  preface?: { name: string; content: string };
   /** Message id in the active channel's conversation. */
   messageId?: number;
   clarificationId?: number;

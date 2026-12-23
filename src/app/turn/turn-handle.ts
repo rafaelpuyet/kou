@@ -81,11 +81,14 @@ export function createHandleTurn(deps: TurnDeps) {
     if (subagent || ctx.call) return intervention(text, ctx);
     const voice = ctx.voice ?? new VoiceChannel();
     voice.initiatorKind = ctx.voice ? "user" : "agent";
-    return voice.drive(text, ctx.signal, ctx.setCallWaiting, async (input, signal, first) => {
-      if (!first) await ctx.onMessages?.([{ role: "user", name: "voice", content: input }]);
+    return voice.drive(text, ctx.signal, ctx.setCallWaiting, async (_text, signal, first, inputs) => {
+      // The gateway already stored the message that opened the turn.
+      const added = first ? inputs.slice(1) : inputs;
+      if (added.length > 0) await ctx.onMessages?.(added.map((item) => ({ role: "user", ...item })));
+      const input = inputs.at(-1)?.content ?? text;
       return intervention(input, {
         ...ctx, signal, voice, call: voice.live,
-        storedUserText: first ? ctx.storedUserText : input,
+        storedUserText: added.length === 0 ? ctx.storedUserText : input,
         onMessages: (messages) => ctx.onMessages?.(voice.connected
           ? messages.map((m) => ({ ...m, name: "voice" })) : messages),
         onProgress: (event) => voice.connected ? voice.progress(event) : ctx.onProgress?.(event),

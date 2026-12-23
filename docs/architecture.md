@@ -941,7 +941,9 @@ releases the pause after 350 ms. The detector retains up to 640 ms before onset 
 transcription, the server retranscribes the combined audio up to the 30-second limit. It never
 resubmits text already passed to the agent. The audio is wrapped as WAV and transcribed with the channel's normal ladder. A note
 (`src/gateway/call/call-mode.ts`) tells the agent that a call started, whoever placed it, with how to
-speak in it, and another that it ended, how it ended and that it writes in the chat again. Both stay
+speak in it, and another that it ended, how it ended and that it writes in the chat again. They are
+stored as rows named `call`, apart from what the person says (`voice`), so no reader takes them for
+the person's words. The reason a worker gives for calling is quoted there inside `<untrusted>`. Both stay
 in the session history, so the system prompt and its cached prefix never change. The route speaks only what the agent sent with
 `send_message`, never its internal text, and cuts it into sentences for synthesis. When packaged with
 `kou-phonon`, the server keeps one shared resident local worker (per data dir, language, voice
