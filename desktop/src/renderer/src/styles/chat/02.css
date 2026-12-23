@@ -4,24 +4,7 @@
 }
 
 .chat-empty .shell-avatar {
-  position: relative;
   margin-bottom: 20px;
-}
-
-.chat-empty .shell-avatar::before,
-.chat-empty .shell-avatar::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-radius: 50% 52% 48% 20%;
-  rotate: -8deg;
-}
-
-.chat-empty .shell-avatar::after {
-  inset: -14px;
-  opacity: 0.5;
-  rotate: 4deg;
 }
 
 .empty-actions {
