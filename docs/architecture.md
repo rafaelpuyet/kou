@@ -946,6 +946,10 @@ An agent-initiated call publishes a `call-request` with a 30-second answer windo
 paired device to open `/call/live?id=…` takes the invitation. In-app recordings include the
 incoming microphone and the synthesized voice with their pauses, in `data/calls/<id>.opus`.
 SQLite tracks the call and recording path. The runtime image includes FFmpeg for Opus encoding.
+Voice notes and spoken answers are written to disk while they are recorded (IndexedDB
+`kou.voice-drafts` on desktop, a draft WAV in the voice outbox on Android). After a crash, an exit or
+a session change they come back as a paused recording to continue, send or discard. Android keeps the
+screen on while recording, and closes the microphone and pauses when the app leaves the foreground.
 Speech resumed while the previous stretch is still being transcribed is joined with it; past 30 s the
 stretches are transcribed separately and delivered as one message. A muted client sends silence, so
 the sentence end is still detected. After hanging up, the last utterance is transcribed into the call

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { questionState } from "../../api/models";
 import { useI18n } from "../../i18n";
 import { formatCountdown } from "../../lib/format";
 import { answerQuestion, answerQuestionAudio, apiFor } from "../../session/manager";
+import { clearVoiceDrafts, questionVoiceDraft } from "../../session/voice-drafts";
 import type { QuestionItem } from "../../store/chat";
 import { Icon } from "../Icon";
 import { QuestionReply } from "./QuestionReply";
@@ -29,6 +30,11 @@ export function QuestionCard({
   const [answers, setAnswers] = useState(() => fields.map(() => ""));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const chat = `${activeId}:${sessionId}`;
+  useEffect(() => {
+    if (!pending) void clearVoiceDrafts(questionVoiceDraft(chat, item.id)).catch(() => undefined);
+  }, [chat, item.id, pending]);
 
   const field = fields[step];
   const answer = answers[step] ?? "";
@@ -114,6 +120,7 @@ export function QuestionCard({
                 </button>
               ))}
               <QuestionReply
+                draftKey={questionVoiceDraft(chat, item.id, step)}
                 value={field.options.includes(answer) ? "" : answer}
                 placeholder={t(field.options.length ? "chat.questionOther" : "chat.questionAnswer")}
                 disabled={submitting}

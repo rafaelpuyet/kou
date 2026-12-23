@@ -80,6 +80,18 @@ export class VoiceRecorder {
     }, 45);
   }
 
+  /** Takes back an interrupted recording, paused and with the microphone closed; `start` continues it. */
+  restore(chunks: Int16Array[]): void {
+    this.chunks = chunks;
+    this.samples = chunks.reduce((total, chunk) => total + chunk.length, 0);
+    this.paused = true;
+    this.closesAt = 0;
+  }
+
+  get isOpen(): boolean {
+    return this.stream !== null;
+  }
+
   setPaused(paused: boolean): void {
     if (paused !== this.paused) this.closesAt = paused ? performance.now() + DELIVERY_MS : Number.POSITIVE_INFINITY;
     this.paused = paused;
@@ -117,7 +129,7 @@ export class VoiceRecorder {
     this.release();
   }
 
-  private release(): void {
+  release(): void {
     if (this.levelTimer) {
       clearInterval(this.levelTimer);
       this.levelTimer = null;

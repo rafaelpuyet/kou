@@ -8,6 +8,7 @@ import { useVoiceRecording } from "./useVoiceRecording";
 
 /** Free answer to one question, typed or spoken. Without `onSend` the text is only kept. */
 export function QuestionReply({
+  draftKey,
   value,
   placeholder,
   disabled,
@@ -16,6 +17,7 @@ export function QuestionReply({
   onSend,
   onAudio,
 }: {
+  draftKey: string;
   value: string;
   placeholder: string;
   disabled: boolean;
@@ -26,7 +28,7 @@ export function QuestionReply({
 }) {
   const { t } = useI18n();
   const toast = useAppStore((state) => state.toast);
-  const voice = useVoiceRecording();
+  const voice = useVoiceRecording({ draftKey });
   const [transcribing, setTranscribing] = useState(false);
 
   useEffect(() => {
@@ -37,12 +39,18 @@ export function QuestionReply({
     if (!(await voice.start())) toast(t("call.micDenied"), "error");
   };
 
+  const resumeVoice = async () => {
+    if (!(await voice.resume())) toast(t("call.micDenied"), "error");
+  };
+
   const finishVoice = async () => {
     setTranscribing(true);
     try {
       const result = await voice.stop();
       if (result) await onAudio(result.bytes);
+      voice.clearDraft();
     } catch (caught) {
+      voice.restore();
       toast(caught instanceof Error && caught.message ? caught.message : t("common.error"), "error");
     } finally {
       setTranscribing(false);
@@ -70,7 +78,7 @@ export function QuestionReply({
           <Icon name="x" size={17} />
         </button>
         <button type="button" className="icon-btn icon-btn-sm" aria-label={pauseLabel} title={pauseLabel}
-          onClick={() => (voice.paused ? voice.resume() : voice.pause())}>
+          onClick={() => (voice.paused ? void resumeVoice() : voice.pause())}>
           <Icon name={voice.paused ? "play" : "pause"} size={17} />
         </button>
         <button type="button" className="icon-btn icon-btn-sm question-send" aria-label={finishLabel}

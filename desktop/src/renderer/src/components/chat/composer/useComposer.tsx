@@ -12,6 +12,7 @@ import { useI18n } from "../../../i18n";
 import { sendMessage, setDraftText } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import type { OutboxUpload } from "../../../store/chat";
+import { chatVoiceDraft } from "../../../session/voice-drafts";
 import { newUploadId, type ReplyTarget } from "../helpers";
 import { useVoiceRecording } from "../useVoiceRecording";
 
@@ -47,7 +48,6 @@ export function useComposer(props: ComposerProps) {
   } = props;
   const { t } = useI18n();
   const toast = useAppStore((state) => state.toast);
-  const voice = useVoiceRecording();
   const [text, setTextState] = useState(draftText);
   const [menuOpen, setMenuOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -55,6 +55,7 @@ export function useComposer(props: ComposerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const activeKey = `${activeId}:${sessionId}`;
+  const voice = useVoiceRecording({ draftKey: chatVoiceDraft(activeKey) });
   const lastActiveRef = useRef(activeKey);
 
   useEffect(() => {
@@ -65,8 +66,7 @@ export function useComposer(props: ComposerProps) {
     if (lastActiveRef.current === activeKey) return;
     lastActiveRef.current = activeKey;
     setMenuOpen(false);
-    voice.cancel();
-  }, [activeKey, voice.cancel]);
+  }, [activeKey]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -151,6 +151,10 @@ export function useComposer(props: ComposerProps) {
     if (!started) toast(t("call.micDenied"), "error");
   };
 
+  const resumeVoice = async () => {
+    if (!(await voice.resume())) toast(t("call.micDenied"), "error");
+  };
+
   const stopAndSendVoice = async () => {
     const result = await voice.stop();
     if (!result) return;
@@ -175,6 +179,7 @@ export function useComposer(props: ComposerProps) {
       },
       { voiceUploadId: newUploadId(), replyTo: replyTo?.id ?? null, todo: pendingTask },
     );
+    voice.clearDraft();
     onClearTask();
     onSent();
   };
@@ -196,6 +201,7 @@ export function useComposer(props: ComposerProps) {
     onPaste,
     onFileInput,
     startVoice,
+    resumeVoice,
     stopAndSendVoice,
   };
 }

@@ -32,6 +32,7 @@ export function Composer(props: ComposerProps) {
     onPaste,
     onFileInput,
     startVoice,
+    resumeVoice,
     stopAndSendVoice,
   } = useComposer(props);
 
@@ -137,7 +138,7 @@ export function Composer(props: ComposerProps) {
                 className="icon-btn"
                 aria-label={voice.paused ? t("chat.resumeRecording") : t("chat.pauseRecording")}
                 title={voice.paused ? t("chat.resumeRecording") : t("chat.pauseRecording")}
-                onClick={() => (voice.paused ? voice.resume() : voice.pause())}
+                onClick={() => (voice.paused ? void resumeVoice() : voice.pause())}
               >
                 <Icon name={voice.paused ? "play" : "pause"} size={18} />
               </button>

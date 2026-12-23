@@ -1,4 +1,5 @@
 import { removeUpload, saveUpload } from "./outbox-storage";
+import { clearVoiceDrafts } from "./voice-drafts";
 import { ApiError, UploadCancelled } from "../api/client";
 import { translateNow } from "../i18n";
 import type { TodoSummary } from "../api/models";
@@ -289,6 +290,7 @@ export function clearLocalOutbox(instanceId: string, sessionId?: string): void {
   const sid = targetSessionId(instanceId, sessionId);
   if (!sid) return;
   for (const item of chatOf(instanceId, sid).outbox) if (item.upload) void removeUpload(keyOf(instanceId, sid), item.localId);
+  void clearVoiceDrafts(`${keyOf(instanceId, sid)}\n`).catch(() => undefined);
   updateChat(instanceId, sid, () => emptyChat());
   persistOutbox();
   rejectCallbacksForSession(instanceId, sid, new Error(translateNow("error.outboxCleared")));
