@@ -65,8 +65,10 @@ export function VoiceNoteRecorder({
     }
   };
 
-  const stop = () => {
-    const result = voice.stop();
+  const stop = async () => {
+    setStarting(true);
+    const result = await voice.stop();
+    setStarting(false);
     if (result) onChange(result);
   };
 
@@ -99,7 +101,7 @@ export function VoiceNoteRecorder({
             ))}
           </div>
           <div className="capture-voice-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={stop}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void stop()}>
               <Icon name="stop" size={14} />
               <span>{t("capture.voiceStop")}</span>
             </button>

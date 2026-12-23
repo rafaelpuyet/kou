@@ -38,11 +38,10 @@ export function QuestionReply({
   };
 
   const finishVoice = async () => {
-    const result = voice.stop();
-    if (!result) return;
     setTranscribing(true);
     try {
-      await onAudio(result.bytes);
+      const result = await voice.stop();
+      if (result) await onAudio(result.bytes);
     } catch (caught) {
       toast(caught instanceof Error && caught.message ? caught.message : t("common.error"), "error");
     } finally {

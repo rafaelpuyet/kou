@@ -15,7 +15,7 @@ export interface VoiceRecording {
   pause: () => void;
   resume: () => void;
   cancel: () => void;
-  stop: () => RecordingResult | null;
+  stop: () => Promise<RecordingResult | null>;
 }
 
 export const LEVEL_COUNT = 150;
@@ -128,12 +128,12 @@ export function useVoiceRecording(
     reset();
   }, [reset]);
 
-  const stop = useCallback(() => {
+  const stop = useCallback(async () => {
     const recorder = recorderRef.current;
     if (!recorder) return null;
-    const result = recorder.stop();
+    // Let go first: leaving the screen meanwhile must not cancel a finished recording.
     reset();
-    return result;
+    return recorder.stop();
   }, [reset]);
 
   return { recording, paused, seconds, levels, start, pause, resume, cancel, stop };

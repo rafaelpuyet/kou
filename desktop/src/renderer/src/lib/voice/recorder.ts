@@ -1,6 +1,11 @@
 import { VOICE_SAMPLE_RATE, concatInt16, encodeWav, resampleTo16k } from "./wav";
 import { peaksFromPcm, type RecordingResult } from "./peaks";
 
+/** What was just said takes up to 258 ms to come out of the audio graph in 4096-sample blocks. */
+const DELIVERY_MS = 300;
+/** A model mishears the last words when the audio ends right after them. */
+const END_SILENCE_SECONDS = 0.5;
+
 export interface RecorderOptions {
   echoCancellation?: boolean;
   noiseSuppression?: boolean;
@@ -19,6 +24,7 @@ export class VoiceRecorder {
   private chunks: Int16Array[] = [];
   private samples = 0;
   private paused = false;
+  private closesAt = Number.POSITIVE_INFINITY;
   private levelCallback: ((level: number) => void) | null = null;
 
   constructor(options: RecorderOptions = {}) {
@@ -47,7 +53,7 @@ export class VoiceRecorder {
     this.source = this.context.createMediaStreamSource(this.stream);
     this.processor = this.context.createScriptProcessor(4096, 1, 1);
     this.processor.onaudioprocess = (event) => {
-      if (this.paused) return;
+      if (performance.now() > this.closesAt) return;
       const input = event.inputBuffer.getChannelData(0);
       const converted = resampleTo16k(new Float32Array(input), this.context?.sampleRate ?? 48000);
       this.chunks.push(converted);
@@ -75,6 +81,7 @@ export class VoiceRecorder {
   }
 
   setPaused(paused: boolean): void {
+    if (paused !== this.paused) this.closesAt = paused ? performance.now() + DELIVERY_MS : Number.POSITIVE_INFINITY;
     this.paused = paused;
   }
 
@@ -90,12 +97,14 @@ export class VoiceRecorder {
     return 0;
   }
 
-  stop(): RecordingResult {
+  async stop(): Promise<RecordingResult> {
+    this.setPaused(true);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, this.closesAt - performance.now())));
     const pcm = concatInt16(this.chunks);
     const peaks = peaksFromPcm(pcm);
     this.release();
     return {
-      bytes: encodeWav(pcm),
+      bytes: encodeWav(concatInt16([pcm, new Int16Array(END_SILENCE_SECONDS * VOICE_SAMPLE_RATE)])),
       seconds: Math.max(1, Math.round(pcm.length / VOICE_SAMPLE_RATE)),
       mime: "audio/wav",
       peaks,

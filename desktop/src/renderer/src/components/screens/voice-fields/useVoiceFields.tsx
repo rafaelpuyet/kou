@@ -162,8 +162,8 @@ export function useVoiceFields({
     }
   }
 
-  function stopAndTranscribe() {
-    const result = voiceRecording.stop();
+  async function stopAndTranscribe() {
+    const result = await voiceRecording.stop();
     if (!result) return;
     void transcribeSample(result.bytes);
   }

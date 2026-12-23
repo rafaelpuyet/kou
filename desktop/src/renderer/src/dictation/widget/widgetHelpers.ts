@@ -38,8 +38,6 @@ export function clearSavedDraft(): void {
 export const WAVE_BARS = 16;
 export const DICTATION_WARM_INTERVAL_MS = 30_000;
 export const TRANSCRIBE_RETRY_DELAY_MS = 250;
-/** Not extra recording time: what was said right before stopping takes up to 258 ms to come out of the recorder. */
-export const DICTATION_TAIL_MS = 300;
 /** The model mishears the last words when the audio ends right after them. */
 const END_SILENCE_SECONDS = 0.5;
 export const DICTATION_PANEL_PADDING = 20;

@@ -151,8 +151,8 @@ export function useComposer(props: ComposerProps) {
     if (!started) toast(t("call.micDenied"), "error");
   };
 
-  const stopAndSendVoice = () => {
-    const result = voice.stop();
+  const stopAndSendVoice = async () => {
+    const result = await voice.stop();
     if (!result) return;
     const previewUrl =
       typeof URL !== "undefined" && typeof URL.createObjectURL === "function"

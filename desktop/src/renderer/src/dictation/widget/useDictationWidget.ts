@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { useVoiceRecording } from "../../components/chat/useVoiceRecording";
 import { getBridge } from "../../lib/bridge";
 import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS, peakOf, splitFinalChunks, STREAM_CHUNK_SECONDS } from "../helpers";
-import { captureTargetWindow, clearSavedDraft, DICTATION_RECORDER_OPTIONS, DICTATION_TAIL_MS, focusTargetWindow, localApi, prepareAudio, prepareServerModel, releaseServerModel, saveDraft, sleep, transcribePieces, type ErrorKey, type PendingDictation } from "./widgetHelpers";
+import { captureTargetWindow, clearSavedDraft, DICTATION_RECORDER_OPTIONS, focusTargetWindow, localApi, prepareAudio, prepareServerModel, releaseServerModel, saveDraft, transcribePieces, type ErrorKey, type PendingDictation } from "./widgetHelpers";
 
 export function useDictationWidget() {
   const { t } = useI18n();
@@ -177,9 +177,8 @@ export function useDictationWidget() {
   const stopAndTranscribe = useCallback(async () => {
     if (phaseRef.current !== "recording") return;
     void report("transcribing");
-    await sleep(DICTATION_TAIL_MS);
+    const result = await voiceRef.current.stop();
     if (!mountedRef.current) return;
-    const result = voiceRef.current.stop();
     const parts = recordedRef.current ?? [];
     recordedRef.current = null;
     if (!result) {
