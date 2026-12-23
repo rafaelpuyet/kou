@@ -1,7 +1,7 @@
 # Configure
 
 Situations: change a setting · add an MCP server · change a model profile or a provider.
-Not covered: the voice ([[voice]]), connecting Gmail or Calendar ([[integrations]]), writing a skill ([[../skills/write]]). Permissions by tool/action and
+Not covered: the voice ([[voice]]), writing a skill ([[../skills/write]]). Permissions by tool/action and
 model profiles are also editable from Settings in the app; those changes apply immediately without restarting and refresh the active run's capabilities (vision, audio, video, documents/PDF). A session's model profile is chosen from the chat's selector and applies from the next turn.
 `kou.config.json` stays editable with the file tools for every key, including those blocks.
 The setting surface: [[../../references/configuration]].

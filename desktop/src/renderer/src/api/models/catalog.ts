@@ -95,25 +95,6 @@ export interface Integration {
   tools: string[];
 }
 
-export interface GoogleIntegrationStatus {
-  available: boolean;
-  connected: boolean;
-  email: string;
-  scopes: string[];
-  redirectUri: string;
-}
-
-export function parseGoogleIntegrationStatus(raw: unknown): GoogleIntegrationStatus {
-  const json = asObject(raw);
-  return {
-    available: json.available === true,
-    connected: json.connected === true,
-    email: str(json.email),
-    scopes: list(json.scopes).filter((item): item is string => typeof item === "string"),
-    redirectUri: str(json.redirectUri),
-  };
-}
-
 export interface Inventory {
   mcp: Integration[];
   loading: boolean;

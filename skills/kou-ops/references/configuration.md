@@ -51,17 +51,6 @@ External tools are reached only through the `codemode` tool. Malformed JSON is i
 The scheduler store is kou's: never edit it by hand. Everything the agent needs from it, the `routine` tool already
 answers.
 
-## Google integrations
-
-Gmail and Calendar are official read-only integrations connected by the person from the app's Integrations screen:
-the server generates the OAuth URL and the client opens the browser. The server needs `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET` (and optionally `GOOGLE_REDIRECT_URI`, default
-`http://127.0.0.1:8788/integrations/google/callback`). Tokens live at `<dataDir>/integrations/google.json`
-(mode 0600) and never reach the model, the renderer or the logs. When connected, the agent uses the gated tools
-`gmail` (`search` and `read`) and `calendar` (`events`); without a connection they answer with a not-connected
-error. Drive is still upcoming, and the OAuth callback return for a remote Docker/Linux server is pending, so
-connect from the local instance for now. The case is [[../../cases/system/integrations]].
-
 ## Voice
 
 One engine speaks at a time, chosen by `voice.provider`. `speak` picks the live choice up on the next call, no restart.
@@ -121,8 +110,8 @@ Memory extras: `EMBEDDINGS_BASE_URL`, `EMBEDDINGS_MODEL`,
 `EMBEDDINGS_API_KEY`, `RERANKER_BASE_URL`, `RERANKER_MODEL`, `RERANKER_API_KEY`. Limits and timeouts:
 `KOU_TOOL_TIMEOUT_MS`, `KOU_STEP_TIMEOUT_MS`, `KOU_CHUNK_TIMEOUT_MS`, `KOU_FIRST_CHUNK_TIMEOUT_MS`,
 `KOU_RETRY_BACKOFF_MS`, `KOU_TURN_INACTIVITY_MS`, `KOU_APPROVAL_TIMEOUT_MS`, `KOU_QUESTION_TIMEOUT_MS`,
-`KOU_MAX_ITERATIONS`, `KOU_MAX_CONTINUATIONS`, `KOU_EXEC_ENV`. Integrations and telemetry:
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `KOU_TELEMETRY_URL` (unset uses the built-in
+`KOU_MAX_ITERATIONS`, `KOU_MAX_CONTINUATIONS`, `KOU_EXEC_ENV`. Telemetry:
+`KOU_TELEMETRY_URL` (unset uses the built-in
 public endpoint; a URL overrides it; empty or `off` disables the anonymous telemetry requests).
 
 `.env` is read at startup; `mcp.json` in the data dir wins over both for MCP servers, and `kou mcp restart`

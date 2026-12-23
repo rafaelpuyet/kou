@@ -1300,13 +1300,14 @@ it is approved later.
 Configuration comes from the environment: `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET`
 and optional `GOOGLE_REDIRECT_URI` (default
 `http://127.0.0.1:8788/integrations/google/callback`). Without `GOOGLE_CLIENT_ID` the service
-reports itself unavailable and the auth route answers with a clear error.
+reports itself unavailable, the auth route answers with a clear error and the agent tools are not
+registered. The desktop app does not offer this connection.
 
 The server generates the authorization URL with PKCE (`S256`), a single-use random `state` kept
 in memory for ten minutes, and the scopes `openid`, `email`,
 `https://www.googleapis.com/auth/gmail.readonly` and
 `https://www.googleapis.com/auth/calendar.events.readonly` (`access_type=offline`,
-`prompt=consent`). The desktop client opens that URL in the system browser. Google returns to the
+`prompt=consent`). A client opens that URL in the system browser. Google returns to the
 public callback `GET /integrations/google/callback?code&state&error`, which validates and
 consumes the state, exchanges the code at the token endpoint with the saved verifier, reads the
 email from the Gmail profile when possible, writes `<dataDir>/integrations/google.json`
@@ -1321,7 +1322,7 @@ browser arrives without a device token. Tokens, the refresh token and the client
 reach the renderer, the model or the logs.
 
 The agent tools live in `src/integrations/tools.ts` and are registered in `createBaseTools`
-when a Google service is present: `gmail` with actions `search` and `read` (snippet and headers
+when the Google service is configured: `gmail` with actions `search` and `read` (snippet and headers
 for search, plain-text body capped at 8000 characters for read) and `calendar` with action
 `events` (default now to seven days ahead, bare dates are local midnight, `calendarId` default
 `primary`, `maxResults` 1..50, `truncated: true` when the range holds more).

@@ -11,8 +11,7 @@ Origin: 2026-10-27 — a capability was promised twice and never written, becaus
 **When**: the person asks for something no tool covers — a service, an API, a check that has to run on its own.
 
 **Before acting**: see what already exists before writing anything. Read the configured MCP servers and the
-tool list. Official Gmail and Calendar read-only access is connected from Integrations ([[integrations]]); if a
-tool already does it, this is not an extension.
+tool list. If a tool already does it, this is not an extension.
 
 **Steps**:
 1. Name what covers it today, or say that nothing does. It came out if you can list the configured servers and

@@ -98,7 +98,7 @@ export function createBaseTools(ctx: ToolContext): Record<string, Tool> {
   if (ctx.sendRef !== undefined) {
     baseTools["send_message"] = createSendMessageTool(ctx, ctx.sendRef);
   }
-  if (ctx.google !== undefined) {
+  if (ctx.google?.available === true) {
     Object.assign(baseTools, createGoogleTools(ctx, ctx.google));
   }
   return baseTools;

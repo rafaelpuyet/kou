@@ -84,9 +84,6 @@ test("profile navigation survives a cold offline start and window resizing", asy
         : path === "/todos" ? { items: Array.from({ length: 45 }, (_, i) => ({
             id: String(i + 1), title: `Review ${"x".repeat(90)}`, content: "Notes", due: "2026-10-01",
           })) }
-        : path === "/integrations/google" ? {
-            available: true, connected: true, email: "test@example.com", scopes: [], redirectUri: "",
-          }
         : { messages: [], cursor: 0 };
       await route.fulfill({ json });
     });
@@ -112,15 +109,7 @@ test("profile navigation survives a cold offline start and window resizing", asy
     expect(await page.locator(".tasks-screen").evaluate((screen) => screen.scrollWidth <= screen.clientWidth)).toBe(true);
     await page.keyboard.press("Escape");
     await open("Integrations");
-    const services = page.locator(".integrations-service");
-    await expect(services).toHaveCount(3);
-    await expect(services.filter({ hasText: "Google Calendar" }).locator(".integrations-badge"))
-      .toHaveText("Available");
-    await expect(services.filter({ hasText: "Gmail" }).locator(".integrations-badge"))
-      .toHaveText("Available");
-    await expect(services.filter({ hasText: "Google Drive" }).locator(".integrations-badge"))
-      .toHaveText("Coming soon");
-    await expect(page.locator(".integrations-list button, .integrations-list select")).toHaveCount(0);
+    await expect(page.locator(".mcp-panel")).toBeVisible();
     await capture(page, "integrations-compact");
     await page.locator(".integrations-back").click();
     await open("Settings");

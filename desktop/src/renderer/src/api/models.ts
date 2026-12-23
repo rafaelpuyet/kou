@@ -57,7 +57,6 @@ export type {
 export {
   DEFAULT_EMBEDDING_MODEL,
   DEFAULT_RERANKER_MODEL,
-  parseGoogleIntegrationStatus,
   parseCatalogModel,
   parseModelCatalog,
   parseLocalModelStatus,
@@ -80,7 +79,6 @@ export type {
   VoiceSettings,
   SttSettings,
   Integration,
-  GoogleIntegrationStatus,
   Inventory
 } from "./models/catalog";
 export {

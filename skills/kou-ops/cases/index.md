@@ -7,7 +7,6 @@
 ## system
 - [[system/configure]] — change a setting, a model profile or a provider.
 - [[system/extend]] — add a capability with an MCP server or local script.
-- [[system/integrations]] — connect or disconnect Gmail and Calendar (Google, read-only) or explain a missing configuration.
 - [[system/voice]] — change a voice or diagnose one that stopped sounding right.
 
 ## skills

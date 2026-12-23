@@ -1,7 +1,6 @@
-import { translateNow } from "../../i18n";
 import { KouApiDictation } from "./dictation";
-import { parseConnectorImport, parseConnectorReport, parseGoogleIntegrationStatus, parseModelCatalog, parseServerDevice } from "../models";
-import type { ConnectorImport, ConnectorReport, GoogleIntegrationStatus, ModelCatalog, ServerDevice } from "../models";
+import { parseConnectorImport, parseConnectorReport, parseModelCatalog, parseServerDevice } from "../models";
+import type { ConnectorImport, ConnectorReport, ModelCatalog, ServerDevice } from "../models";
 
 export class KouApiIntegrations extends KouApiDictation {
   async models(): Promise<ModelCatalog | null> {
@@ -14,30 +13,6 @@ export class KouApiIntegrations extends KouApiDictation {
   async removeProvider(name: string): Promise<void> {
     const response = await this.request("DELETE", "/providers", { json: { name } });
     if (!response.ok) await this.fail(response);
-  }
-
-  async googleStatus(): Promise<GoogleIntegrationStatus> {
-    const response = await this.request("GET", "/integrations/google");
-    if (response.status === 404) {
-      return { available: false, connected: false, email: "", scopes: [], redirectUri: "" };
-    }
-    if (!response.ok) await this.fail(response);
-    return parseGoogleIntegrationStatus(await response.json());
-  }
-
-  async googleAuthUrl(): Promise<string> {
-    const response = await this.request("POST", "/integrations/google/auth", { json: {} });
-    if (!response.ok) await this.fail(response);
-    const body = (await response.json()) as { url?: unknown };
-    const url = typeof body.url === "string" ? body.url.trim() : "";
-    if (url === "") throw new Error(translateNow("error.googleAuthUrl"));
-    return url;
-  }
-
-  async googleDisconnect(): Promise<GoogleIntegrationStatus> {
-    const response = await this.request("POST", "/integrations/google/disconnect", { json: {} });
-    if (!response.ok) await this.fail(response);
-    return parseGoogleIntegrationStatus(await response.json());
   }
 
   async connectors(detect = false): Promise<ConnectorReport[]> {

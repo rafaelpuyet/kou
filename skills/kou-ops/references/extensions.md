@@ -1,8 +1,7 @@
 # External tools and local scripts
 
 Give kou a capability it does not have through an MCP server (a service it talks to) or a local script
-registered as an MCP server. No extension carries code inside kou. Official Gmail and Calendar read-only
-access is connected from the app's Integrations screen; do not build an MCP substitute for those two.
+registered as an MCP server. No extension carries code inside kou.
 
 ## MCP servers and codemode
 

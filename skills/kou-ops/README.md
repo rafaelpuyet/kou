@@ -1,7 +1,7 @@
 # kou-ops
 
 The technical reference for configuring and diagnosing Kou. Its cases cover routine and notification setup,
-tool arguments, official Google integrations (Gmail and Calendar, read-only), and maintenance formats for
+tool arguments, and maintenance formats for
 skills, memory, and the user's manual.
 
 ## Structure
@@ -12,7 +12,7 @@ kou-ops/
 ├── cases/
 │   ├── index.md                # which family of situations
 │   ├── automation/             # operate.md, notifications.md
-│   ├── system/                 # configure.md, extend.md, integrations.md, voice.md
+│   ├── system/                 # configure.md, extend.md, voice.md
 │   ├── skills/                 # write.md
 │   ├── memory/                 # save.md, conflict.md
 │   └── manual/                 # maintain.md

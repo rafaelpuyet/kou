@@ -40,12 +40,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("opens the closed catalog before accessing the active profile's MCP inventory", async () => {
+it("opens directly on the active profile's MCP inventory", async () => {
   useAppStore.setState({ activeId: "remote", instances: [] });
   render(<IntegrationsScreen />);
-  expect(screen.getByText("Google Calendar")).toBeTruthy();
-  expect(inventory).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "MCP" }));
   await waitFor(() => expect(inventory).toHaveBeenCalled());
   expect(screen.queryByRole("button", { name: "Add server" })).toBeNull();
 });

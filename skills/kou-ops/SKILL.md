@@ -1,6 +1,6 @@
 ---
 name: kou-ops
-description: "Configure Kou, set up routines, connect official integrations, or diagnose failures. Use for tool fields, local fixtures, settings, MCP servers, voice, Google (Gmail/Calendar), devices and usage, and the formats for skills, memory, and the manual."
+description: "Configure Kou, set up routines, or diagnose failures. Use for tool fields, local fixtures, settings, MCP servers, voice, devices and usage, and the formats for skills, memory, and the manual."
 ---
 
 # kou Ops
@@ -10,7 +10,7 @@ diagnose a failure.
 
 ## When it applies
 
-Load it to change settings, configure a connection, voice or official Google integration, install a routine or
+Load it to change settings, configure a connection or voice, install a routine or
 collector, inspect paired devices or usage, investigate a failed run, or look up a knowledge maintenance format.
 
 ## How it works
