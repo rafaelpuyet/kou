@@ -1056,7 +1056,9 @@ or the service supervisor, never from chat.
   the provider entry (or a manual endpoint via `PROVIDER`/`BASE_URL`/`API_KEY`) supplies the
   endpoint and credential.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
-  detection, reports sources without secrets; `POST /connectors/import` probes a source, stores its
+  detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by
+  asking only for its model list (no model is called, and a failed check is reported in `test` without
+  undoing the link). It stores the
   non-secret `{connector, source}` reference keyed by provider in `DATA_DIR/connector-sources.json`
   (written atomically) and writes only the non-secret provider entry to `providers.json`, returning
   metadata with `apiKey: ""` and no `env` field. A failing or read-only `providers.json` does not

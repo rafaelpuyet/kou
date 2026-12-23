@@ -4,7 +4,7 @@ import type { KouApi } from "../../api/client";
 export const DEFAULT_HOST_CONFIG: HostConfig = {
   provider: "oc-go",
   baseUrl: "https://opencode.ai/zen/go/v1",
-  model: "oc-go/deepseek-v4.1-flash",
+  model: "",
   apiKey: "",
 };
 

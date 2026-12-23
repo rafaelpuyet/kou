@@ -216,8 +216,8 @@ export async function handleSessionRoutes(
     }
     try {
       const credential = await connectors.extract(connector, source);
-      // It is probed with a model before delivering anything: existing is not the same as working.
-      const test = connectors.test === undefined ? undefined : await connectors.test(credential);
+      // The account is already linked: a failed check is reported and does not undo it.
+      const test = await connectors.test?.(credential).catch(() => ({ ok: false, model: "", ms: 0 }));
       res.setHeader("cache-control", "no-store");
       json(res, 200, {
         provider: credential.provider,

@@ -114,7 +114,7 @@ it("removes a provider only with a paired device and a name", () =>
     }
   }));
 
-it("replaces connector exceptions and test error details with generic codes", () =>
+it("links an account whose check fails and replaces error details with generic codes", () =>
   withDir("kou-connectors-import-", async (dir) => {
     const channel = new PushChannel({
       port: 0,
@@ -140,7 +140,7 @@ it("replaces connector exceptions and test error details with generic codes", ()
       const token = await pair(channel, base);
       for (const [source, status, code] of [
         ["extract-throws", 400, "import_failed"],
-        ["test-throws", 400, "import_failed"],
+        ["test-throws", 200, "test_failed"],
         ["test-fails", 200, "test_failed"],
       ] as const) {
         const response = await post(base, { connector: "synthetic", source }, token);
@@ -149,7 +149,7 @@ it("replaces connector exceptions and test error details with generic codes", ()
         assert.ok(!text.includes(SECRET), source);
         assert.ok(!text.includes(ACCOUNT), source);
         const body = JSON.parse(text) as { error?: string; test?: { error?: string } };
-        assert.equal(source === "test-fails" ? body.test?.error : body.error, code, source);
+        assert.equal(source.startsWith("test-") ? body.test?.error : body.error, code, source);
       }
     } finally {
       channel.stop();

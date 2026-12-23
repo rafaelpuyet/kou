@@ -11,7 +11,7 @@ import { updateDefaultModelProfile } from "../../lib/modelProfiles";
 import { waitForHostRunning } from "./types";
 
 export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA & OnboardingActionsB) {
-  const { activate, busy, fallback, fallbackReasoning, keyOptional, localRef, manualApiKey, manualBaseUrl, manualModel, manualName, manualProvider, memoryDraft, memorySaving, pendingRef, primary, reasoning, setBusy, setError, setExpanded, setMemoryDraft, setMemoryError, setMemoryModels, setMemorySaving, setProfileName, setStep, setVoiceDraft, setVoiceError, setVoiceFrom, setVoiceModels, setVoiceSaving, setup, sources, t, voiceDraft, voiceSaving } = ctx;
+  const { activate, busy, catalog, fallback, fallbackReasoning, fetchManualModels, keyOptional, localRef, manualApiKey, manualFound, manualBaseUrl, manualModel, manualName, manualProvider, memoryDraft, memorySaving, pendingRef, primary, reasoning, setBusy, setError, setExpanded, setMemoryDraft, setMemoryError, setMemoryModels, setMemorySaving, setProfileName, setStep, setVoiceDraft, setVoiceError, setVoiceFrom, setVoiceModels, setVoiceSaving, setup, sources, t, voiceDraft, voiceSaving } = ctx;
   async function applyHostConfig(
     config: HostConfig,
     options: { reasoning?: string; fallbackReasoning?: string } = {},
@@ -35,7 +35,7 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
         setError(t("onboarding.providerError", { error: detail || t("onboarding.localFailed") }));
         return false;
       }
-      if (config.provider.trim() !== "") {
+      if (config.provider.trim() !== "" && config.model.trim() !== "") {
         await updateDefaultModelProfile(context.api, {
           provider: config.provider.trim(),
           model: config.model.trim(),
@@ -93,7 +93,9 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     const context = localRef.current;
     if (!context || busy) return;
     const modelValue = primary.trim();
-    if (!modelValue) {
+    // Linked accounts whose list did not load can go on without a model and choose it later.
+    const listed = catalog?.providers.some((entry) => entry.models.length > 0) ?? false;
+    if (!modelValue && (listed || sources.length === 0)) {
       setError(t("onboarding.providerModelRequired"));
       return;
     }
@@ -101,7 +103,7 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     setError(null);
     setVoiceError(null);
     setVoiceFrom("models");
-    const provider = providerOfModel(modelValue, "oc-go");
+    const provider = modelValue ? providerOfModel(modelValue, "oc-go") : connectorOf(sources[0]!, "");
     const primarySource = sources.find((source) => connectorOf(source, "") === provider) ?? sources[0] ?? "";
     const config: HostConfig = {
       provider,
@@ -139,6 +141,14 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     if (!apiKey && !keyOptional) {
       setError(t("onboarding.providerKeyRequired"));
       return;
+    }
+    if (!modelValue && apiKey) {
+      const found = manualFound.length > 0 ? manualFound : await fetchManualModels();
+      if (found.length > 0) {
+        setExpanded(true);
+        setError(t("onboarding.providerModelRequired"));
+        return;
+      }
     }
     setBusy(true);
     setError(null);

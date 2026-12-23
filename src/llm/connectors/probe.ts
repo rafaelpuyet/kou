@@ -1,7 +1,5 @@
-// Credential probe: request the catalog and a one-token response. If it answers, it works.
-//
-// A file's declared expiry proves nothing -it may be old, it may be wrong- and a
-// future date does not guarantee the provider accepts the session. The only honest proof is using it.
+// Provider probes. Linking an account only asks for its model list; a model is called only when
+// the person tests a specific one.
 
 import { streamText } from "ai";
 import { createProvider, fetchCatalogModels, type ProviderCatalog } from "../provider.js";
@@ -10,7 +8,7 @@ import type { ConnectorCredential } from "./types.js";
 
 export interface CredentialTest {
   ok: boolean;
-  /** The model that answered, when it answered. */
+  /** The model that was tested, when one was. */
   model: string;
   ms: number;
   /** The reason as given by the provider, trimmed: it is shown, not interpreted. */
@@ -51,6 +49,7 @@ function catalogOf(credential: ConnectorCredential): ProviderCatalog {
   };
 }
 
+/** Asks for the model list. It informs, it never decides: a quota or an outage does not undo a link. */
 export async function testCredential(
   credential: ConnectorCredential,
   now: () => number = Date.now,
@@ -74,48 +73,9 @@ export async function testCredential(
     useRegistry: false,
     ...(redirectError ? { redirectError: true } : {}),
   });
-  // What the source already knows also works for probing: if the catalog does not answer, the reason
-  // shown is the provider's (401, expired key), not a "no models published".
-  const model = listed[0] ?? credential.models?.[0] ?? (entry.models ?? [])[0] ?? "";
-  if (model === "") {
-    return {
-      ok: false,
-      model: "",
-      ms: now() - started,
-      error: "the provider published no models",
-    };
-  }
-  try {
-    const { model: lm } = createProvider(
-      { model: `${credential.provider}/${model}` },
-      { env, catalog, useRegistry: false, ...(redirectError ? { redirectError: true } : {}) },
-    );
-    // A turn start error arrives through the handler, not as an exception: it is saved so
-    // the real reason can be shown instead of a generic "empty reply".
-    let failure: unknown;
-    const result = streamText({
-      model: lm,
-      prompt: PROBE_PROMPT,
-      maxOutputTokens: 32,
-      abortSignal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      onError: ({ error }) => {
-        failure = error;
-      },
-    });
-    let text = "";
-    for await (const delta of result.textStream) text += delta;
-    if (text.trim() === "") {
-      return {
-        ok: false,
-        model,
-        ms: now() - started,
-        error: failure === undefined ? "the provider replied empty" : messageOf(failure),
-      };
-    }
-    return { ok: true, model, ms: now() - started };
-  } catch (err) {
-    return { ok: false, model, ms: now() - started, error: messageOf(err) };
-  }
+  return listed.length > 0
+    ? { ok: true, model: "", ms: now() - started }
+    : { ok: false, model: "", ms: now() - started, error: "the provider did not return its model list" };
 }
 
 /** Probes a custom address with a specific model: an OpenAI-compatible API can be used without the

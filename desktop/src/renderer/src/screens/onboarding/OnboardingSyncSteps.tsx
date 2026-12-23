@@ -31,7 +31,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       key={result.sourceId}
                       className={`onboarding-result${result.ok ? " is-ok" : " is-fail"}`}
                     >
-                      <Icon name={result.ok ? "check" : "x"} size={16} />
+                      <Icon name={result.ok ? "check" : "alert"} size={16} />
                       <span className="onboarding-result-body">
                         <span className="onboarding-result-label">
                           {result.label} · {result.provider}

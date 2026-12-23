@@ -140,7 +140,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                           />
                         </div>
                       </div>
-                      <details className="provider-model-options" open={!setup || undefined}>
+                      <details className="provider-model-options" open={!setup || manualFound.length > 0 || undefined}>
                         <summary>{t("onboarding.providerModelOptionalHint")}</summary>
                         <div className="field">
                         <label className="field-label field-label-icon" htmlFor="onboarding-model">
@@ -152,11 +152,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                             className="input"
                             autoComplete="off"
                             spellCheck={false}
-                            placeholder={
-                              isCustomProvider
-                                ? t("onboarding.providerCustomModelPlaceholder")
-                                : DEFAULT_HOST_CONFIG.model
-                            }
+                            placeholder={t("onboarding.providerCustomModelPlaceholder")}
                             value={manualModel}
                             disabled={busy}
                             onChange={(event) => {
@@ -166,8 +162,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                             }}
                           />
                         </div>
-                        {isCustomProvider ? (
-                          <>
+                        <>
                             <div className="onboarding-row-actions">
                               <button
                                 type="button"
@@ -221,8 +216,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                                 {manualTest.text}
                               </span>
                             ) : null}
-                          </>
-                        ) : null}
+                        </>
                       </div>
                       </details>
                       {canSummarizeManual && !setup && changeOptions(t("welcome.change"))}

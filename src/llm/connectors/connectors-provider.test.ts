@@ -249,24 +249,22 @@ describe("credential probing", () => {
     try {
       const result = await testCredential(credential);
       assert.equal(result.ok, false);
-      assert.match(result.error ?? "", /published no models/);
+      assert.match(result.error ?? "", /did not return its model list/);
       assert.equal(result.model, "");
     } finally {
       restore();
     }
   });
 
-  it("shows a provider rejection with its own reason and the tested model", async () => {
-    const restore = stubFetch((url) =>
-      url.includes("/models")
-        ? new Response(JSON.stringify({ models: [{ slug: "gpt-6.3-astra" }] }), { status: 200 })
-        : new Response(JSON.stringify({ error: { message: "model_not_in_accessible_catalog" } }), { status: 400 }),
-    );
+  it("checks an account with its model list, without calling any model", async () => {
+    const asked: string[] = [];
+    const restore = stubFetch((url) => {
+      asked.push(url);
+      return new Response(JSON.stringify({ models: [{ slug: "gpt-6.3-astra" }] }), { status: 200 });
+    });
     try {
-      const result = await testCredential(credential);
-      assert.equal(result.ok, false);
-      assert.equal(result.model, "gpt-6.3-astra", "the tested model is reported");
-      assert.match(result.error ?? "", /model_not_in_accessible_catalog/);
+      assert.equal((await testCredential(credential)).ok, true);
+      assert.ok(asked.length > 0 && asked.every((url) => url.includes("/models")));
     } finally {
       restore();
     }

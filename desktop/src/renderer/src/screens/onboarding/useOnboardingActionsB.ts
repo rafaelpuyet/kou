@@ -35,7 +35,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
             ok,
             reason,
           });
-          if (ok) good.push(source.id);
+          good.push(source.id);
         } catch (caught) {
           synced.push({
             sourceId: source.id,
@@ -52,7 +52,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
     setSources(good);
     setBusy(false);
     if (good.length === 0) setError(t("onboarding.providerSyncFailed"));
-    else if (good.length === synced.length) await loadCatalog();
+    else if (synced.every((result) => result.ok)) await loadCatalog();
   }
 
   async function loadCatalog() {
@@ -92,7 +92,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
     setManualProvider("oc-go");
     setManualName("");
     setManualBaseUrl(DEFAULT_HOST_CONFIG.baseUrl);
-    setManualModel(DEFAULT_HOST_CONFIG.model);
+    setManualModel("");
     setManualApiKey("");
     setManualFound([]);
     setManualModelsError(null);
@@ -104,9 +104,8 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
 
   function changeManualProvider(next: string) {
     setManualProvider(next);
-    const isDefault = next === "oc-go";
-    setManualBaseUrl(isDefault ? DEFAULT_HOST_CONFIG.baseUrl : "");
-    setManualModel(isDefault ? DEFAULT_HOST_CONFIG.model : "");
+    setManualBaseUrl(next === "oc-go" ? DEFAULT_HOST_CONFIG.baseUrl : "");
+    setManualModel("");
     setManualApiKey("");
     setManualFound([]);
     setManualModelsError(null);
@@ -130,17 +129,17 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
     }
   }
 
-  async function fetchManualModels() {
+  async function fetchManualModels(): Promise<string[]> {
     const context = localRef.current;
-    if (!context || lookingModels) return;
+    if (!context || lookingModels) return [];
     if (!manualBaseUrl.trim()) {
       setManualModelsError(t("onboarding.providerUrlRequired"));
-      return;
+      return [];
     }
     const base = normalizeHttpUrl(manualBaseUrl);
     if (!base) {
       setManualModelsError(t("onboarding.urlInvalid"));
-      return;
+      return [];
     }
     setLookingModels(true);
     setManualModelsError(null);
@@ -149,10 +148,12 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
       const models = await context.api.providerModels(base, manualApiKey.trim());
       setManualFound(models);
       if (models.length === 0) setManualModelsError(t("onboarding.providerNoModels"));
+      return models;
     } catch (caught) {
       setManualModelsError(
         caught instanceof ApiError ? caught.message : t("onboarding.providerModelsFailed"),
       );
+      return [];
     } finally {
       setLookingModels(false);
     }
@@ -187,7 +188,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
           : {
               ok: false,
               text: t("onboarding.providerTestFail", {
-                error: result.error ?? t("onboarding.providerTestUnknown"),
+                error: result.error ?? t("onboarding.providerProbeFailed"),
               }),
             },
       );
@@ -214,7 +215,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
       const chosen = await host.switchProvider(next, { model, fallback });
       const chosenFallback = chosen.fallback?.trim() ?? "";
       try {
-        await updateDefaultModelProfile(setup.api, {
+        if (chosen.model.trim() !== "") await updateDefaultModelProfile(setup.api, {
           provider: chosen.provider.trim(),
           model: chosen.model,
           fallback: chosenFallback === chosen.model.trim() ? "" : chosenFallback,
