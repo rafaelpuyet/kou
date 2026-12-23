@@ -46,10 +46,37 @@ html[data-window="dictation"] body {
   margin: 0;
   padding-right: 6px;
   overflow: hidden;
+  scroll-behavior: smooth;
   color: #f7f4ef;
   font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
+}
+
+.dictation-word {
+  animation: dictation-word-in 260ms ease-out both;
+}
+
+.dictation-word.is-fixed {
+  animation: dictation-word-fixed 700ms ease-out both;
+}
+
+@keyframes dictation-word-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+@keyframes dictation-word-fixed {
+  from {
+    opacity: 0.25;
+    color: #f4b18e;
+  }
+  40% {
+    opacity: 1;
+    color: #f4b18e;
+  }
 }
 
 .dictation-panel {
@@ -345,6 +372,15 @@ html[data-window="dictation"] body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dictation-live {
+    scroll-behavior: auto;
+  }
+
+  .dictation-word,
+  .dictation-word.is-fixed {
+    animation: none;
+  }
+
   .dictation-dot {
     animation: none;
     opacity: 1;

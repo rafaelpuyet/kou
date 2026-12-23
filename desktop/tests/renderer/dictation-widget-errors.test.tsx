@@ -53,7 +53,8 @@ vi.mock("../../src/renderer/src/lib/voice", async (importOriginal) => {
 });
 
 import { DictationApp } from "../../src/renderer/src/dictation/DictationApp";
-import { SPEECH, jsonResponse, mockFetch, requestBodies, requestedPaths, reviewInput, setup } from "./dictation-widget-helpers";
+import { nextWords } from "../../src/renderer/src/dictation/widget/LiveText";
+import { SPEECH, jsonResponse, mockFetch, requestBodies, requestedPaths, reviewInput, setup, tone } from "./dictation-widget-helpers";
 
 function speak(samples: Int16Array): void {
   act(() => voice.onPcm?.(samples));
@@ -272,4 +273,34 @@ describe("DictationApp", () => {
       { text: "hola mundo!" },
     ]);
   });
+
+  it("only marks as new or corrected the words that changed", () => {
+    const first = nextWords([], "ola mundo cruel");
+    const second = nextWords(first, "hola mundo cruel");
+    expect(second.map((word) => [word.text, word.fixed])).toEqual([["hola", true], ["mundo", false], ["cruel", false]]);
+    expect(second.slice(1)).toEqual(first.slice(1));
+    const third = nextWords(second, "hola mundo cruel y bello");
+    expect(third.slice(0, 3)).toEqual(second);
+    expect(third.slice(3).every((word) => !word.fixed)).toBe(true);
+  });
+
+  it("keeps the live text going after a failed preview and through a long stretch", async () => {
+    const { fetchMock, requests } = mockFetch(
+      jsonResponse({ ok: false, error: "busy" }),
+      jsonResponse({ ok: true, text: "first part," }),
+      jsonResponse({ ok: true, text: "second part" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { bridge, emit } = setup();
+    render(<DictationApp />);
+    await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
+
+    emit("start");
+    await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
+    const speech = tone(35, 30000);
+    for (let second = 0; second < 35; second += 1) speech.fill(0, second * 16000, (second + 0.4) * 16000);
+    speak(speech);
+    await waitFor(() => expect(document.querySelector(".dictation-live")?.textContent?.trim()).toBe("first part, second part"), { timeout: 8000 });
+    expect(requestBodies(requests, "/dictation/transcribe").every((body) => (body as { preview?: boolean }).preview)).toBe(true);
+  }, 12_000);
 });

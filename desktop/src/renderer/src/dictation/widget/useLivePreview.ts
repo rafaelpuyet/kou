@@ -1,15 +1,18 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { DictationPhase } from "../../../../shared/dictation";
-import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS } from "../helpers";
+import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS, splitFinalChunks } from "../helpers";
 import { localApi, prepareAudio, sleep, type PendingDictation } from "./widgetHelpers";
 
 const PREVIEW_PAUSE_MS = 600;
-/** A computer slower than this would make the person wait for the preview when stopping. */
-const PREVIEW_SLOW_MS = 3_000;
+const PREVIEW_MAX_PAUSE_MS = 5_000;
+/** Older words settle in pieces of this length, so a long stretch costs the same as a short one. */
+const PREVIEW_PIECE_SECONDS = 20;
+const PREVIEW_TAIL_SECONDS = 4;
+const PREVIEW_REFUSED = "live preview needs the local model";
 
 /**
- * What the person has said so far. The open stretch of the recording is heard again whole each
- * time, so words correct themselves as context arrives; the final text never comes from here.
+ * What the person has said so far. The latest seconds are heard again each time, so
+ * words correct themselves as context arrives; the final text never comes from here.
  */
 export function useLivePreview(
   phase: DictationPhase,
@@ -25,30 +28,50 @@ export function useLivePreview(
     let on = true;
     void (async () => {
       const api = await localApi();
+      let stretch: Int16Array[] | null = null;
+      let settled: string[] = [];
+      let from = 0;
       let heard = 0;
-      let slow = 0;
       let pause = PREVIEW_PAUSE_MS;
       while (api) {
         await sleep(pause);
         const parts = recordedRef.current;
         const pending = pendingRef.current;
         if (!on || !parts || !pending) return;
-        const samples = joinSamples(parts);
+        if (parts !== stretch) {
+          stretch = parts;
+          settled = [];
+          from = 0;
+          heard = 0;
+        }
+        const open = joinSamples(parts).subarray(from);
         const closing = pending.next < pending.audio.length;
-        if (closing || samples.length === heard || samples.length < MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) continue;
-        const [audio, more] = prepareAudio(samples, peakRef.current);
-        // Two pieces mean this stretch is about to be closed and transcribed for good.
-        if (!audio || more) continue;
-        const started = Date.now();
-        const response = await api.dictationTranscribe(audio, "preview.wav", true);
-        if (!on) return;
-        const took = Date.now() - started;
-        // The first one may be waiting for the model to load.
-        slow = took > PREVIEW_SLOW_MS ? slow + 1 : 0;
-        if (slow > 1 || (!response.ok && response.error !== "no speech was recognized")) return;
-        pause = Math.max(PREVIEW_PAUSE_MS, took);
-        heard = samples.length;
-        if (response.ok && recordedRef.current === parts) setText(joinDictationTexts([...pending.texts, response.text]));
+        if (closing || open.length === heard || open.length < MIN_DICTATION_SECONDS * DICTATION_SAMPLE_RATE) continue;
+        const settles = open.length > (PREVIEW_PIECE_SECONDS + PREVIEW_TAIL_SECONDS) * DICTATION_SAMPLE_RATE;
+        const piece = settles ? splitFinalChunks(open, { maxSeconds: PREVIEW_PIECE_SECONDS })[0]! : open;
+        const audio = prepareAudio(piece, peakRef.current)[0];
+        let said = "";
+        if (audio) {
+          const started = Date.now();
+          const response = await api.dictationTranscribe(audio, "preview.wav", true).catch(() => null);
+          if (!on) return;
+          if (response?.ok) said = response.text;
+          else if (response?.error === PREVIEW_REFUSED) return;
+          else if (response?.error !== "no speech was recognized") {
+            pause = Math.min(pause * 2, PREVIEW_MAX_PAUSE_MS);
+            continue;
+          }
+          pause = Math.min(Math.max(PREVIEW_PAUSE_MS, Date.now() - started), PREVIEW_MAX_PAUSE_MS);
+        }
+        if (recordedRef.current !== stretch) continue;
+        if (settles) {
+          settled.push(said);
+          from += piece.length;
+          heard = 0;
+          continue;
+        }
+        heard = open.length;
+        if (said !== "") setText(joinDictationTexts([...pending.texts, ...settled, said]));
       }
     })().catch(() => undefined);
     return () => {

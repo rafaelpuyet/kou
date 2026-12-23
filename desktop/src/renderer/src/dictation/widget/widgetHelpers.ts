@@ -38,6 +38,8 @@ export function clearSavedDraft(): void {
 export const WAVE_BARS = 16;
 export const DICTATION_WARM_INTERVAL_MS = 30_000;
 export const TRANSCRIBE_RETRY_DELAY_MS = 250;
+/** The recorder hands audio over in 256 ms blocks: closing at once would cut the last word. */
+export const DICTATION_TAIL_MS = 400;
 export const DICTATION_PANEL_PADDING = 20;
 /** Capture the microphone untouched: the cleanup chain runs once on stop instead. */
 export const DICTATION_RECORDER_OPTIONS = {

@@ -56,6 +56,8 @@ vi.mock("../../src/renderer/src/lib/voice", async (importOriginal) => {
 import { DictationApp } from "../../src/renderer/src/dictation/DictationApp";
 import { SPEECH, jsonResponse, longSpeech, mockFetch, processed, requestBodies, requestedPaths, reviewInput, sentBodies, setup, tone, wavBase64 } from "./dictation-widget-helpers";
 
+const liveText = () => document.querySelector(".dictation-live")?.textContent?.trim();
+
 function speak(samples: Int16Array): void {
   act(() => voice.onPcm?.(samples));
 }
@@ -161,12 +163,30 @@ describe("DictationApp", () => {
     emit("start");
     await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
     speak(SPEECH);
-    await waitFor(() => expect(screen.getByText("ola mundo")).toBeTruthy(), { timeout: 2000 });
+    await waitFor(() => expect(liveText()).toBe("ola mundo"), { timeout: 2000 });
     emit("stop");
     await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
     const heard = requestBodies(requests, "/dictation/transcribe") as Array<{ preview?: boolean }>;
     expect(heard.map((body) => body.preview === true)).toEqual([true, false]);
     expect(requestBodies(requests, "/dictation/type")).toEqual([{ text: "hola mundo", window: 4242 }]);
+  });
+
+  it("keeps what is said until the microphone closes", async () => {
+    const { fetchMock, requests } = mockFetch(jsonResponse({ ok: true, text: "hola mundo" }), jsonResponse({ ok: true, text: "hola mundo" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { bridge, emit } = setup();
+    render(<DictationApp />);
+    await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
+    emit("start");
+    await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
+    const speech = tone(2, 30000);
+    speak(speech.slice(0, 16000));
+    emit("stop");
+    speak(speech.slice(16000));
+    await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy(), { timeout: 3000 });
+    expect(requestBodies(requests, "/dictation/transcribe")).toEqual([
+      { audioBase64: wavBase64(processed(speech)), filename: "dictation.wav" },
+    ]);
   });
 
   it("waits for focus to return to the target window before typing", async () => {
@@ -257,7 +277,7 @@ describe("DictationApp", () => {
     emit("stop");
     await waitFor(() => expect(screen.getByText("Transcribing…")).toBeTruthy());
     expect(screen.queryByText("Transcribing… 1/2")).toBeNull();
-    expect(requests).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(requests).toHaveBeenCalledTimes(1));
     await act(async () => {
       resolveFirst(jsonResponse({ ok: true, text: "hola" }));
     });
@@ -278,7 +298,8 @@ describe("DictationApp", () => {
       jsonResponse({ ok: true, text: "mundo" }),
       jsonResponse({ ok: true, text: "hola mundo" }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      String(init?.body).includes('"preview":true') ? jsonResponse({ ok: false, error: "no speech was recognized" }) : fetchMock(input, init));
     const { bridge, emit } = setup();
     render(<DictationApp />);
     await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
@@ -355,9 +376,7 @@ describe("DictationApp", () => {
     await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
     speak(long);
     emit("stop");
-    await waitFor(() =>
-      expect(screen.getByText("Could not dictate: provider down")).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText("Could not dictate: provider down")).toBeTruthy(), { timeout: 3000 });
     expect(reports).toEqual(["starting", "recording", "transcribing", "failed"]);
     expect(requestBodies(requests, "/dictation/transcribe")).toHaveLength(3);
 

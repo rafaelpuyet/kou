@@ -797,10 +797,12 @@ schemas, not just message text.
   call holds it for the life of its `/call/live` socket and releases it on close. After release
   the normal idle TTL and llama-server idle stop apply again. The dictation widget captures the
   microphone raw while recording (no system echo cancellation, noise suppression or auto gain).
-  While recording, the open stretch is transcribed again whole every moment with `preview: true` and
-  shown live; it is display only, the typed text always comes from the long chunks. The server refuses
-  previews unless the local model is the chosen provider, and the widget gives up on a slow computer. Each full 34 s chunk is transcribed in the background as soon as it closes, so
-  stopping only waits for the last one; the text is joined in order at the end. For every chunk
+  While recording, the latest seconds are transcribed again every moment with `preview: true` and
+  shown live, while older words settle in 20 s pieces so a long stretch costs the same; it is display
+  only, the typed text always comes from the long chunks. The server refuses previews unless the local
+  model is the chosen provider. A slow or failed preview spaces out the next one and never stops them. Each full 34 s chunk is transcribed in the background as soon as it closes, so
+  stopping only waits for the last one. After stopping, the microphone stays open 0.4 s because the
+  recorder delivers audio in 256 ms blocks and the last word would be cut; the text is joined in order at the end. For every chunk
   it joins the samples, peak-normalizes quiet audio first (gain up to 32x, loud audio untouched)
   so the filters do not lose precision on low levels, runs the cleanup chain (trim silences →
   80 Hz high-pass → 50/60 Hz hum notch → 7 kHz low-pass → medium spectral-gate noise reduction →

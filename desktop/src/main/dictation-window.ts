@@ -124,7 +124,8 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
       }
       const target = win && !win.isDestroyed() ? win : create();
       target.setFocusable(false);
-      position(target);
+      // Stopping keeps the height of the live text that is still on screen.
+      if (command !== "stop") position(target);
       if (!target.isVisible()) target.showInactive();
       if (ready) send(command);
       else pending.push(command);
