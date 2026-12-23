@@ -49,6 +49,8 @@ it("transcribes live chunks, types the finished text and reports handler errors"
   withDir("kou-dictation-route-", async (dir) => {
     const transcriptions: Array<{ bytes: number[]; filename: string }> = [];
     const typed: Array<{ text: string; continuation?: boolean }> = [];
+    let stopped = (): void => undefined;
+    const abandoned = new Promise<void>((resolve) => { stopped = resolve; });
     const channel = new PushChannel({
       port: 0,
       host: "127.0.0.1",
@@ -62,6 +64,10 @@ it("transcribes live chunks, types the finished text and reports handler errors"
         },
         type: async (text, options) => {
           typed.push({ text, ...(options?.continuation ? { continuation: true } : {}) });
+          if (text === "slow") {
+            await new Promise((resolve) => options!.signal!.addEventListener("abort", resolve, { once: true }));
+            stopped();
+          }
           if (text === "fail") return { ok: false, error: "desktop input is not available" };
           return { ok: true, text };
         },
@@ -103,6 +109,14 @@ it("transcribes live chunks, types the finished text and reports handler errors"
         { bytes: [3], filename: "silence.wav" },
       ]);
       assert.deepEqual(typed, [{ text: "hola mundo" }, { text: "fail" }]);
+
+      await assert.rejects(fetch(`${base}/dictation/type`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ text: "slow" }),
+        signal: AbortSignal.timeout(200),
+      }));
+      await abandoned;
     } finally {
       channel.stop();
     }

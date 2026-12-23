@@ -4,9 +4,10 @@ import { useLivePreview } from "./useLivePreview";
 import type { DictationCommand, DictationPhase } from "../../../../shared/dictation";
 import { useI18n } from "../../i18n";
 import { useVoiceRecording } from "../../components/chat/useVoiceRecording";
+import { TimeoutError } from "../../api/client";
 import { getBridge } from "../../lib/bridge";
 import { DICTATION_SAMPLE_RATE, joinDictationTexts, joinSamples, MIN_DICTATION_SECONDS, peakOf, splitFinalChunks, STREAM_CHUNK_SECONDS } from "../helpers";
-import { captureTargetWindow, clearSavedDraft, DICTATION_RECORDER_OPTIONS, focusTargetWindow, localApi, prepareAudio, prepareServerModel, releaseServerModel, saveDraft, transcribePieces, type ErrorKey, type PendingDictation } from "./widgetHelpers";
+import { captureTargetWindow, clearSavedDraft, DICTATION_RECORDER_OPTIONS, focusTargetWindow, insertErrorKey, localApi, prepareAudio, prepareServerModel, releaseServerModel, saveDraft, transcribePieces, type ErrorKey, type PendingDictation } from "./widgetHelpers";
 
 export function useDictationWidget() {
   const { t } = useI18n();
@@ -98,11 +99,7 @@ export function useDictationWidget() {
         if (!mountedRef.current) return;
         if (!typed.ok) {
           setErrorDetail(typed.error);
-          setErrorKey(
-            typed.error.includes("SendInput failed for keyboard input")
-              ? "dictation.inputBlocked"
-              : "dictation.failed",
-          );
+          setErrorKey(insertErrorKey(typed));
           void report("review");
           return;
         }
@@ -114,7 +111,8 @@ export function useDictationWidget() {
       } catch (err) {
         if (!mountedRef.current) return;
         setErrorDetail(err instanceof Error ? err.message : String(err));
-        setErrorKey("dictation.failed");
+        // Without an answer nobody knows how much was written.
+        setErrorKey(err instanceof TimeoutError ? "dictation.partial" : "dictation.failed");
         void report("review");
       } finally {
         runningRef.current = false;

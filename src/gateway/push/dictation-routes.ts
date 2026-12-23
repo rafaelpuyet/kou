@@ -13,6 +13,13 @@ function answer(res: ServerResponse, run: () => unknown): Promise<true> {
   return attempt(res, 500, async () => json(res, 200, await run()), { ok: false });
 }
 
+/** Aborts when the client stops waiting, so nothing goes on for a request nobody reads. */
+function closedSignal(res: ServerResponse): AbortSignal {
+  const closed = new AbortController();
+  res.on("close", () => closed.abort());
+  return closed.signal;
+}
+
 export async function handleDictationRoutes(
   ctx: PushChannelContext,
   req: IncomingMessage,
@@ -81,7 +88,7 @@ export async function handleDictationRoutes(
       json(res, 400, { error: "text is required" });
       return true;
     }
-    return answer(res, () => type(text, options));
+    return answer(res, () => type(text, { ...options, signal: closedSignal(res) }));
   }
   return false;
 }

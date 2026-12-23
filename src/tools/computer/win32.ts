@@ -23,6 +23,10 @@ const SM_CYSCREEN = 1;
 const WHEEL_DELTA = 120;
 const SW_RESTORE = 9;
 const VK_MENU = 0x12;
+/** Shift, Ctrl, Alt and both Windows keys. */
+const MODIFIER_KEYS = [0x10, 0x11, VK_MENU, 0x5b, 0x5c];
+/** Terminals that hand Ctrl+V to the program inside instead of pasting. */
+const NO_CTRL_V_CLASSES = new Set(["ConsoleWindowClass", "mintty", "PuTTY"]);
 
 const BUTTON_FLAGS: Record<MouseButton, { down: number; up: number }> = {
   left: { down: MOUSEEVENTF_LEFTDOWN, up: MOUSEEVENTF_LEFTUP },
@@ -210,6 +214,17 @@ export class WindowsBackend implements ComputerBackend {
     if (api.getForegroundWindow() === handle) return true;
     api.switchToThisWindow(handle, 1);
     return api.getForegroundWindow() === handle;
+  }
+
+  modifiersHeld(): boolean {
+    const api = this.api();
+    return MODIFIER_KEYS.some((key) => api.getAsyncKeyState(key) < 0);
+  }
+
+  pastesWithCtrlV(window: number): boolean {
+    const name = Buffer.alloc(256);
+    const length = this.api().getClassName(window, name, 128);
+    return length > 0 && !NO_CTRL_V_CLASSES.has(name.toString("utf16le", 0, length * 2));
   }
 
   captureScreen(): ScreenCapture {

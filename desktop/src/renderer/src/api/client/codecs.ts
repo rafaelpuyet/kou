@@ -26,7 +26,7 @@ export type VoiceTestResponse =
 
 export type SttTestResponse =
   | { ok: true; text: string; provider?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; partial?: boolean };
 
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";

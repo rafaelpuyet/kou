@@ -1,6 +1,7 @@
 import type { PushOptions } from "../gateway/index.js";
 import { cleanDictationText } from "../voice/dictation.js";
 import { transcribeAudio } from "../voice/transcribe.js";
+import { pasteText, type borrowClipboard } from "../tools/computer/paste-text.js";
 import { typeText } from "../tools/computer/type-text.js";
 import { restoreForegroundWindow } from "../tools/computer/backend.js";
 import type { ComputerController } from "../tools/computer/index.js";
@@ -9,12 +10,17 @@ import type { VoiceSubsystem } from "./app-voice.js";
 
 export type DictationHandlers = NonNullable<PushOptions["dictation"]>;
 
+/** Past this the person is better off copying the text than watching it arrive. */
+const INSERT_LIMIT_MS = 10_000;
+
 interface DictationDeps {
   voice: VoiceSubsystem;
   computer: ComputerController;
+  insertLimitMs?: number;
+  borrow?: typeof borrowClipboard;
 }
 
-export function createDictationHandlers({ voice, computer }: DictationDeps): DictationHandlers {
+export function createDictationHandlers({ voice, computer, insertLimitMs = INSERT_LIMIT_MS, borrow }: DictationDeps): DictationHandlers {
   return {
     prepare: () => {
       voice.keepDictationWarm();
@@ -67,6 +73,9 @@ export function createDictationHandlers({ voice, computer }: DictationDeps): Dic
         return { ok: false, error: "desktop input is not available on this instance" };
       }
       const started = Date.now();
+      const limit = AbortSignal.timeout(insertLimitMs);
+      const stop = options?.signal ? AbortSignal.any([limit, options.signal]) : limit;
+      const progress = { typed: 0 };
       try {
         const text = cleanDictationText(raw);
         if (text === "") return { ok: false, error: "no speech was recognized" };
@@ -74,13 +83,16 @@ export function createDictationHandlers({ voice, computer }: DictationDeps): Dic
           const focused = await restoreForegroundWindow(computer.backend, options.window);
           if (!focused) return { ok: false, error: "could not focus the target window" };
         }
-        await typeText(computer.backend, options?.continuation === true ? ` ${text}` : text, undefined, options?.window);
-        log.info(`[dictation] type ${Date.now() - started}ms (${text.length} chars)`);
+        const inserted = options?.continuation === true ? ` ${text}` : text;
+        const target = options?.window ?? computer.backend.foregroundWindow();
+        const pasted = target !== null && (await pasteText(computer.backend, inserted, target, stop, borrow));
+        if (!pasted) await typeText(computer.backend, inserted, stop, options?.window, progress);
+        log.info(`[dictation] ${pasted ? "pasted" : "typed"} in ${Date.now() - started}ms (${text.length} chars)`);
         return { ok: true, text };
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        log.info(`[dictation] type ${Date.now() - started}ms error: ${message}`);
-        return { ok: false, error: message };
+        const message = limit.aborted ? "inserting the text took too long" : err instanceof Error ? err.message : String(err);
+        log.info(`[dictation] insertion stopped after ${Date.now() - started}ms, ${progress.typed} chars typed: ${message}`);
+        return { ok: false, error: message, ...(progress.typed > 0 ? { partial: true } : {}) };
       }
     },
   };

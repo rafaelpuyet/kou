@@ -2,6 +2,9 @@ import { bytesToBase64 } from "./codecs";
 import type { SttTestResponse } from "./codecs";
 import { KouApiVoice } from "./voice";
 
+/** The server stops inserting at 10 s; the rest is for its answer to arrive. */
+const INSERT_TIMEOUT_MS = 13_000;
+
 export class KouApiDictation extends KouApiVoice {
   async dictationPrepare(): Promise<void> {
     const response = await this.request("POST", "/dictation/prepare");
@@ -16,8 +19,9 @@ export class KouApiDictation extends KouApiVoice {
   private async dictationRequest(
     path: string,
     json: Record<string, unknown>,
+    timeoutMs = 180_000,
   ): Promise<SttTestResponse> {
-    const response = await this.request("POST", path, { json, timeoutMs: 180_000 });
+    const response = await this.request("POST", path, { json, timeoutMs });
     if (response.status === 401) {
       await this.fail(response);
     }
@@ -31,13 +35,14 @@ export class KouApiDictation extends KouApiVoice {
       }
       return { ok: false, error: message };
     }
-    const body = (await response.json()) as { ok?: unknown; text?: unknown; error?: unknown };
+    const body = (await response.json()) as { ok?: unknown; text?: unknown; error?: unknown; partial?: unknown };
     if (body.ok === true) {
       return { ok: true, text: typeof body.text === "string" ? body.text : "" };
     }
     return {
       ok: false,
       error: typeof body.error === "string" && body.error.trim() !== "" ? body.error : "error",
+      ...(body.partial === true ? { partial: true } : {}),
     };
   }
 
@@ -76,6 +81,6 @@ export class KouApiDictation extends KouApiVoice {
       text,
       ...(continuation ? { continuation: true } : {}),
       ...(typeof window === "number" ? { window } : {}),
-    });
+    }, INSERT_TIMEOUT_MS);
   }
 }

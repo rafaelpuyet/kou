@@ -221,6 +221,30 @@ describe("DictationApp", () => {
     expect(requestBodies(requests, "/dictation/type")).toHaveLength(4);
   });
 
+  it("leaves the whole text to copy when it could not be inserted in time, warning if part was written", async () => {
+    const cases = [
+      [{ ok: false, error: "inserting the text took too long" }, /could not be inserted in time/],
+      [{ ok: false, error: "inserting the text took too long", partial: true }, /Part of the text may already be written/],
+    ] as const;
+    for (const [answer, message] of cases) {
+      const { fetchMock } = mockFetch(jsonResponse({ ok: true, text: "hola mundo" }), jsonResponse(answer));
+      vi.stubGlobal("fetch", fetchMock);
+      const { bridge, emit } = setup();
+      const { unmount } = render(<DictationApp />);
+      await waitFor(() => expect(bridge.dictation.ready).toHaveBeenCalled());
+      emit("start");
+      await waitFor(() => expect(screen.getByText("Recording…")).toBeTruthy());
+      speak(SPEECH);
+      emit("stop");
+      await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+      expect(reviewInput().value).toBe("hola mundo");
+      expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+      expect(window.localStorage.getItem("kou.dictation.draft.v1")).toContain("hola mundo");
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      unmount();
+    }
+  });
+
   it("recovers an unsent edited dictation after a restart", async () => {
     const { fetchMock, requests } = mockFetch(
       jsonResponse({ ok: true, text: "hola mundo" }),

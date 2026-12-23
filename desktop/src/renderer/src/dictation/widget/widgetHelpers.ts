@@ -10,7 +10,15 @@ export type ErrorKey =
   | "dictation.noLocal"
   | "dictation.empty"
   | "dictation.failed"
-  | "dictation.inputBlocked";
+  | "dictation.inputBlocked"
+  | "dictation.slow"
+  | "dictation.partial";
+
+export function insertErrorKey(failure: { error: string; partial?: boolean }): ErrorKey {
+  if (failure.partial) return "dictation.partial";
+  if (failure.error === "inserting the text took too long") return "dictation.slow";
+  return failure.error.includes("SendInput failed for keyboard input") ? "dictation.inputBlocked" : "dictation.failed";
+}
 
 export interface PendingDictation {
   /** Transcribed text pieces, in order. */

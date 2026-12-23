@@ -116,8 +116,8 @@ export interface PushOptions {
     ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
     type?: (
       text: string,
-      options?: { continuation?: boolean; window?: number },
-    ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+      options?: { continuation?: boolean; window?: number; signal?: AbortSignal },
+    ) => Promise<{ ok: true; text: string } | { ok: false; error: string; partial?: true }>;
     foreground?: () => number | null;
     focus?: (window: number) => Promise<boolean> | boolean;
   };
