@@ -130,6 +130,9 @@ function micHandlers(gen: number): MicrophoneHandlers {
       if (gen !== generation) return;
       if (socket?.readyState === WebSocket.OPEN) socket.send(bytes);
     },
+    onMuted: () => {
+      if (gen === generation && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "mute" }));
+    },
     onLevel: (level) => {
       if (gen !== generation) return;
       const rounded = Math.round(level * 100) / 100;

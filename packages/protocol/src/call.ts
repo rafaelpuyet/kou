@@ -78,7 +78,8 @@ export type CallLiveServerEvent = z.infer<typeof CallLiveServerEventSchema>;
 
 /** JSON frames sent by the client over `/call/live`; microphone audio is raw PCM16LE binary. */
 export const CallLiveClientEventSchema = z.looseObject({
-  type: z.literal("interrupt"),
+  /** `mute`: the microphone was muted after everything sent so far, which ends the sentence. */
+  type: z.enum(["interrupt", "mute"]),
 });
 export type CallLiveClientEvent = z.infer<typeof CallLiveClientEventSchema>;
 

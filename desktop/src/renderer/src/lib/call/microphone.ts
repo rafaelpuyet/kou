@@ -3,6 +3,8 @@ import { pcm16FromFloat, VOICE_SAMPLE_RATE } from "../voice";
 export interface MicrophoneHandlers {
   onFrame: (bytes: Uint8Array) => void;
   onLevel: (level: number) => void;
+  /** Everything said before muting has been delivered. */
+  onMuted: () => void;
 }
 
 export class CallMicrophone {
@@ -13,8 +15,11 @@ export class CallMicrophone {
   private sink: GainNode | null = null;
   private handlers: MicrophoneHandlers | null = null;
   private muted = false;
+  /** The buffer being filled when the person mutes still holds the end of their last word. */
+  private tail = false;
 
   setMuted(muted: boolean): void {
+    this.tail = muted && !this.muted && this.processor !== null;
     this.muted = muted;
   }
 
@@ -47,9 +52,13 @@ export class CallMicrophone {
       const muted = this.muted;
       this.handlers?.onLevel(muted ? 0 : level);
       // Silence instead of nothing: without it the server never hears the sentence end.
-      if (muted) input.fill(0);
+      if (muted && !this.tail) input.fill(0);
       const pcm = pcm16FromFloat(input, context.sampleRate);
       this.handlers?.onFrame(new Uint8Array(pcm.buffer));
+      if (this.tail) {
+        this.tail = false;
+        this.handlers?.onMuted();
+      }
     };
     source.connect(processor);
     // A zero-gain sink keeps ScriptProcessorNode running without audible feedback.

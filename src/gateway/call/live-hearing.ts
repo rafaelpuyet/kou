@@ -69,6 +69,17 @@ export class Hearing {
     }
   }
 
+  /** No more speech is coming: ends the utterance after the audio already received. */
+  finish(): void {
+    this.feed(Buffer.alloc((VAD_FRAME_BYTES - this.buffered.length % VAD_FRAME_BYTES) % VAD_FRAME_BYTES));
+    this.chain = this.chain.then(() => {
+      if (this.closed) return;
+      const pcm = pcmOf(this.processor?.endSegment().audio);
+      if (this.gate.pending) this.dismiss();
+      this.end(pcm);
+    });
+  }
+
   /** Ends the utterance in progress and returns its audio. */
   cut(): Buffer {
     clearTimeout(this.guard);

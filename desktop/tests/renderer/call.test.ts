@@ -3,6 +3,7 @@ import { parseCallLiveEvent } from "../../src/renderer/src/api/models";
 import {
   audioBlobFromBase64,
   CallAudioPlayer,
+  CallMicrophone,
   callOriginText,
   formatCallElapsed,
   initialCallEventState,
@@ -170,6 +171,40 @@ it("resumes the same audio after noise and drops held audio on confirmed speech"
     expect(play).toHaveBeenCalledTimes(3);
   } finally {
     player.stop();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("sends the end of the last word before saying the microphone is muted", async () => {
+  const processor = { connect() {}, disconnect() {}, onaudioprocess: null as ((event: unknown) => void) | null };
+  const node = { connect() {}, disconnect() {}, gain: { value: 1 } };
+  vi.stubGlobal("AudioContext", class {
+    sampleRate = 16_000;
+    resume = async () => {};
+    close = async () => {};
+    createMediaStreamSource = () => node;
+    createScriptProcessor = () => processor;
+    createGain = () => node;
+  });
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+  const sent: string[] = [];
+  const mic = new CallMicrophone();
+  const capture = () => processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(4).fill(0.5) } });
+  try {
+    await mic.start(null, {
+      onFrame: (bytes) => sent.push(bytes.some((byte) => byte !== 0) ? "voice" : "silence"),
+      onLevel: () => undefined,
+      onMuted: () => sent.push("muted"),
+    });
+    capture();
+    mic.setMuted(true);
+    capture();
+    capture();
+    mic.setMuted(false);
+    capture();
+    expect(sent).toEqual(["voice", "voice", "muted", "silence", "voice"]);
+  } finally {
+    mic.stop();
     vi.unstubAllGlobals();
   }
 });

@@ -116,6 +116,7 @@ export class LiveCall {
   }
 
   receive(event: Partial<CallLiveClientEvent>): void {
+    if (event.type === "mute") this.hearing.finish();
     if (event.type !== "interrupt") return;
     this.hearing.cut();
     this.heard += 1;

@@ -101,3 +101,28 @@ describe("a call that loses its connection", () => {
       }
     }));
 });
+
+it("ends the sentence as soon as the microphone is muted, and only if there was one", () =>
+  withDir("kou-call-mute-", async (dir) => {
+    const { channel, pair } = await open(dir, 300, () => undefined);
+    const ws = await connect(channel.port, pair());
+    const heard: string[] = [];
+    try {
+      await waitFor(ws, (event) => event.type === "listening");
+      ws.on("message", (raw: Buffer) => heard.push((JSON.parse(raw.toString()) as { type: string }).type));
+      const mute = JSON.stringify({ type: "mute" });
+      ws.send(mute);
+      const transcript = waitFor(ws, (event) => event.type === "transcript");
+      const done = waitFor(ws, (event) => event.type === "done");
+      for (let offset = 0; offset < speech.length; offset += 1000) ws.send(Buffer.from(speech.subarray(offset, offset + 1000)));
+      ws.send(mute);
+      assert.equal((await transcript)["text"], "book the table");
+      ws.send(mute);
+      await done;
+      await new Promise((settle) => setTimeout(settle, 200));
+      assert.deepEqual(heard.filter((type) => type.startsWith("speech") || type === "transcript"), ["speech-pending", "speech-start", "speech-end", "transcript"]);
+    } finally {
+      ws.terminate();
+      await channel.stop();
+    }
+  }));

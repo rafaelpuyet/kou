@@ -989,8 +989,9 @@ Voice notes and spoken answers are written to disk while they are recorded (Inde
 a session change they come back as a paused recording to continue, send or discard. Android keeps the
 screen on while recording, and closes the microphone and pauses when the app leaves the foreground.
 Speech resumed while the previous stretch is still being transcribed is joined with it; past 30 s the
-stretches are transcribed separately and delivered as one message. A muted client sends silence, so
-the sentence end is still detected. After hanging up, the last utterance is transcribed into the call
+stretches are transcribed separately and delivered as one message. A client that mutes sends the audio it had already captured and then
+`{type:"mute"}`, which ends the sentence at once. While muted it sends silence, which ends the sentence
+with servers that do not know the event. After hanging up, the last utterance is transcribed into the call
 history without being answered.
 The older `POST /call` remains as a one-shot fallback. The app records from the microphone with echo
 cancellation, noise suppression and automatic gain; echo remains a phone/headphone matter. It plays
