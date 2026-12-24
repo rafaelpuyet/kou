@@ -33,7 +33,7 @@ export class LiveCall {
   private current?: AbortController;
   private ended = false;
   /** Cut by a lost connection, in the middle of a sentence or not. */
-  private lost?: { clips?: Buffer[] };
+  private lost?: { at: number; clips?: Buffer[] };
 
   constructor(
     private readonly call: LiveCallIdentity,
@@ -97,7 +97,7 @@ export class LiveCall {
   pause(at: number): void {
     if (this.ended || this.lost !== undefined) return;
     this.reply.hold(at);
-    this.lost = this.hearing.speaking ? { clips: this.takeSpeech(this.hearing.cut()) } : {};
+    this.lost = { at, ...(this.hearing.speaking ? { clips: this.takeSpeech(this.hearing.cut()) } : {}) };
   }
 
   /** The device is back: answers what it managed to say or goes on with the reply. */
@@ -286,7 +286,8 @@ export class LiveCall {
     const lastWords = this.hearLastWords();
     if (how === "lost") void lastWords.then((said) => this.handOver(said));
     this.hearing.close();
-    const endedAt = Date.now();
+    // The wait for a device that never came back is not part of the call.
+    const endedAt = this.lost?.at ?? Date.now();
     const { recording, turns } = this;
     // The recording keeps the transcript of an unsaved call, so it goes last.
     await lastWords;
