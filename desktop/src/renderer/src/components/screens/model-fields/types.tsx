@@ -19,6 +19,7 @@ export interface ModelOption {
   id: string;
   label: string;
   provider: string;
+  free?: boolean;
 }
 
 export function buildOptions(catalog: ModelCatalog): ModelOption[] {
@@ -34,7 +35,7 @@ export function buildOptions(catalog: ModelCatalog): ModelOption[] {
       const label = entry.id.startsWith(`${provider.name}/`)
         ? entry.id.slice(provider.name.length + 1)
         : entry.id;
-      options.push({ id: entry.id, label, provider: provider.name });
+      options.push({ id: entry.id, label, provider: provider.name, free: entry.free });
     }
   }
   return options;

@@ -15,6 +15,7 @@ const ERROR_BODY_KEYS: Record<string, MessageKey> = {
   auth: "chat.errorAuth",
   rate_limit: "chat.errorRateLimit",
   model: "chat.errorModel",
+  free_model: "chat.errorFreeModel",
   server: "chat.errorServer",
   unknown: "chat.errorUnknown",
 };
@@ -80,6 +81,7 @@ const ERROR_TITLE_KEYS: Record<string, MessageKey> = {
   auth: "chat.errorTitleAuth",
   rate_limit: "chat.errorTitleRateLimit",
   model: "chat.errorTitleModel",
+  free_model: "chat.errorTitleModel",
   server: "chat.errorTitleServer",
 };
 

@@ -5,6 +5,7 @@ export interface CatalogModel {
   context: number | null;
   images: boolean;
   reasoning: boolean | null;
+  free?: boolean;
 }
 
 export interface ModelProvider {
@@ -106,6 +107,7 @@ export function parseCatalogModel(raw: unknown): CatalogModel {
     context: typeof json.context === "number" ? json.context : null,
     images: json.images === true,
     reasoning: typeof json.reasoning === "boolean" ? json.reasoning : null,
+    free: json.free === true,
   };
 }
 

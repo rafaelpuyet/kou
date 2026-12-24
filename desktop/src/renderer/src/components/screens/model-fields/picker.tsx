@@ -37,6 +37,7 @@ export function ModelPicker({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
+  const withFree = (name: string, free?: boolean) => (free ? `${name} · ${t("settings.freeModel")}` : name);
   const allOptions = useMemo(() => buildOptions(catalog), [catalog]);
   const selected = allOptions.find((option) => option.id === value) ?? null;
   const prefix = value.includes("/") ? value.split("/")[0] ?? "" : "";
@@ -58,7 +59,7 @@ export function ModelPicker({
     customValue !== "" && !allOptions.some((option) => option.id === customValue);
   const filtered = needle
     ? options.filter((option) => {
-        const text = `${option.id} ${option.label} ${option.provider} ${providerName(option.provider)}`.toLowerCase();
+        const text = `${option.id} ${option.label} ${option.provider} ${providerName(option.provider)} ${option.free ? "gratis free" : ""}`.toLowerCase();
         return needle.split(/\s+/).every((word) => text.includes(word));
       })
     : options;
@@ -137,7 +138,7 @@ export function ModelPicker({
           <span className={`picker-value${selected ? "" : " is-placeholder"}`}>
             {selected ? selected.label : placeholder}
           </span>
-          {selected?.provider ? <span className="picker-sub">{providerName(selected.provider)}</span> : null}
+          {selected?.provider ? <span className="picker-sub">{withFree(providerName(selected.provider), selected.free)}</span> : null}
         </span>
         <Icon name="chevronDown" size={16} className="picker-chevron" />
       </button>
@@ -232,7 +233,7 @@ export function ModelPicker({
                       />
                       <span className="picker-option-label">{option.label}</span>
                       {providerService(option.provider) ? (
-                        <span className="picker-option-service">{providerService(option.provider)}</span>
+                        <span className="picker-option-service">{withFree(providerService(option.provider), option.free)}</span>
                       ) : null}
                       {active ? <Icon name="check" size={14} className="picker-option-check" /> : null}
                     </button>

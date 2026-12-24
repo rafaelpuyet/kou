@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { currentRunScope } from "../tools/run-scope.js";
 import { resolveCredential } from "./credentials.js";
-import { opencodeService, ZEN_USER_AGENT } from "./opencode-zen.js";
+import { explainRefusal, opencodeService, ZEN_USER_AGENT } from "./opencode-zen.js";
 import {
   urlWithinBase,
   withEnvHeaders,
@@ -147,7 +147,7 @@ export function opencodeFetch(
       }
     }
     const res = await fetch(input, { ...init, body, headers: merged });
-    return res;
+    return go ? res : explainRefusal(res);
   }) as typeof fetch;
 }
 

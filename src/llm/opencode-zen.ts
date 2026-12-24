@@ -20,20 +20,23 @@ function price(side: unknown): unknown {
   return (side as { price?: unknown } | undefined)?.price;
 }
 
-function isFree(model: Record<string, unknown>): boolean {
+/** Whether the service publishes a model at no price; the name does not decide it. */
+export function isFreeModel(baseURL: string, model: Record<string, unknown>): boolean {
+  if (opencodeService(baseURL) !== "zen") return false;
   const text = (model["cost"] as { text?: { input?: unknown; output?: unknown } } | undefined)?.text;
   return price(text?.input) === 0 && price(text?.output) === 0;
 }
 
-/** Zen lists every kind of model together, and only chat ones answer a conversation. */
-function zenServes(model: Record<string, unknown>): boolean {
-  const chat = model["type"] === undefined || model["type"] === "chat";
-  // OpenCode answers its free models only to its own client. Drop this condition if that changes.
-  return chat && !isFree(model);
-}
-
-/** The rows of a published model list that can be used from here. */
+/** The rows of a published model list that can be used from here: Zen lists every kind of model
+ *  together, and only chat ones answer a conversation. */
 export function servedModels(baseURL: string, rows: unknown[]): unknown[] {
   if (opencodeService(baseURL) !== "zen") return rows;
-  return rows.filter((row) => typeof row === "object" && row !== null && zenServes(row as Record<string, unknown>));
+  return rows.filter((row) => [undefined, "chat"].includes((row as { type?: string } | null)?.type));
+}
+
+/** OpenCode refuses its free models outside its own client with a 429 that waiting does not fix:
+ *  as a 400 it is not retried, and the turn can say why. */
+export async function explainRefusal(response: Response): Promise<Response> {
+  if (response.status !== 429 || !(await response.clone().text()).includes("FreeUsageLimitError")) return response;
+  return Response.json({ error: { message: "OpenCode refused this free model", type: "free_model_refused" } }, { status: 400 });
 }

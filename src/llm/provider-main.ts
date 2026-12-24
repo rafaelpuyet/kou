@@ -13,7 +13,7 @@ import {
   type ProviderOptions,
   type ProviderResult,
 } from "./provider-catalog.js";
-import { opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
+import { isFreeModel, opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
 import {
   boundFetch,
   opencodeFetch,
@@ -89,6 +89,8 @@ export interface CatalogModel {
   documents?: boolean;
   /** Accepts a reasoning level. */
   reasoning?: boolean;
+  /** The provider publishes it at no price. */
+  free?: boolean;
 }
 
 /** Input modalities the active model accepts. A field absent is unknown: try it optimistically. */
@@ -284,6 +286,7 @@ async function requestCatalog(
             }
           : {}),
         ...(params.includes("reasoning") ? { reasoning: true } : {}),
+        ...(isFreeModel(base, m) ? { free: true } : {}),
       });
     }
     return out;

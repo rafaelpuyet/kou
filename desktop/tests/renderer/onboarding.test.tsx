@@ -158,7 +158,7 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
       return jsonResponse({ provider: "opencode", models: [], test: { ok: true, model: "", ms: 5 } });
     }
     if (url.endsWith("/models")) {
-      return jsonResponse({ providers: ["opencode-zen", "opencode"].map((name) => ({ name, baseURL: "", models: [{ id: `${name}/a-model` }] })), levels: [], current: { model: "" } });
+      return jsonResponse({ providers: ["opencode-zen", "opencode"].map((name) => ({ name, baseURL: "", models: [{ id: `${name}/a-model` }, ...(name === "opencode-zen" ? [{ id: `${name}/pickle`, free: true }] : [])] })), levels: [], current: { model: "" } });
     }
     return jsonResponse({});
   }));
@@ -177,10 +177,14 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   fireEvent.click(document.querySelector<HTMLButtonElement>("button.picker-trigger")!);
   const options = () => screen.getAllByRole("option").map((option) => option.textContent);
   expect(await screen.findByText("OpenCode")).toBeTruthy();
-  expect(screen.getByText("Zen: pay per use")).toBeTruthy();
-  expect(options()).toEqual(["a-modelGo", "a-modelZen"]);
+  expect(screen.getByText("Zen: pay per use, except free ones")).toBeTruthy();
+  expect(options()).toEqual(["a-modelGo", "a-modelZen", "pickleZen · Free"]);
   fireEvent.change(screen.getByLabelText("Search or type a model"), { target: { value: "zen model" } });
   expect(options()).toEqual(['Use "zen model"', "a-modelZen"]);
+  for (const word of ["free", "gratis"]) {
+    fireEvent.change(screen.getByLabelText("Search or type a model"), { target: { value: word } });
+    expect(options()).toEqual([`Use "${word}"`, "pickleZen · Free"]);
+  }
   fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
   await waitFor(() => expect(saveConfig).toHaveBeenCalled());
   expect(imported).toEqual(["opencode:opencode"]);

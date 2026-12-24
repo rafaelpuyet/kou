@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { withProviderSessionKey, withRunScope } from "../tools/run-scope.js";
+import { classifyTurnError } from "../gateway/turn-error.js";
+import { streamOnce } from "./connectors/probe.js";
 import { clearCredentials, registerCredential } from "./credentials.js";
-import { currentProviderSessionKey, fetchCatalog, fetchCatalogModels, modelCapabilities, opencodeFetch, resolveModelCapabilities, resolveProviderPlan, responsesFetch } from "./provider.js";
+import { createProvider, currentProviderSessionKey, fetchCatalog, fetchCatalogModels, modelCapabilities, opencodeFetch, resolveModelCapabilities, resolveProviderPlan, responsesFetch } from "./provider.js";
 
 interface Captured { headers: Record<string, string>; body: string; }
 
@@ -57,6 +59,23 @@ describe("the request to OpenCode's gateway", () => {
     } finally {
       cap.restore();
     }
+  });
+
+  it("says why Zen refused a free model and does not wait for it, but still waits for a real limit", async () => {
+    const answer = async (type: string, message: string) => {
+      const cap = capture(Response.json({ type: "error", error: { type, message } }, { status: 429 }));
+      try {
+        const catalog = { "opencode-zen": { api: "openai-completions", baseURL: "https://opencode.ai/inference/openai/v1", apiKeyEnv: "K" } };
+        const { model } = createProvider({ model: "opencode-zen/big-pickle" }, { catalog: catalog as never, env: { K: "synthetic" }, useRegistry: false });
+        const { code, retryable, actions } = classifyTurnError(new Error((await streamOnce(model)).error));
+        const status = (await opencodeFetch("https://opencode.ai/zen/v1")!("https://opencode.ai/zen/v1/chat/completions", { method: "POST" })).status;
+        return [code, retryable, actions, status];
+      } finally {
+        cap.restore();
+      }
+    };
+    assert.deepEqual(await answer("FreeUsageLimitError", "Free usage limit reached. Free models work in OpenCode"), ["free_model", false, ["model"], 400]);
+    assert.deepEqual(await answer("RateLimitError", "Rate limit exceeded"), ["rate_limit", true, ["retry", "model"], 429]);
   });
 
   it("carries client identity, supplies tools, refuses finished answers and replays DeepSeek reasoning", async () => {
@@ -233,7 +252,7 @@ describe("the model list and capabilities a provider publishes", () => {
     const cost = (input: number, output: number) => ({ text: { input: { price: input }, output: { price: output } } });
     const rows = [
       { id: "chat-paid", type: "chat", cost: cost(1, 2), limit: { context: 200_000 } },
-      { id: "chat-free", type: "chat", cost: cost(0, 0) },
+      { id: "chat-gratis", type: "chat", cost: cost(0, 0) },
       { id: "picture", type: "image", cost: cost(1, 2) },
       { id: "vectors", type: "embedding", cost: cost(1, 0) },
     ];
@@ -241,8 +260,8 @@ describe("the model list and capabilities a provider publishes", () => {
     try {
       const at = (baseURL: string) => ({ ...ctx, catalog: { oc: { api: "openai-completions", baseURL, apiKeyEnv: "API_KEY" } } as never });
       const zenCtx = at("https://opencode.ai/inference/openai/v1");
-      assert.deepEqual(await fetchCatalog("oc", zenCtx), [{ id: "chat-paid", context: 200_000 }]);
-      assert.deepEqual(await fetchCatalogModels("oc", zenCtx), ["chat-paid"]);
+      assert.deepEqual(await fetchCatalog("oc", zenCtx), [{ id: "chat-paid", context: 200_000 }, { id: "chat-gratis", free: true }]);
+      assert.deepEqual(await fetchCatalogModels("oc", zenCtx), ["chat-paid", "chat-gratis"]);
       assert.match(zen.seen[0]!.headers["user-agent"] ?? "", /^kou\//);
       assert.equal((await fetchCatalogModels("oc", at("https://opencode.ai/zen/go/v1"))).length, rows.length, "the Go list is not filtered");
     } finally {

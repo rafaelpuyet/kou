@@ -49,6 +49,7 @@ export const TurnErrorCodeSchema = z.enum([
   "auth",
   "rate_limit",
   "model",
+  "free_model",
   "server",
   "unknown",
 ]);

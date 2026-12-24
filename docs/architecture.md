@@ -726,7 +726,7 @@ schemas, not just message text.
   that session or `null`, so a client that missed the end of a turn stops showing it as working.
   A failed turn the person started is reported as `{kind: "error", id, at, code, message,
   retryable, actions}`: `code` is one of `timeout`, `network`, `auth`, `rate_limit`, `model`,
-  `server` or `unknown`; clients translate it to their own copy and keep `message` as the English
+  `free_model`, `server` or `unknown`; clients translate it to their own copy and keep `message` as the English
   fallback without addresses, command suggestions or provider text;
   `retryable` says whether repeating the same request can work; `actions` lists the exits
   (`retry`, `model`) the phone draws as buttons. `GET /history` returns the error card with `role:
@@ -1152,10 +1152,12 @@ or the service supervisor, never from chat.
   existed gets it at startup (`src/app/models/accounts.ts`); a removed Zen is kept as `dismissed` in
   `connector-sources.json` until the account is linked again. Zen is only listed: linking changes no model
   profile, and the desktop never preselects it. It talks chat completions for every model and identifies
-  itself as `kou/<version>` with a stable `x-opencode-session` per conversation. Its list keeps only paid
-  chat models, by the `type` and `cost` the service publishes: OpenCode answers the free ones only to its
-  own client (`src/llm/opencode-zen.ts`). Both clients show the two as one OpenCode, Go first, with the
-  service beside each model and in the search.
+  itself as `kou/<version>` with a stable `x-opencode-session` per conversation. Its list keeps only
+  chat models, by the `type` the service publishes, and marks with `free` in `GET /models` those published
+  at zero price. OpenCode documents that its free models need its own client: when it refuses one
+  (`FreeUsageLimitError`), the turn fails without retries as `free_model` and both clients explain it
+  (`src/llm/opencode-zen.ts`). Both clients show the two as one OpenCode, Go first, with the
+  service, and whether it is free, beside each model and in the search.
 - **Credential safety**: requests carrying a synchronized or live-resolved credential never follow
   HTTP redirects, including catalog, capability, probe and connector-test requests. Header
   templates (`$NAME`) expand from the ambient environment under the credential's own values, so
