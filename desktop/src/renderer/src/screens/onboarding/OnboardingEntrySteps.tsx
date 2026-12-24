@@ -1,6 +1,6 @@
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
-import { normalizeHttpUrl, providerLabel } from "../../components/screens/helpers";
+import { normalizeHttpUrl, providerLabel, providerName, providerService } from "../../components/screens/helpers";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingEntrySteps({ state }: { state: OnboardingController }) {
@@ -156,8 +156,8 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                       ].map((item) => {
                         const base = item.baseUrl ? normalizeHttpUrl(item.baseUrl) : null;
                         const detail = [
-                          item.name?.trim() ? item.provider : "",
-                          item.model || t("settings.providerNoModel"),
+                          item.name?.trim() ? providerName(item.provider) : "",
+                          (providerService(item.provider) ? item.model.replace(`${item.provider}/`, "") : item.model) || t("settings.providerNoModel"),
                           base ? new URL(base).host : "",
                         ].filter(Boolean);
                         const key = String(item.slot);

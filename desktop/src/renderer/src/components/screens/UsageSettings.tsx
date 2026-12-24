@@ -3,6 +3,7 @@ import type { ServerSettings, UsageSnapshot, UsageTotals } from "../../api/model
 import { useI18n } from "../../i18n";
 import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
+import { providerName } from "./helpers";
 import { Segmented } from "./Segmented";
 
 type Period = "7" | "30" | "all";
@@ -253,7 +254,7 @@ export function UsageSettings({
                   t={t}
                   rows={snapshot.byProviderModel.map((row) => ({
                     key: `${row.provider}/${row.model}`,
-                    label: `${row.provider} / ${row.model}`,
+                    label: `${providerName(row.provider)} / ${row.model}`,
                     requests: row.requests,
                     tokens: totalTokens(row),
                   }))}

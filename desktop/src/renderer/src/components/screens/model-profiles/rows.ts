@@ -7,7 +7,7 @@ import type {
 import type { MessageKey } from "../../../i18n";
 import { modelRef } from "../../../lib/modelProfiles";
 import { parseContextOverride } from "../tuning";
-import { levelLabel, type Translate } from "../helpers";
+import { levelLabel, providerName, type Translate } from "../helpers";
 
 export const REASONING_LEVELS = [
   "provider-default",
@@ -115,7 +115,7 @@ export function targetSummary(target: Pick<TargetRow, "provider" | "model">): st
   const model = target.model.trim();
   if (model === "") return "";
   const provider = target.provider.trim();
-  return provider === "" ? model : `${provider} / ${model}`;
+  return provider === "" ? model : `${providerName(provider)} / ${model}`;
 }
 
 export function catalogModelValue(target: TargetRow, catalog: ModelCatalog | null): string {

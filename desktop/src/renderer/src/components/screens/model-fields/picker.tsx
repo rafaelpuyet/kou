@@ -4,7 +4,7 @@ import type { ModelCatalog } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import type { IconName } from "../../Icon";
 import { Icon } from "../../Icon";
-import { PAY_PER_USE_PROVIDER } from "../helpers";
+import { modelName, PAY_PER_USE_PROVIDER, providerGroup, providerName, providerService } from "../helpers";
 import { ProviderLogo, providerLogoKind } from "../../ProviderLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -46,7 +46,7 @@ export function ModelPicker({
   const options = useMemo(() => {
     const list = [...(exclude === undefined ? allOptions : allOptions.filter((option) => option.id !== exclude))];
     if (value !== "" && !list.some((option) => option.id === value)) {
-      list.push({ id: value, label: value, provider: "" });
+      list.push({ id: value, label: modelName(value), provider: "" });
     }
     return list;
   }, [allOptions, exclude, value]);
@@ -57,19 +57,18 @@ export function ModelPicker({
   const canUseCustom =
     customValue !== "" && !allOptions.some((option) => option.id === customValue);
   const filtered = needle
-    ? options.filter(
-        (option) =>
-          option.id.toLowerCase().includes(needle) ||
-          option.label.toLowerCase().includes(needle) ||
-          option.provider.toLowerCase().includes(needle),
-      )
+    ? options.filter((option) => {
+        const text = `${option.id} ${option.label} ${option.provider} ${providerName(option.provider)}`.toLowerCase();
+        return needle.split(/\s+/).every((word) => text.includes(word));
+      })
     : options;
   const groups = useMemo(() => {
     const map = new Map<string, ModelOption[]>();
     for (const option of filtered) {
-      const list = map.get(option.provider) ?? [];
+      const group = providerGroup(option.provider);
+      const list = map.get(group) ?? [];
       list.push(option);
-      map.set(option.provider, list);
+      map.set(group, list);
     }
     return [...map.entries()];
   }, [filtered]);
@@ -138,7 +137,7 @@ export function ModelPicker({
           <span className={`picker-value${selected ? "" : " is-placeholder"}`}>
             {selected ? selected.label : placeholder}
           </span>
-          {selected?.provider ? <span className="picker-sub">{selected.provider}</span> : null}
+          {selected?.provider ? <span className="picker-sub">{providerName(selected.provider)}</span> : null}
         </span>
         <Icon name="chevronDown" size={16} className="picker-chevron" />
       </button>
@@ -209,7 +208,10 @@ export function ModelPicker({
                 {provider ? (
                   <span className="picker-group-label">
                     <ProviderLogo provider={provider} size={16} />
-                    <span>{provider === PAY_PER_USE_PROVIDER ? `${provider} · ${t("settings.payPerUse")}` : provider}</span>
+                    <span>{provider}</span>
+                    {entries.some((option) => option.provider === PAY_PER_USE_PROVIDER) ? (
+                      <span className="picker-group-note">{t("settings.zenPayPerUse")}</span>
+                    ) : null}
                   </span>
                 ) : null}
                 {entries.map((option) => {
@@ -229,6 +231,9 @@ export function ModelPicker({
                         className="picker-option-icon"
                       />
                       <span className="picker-option-label">{option.label}</span>
+                      {providerService(option.provider) ? (
+                        <span className="picker-option-service">{providerService(option.provider)}</span>
+                      ) : null}
                       {active ? <Icon name="check" size={14} className="picker-option-check" /> : null}
                     </button>
                   );

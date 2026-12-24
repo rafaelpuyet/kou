@@ -291,7 +291,7 @@ it("adds, saves and removes model profiles from the unified models section", asy
   await within(section).findByRole("button", { name: "Add profile" });
   const defaultRow = section.querySelector(".model-profile-row") as HTMLElement;
   expect(defaultRow.querySelector(".model-profile-badge")?.textContent).toBe("Default");
-  expect(within(defaultRow).getByRole("button", { name: /oc-go \/ main\/model/ })).toBeTruthy();
+  expect(within(defaultRow).getByRole("button", { name: /OpenCode Go \/ main\/model/ })).toBeTruthy();
   expect(within(section).queryByRole("button", { name: "Remove Default" })).toBeNull();
   fireEvent.click(within(section).getByRole("button", { name: "Add profile" }));
   const added = section.querySelectorAll(".model-profile-row")[1] as HTMLElement;

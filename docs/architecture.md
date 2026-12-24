@@ -1154,7 +1154,8 @@ or the service supervisor, never from chat.
   profile, and the desktop never preselects it. It talks chat completions for every model and identifies
   itself as `kou/<version>` with a stable `x-opencode-session` per conversation. Its list keeps only paid
   chat models, by the `type` and `cost` the service publishes: OpenCode answers the free ones only to its
-  own client (`src/llm/opencode-zen.ts`).
+  own client (`src/llm/opencode-zen.ts`). Both clients show the two as one OpenCode, Go first, with the
+  service beside each model and in the search.
 - **Credential safety**: requests carrying a synchronized or live-resolved credential never follow
   HTTP redirects, including catalog, capability, probe and connector-test requests. Header
   templates (`$NAME`) expand from the ambient environment under the credential's own values, so

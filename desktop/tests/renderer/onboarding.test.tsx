@@ -175,7 +175,12 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change" }));
   fireEvent.click(document.querySelector<HTMLButtonElement>("button.picker-trigger")!);
-  expect(await screen.findByText("opencode-zen · Pay per use")).toBeTruthy();
+  const options = () => screen.getAllByRole("option").map((option) => option.textContent);
+  expect(await screen.findByText("OpenCode")).toBeTruthy();
+  expect(screen.getByText("Zen: pay per use")).toBeTruthy();
+  expect(options()).toEqual(["a-modelGo", "a-modelZen"]);
+  fireEvent.change(screen.getByLabelText("Search or type a model"), { target: { value: "zen model" } });
+  expect(options()).toEqual(['Use "zen model"', "a-modelZen"]);
   fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
   await waitFor(() => expect(saveConfig).toHaveBeenCalled());
   expect(imported).toEqual(["opencode:opencode"]);

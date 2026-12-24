@@ -17,7 +17,7 @@ const profile = (provider: string, model: string) => ({ id: "default", name: "De
 it.each([
   ["no profile points anywhere yet", profile("", ""), linked, "Local test"],
   ["the profile still uses the previous one", profile("oc-go", "a-model"), linked, "Local test"],
-  ["the profile moved on from a provider with a model", profile("oc-go", "a-model"), { ...linked, model: "old" }, "oc-go"],
+  ["the profile moved on from a provider with a model", profile("oc-go", "a-model"), { ...linked, model: "old" }, "OpenCode Goa-model"],
 ])("shows the provider in use when %s", async (_case, current, config, expected) => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   apiFor.mockResolvedValue({ modelProfiles: async () => [current] });

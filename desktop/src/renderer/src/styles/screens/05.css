@@ -196,6 +196,21 @@
   white-space: nowrap;
 }
 
+.picker-group-note {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.picker-option-service {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--soft-action);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .picker-option-check {
   flex-shrink: 0;
   color: var(--accent);

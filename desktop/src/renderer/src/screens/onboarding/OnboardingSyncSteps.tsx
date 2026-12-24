@@ -1,6 +1,6 @@
 import { Icon } from "../../components/Icon";
 import { ModelFields } from "../../components/screens/ModelFields";
-import { providerOfModel } from "../../components/screens/helpers";
+import { modelName, providerOfModel, providerService } from "../../components/screens/helpers";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingSyncSteps({ state }: { state: OnboardingController }) {
@@ -34,7 +34,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       <Icon name={result.ok ? "check" : "alert"} size={16} />
                       <span className="onboarding-result-body">
                         <span className="onboarding-result-label">
-                          {result.label} · {result.provider}
+                          {result.label} · {providerService(result.provider) ? t("onboarding.opencodeAccount") : result.provider}
                         </span>
                         {result.reason ? (
                           <span className="onboarding-result-reason">{result.reason}</span>
@@ -115,7 +115,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       <p className="section-hint">{t("onboarding.providerNoProviders")}</p>
                     ) : null}
                     {canSummarizeModel && !expanded ? (
-                      modelSummary(primary, providerOfModel(primary, ""))
+                      modelSummary(modelName(primary), providerOfModel(primary, ""))
                     ) : (
                       <ModelFields
                         idPrefix="onboarding"

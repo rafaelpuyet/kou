@@ -1,4 +1,5 @@
 import type { ModelCatalog } from "../../../api/models";
+import { PAY_PER_USE_PROVIDER } from "../helpers";
 
 export interface ModelFieldsProps {
   idPrefix: string;
@@ -23,7 +24,10 @@ export interface ModelOption {
 export function buildOptions(catalog: ModelCatalog): ModelOption[] {
   const seen = new Set<string>();
   const options: ModelOption[] = [];
-  for (const provider of catalog.providers) {
+  const paidLast = [...catalog.providers].sort(
+    (a, b) => Number(a.name === PAY_PER_USE_PROVIDER) - Number(b.name === PAY_PER_USE_PROVIDER),
+  );
+  for (const provider of paidLast) {
     for (const entry of provider.models) {
       if (seen.has(entry.id)) continue;
       seen.add(entry.id);

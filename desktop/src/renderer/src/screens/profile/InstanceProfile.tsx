@@ -5,6 +5,7 @@ import { ProviderManager } from "../OnboardingScreen";
 import { Icon } from "../../components/Icon";
 import { KouAvatar } from "../../components/KouAvatar";
 import { ProviderLogo } from "../../components/ProviderLogo";
+import { providerLabel } from "../../components/screens/helpers";
 import { ProfileSelect } from "../../components/screens/model-profiles/ProfileSelect";
 import { ProfileDevices } from "./ProfileDevices";
 import { ProfileInventory } from "./ProfileInventory";
@@ -219,7 +220,7 @@ export function InstanceProfile() {
                           />
                           <div>
                             <span>{t("profile.provider")}</span>
-                            <strong>{providerName ?? defaultProfile.primary.provider}</strong>
+                            <strong>{providerLabel({ provider: defaultProfile.primary.provider, name: providerName ?? "" })}</strong>
                           </div>
                           {activeInstance.mode === "local" && (
                             <ProviderManager id={activeInstance.id} refresh={() => setReloadKey((key) => key + 1)} />

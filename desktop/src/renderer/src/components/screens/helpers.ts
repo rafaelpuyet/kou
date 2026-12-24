@@ -32,13 +32,34 @@ export function connectorOf(sourceId: string, reportId: string): string {
 /** Charged per request: it is never picked by default, and the person is told where it is chosen. */
 export const PAY_PER_USE_PROVIDER = "opencode-zen";
 
+const OPENCODE_SERVICES: Record<string, string> = { "oc-go": "Go", opencode: "Go", [PAY_PER_USE_PROVIDER]: "Zen" };
+
+/** OpenCode is several providers inside and one for the person: this is the mark that tells them apart. */
+export function providerService(provider: string): string {
+  return OPENCODE_SERVICES[provider] ?? "";
+}
+
+export function providerGroup(provider: string): string {
+  return providerService(provider) ? "OpenCode" : provider;
+}
+
+export function providerName(provider: string): string {
+  return [providerGroup(provider), providerService(provider)].filter(Boolean).join(" ");
+}
+
+/** A `provider/model` reference as the person reads it. */
+export function modelName(ref: string): string {
+  const provider = providerOfModel(ref, "");
+  return providerService(provider) ? `${providerName(provider)} / ${ref.slice(provider.length + 1)}` : ref;
+}
+
 export function providerOfModel(model: string, fallback = "oc-go"): string {
   const [prefix] = model.split("/");
   return model.includes("/") && prefix ? prefix : fallback;
 }
 
 export function providerLabel(provider: { provider: string; name?: string }): string {
-  return provider.name?.trim() || provider.provider;
+  return provider.name?.trim() || providerName(provider.provider);
 }
 
 export function levelLabel(level: string, t: Translate): string {
