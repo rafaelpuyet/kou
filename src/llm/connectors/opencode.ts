@@ -7,14 +7,14 @@
 // Only the OpenCode account is offered. The file also stores BYOK keys of other providers
 // (an NVIDIA key put by hand inside OpenCode, for example), and those are not "OpenCode":
 // importing them under this name would lie about where the credential comes from and who pays.
+//
+// The same account serves two providers: the Go subscription and Zen, which charges per request.
+// The person links the account once, through Go's connector; Zen's only resolves the credential.
 
 import { join } from "node:path";
 import { providerFor } from "./catalog.js";
 import { firstExisting, readJson, text } from "./read.js";
 import type { Connector, ConnectorCredential, ConnectorReport, ConnectorSource } from "./types.js";
-
-/** The catalog provider that routes to the OpenCode Go endpoint. */
-const OWN_PROVIDER = "opencode";
 
 /** Account ids OpenCode uses inside `auth.json`, newest first. */
 const ACCOUNT_IDS = ["opencode-go", "opencode"] as const;
@@ -35,11 +35,10 @@ function isEntry(value: unknown): value is Record<string, unknown> {
 }
 
 /** A source keeps the explicit account id so an old link never resolves to another account. */
-function sourceOf(accountId: string, entry: Record<string, unknown>): ConnectorSource {
-  const label = providerFor(OWN_PROVIDER)?.label ?? OWN_PROVIDER;
+function sourceOf(provider: string, label: string, accountId: string, entry: Record<string, unknown>): ConnectorSource {
   const kind = text(entry.type) === "oauth" ? "oauth" : "key";
   const secret = kind === "oauth" ? text(entry.access) : text(entry.key);
-  const id = `opencode:${accountId}`;
+  const id = `${provider}:${accountId}`;
   if (secret === "") {
     return { id, label, kind, status: "unreadable", detail: "empty-credential" };
   }
@@ -49,7 +48,7 @@ function sourceOf(accountId: string, entry: Record<string, unknown>): ConnectorS
     label,
     kind,
     status: "ready",
-    provider: OWN_PROVIDER,
+    provider,
     ...(expiresAt === undefined ? {} : { expiresAt }),
   };
 }
@@ -60,6 +59,8 @@ function isoOf(value: unknown): string | undefined {
 }
 
 function sourcesOf(
+  provider: string,
+  label: string,
   home: string,
 ): { path: string | null; sources: ConnectorSource[]; detail?: string } {
   const path = firstExisting(home, RELATIVE_PATHS);
@@ -69,45 +70,51 @@ function sourcesOf(
   for (const accountId of ACCOUNT_IDS) {
     const entry = auth[accountId];
     if (isEntry(entry)) {
-      return { path, sources: [sourceOf(accountId, entry)] };
+      return { path, sources: [sourceOf(provider, label, accountId, entry)] };
     }
   }
   return { path, sources: [], detail: "no-own-account" };
 }
 
-export const opencodeConnector: Connector = {
-  id: "opencode",
-  label: "OpenCode",
-  reads: (home) => RELATIVE_PATHS.map((relative) => join(home, relative)),
-  async detect(home): Promise<ConnectorReport> {
-    const found = sourcesOf(home);
-    return {
-      id: "opencode",
-      label: "OpenCode",
-      reads: this.reads(home),
-      found: found.path !== null,
-      sources: found.sources,
-      ...(found.detail === undefined ? {} : { detail: found.detail }),
-    };
-  },
-  async extract(home, sourceId): Promise<ConnectorCredential> {
-    const accountId = sourceId.startsWith("opencode:") ? sourceId.slice("opencode:".length) : "";
-    if (!isAccountId(accountId)) throw new Error("unknown provider");
-    const provider = providerFor(OWN_PROVIDER);
-    if (provider === undefined) throw new Error("unknown provider");
-    const path = firstExisting(home, RELATIVE_PATHS);
-    const auth = path === null ? undefined : readJson(path);
-    const entry = auth?.[accountId];
-    if (!isEntry(entry)) throw new Error("source not found");
-    const apiKey = text(entry.type) === "oauth" ? text(entry.access) : text(entry.key);
-    if (apiKey === "") throw new Error("empty credential");
-    return {
-      provider: OWN_PROVIDER,
-      baseURL: provider.baseURL,
-      api: provider.api,
-      apiKeyEnv: provider.apiKeyEnv,
-      apiKey,
-      models: provider.models ?? [],
-    };
-  },
-};
+/** The connector of a catalog provider that the OpenCode account pays for; both share their id. */
+function accountConnector(id: string, label: string): Connector {
+  return {
+    id,
+    label,
+    reads: (home) => RELATIVE_PATHS.map((relative) => join(home, relative)),
+    async detect(home): Promise<ConnectorReport> {
+      const found = sourcesOf(id, label, home);
+      return {
+        id,
+        label,
+        reads: this.reads(home),
+        found: found.path !== null,
+        sources: found.sources,
+        ...(found.detail === undefined ? {} : { detail: found.detail }),
+      };
+    },
+    async extract(home, sourceId): Promise<ConnectorCredential> {
+      const accountId = sourceId.startsWith(`${id}:`) ? sourceId.slice(id.length + 1) : "";
+      if (!isAccountId(accountId)) throw new Error("unknown provider");
+      const provider = providerFor(id);
+      if (provider === undefined) throw new Error("unknown provider");
+      const path = firstExisting(home, RELATIVE_PATHS);
+      const auth = path === null ? undefined : readJson(path);
+      const entry = auth?.[accountId];
+      if (!isEntry(entry)) throw new Error("source not found");
+      const apiKey = text(entry.type) === "oauth" ? text(entry.access) : text(entry.key);
+      if (apiKey === "") throw new Error("empty credential");
+      return {
+        provider: id,
+        baseURL: provider.baseURL,
+        api: provider.api,
+        apiKeyEnv: provider.apiKeyEnv,
+        apiKey,
+        models: provider.models ?? [],
+      };
+    },
+  };
+}
+
+export const opencodeConnector = accountConnector("opencode", "OpenCode");
+export const opencodeZenConnector = accountConnector("opencode-zen", "OpenCode Zen");

@@ -1,8 +1,10 @@
 import type { PushOptions } from "../../gateway/index.js";
 import type { ConnectorCredential } from "../../llm/connectors/types.js";
 import {
+  COMPANIONS,
   declareConnectors,
   detectConnectors,
+  dismissProvider,
   extractCredential,
   persistProviderEntry,
   persistProviderSource,
@@ -14,6 +16,7 @@ import { forgetProvider, registerCredential } from "../../llm/credentials.js";
 import { fetchCatalog, installedProviders, loadProvidersCatalog, splitModelId } from "../../llm/provider.js";
 import type { AppBase } from "../app-bootstrap.js";
 import type { ModelsSubsystem } from "./app-models.js";
+import { linkCompanion } from "./accounts.js";
 
 export type CatalogHandlers = Required<Pick<PushOptions, "catalog" | "connectors" | "providers">>;
 
@@ -93,8 +96,10 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       // Valid from now: the model list and every turn re-read the source without waiting for
       // the server to restart.
       registerCredential(credential);
+      const companion = ref === undefined ? undefined : linkCompanion(ref, dataDir);
       state.catalogCache = null;
       models.forgetProviderCapabilities(credential.provider);
+      if (companion !== undefined) models.forgetProviderCapabilities(companion);
       void models.refreshCapabilities();
       return credential;
     },
@@ -103,11 +108,15 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     remove: (name: string) => {
       const provider = name.trim();
       if (provider === "") throw new Error("provider name is required");
-      removeProviderEntry(provider, process.cwd());
-      removeProviderSource(provider, dataDir);
-      forgetProvider(provider);
+      const companion = COMPANIONS[provider];
+      for (const id of companion === undefined ? [provider] : [provider, companion]) {
+        removeProviderEntry(id, process.cwd());
+        removeProviderSource(id, dataDir);
+        forgetProvider(id);
+        models.forgetProviderCapabilities(id);
+      }
+      if (Object.values(COMPANIONS).includes(provider)) dismissProvider(provider, dataDir);
       state.catalogCache = null;
-      models.forgetProviderCapabilities(provider);
       void models.refreshCapabilities();
     },
   };

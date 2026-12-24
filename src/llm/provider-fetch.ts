@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { currentRunScope } from "../tools/run-scope.js";
 import { resolveCredential } from "./credentials.js";
+import { opencodeService, ZEN_USER_AGENT } from "./opencode-zen.js";
 import {
   urlWithinBase,
   withEnvHeaders,
@@ -82,13 +83,9 @@ export function opencodeFetch(
   baseURL: string,
   headers?: Record<string, string>,
 ): typeof fetch | undefined {
-  let host = "";
-  try {
-    host = new URL(baseURL).hostname.toLowerCase();
-  } catch {
-    return undefined;
-  }
-  if (host !== "opencode.ai" && !host.endsWith(".opencode.ai")) return undefined;
+  const service = opencodeService(baseURL);
+  if (service === undefined) return undefined;
+  const go = service === "go";
   const given = headers ?? {};
   // Direct calls (catalog, tests) have no run scope: one id generated here, reused by this wrapper.
   const directSession = relaySessionId();
@@ -99,13 +96,15 @@ export function opencodeFetch(
     const set = (name: string, value: string): void => {
       merged.set(name, given[name] ?? value);
     };
-    set("x-opencode-client", "cli");
+    if (go) {
+      set("x-opencode-client", "cli");
+      set("x-opencode-project", "global");
+    }
     const key = sessionKey();
     set("x-opencode-session", key === undefined
       ? directSession
       : relaySessionFor(key, merged.get("authorization") ?? merged.get("x-api-key") ?? ""));
-    set("x-opencode-project", "global");
-    set("user-agent", "opencode/latest/2.0.28/cli");
+    set("user-agent", go ? "opencode/latest/2.0.28/cli" : ZEN_USER_AGENT);
     // The relay answers only an event-stream request; the fold below turns it back into JSON.
     merged.set("accept", "text/event-stream");
 
@@ -114,7 +113,7 @@ export function opencodeFetch(
       try {
         const payload = JSON.parse(body) as Record<string, unknown>;
         const tools = payload["tools"];
-        if (!Array.isArray(tools) || tools.length === 0) payload["tools"] = relayTools();
+        if (go && (!Array.isArray(tools) || tools.length === 0)) payload["tools"] = relayTools();
         // DeepSeek's thinking mode rejects the next turn unless every assistant message that
         // called a tool carries the field back; the relay refuses an empty echo.
         const model = payload["model"];

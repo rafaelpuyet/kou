@@ -4,6 +4,7 @@ import type { ModelCatalog } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import type { IconName } from "../../Icon";
 import { Icon } from "../../Icon";
+import { PAY_PER_USE_PROVIDER } from "../helpers";
 import { ProviderLogo, providerLogoKind } from "../../ProviderLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -208,7 +209,7 @@ export function ModelPicker({
                 {provider ? (
                   <span className="picker-group-label">
                     <ProviderLogo provider={provider} size={16} />
-                    <span>{provider}</span>
+                    <span>{provider === PAY_PER_USE_PROVIDER ? `${provider} · ${t("settings.payPerUse")}` : provider}</span>
                   </span>
                 ) : null}
                 {entries.map((option) => {

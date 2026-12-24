@@ -13,6 +13,7 @@ import {
   type ProviderOptions,
   type ProviderResult,
 } from "./provider-catalog.js";
+import { opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
 import {
   boundFetch,
   opencodeFetch,
@@ -231,6 +232,7 @@ async function requestCatalog(
   try {
     const res = await fetch(`${base}/models`, {
       headers: {
+        ...(opencodeService(base) === "zen" ? { "user-agent": ZEN_USER_AGENT } : {}),
         ...(key !== "" ? { authorization: `Bearer ${key}` } : {}),
         ...(withEnvHeaders(entry.headers, env) ?? {}),
       },
@@ -241,7 +243,7 @@ async function requestCatalog(
     const body = (await res.json()) as { data?: unknown };
     if (!Array.isArray(body.data)) return undefined;
     const out: CatalogModel[] = [];
-    for (const raw of body.data) {
+    for (const raw of servedModels(base, body.data)) {
       if (typeof raw !== "object" || raw === null) continue;
       const m = raw as Record<string, unknown>;
       const id = m["id"];
@@ -266,12 +268,10 @@ async function requestCatalog(
       const params = Array.isArray(m["supported_parameters"])
         ? (m["supported_parameters"] as unknown[])
         : [];
-      const context =
-        typeof m["context_length"] === "number"
-          ? m["context_length"]
-          : typeof m["context_window"] === "number"
-            ? m["context_window"]
-            : undefined;
+      const limit = m["limit"] as Record<string, unknown> | undefined;
+      const context = [m["context_length"], m["context_window"], limit?.["context"]].find(
+        (value): value is number => typeof value === "number",
+      );
       out.push({
         id,
         ...(context !== undefined ? { context } : {}),

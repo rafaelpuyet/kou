@@ -1,6 +1,7 @@
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
-import { DEFAULT_HOST_CONFIG } from "./types";
+import { PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
+import { HOSTED_BASE_URLS } from "./types";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingManualStep({ state }: { state: OnboardingController }) {
@@ -44,6 +45,11 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                                 value: "oc-go",
                                 label: t("onboarding.providerOcGo"),
                                 hint: t("onboarding.providerOcGoHint"),
+                              },
+                              {
+                                value: PAY_PER_USE_PROVIDER,
+                                label: t("onboarding.providerZen"),
+                                hint: t("onboarding.providerZenHint"),
                               },
                               {
                                 value: "openai-compatible",
@@ -127,7 +133,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                             placeholder={
                               isCustomProvider
                                 ? t("onboarding.providerCustomUrlPlaceholder")
-                                : DEFAULT_HOST_CONFIG.baseUrl
+                                : HOSTED_BASE_URLS[manualProvider]
                             }
                             value={manualBaseUrl}
                             disabled={busy}

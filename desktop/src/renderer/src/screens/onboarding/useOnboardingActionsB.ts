@@ -2,10 +2,10 @@ import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 import type { ProviderSummary, HostConfig } from "../../../../shared/types";
 import { ApiError } from "../../api/client";
-import { connectorOf, normalizeHttpUrl } from "../../components/screens/helpers";
+import { connectorOf, normalizeHttpUrl, PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
 import { getBridge } from "../../lib/bridge";
 import { updateDefaultModelProfile } from "../../lib/modelProfiles";
-import { DEFAULT_HOST_CONFIG, type SyncResult, type ManualFrom } from "./types";
+import { DEFAULT_HOST_CONFIG, HOSTED_BASE_URLS, type SyncResult, type ManualFrom } from "./types";
 
 export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA) {
   const { busy, fallbackReasoning, localRef, lookingModels, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setExpanded, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
@@ -68,7 +68,8 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
       const next = await context.api.models();
       setCatalog(next);
       const providers = next?.providers ?? [];
-      const firstModel = providers[0]?.models[0]?.id ?? "";
+      const firstProvider = providers.find((provider) => provider.name !== PAY_PER_USE_PROVIDER) ?? providers[0];
+      const firstModel = firstProvider?.models[0]?.id ?? "";
       const current = next?.currentModel ?? "";
       const hasCurrent =
         current !== "" &&
@@ -104,7 +105,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
 
   function changeManualProvider(next: string) {
     setManualProvider(next);
-    setManualBaseUrl(next === "oc-go" ? DEFAULT_HOST_CONFIG.baseUrl : "");
+    setManualBaseUrl(HOSTED_BASE_URLS[next] ?? "");
     setManualModel("");
     setManualApiKey("");
     setManualFound([]);

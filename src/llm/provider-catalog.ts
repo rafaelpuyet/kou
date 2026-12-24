@@ -10,6 +10,7 @@ import {
   resolveCredential,
   type ResolvedCredential,
 } from "./credentials.js";
+import { opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
 
 export type ProviderKind = "openai" | "openai-compatible" | "openai-responses";
 
@@ -234,6 +235,7 @@ export async function fetchCatalogModels(
   try {
     const res = await fetch(`${base}/models${suffix}`, {
       headers: {
+        ...(opencodeService(base) === "zen" ? { "user-agent": ZEN_USER_AGENT } : {}),
         ...(key !== "" ? { authorization: `Bearer ${key}` } : {}),
         ...(withEnvHeaders(entry.headers, env) ?? {}),
       },
@@ -248,7 +250,7 @@ export async function fetchCatalogModels(
       : Array.isArray(body.models)
         ? body.models
         : [];
-    return rows
+    return servedModels(base, rows)
       .map((m) => {
         if (typeof m !== "object" || m === null) return undefined;
         const row = m as Record<string, unknown>;

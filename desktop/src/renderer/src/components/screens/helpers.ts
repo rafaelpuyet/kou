@@ -29,6 +29,9 @@ export function connectorOf(sourceId: string, reportId: string): string {
   return sourceId.includes(":") ? (sourceId.split(":")[0] || reportId) : reportId;
 }
 
+/** Charged per request: it is never picked by default, and the person is told where it is chosen. */
+export const PAY_PER_USE_PROVIDER = "opencode-zen";
+
 export function providerOfModel(model: string, fallback = "oc-go"): string {
   const [prefix] = model.split("/");
   return model.includes("/") && prefix ? prefix : fallback;

@@ -144,3 +144,40 @@ it("links a provider whose models do not answer, by hand or from an account of t
   expect(switchProvider.mock.calls[1]?.[0]).toMatchObject({ provider: "opencode", sources: ["opencode:main"] });
   expect(saved).toEqual([]);
 });
+
+it("links OpenCode once, offers Go and Zen and never preselects the one that charges per use", async () => {
+  const imported: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/pair")) return jsonResponse({ token: "device-token", name: "kou" });
+    if (url.includes("/connectors?")) {
+      return jsonResponse({ connectors: [{ id: "opencode", label: "OpenCode", reads: [], found: true, sources: [{ id: "opencode:opencode", label: "OpenCode", kind: "key", status: "ready", provider: "opencode" }] }] });
+    }
+    if (url.endsWith("/connectors/import")) {
+      imported.push(String((JSON.parse(String(init?.body)) as { source: string }).source));
+      return jsonResponse({ provider: "opencode", models: [], test: { ok: true, model: "", ms: 5 } });
+    }
+    if (url.endsWith("/models")) {
+      return jsonResponse({ providers: ["opencode-zen", "opencode"].map((name) => ({ name, baseURL: "", models: [{ id: `${name}/a-model` }] })), levels: [], current: { model: "" } });
+    }
+    return jsonResponse({});
+  }));
+  const running = { state: "running", enabled: true, localUrl: "http://127.0.0.1:9", error: null };
+  const saveConfig = vi.fn(async (_config: { provider: string }) => undefined);
+  vi.stubGlobal("kou", {
+    deviceKey: { publicKey: async () => "public-key" },
+    host: { config: async () => ({}), start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD", saveConfig },
+  });
+  useAppStore.setState({ onboardingTarget: "local", setPrefs: async () => undefined } as never);
+
+  render(<OnboardingScreen />);
+  await screen.findByRole("checkbox", { name: /OpenCode.*Go and Zen \(pay per use\)/ });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  fireEvent.click(document.querySelector<HTMLButtonElement>("button.picker-trigger")!);
+  expect(await screen.findByText("opencode-zen · Pay per use")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  await waitFor(() => expect(saveConfig).toHaveBeenCalled());
+  expect(imported).toEqual(["opencode:opencode"]);
+  expect(saveConfig.mock.calls[0]?.[0]).toMatchObject({ provider: "opencode", model: "opencode/a-model", source: "opencode:opencode" });
+});

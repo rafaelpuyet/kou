@@ -1146,6 +1146,15 @@ or the service supervisor, never from chat.
   entries and `DATA_DIR/connector-sources.json` references that came from connectors no longer
   shipped are pruned automatically (each rewritten file keeps a `.bak` copy) and ignored, along
   with stale environment references to unknown connectors.
+- **OpenCode Go and Zen**: one OpenCode account serves two providers. `opencode` is the Go subscription;
+  `opencode-zen` charges the account credit per request. Linking the account adds both, each with its own
+  source, address and model list, and removing `opencode` removes both. An installation linked before Zen
+  existed gets it at startup (`src/app/models/accounts.ts`); a removed Zen is kept as `dismissed` in
+  `connector-sources.json` until the account is linked again. Zen is only listed: linking changes no model
+  profile, and the desktop never preselects it. It talks chat completions for every model and identifies
+  itself as `kou/<version>` with a stable `x-opencode-session` per conversation. Its list keeps only paid
+  chat models, by the `type` and `cost` the service publishes: OpenCode answers the free ones only to its
+  own client (`src/llm/opencode-zen.ts`).
 - **Credential safety**: requests carrying a synchronized or live-resolved credential never follow
   HTTP redirects, including catalog, capability, probe and connector-test requests. Header
   templates (`$NAME`) expand from the ambient environment under the credential's own values, so

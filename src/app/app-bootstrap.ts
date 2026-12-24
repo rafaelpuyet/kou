@@ -11,12 +11,8 @@ import { configureLocalRuntime } from "../local-runtime/runtime.js";
 import { seedDefaultRoutineJobs } from "../routine/store.js";
 import { Policy, policyOptionsFromConfig } from "../tools/policy.js";
 import { GoogleService } from "../integrations/google.js";
-import {
-  pruneRemovedConnectorEntries,
-  providerOfConnector,
-  readOriginSources,
-} from "../llm/connectors/index.js";
-import { registerCredential, registerSourceCredential } from "../llm/credentials.js";
+import { pruneRemovedConnectorEntries } from "../llm/connectors/index.js";
+import { restoreAccounts } from "./models/accounts.js";
 import { createAppState } from "./app-state.js";
 import type { AppState } from "./app-state.js";
 
@@ -88,34 +84,13 @@ export async function bootstrapApp(): Promise<AppBase> {
     redirectUri: process.env["GOOGLE_REDIRECT_URI"],
   });
 
-  // A synchronized credential keeps only its source: every request re-reads it, so the owning
-  // client can rotate it and no copy stays here. If the source is gone, the turn says so with a
-  // readable reason; nothing is blocked and no older key is used instead.
   const prunedConnectorFiles = pruneRemovedConnectorEntries(process.cwd(), dataDir);
   if (prunedConnectorFiles.length > 0) {
     log.info(
       `[connectors] pruned entries of retired connectors from ${prunedConnectorFiles.join(", ")} (backup kept as .bak)`,
     );
   }
-  const originSources = await readOriginSources({
-    dataDir,
-    onError: (source, reason) => log.warn(`[connectors] could not re-read ${source}: ${reason}`),
-  });
-  const originProviders: string[] = [];
-  for (const origin of originSources) {
-    if (origin.credential !== undefined) {
-      registerCredential(origin.credential);
-      originProviders.push(origin.credential.provider);
-      continue;
-    }
-    const provider = providerOfConnector(origin.connector);
-    if (provider !== undefined) {
-      registerSourceCredential(provider, { connector: origin.connector, source: origin.source });
-    }
-  }
-  if (originProviders.length > 0) {
-    log.info(`[connectors] credentials synchronized: ${originProviders.join(", ")}`);
-  }
+  await restoreAccounts(dataDir);
 
   const provisioningEnabled = process.env["NODE_TEST_CONTEXT"] === undefined;
   const state = createAppState(config, dataDir);

@@ -9,7 +9,7 @@ import { readJsonObject, readJsonObjectToUpdate } from "../../storage/json-objec
 
 import { providerFor } from "./catalog.js";
 import { codexConnector } from "./codex.js";
-import { opencodeConnector } from "./opencode.js";
+import { opencodeConnector, opencodeZenConnector } from "./opencode.js";
 import type { Connector, ConnectorCredential, ConnectorReport } from "./types.js";
 import { userHome } from "./types.js";
 
@@ -18,7 +18,17 @@ export const CONNECTORS: readonly Connector[] = [codexConnector, opencodeConnect
 const REMOVED_CONNECTORS = new Set(["claude", "grok", "antigravity"]);
 
 export function connectorById(id: string): Connector | undefined {
-  return CONNECTORS.find((connector) => connector.id === id);
+  return [...CONNECTORS, opencodeZenConnector].find((connector) => connector.id === id);
+}
+
+/** Accounts that pay for a second provider, which is linked and unlinked with the account. */
+export const COMPANIONS: Record<string, string> = { [opencodeConnector.id]: opencodeZenConnector.id };
+
+export function companionOf(ref: ProviderSourceRef): (ProviderSourceRef & { provider: string }) | undefined {
+  const id = COMPANIONS[ref.connector];
+  if (id === undefined) return undefined;
+  const account = ref.source.slice(ref.source.indexOf(":") + 1);
+  return { provider: id, connector: id, source: `${id}:${account}` };
 }
 
 /** What the app renders: each connector with what it found, without secrets. */
@@ -72,6 +82,7 @@ export function providerOfConnector(connectorId: string): string | undefined {
   const providers: Record<string, string> = {
     codex: "codex",
     opencode: "opencode",
+    "opencode-zen": "opencode-zen",
   };
   return providers[connectorId];
 }
@@ -175,10 +186,8 @@ function sourceStorePath(dataDir: string): string {
   return join(dataDir, SOURCE_STORE_FILE);
 }
 
-function readSourceStore(
-  dataDir: string,
-  data = readJsonObject(sourceStorePath(dataDir)) ?? {},
-): Record<string, ProviderSourceRef> {
+function readSourceStore(dataDir: string): Record<string, ProviderSourceRef> {
+  const data = readJsonObject(sourceStorePath(dataDir)) ?? {};
   const out: Record<string, ProviderSourceRef> = {};
   for (const [provider, value] of Object.entries(data)) {
     if (provider === "$comment" || provider.trim() === "") continue;
@@ -209,12 +218,25 @@ export function persistProviderSource(
     return { wrote: true, path };
   }
   try {
-    const next = { ...readSourceStore(dataDir, readJsonObjectToUpdate(path)), [name]: { connector, source: id } };
+    const next = { ...readJsonObjectToUpdate(path), [name]: { connector, source: id } };
     writeFileAtomicSync(path, `${JSON.stringify(next, null, 2)}\n`, 0o600);
     return { wrote: true, path };
   } catch {
     return { wrote: false, path };
   }
+}
+
+/** Whether the person removed this provider, so its account does not bring it back at startup. */
+export function providerDismissed(provider: string, dataDir: string): boolean {
+  const entry = readJsonObject(sourceStorePath(dataDir))?.[provider];
+  return (entry as { dismissed?: unknown } | undefined)?.dismissed === true;
+}
+
+/** Remembers that the person removed a provider that its linked account would add again. */
+export function dismissProvider(provider: string, dataDir: string): void {
+  const path = sourceStorePath(dataDir);
+  const next = { ...readJsonObjectToUpdate(path), [provider]: { dismissed: true } };
+  writeFileAtomicSync(path, `${JSON.stringify(next, null, 2)}\n`, 0o600);
 }
 
 /** Forgets the source reference of a removed provider in the persistent data directory. */
@@ -224,7 +246,7 @@ export function removeProviderSource(
 ): { removed: boolean; path: string } {
   const path = sourceStorePath(dataDir);
   const name = provider.trim();
-  const current = readSourceStore(dataDir);
+  const current = readJsonObject(path) ?? {};
   if (name === "" || !Object.hasOwn(current, name)) return { removed: false, path };
   const next = { ...current };
   delete next[name];

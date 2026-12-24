@@ -1,3 +1,4 @@
+import { PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
 import type { ProviderSummary, HostConfig, HostStatus, KouBridge } from "../../../../shared/types";
 import type { KouApi } from "../../api/client";
 
@@ -6,6 +7,12 @@ export const DEFAULT_HOST_CONFIG: HostConfig = {
   baseUrl: "https://opencode.ai/zen/go/v1",
   model: "",
   apiKey: "",
+};
+
+/** The fixed address of each hosted provider offered by hand. */
+export const HOSTED_BASE_URLS: Record<string, string> = {
+  "oc-go": DEFAULT_HOST_CONFIG.baseUrl,
+  [PAY_PER_USE_PROVIDER]: "https://opencode.ai/inference/openai/v1",
 };
 
 export type Step = "remote" | "local" | "providers" | "sync" | "models" | "manual" | "voice" | "memory" | "session";

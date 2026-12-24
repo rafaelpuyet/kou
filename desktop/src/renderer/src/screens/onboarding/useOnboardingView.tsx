@@ -93,7 +93,9 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
     const body = (
       <span className="provider-body">
         <span className="provider-name">{report.label}</span>
-        <span className="provider-state">{stateText}</span>
+        <span className="provider-state">
+          {available && report.id === "opencode" ? `${stateText} · ${t("onboarding.opencodeAccount")}` : stateText}
+        </span>
       </span>
     );
     if (!available) {

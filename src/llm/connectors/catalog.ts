@@ -17,7 +17,8 @@ const LABELS: Record<string, string> = {
   baseten: "Baseten",
   alibaba: "Alibaba DashScope",
   "qwen-cloud": "Qwen Cloud",
-  opencode: "OpenCode Zen",
+  opencode: "OpenCode Go",
+  "opencode-zen": "OpenCode Zen",
   xai: "Grok",
   codex: "Codex",
 };
@@ -96,10 +97,17 @@ const PROVIDERS: Record<string, ProviderEntry> = {
     apiKeyEnv: "QWEN_API_KEY",
   },
   opencode: {
-    label: "OpenCode Zen",
+    label: "OpenCode Go",
     baseURL: "https://opencode.ai/zen/go/v1",
     api: "openai-completions",
     apiKeyEnv: "OPENCODE_GO_API_KEY",
+  },
+  // Charged per request, so it is a provider of its own that the person links apart from Go.
+  "opencode-zen": {
+    label: "OpenCode Zen",
+    baseURL: "https://opencode.ai/inference/openai/v1",
+    api: "openai-completions",
+    apiKeyEnv: "OPENCODE_ZEN_API_KEY",
   },
   xai: {
     label: "Grok",

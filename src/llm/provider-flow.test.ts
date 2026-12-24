@@ -32,6 +32,33 @@ const SSE = [
 ].join("\n");
 
 describe("the request to OpenCode's gateway", () => {
+  it("reaches Zen as this product, without the client identity or tools that belong to Go", async () => {
+    const cap = capture(new Response("{}", { status: 200 }));
+    try {
+      for (const base of ["https://opencode.ai/inference/openai/v1", "https://opencode.ai/zen/v1"]) {
+        const send = opencodeFetch(base)!;
+        const request = () => withRunScope({ sendRef: { used: false, silent: false }, chatSessionId: "chat-1" }, () =>
+          send(`${base}/chat/completions`, {
+            method: "POST",
+            headers: { authorization: "Bearer synthetic", "user-agent": "sdk/1" },
+            body: JSON.stringify({ model: "deepseek-x", stream: true, messages: [{ role: "assistant", content: "", tool_calls: [{ id: "t1" }] }] }),
+          }));
+        cap.seen.length = 0;
+        await request();
+        await request();
+        const [first, second] = cap.seen;
+        assert.match(first!.headers["user-agent"] ?? "", /^kou\/\d/);
+        assert.deepEqual([first!.headers["x-opencode-client"], first!.headers["x-opencode-project"]], [undefined, undefined]);
+        assert.match(first!.headers["x-opencode-session"] ?? "", /^ses_/);
+        assert.equal(first!.headers["x-opencode-session"], second!.headers["x-opencode-session"]);
+        const body = JSON.parse(first!.body) as { tools?: unknown; messages: Array<Record<string, unknown>> };
+        assert.deepEqual([body.tools, body.messages[0]!["reasoning_content"]], [undefined, "[reasoning not retained for this turn]"]);
+      }
+    } finally {
+      cap.restore();
+    }
+  });
+
   it("carries client identity, supplies tools, refuses finished answers and replays DeepSeek reasoning", async () => {
     const cap = capture((body) => body.includes('"stream":true') && !body.includes('"messages"')
       ? new Response("{}", { status: 200 })
@@ -41,14 +68,14 @@ describe("the request to OpenCode's gateway", () => {
     let message = "";
     let plainStatus = 0;
     try {
-      const send = opencodeFetch("https://opencode.ai/zen/v1")!;
-      await send("https://opencode.ai/zen/v1/chat/completions", {
+      const send = opencodeFetch("https://opencode.ai/zen/go/v1")!;
+      await send("https://opencode.ai/zen/go/v1/chat/completions", {
         method: "POST",
         body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "user", content: "hello" }] }),
       });
       const pinned = opencodeFetch("https://opencode.ai/zen/go/v1", { "x-opencode-client": "mine" })!;
       await pinned("https://opencode.ai/zen/go/v1/chat/completions", { method: "POST", body: '{"stream":true}' });
-      const finished = await send("https://opencode.ai/zen/v1/chat/completions", {
+      const finished = await send("https://opencode.ai/zen/go/v1/chat/completions", {
         method: "POST",
         body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hello" }] }),
       });
@@ -60,7 +87,7 @@ describe("the request to OpenCode's gateway", () => {
         { role: "tool", tool_call_id: "t1", content: "hello" },
       ];
       for (const model of ["deepseek-v4.1-flash-free", "glm-5.3-flash-free"]) {
-        await send("https://opencode.ai/zen/v1/chat/completions", { method: "POST", body: JSON.stringify({ model, messages: history, stream: true }) });
+        await send("https://opencode.ai/zen/go/v1/chat/completions", { method: "POST", body: JSON.stringify({ model, messages: history, stream: true }) });
       }
     } finally {
       cap.restore();
@@ -84,8 +111,8 @@ describe("the request to OpenCode's gateway", () => {
   it("keeps one gateway session per chat, routine and worker so the prefix cache is reused", async () => {
     const cap = capture(new Response("{}", { status: 200 }));
     try {
-      const send = opencodeFetch("https://opencode.ai/zen/v1")!;
-      const request = (): Promise<Response> => send("https://opencode.ai/zen/v1/chat/completions", {
+      const send = opencodeFetch("https://opencode.ai/zen/go/v1")!;
+      const request = (): Promise<Response> => send("https://opencode.ai/zen/go/v1/chat/completions", {
         method: "POST",
         body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "user", content: "hi" }] }),
       });
@@ -105,8 +132,8 @@ describe("the request to OpenCode's gateway", () => {
       assert.equal(ids[0], ids[1], "the same chat keeps its identity across requests");
       assert.equal(new Set(ids).size, 4, "chat, routine and worker each get their own identity");
       const chatId = (authorization: string) => withRunScope({ ...base, chatSessionId: "chat-1" }, async () => {
-        const fresh = opencodeFetch("https://opencode.ai/zen/v1")!;
-        await fresh("https://opencode.ai/zen/v1/chat/completions", { method: "POST", headers: { authorization }, body: '{"stream":true}' });
+        const fresh = opencodeFetch("https://opencode.ai/zen/go/v1")!;
+        await fresh("https://opencode.ai/zen/go/v1/chat/completions", { method: "POST", headers: { authorization }, body: '{"stream":true}' });
         return cap.seen.at(-1)!.headers["x-opencode-session"]!;
       });
       const stable = await chatId("Bearer synthetic-a");
@@ -121,8 +148,8 @@ describe("the request to OpenCode's gateway", () => {
   it("lets explicit background work share a stable gateway session without changing its run identity", async () => {
     const cap = capture(new Response("{}", { status: 200 }));
     try {
-      const send = opencodeFetch("https://opencode.ai/zen/v1")!;
-      const request = (): Promise<Response> => send("https://opencode.ai/zen/v1/chat/completions", {
+      const send = opencodeFetch("https://opencode.ai/zen/go/v1")!;
+      const request = (): Promise<Response> => send("https://opencode.ai/zen/go/v1/chat/completions", {
         method: "POST",
         body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "user", content: "hi" }] }),
       });
@@ -152,7 +179,7 @@ describe("the request to OpenCode's gateway", () => {
     const dir = mkdtempSync(join(tmpdir(), "kou-catalog-"));
     try {
       writeFileSync(join(dir, "providers.json"), JSON.stringify({
-        "opencode-free": { api: "openai-completions", baseURL: "https://opencode.ai/zen/v1", apiKeyEnv: "OPENCODE_ZEN_API_KEY" },
+        "opencode-free": { api: "openai-completions", baseURL: "https://opencode.ai/zen/go/v1", apiKeyEnv: "OPENCODE_ZEN_API_KEY" },
         codex: {
           api: "openai-responses",
           baseURL: "https://chatgpt.com/backend-api/codex",
@@ -161,7 +188,7 @@ describe("the request to OpenCode's gateway", () => {
         },
       }));
       const plan = resolveProviderPlan({ model: "opencode-free/deepseek-v4.1-flash-free" }, { catalogCwd: dir });
-      assert.deepEqual([plan.baseURL, plan.modelId, plan.apiKeyEnv], ["https://opencode.ai/zen/v1", "deepseek-v4.1-flash-free", "OPENCODE_ZEN_API_KEY"]);
+      assert.deepEqual([plan.baseURL, plan.modelId, plan.apiKeyEnv], ["https://opencode.ai/zen/go/v1", "deepseek-v4.1-flash-free", "OPENCODE_ZEN_API_KEY"]);
       const codex = resolveProviderPlan(
         { model: "codex/gpt-6.3-astra" },
         { catalogCwd: dir, env: { OPENAI_ACCESS_TOKEN: "t", CHATGPT_ACCOUNT_ID: "acct-1" } as NodeJS.ProcessEnv },
@@ -202,6 +229,24 @@ describe("the model list and capabilities a provider publishes", () => {
       assert.deepEqual(await fetchCatalogModels("absent", ctx), []);
     } finally {
       down.restore();
+    }
+    const cost = (input: number, output: number) => ({ text: { input: { price: input }, output: { price: output } } });
+    const rows = [
+      { id: "chat-paid", type: "chat", cost: cost(1, 2), limit: { context: 200_000 } },
+      { id: "chat-free", type: "chat", cost: cost(0, 0) },
+      { id: "picture", type: "image", cost: cost(1, 2) },
+      { id: "vectors", type: "embedding", cost: cost(1, 0) },
+    ];
+    const zen = capture(new Response(JSON.stringify({ data: rows }), { status: 200 }));
+    try {
+      const at = (baseURL: string) => ({ ...ctx, catalog: { oc: { api: "openai-completions", baseURL, apiKeyEnv: "API_KEY" } } as never });
+      const zenCtx = at("https://opencode.ai/inference/openai/v1");
+      assert.deepEqual(await fetchCatalog("oc", zenCtx), [{ id: "chat-paid", context: 200_000 }]);
+      assert.deepEqual(await fetchCatalogModels("oc", zenCtx), ["chat-paid"]);
+      assert.match(zen.seen[0]!.headers["user-agent"] ?? "", /^kou\//);
+      assert.equal((await fetchCatalogModels("oc", at("https://opencode.ai/zen/go/v1"))).length, rows.length, "the Go list is not filtered");
+    } finally {
+      zen.restore();
     }
     const modalities = capture(new Response(JSON.stringify({ data: [
       { id: "vision-a", architecture: { input_modalities: ["text", "image", "audio"] } },

@@ -1,11 +1,13 @@
 // OpenCode's current CLI stores its own account under `opencode-go`; older files and saved
 // links use `opencode`. Both resolve to the OpenCode Go provider, each only from its own entry.
+// Zen reads the same account and is linked with it.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { opencodeConnector } from "./opencode.js";
+import { companionOf, extractCredential } from "./index.js";
+import { opencodeConnector, opencodeZenConnector } from "./opencode.js";
 
 const AUTH_PATH = ".local/share/opencode/auth.json";
 
@@ -71,5 +73,23 @@ describe("OpenCode account source", () => {
         assert.equal((await opencodeConnector.extract(home, "opencode:opencode")).apiKey, oldKey);
       },
     );
+  });
+
+  it("resolves Go and Zen from the same account, and neither link resolves to the other", async () => {
+    const key = "opencode-account-key-value";
+    for (const account of ["opencode-go", "opencode"]) {
+      await withAuth({ [account]: { type: "key", key } }, async (home) => {
+        const zen = companionOf({ connector: "opencode", source: `opencode:${account}` })!;
+        const credential = await extractCredential(zen.connector, zen.source, home);
+        assert.deepEqual(
+          [zen.provider, credential.provider, credential.apiKey, credential.baseURL, credential.apiKeyEnv],
+          ["opencode-zen", "opencode-zen", key, "https://opencode.ai/inference/openai/v1", "OPENCODE_ZEN_API_KEY"],
+        );
+        assert.equal((await extractCredential("opencode", `opencode:${account}`, home)).baseURL, "https://opencode.ai/zen/go/v1");
+        await assert.rejects(extractCredential("opencode-zen", `opencode:${account}`, home));
+        await assert.rejects(extractCredential("opencode", zen.source, home));
+      });
+    }
+    assert.equal(companionOf({ connector: "codex", source: "codex:session" }), undefined);
   });
 });
