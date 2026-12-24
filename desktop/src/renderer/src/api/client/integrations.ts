@@ -129,9 +129,10 @@ export class KouApiIntegrations extends KouApiDictation {
     return url.toString();
   }
 
-  async callAudio(id: string): Promise<Blob> {
+  /** With `mono` both voices come in one channel; an older server ignores it. */
+  async callAudio(id: string, mono = false): Promise<Blob> {
     const response = await this.request("GET", "/call/audio", {
-      query: { id },
+      query: mono ? { id, mono: "1" } : { id },
       headers: this.authHeaders(),
       timeoutMs: this.timeouts.download,
     });

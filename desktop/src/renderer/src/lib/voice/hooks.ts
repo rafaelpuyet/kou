@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getBridge } from "../bridge";
+import { playInBothEars, wakeAudio } from "../sound";
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -18,8 +19,10 @@ export function useReducedMotion(): boolean {
 
 let currentAudio: HTMLAudioElement | null = null;
 
-export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
+/** With `bothEars`, a recording with one voice per channel is heard whole on each side. */
+export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>, bothEars = false) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const release = useRef<(() => void) | null>(null);
   const [source, setSource] = useState(url);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -59,6 +62,8 @@ export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
       if (currentAudio === audio) currentAudio = null;
       audio.onloadedmetadata = audio.ontimeupdate = audio.onplay = audio.onpause = audio.onended = audio.onerror = null;
       audio.pause();
+      release.current?.();
+      release.current = null;
       if (!url && audio.src) URL.revokeObjectURL(audio.src);
       audio.removeAttribute("src");
       audio.load();
@@ -104,6 +109,11 @@ export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
       if (from !== undefined) audio.currentTime = from;
       else if (audio.ended) audio.currentTime = 0;
       audio.playbackRate = speed;
+      if (bothEars) {
+        await wakeAudio();
+        if (audio !== audioRef.current) return;
+        release.current ??= playInBothEars(audio);
+      }
       await audio.play();
     });
   }

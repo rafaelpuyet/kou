@@ -94,12 +94,18 @@ it("plays a past call from the line that is clicked", async () => {
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: /Call ·/ }));
-  await waitFor(() => expect(screen.getByRole("link", { name: "Download recording" })).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Play recording" }).hasAttribute("disabled")).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: /Bring a cup/ }));
   await waitFor(() => expect(started).toHaveLength(1));
   expect(started[0]).toBeGreaterThan(19);
   expect(started[0]).toBeLessThan(22);
   expect(callAudio).toHaveBeenCalledTimes(1);
+  const saveAs = vi.fn(async () => true);
+  vi.stubGlobal("kou", { files: { saveAs } });
+  fireEvent.click(screen.getByRole("button", { name: "Download recording" }));
+  await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+  expect(callAudio).toHaveBeenLastCalledWith("call-1", true);
+  vi.unstubAllGlobals();
 });
 
 it("finds in the recording when each line is heard, not when its text was ready", () => {

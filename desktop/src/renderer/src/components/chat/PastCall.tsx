@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CallReference, CallTurn } from "../../api/models";
 import { useI18n } from "../../i18n";
+import { getBridge } from "../../lib/bridge";
 import { audioLevels, levelAt } from "../../lib/call";
 import { placeTurns } from "../../lib/call/timeline";
 import { formatClock, formatDayLabel, formatDuration } from "../../lib/format";
@@ -56,6 +57,8 @@ export function PastCall({
   const following = useRef(true);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [image, setImage] = useState<OpenImage | null>(null);
   const [levels, setLevels] = useState<Float32Array[] | null>(null);
@@ -64,7 +67,7 @@ export function PastCall({
     const recording = await (await apiFor(instanceId)).callAudio(item.callId);
     if (analysed) void audioLevels(recording).then(setLevels);
     return recording;
-  });
+  }, true);
 
   const startedAt = item.startedAt || item.at - item.durationSeconds * 1000;
   const spans = useMemo(() => placeTurns(item.turns, startedAt, levels), [item.turns, startedAt, levels]);
@@ -155,6 +158,20 @@ export function PastCall({
     }
   }
 
+  async function save() {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      const recording = await (await apiFor(instanceId)).callAudio(item.callId, true);
+      const name = `Kou-${item.at}.${recording.type.includes("wav") ? "wav" : "ogg"}`;
+      await getBridge()?.files.saveAs(name, new Uint8Array(await recording.arrayBuffer()));
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function closeSearch() {
     setSearching(false);
     setQuery("");
@@ -211,10 +228,10 @@ export function PastCall({
               </button>
             </>
           )}
-          {player.source && (
-            <a className="icon-btn" href={player.source} download={`Kou-${item.at}`} aria-label={t("audio.save")} title={t("audio.save")}>
-              <Icon name="download" size={18} />
-            </a>
+          {playable && (
+            <button type="button" className="icon-btn" aria-label={t("audio.save")} title={t("audio.save")} disabled={saving} onClick={() => void save()}>
+              {saving ? <span className="spinner" /> : <Icon name="download" size={18} />}
+            </button>
           )}
           <span className="sr-only" role="status">
             {copied === null ? "" : t(copied ? "common.copied" : "common.error")}
@@ -240,6 +257,7 @@ export function PastCall({
           ) : (
             <p className="call-time">{t("audio.none")}</p>
           )}
+          {saveFailed && <span className="error-text" role="alert">{t("chat.attachmentMissing")}</span>}
         </div>
       </div>
       {image && <ImageViewer image={image} onClose={() => setImage(null)} />}
