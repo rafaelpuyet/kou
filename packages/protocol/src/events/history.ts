@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ApprovalReasonCodeSchema,
   AttachmentSchema,
+  CallEndingSchema,
   CallTurnSchema,
   NoticeCodeSchema,
   PushOptionSchema,
@@ -94,6 +95,7 @@ export const CallHistoryMessageSchema = z.looseObject({
   kind: z.literal("call"),
   durationSeconds: z.number(),
   turns: z.array(CallTurnSchema),
+  ending: CallEndingSchema.optional(),
   callId: z.string().optional(),
   audio: z.enum(["ready", "incomplete"]).optional(),
   initiator: z.string().optional(),

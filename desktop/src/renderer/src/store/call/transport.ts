@@ -1,10 +1,11 @@
-import { CallAudioPlayer, CallMicrophone, initialCallEventState, reduceCallEvent, type CallDevice, type MicrophoneHandlers } from "../../lib/call";
+import { CallAudioPlayer, CallMicrophone, initialCallEventState, reduceCallEvent, type MicrophoneHandlers } from "../../lib/call";
 import type { CallLiveEvent } from "../../api/models";
 import type { MessageKey } from "../../i18n/en";
 import type { KouApi } from "../../api/client";
 import { powerSaveStart, powerSaveStop } from "../../lib/voice";
 import { apiFor } from "../../session/manager";
-import { chatKey, useChatStore } from "../chat";
+import { listMicrophones } from "./devices";
+import { returnToCall } from "./reconnect";
 import { useCallStore } from "./store";
 import { initialCallState, type CallState } from "./types";
 
@@ -17,6 +18,13 @@ let powerSaveId: number | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let connectTimer: ReturnType<typeof setTimeout> | null = null;
 let listenTimer: ReturnType<typeof setTimeout> | null = null;
+let silenceTimer: ReturnType<typeof setInterval> | null = null;
+let lastEventAt = 0;
+/** Set once the server says it lets this call come back. */
+let resumableId: string | null = null;
+
+/** The server sends something every 3 seconds, so this long without news is a dead connection. */
+const SILENT_MS = 8_000;
 
 function clearIdleTimer(): void {
   if (idleTimer !== null) {
@@ -34,17 +42,21 @@ function clearCallTimers(): void {
     clearTimeout(listenTimer);
     listenTimer = null;
   }
+  if (silenceTimer !== null) {
+    clearInterval(silenceTimer);
+    silenceTimer = null;
+  }
 }
 
 function teardown(): void {
   deviceToken += 1;
   clearCallTimers();
+  resumableId = null;
   const ws = socket;
   socket = null;
   if (ws) {
     ws.onopen = null;
     ws.onmessage = null;
-    ws.onerror = null;
     ws.onclose = null;
     try {
       ws.close();
@@ -60,17 +72,6 @@ function teardown(): void {
     powerSaveStop(powerSaveId);
     powerSaveId = null;
   }
-}
-
-export function incomingKey(instanceId: string, sessionId?: string): string {
-  return sessionId ? chatKey(instanceId, sessionId) : instanceId;
-}
-
-export function clearIncoming(instanceId: string, sessionId?: string): void {
-  const key = incomingKey(instanceId, sessionId);
-  const chat = useChatStore.getState().chats[key];
-  if (!chat?.incomingCall) return;
-  useChatStore.getState().updateChat(key, (current) => ({ ...current, incomingCall: null }));
 }
 
 async function failConnecting(gen: number, api: KouApi): Promise<void> {
@@ -95,6 +96,7 @@ function failCall(gen: number, errorKey: MessageKey): void {
     activeTool: null,
     micLevel: 0,
     muted: false,
+    reconnecting: false,
     errorKey,
   });
 }
@@ -112,6 +114,7 @@ function finishCall(gen: number): void {
     activeTool: null,
     micLevel: 0,
     muted: false,
+    reconnecting: false,
     errorKey: null,
     error: null,
   });
@@ -121,11 +124,11 @@ function finishCall(gen: number): void {
   }, 300);
 }
 
-function micHandlers(gen: number, ws: WebSocket): MicrophoneHandlers {
+function micHandlers(gen: number): MicrophoneHandlers {
   return {
     onFrame: (bytes) => {
       if (gen !== generation) return;
-      if (ws.readyState === WebSocket.OPEN) ws.send(bytes);
+      if (socket?.readyState === WebSocket.OPEN) socket.send(bytes);
     },
     onLevel: (level) => {
       if (gen !== generation) return;
@@ -161,6 +164,8 @@ function handleLiveEvent(gen: number, event: CallLiveEvent): void {
   if (result.stopAudio) player?.stop();
   const patch: Partial<CallState> = { ...result.state };
   if (event.type === "ready") {
+    resumableId = event.callId || null;
+    patch.reconnecting = false;
     if (connectTimer !== null) {
       clearTimeout(connectTimer);
       connectTimer = null;
@@ -182,24 +187,52 @@ function handleLiveEvent(gen: number, event: CallLiveEvent): void {
 }
 
 async function refreshDevices(gen: number): Promise<void> {
-  if (typeof navigator === "undefined" || !navigator.mediaDevices) return;
-  if (typeof navigator.mediaDevices.enumerateDevices !== "function") return;
-  try {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    if (gen !== generation) return;
-    const seen = new Set<string>();
-    const devices: CallDevice[] = [];
-    for (const device of all) {
-      if (device.kind !== "audioinput" || !device.deviceId) continue;
-      const id = device.deviceId === "default" ? "" : device.deviceId;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      devices.push({ id, label: device.label });
+  const devices = await listMicrophones();
+  if (devices && gen === generation) useCallStore.setState({ devices });
+}
+
+/** Listens to one connection of the call, the first or a later one. */
+function follow(gen: number, api: KouApi, ws: WebSocket): void {
+  socket = ws;
+  lastEventAt = Date.now();
+  ws.onmessage = (message) => {
+    if (gen !== generation || ws !== socket || typeof message.data !== "string") return;
+    lastEventAt = Date.now();
+    let raw: unknown;
+    try {
+      raw = JSON.parse(message.data);
+    } catch {
+      return;
     }
-    useCallStore.setState({ devices });
-  } catch {
-    // The selector stays hidden when enumeration is unavailable.
+    handleLiveEvent(gen, api.parseLiveEvent(raw));
+  };
+  ws.onclose = (event) => {
+    if (gen !== generation || ws !== socket) return;
+    socket = null;
+    if (useCallStore.getState().status === "connecting") void failConnecting(gen, api);
+    else if (event.code === 1000) finishCall(gen);
+    else void reconnect(gen, api);
+  };
+}
+
+async function reconnect(gen: number, api: KouApi): Promise<void> {
+  const callId = resumableId;
+  if (callId === null) {
+    failCall(gen, "call.failed");
+    return;
   }
+  const lost = socket;
+  socket = null;
+  lost?.close();
+  player?.stop();
+  useCallStore.setState({ reconnecting: true, kouSpeaking: false, userSpeaking: false });
+  const ws = await returnToCall(api, callId, () => gen === generation);
+  if (gen !== generation) {
+    ws?.close();
+    return;
+  }
+  if (ws) follow(gen, api, ws);
+  else failCall(gen, "call.lost");
 }
 
 export async function beginCall(
@@ -219,6 +252,7 @@ export async function beginCall(
     callId: invitationId ?? null,
     direction,
     muted: false,
+    reconnecting: false,
     errorKey: null,
     startedAt: Date.now(),
     micLevel: 0,
@@ -260,13 +294,11 @@ export async function beginCall(
   try {
     const ticket = await api.issueTicket("call-live");
     if (gen !== generation) return;
-    ws = new WebSocket(api.callLiveUrl(invitationId, sessionId, ticket));
+    ws = new WebSocket(api.callLiveUrl({ id: invitationId, sessionId, ticket }));
   } catch {
     failCall(gen, "call.failed");
     return;
   }
-  ws.binaryType = "arraybuffer";
-  socket = ws;
   connectTimer = setTimeout(() => {
     connectTimer = null;
     if (gen === generation && useCallStore.getState().status === "connecting") failCall(gen, "call.failed");
@@ -279,7 +311,6 @@ export async function beginCall(
     }
     listenTimer = setTimeout(() => {
       listenTimer = null;
-      if (gen !== generation) return;
       const current = useCallStore.getState();
       if ((current.status === "connecting" || current.status === "live") && !current.listening) {
         useCallStore.setState({ errorKey: "call.listenFailed" });
@@ -296,35 +327,15 @@ export async function beginCall(
     useCallStore.setState({ errorKey: "call.audioFailed" });
   };
   player = audioPlayer;
-  ws.onmessage = (message) => {
-    if (gen !== generation) return;
-    if (typeof message.data !== "string") return;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(message.data);
-    } catch {
-      return;
-    }
-    handleLiveEvent(gen, api.parseLiveEvent(raw));
-  };
-  ws.onclose = (event) => {
-    if (gen !== generation) return;
-    if (socket === ws) socket = null;
-    if (useCallStore.getState().status === "connecting") {
-      void failConnecting(gen, api);
-      return;
-    }
-    if (event.code === 1000) {
-      finishCall(gen);
-      return;
-    }
-    failCall(gen, "call.failed");
-  };
+  follow(gen, api, ws);
+  silenceTimer = setInterval(() => {
+    if (resumableId !== null && socket && Date.now() - lastEventAt > SILENT_MS) void reconnect(gen, api);
+  }, 1_000);
   const micInstance = new CallMicrophone();
   micInstance.setMuted(useCallStore.getState().muted);
   mic = micInstance;
   try {
-    await micInstance.start(useCallStore.getState().deviceId, micHandlers(gen, ws));
+    await micInstance.start(useCallStore.getState().deviceId, micHandlers(gen));
   } catch {
     if (gen === generation) failCall(gen, "call.micDenied");
     return;
@@ -362,9 +373,8 @@ export function setDeviceAction(deviceId: string | null): void {
   if (state.deviceId === deviceId) return;
   const gen = generation;
   const previous = state.deviceId;
-  const ws = socket;
   const oldMic = mic;
-  if (!ws || !oldMic || (state.status !== "connecting" && state.status !== "live")) {
+  if (!oldMic || (state.status !== "connecting" && state.status !== "live")) {
     useCallStore.setState({ deviceId });
     return;
   }
@@ -373,7 +383,7 @@ export function setDeviceAction(deviceId: string | null): void {
   next.setMuted(state.muted);
   useCallStore.setState({ deviceId, errorKey: null });
   void next
-    .start(deviceId, micHandlers(gen, ws))
+    .start(deviceId, micHandlers(gen))
     .then(() => {
       if (gen !== generation || token !== deviceToken) {
         next.stop();

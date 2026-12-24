@@ -97,7 +97,8 @@ const MAX_HEADER_BYTES = 512 * 1024;
 export async function listen(ctx: PushChannelContext): Promise<number> {
   if (ctx.server !== null) return ctx.bound;
   await restorePrompts(ctx, );
-  restoreCallHistory(ctx, );
+  // Encoding a long recording must not delay the start.
+  ctx.restoringCalls = restoreCallHistory(ctx);
   const server = createServer({ maxHeaderSize: MAX_HEADER_BYTES }, (req, res) => {
     void route(ctx, req, res).catch((err: unknown) => {
       if (err instanceof TooLarge) {
@@ -182,7 +183,6 @@ export function stop(ctx: PushChannelContext): Promise<void> {
   ctx.publicUrl = ctx.opts.publicUrl;
   for (const entry of ctx.approvals.values()) entry.finish("interrupted", true);
   ctx.calls.stop();
-  for (const socket of ctx.live?.clients ?? []) socket.terminate();
   const closed = ctx.live?.drain() ?? Promise.resolve();
   ctx.live = null;
   ctx.browserHub?.cancelActive();
@@ -199,6 +199,6 @@ export function stop(ctx: PushChannelContext): Promise<void> {
   if (ctx.opts.dataDir !== undefined) {
     rmSync(hostAdminTokenPath(ctx.opts.dataDir), { force: true });
   }
-  return closed;
+  return Promise.all([closed, ctx.restoringCalls]).then(() => undefined);
 }
 

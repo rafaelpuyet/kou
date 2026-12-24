@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
-import { closeSync, ftruncateSync, mkdirSync, openSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, ftruncateSync, mkdirSync, openSync, readFileSync, statSync, truncateSync, writeSync } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
+import { log } from "../../logger.js";
 import { withDb } from "../../session/store.js";
 import { decodeWav } from "../../voice/transcribe.js";
+import type { CallTurn } from "../push/queue.js";
 
 const encode = promisify(execFile);
 const RATE = 16_000;
@@ -111,18 +113,107 @@ async function writeStereoWav(micPath: string, voicePath: string, outputPath: st
   }
 }
 
-export function recordCall(dataDir: string, id: string, startedAt: number, initiator: string) {
+interface CallFiles {
+  mic: string;
+  voice: string;
+  /** What was said, one line per turn after a header, so a crash does not lose it. */
+  turns: string;
+}
+
+const filesOf = (dataDir: string, id: string): CallFiles => {
+  const base = join(dataDir, "calls", id);
+  return { mic: `${base}.mic.pcm`, voice: `${base}.voice.pcm`, turns: `${base}.turns.jsonl` };
+};
+
+/** Joins both tracks into one file and returns its path. The tracks stay until `dropTracks`. */
+async function encodeTracks(dataDir: string, id: string, length: number): Promise<string> {
+  const { mic, voice } = filesOf(dataDir, id);
+  const audioPath = join(dataDir, "calls", `${id}.opus`);
+  const output = `${audioPath}.part`;
+  const track = (path: string): string[] => ["-f", "s16le", "-ar", String(RATE), "-ac", "1", "-i", path];
+  try {
+    await encode("ffmpeg", ["-nostdin", "-loglevel", "error", "-y", ...track(mic), ...track(voice),
+      "-filter_complex", "amerge=inputs=2", "-c:a", "libopus", "-f", "ogg", output]);
+    await rename(output, audioPath);
+    return audioPath;
+  } catch {
+    await rm(output, { force: true });
+    const wavPath = join(dataDir, "calls", `${id}.wav`);
+    try {
+      await writeStereoWav(mic, voice, wavPath, length);
+      return wavPath;
+    } catch (err) {
+      await rm(wavPath, { force: true });
+      throw err;
+    }
+  }
+}
+
+const dropTracks = async (files: CallFiles): Promise<void> => {
+  await Promise.all(Object.values(files).map((path: string) => rm(path, { force: true })));
+};
+
+export interface RecoveredCall {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  initiator: string;
+  chatSessionId?: string;
+  turns: CallTurn[];
+  audio: "ready" | "incomplete";
+  ending: "interrupted" | "unanswered";
+  /** Call it once the history has the call: only then the originals go. */
+  settle: () => Promise<void>;
+}
+
+/** Rebuilds a call that a crash cut from what was on disk. Audio that cannot be read stays there. */
+export async function recoverCall(dataDir: string, { id, startedAt, initiator }: { id: string; startedAt: number; initiator: string }): Promise<RecoveredCall> {
+  const files = filesOf(dataDir, id);
+  const lines = existsSync(files.turns) ? readFileSync(files.turns, "utf8").split("\n") : [];
+  // The last line may be cut in half.
+  const rows = lines.flatMap((line) => {
+    try {
+      return [JSON.parse(line) as Record<string, unknown>];
+    } catch {
+      return [];
+    }
+  });
+  const chatSessionId = rows.find((row) => typeof row["chatSessionId"] === "string")?.["chatSessionId"] as string | undefined;
+  const turns = rows.filter((row) => typeof row["role"] === "string") as unknown as CallTurn[];
+  const sizes = [files.mic, files.voice].map((path) => statSync(path, { throwIfNoEntry: false })?.size);
+  const length = Math.max(...sizes.map((size) => (size ?? 0) - (size ?? 0) % 2));
+  const heardMs = Math.round(length / BYTES_PER_MS);
+  let path: string | undefined;
+  if (length > 0 && !sizes.includes(undefined)) {
+    try {
+      for (const track of [files.mic, files.voice]) truncateSync(track, length);
+      path = await encodeTracks(dataDir, id, length);
+    } catch (err) {
+      log.warn(`[call] interrupted recording kept as it was: ${String(err)}`);
+    }
+  }
+  const endedAt = Math.max(startedAt + heardMs, turns.at(-1)?.at ?? 0);
+  return {
+    id, startedAt, endedAt, initiator, turns,
+    ...(chatSessionId !== undefined ? { chatSessionId } : {}),
+    audio: path === undefined ? "incomplete" : "ready",
+    ending: lines.length === 0 && sizes.every((size) => size === undefined) ? "unanswered" : "interrupted",
+    settle: async () => {
+      endCallRecord(dataDir, id, endedAt, heardMs, path ?? null);
+      if (path !== undefined) await dropTracks(files);
+    },
+  };
+}
+
+export function recordCall(dataDir: string, id: string, startedAt: number, initiator: string, chatSessionId?: string) {
   startCallRecord(dataDir, id, startedAt, initiator);
-  const dir = join(dataDir, "calls");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const micPath = join(dir, `${id}.mic.pcm`);
-  const voicePath = join(dir, `${id}.voice.pcm`);
-  const audioPath = join(dir, `${id}.opus`);
-  const wavPath = join(dir, `${id}.wav`);
-  const mic = openSync(micPath, "wx", 0o600);
+  mkdirSync(join(dataDir, "calls"), { recursive: true, mode: 0o700 });
+  const files = filesOf(dataDir, id);
+  appendFileSync(files.turns, `${JSON.stringify({ chatSessionId })}\n`, { mode: 0o600 });
+  const mic = openSync(files.mic, "wx", 0o600);
   let voice: number;
   try {
-    voice = openSync(voicePath, "wx", 0o600);
+    voice = openSync(files.voice, "wx", 0o600);
   } catch (err) {
     closeSync(mic);
     throw err;
@@ -131,6 +222,9 @@ export function recordCall(dataDir: string, id: string, startedAt: number, initi
   let micPosition = 0;
   let voicePosition = 0;
   return {
+    turn(turn: CallTurn) {
+      appendFileSync(files.turns, `${JSON.stringify(turn)}\n`);
+    },
     mic(pcm: Buffer, at: number) {
       const length = pcm.length - pcm.length % 2;
       const position = Math.max(micPosition, posAt(at) - length);
@@ -155,28 +249,15 @@ export function recordCall(dataDir: string, id: string, startedAt: number, initi
         closeSync(mic);
         closeSync(voice);
       }
-      const output = `${audioPath}.part`;
-      const track = (path: string): string[] => ["-f", "s16le", "-ar", String(RATE), "-ac", "1", "-i", path];
-      let stored: string | null = null;
+      const durationMs = Math.round(length / BYTES_PER_MS);
       try {
-        await encode("ffmpeg", ["-nostdin", "-loglevel", "error", ...track(micPath), ...track(voicePath),
-          "-filter_complex", "amerge=inputs=2", "-c:a", "libopus", "-f", "ogg", output]);
-        await rename(output, audioPath);
-        stored = audioPath;
-      } catch {
-        await rm(output, { force: true });
-        try {
-          await writeStereoWav(micPath, voicePath, wavPath, length);
-          stored = wavPath;
-        } catch (wavErr) {
-          await rm(wavPath, { force: true });
-          endCallRecord(dataDir, id, at, Math.round(length / BYTES_PER_MS), null);
-          await Promise.all([rm(micPath, { force: true }), rm(voicePath, { force: true })]);
-          throw wavErr;
-        }
+        const stored = await encodeTracks(dataDir, id, length);
+        endCallRecord(dataDir, id, at, durationMs, complete ? stored : null);
+      } catch (err) {
+        endCallRecord(dataDir, id, at, durationMs, null);
+        throw err;
       }
-      endCallRecord(dataDir, id, at, Math.round(length / BYTES_PER_MS), complete ? stored : null);
-      await Promise.all([rm(micPath, { force: true }), rm(voicePath, { force: true })]);
+      await dropTracks(files);
     },
   };
 }

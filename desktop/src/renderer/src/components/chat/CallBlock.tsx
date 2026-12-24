@@ -181,7 +181,7 @@ export function CallBlock({ item, activeId }: { item: CallItem; activeId: string
             {t("chat.callBlock", { duration: formatDuration(item.durationSeconds) })}
           </span>
           <span className="call-origin">
-            {[origin, item.originTitle].filter(Boolean).join(" · ")}
+            {[item.ending === "interrupted" ? t("call.interrupted") : "", origin, item.originTitle].filter(Boolean).join(" · ")}
           </span>
         </span>
         <span className="record-at">{formatClock(item.at, locale)}</span>

@@ -61,6 +61,8 @@ export interface LoopContext {
     messages?: ModelMessage[];
     calls?: SavedCall[];
     delivery?: TurnDeliveryFlags;
+    /** A crash cut the call this turn was in. */
+    call?: boolean;
   };
 }
 

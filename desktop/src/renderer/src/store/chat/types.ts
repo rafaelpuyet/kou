@@ -88,6 +88,7 @@ export interface CallItem {
   turns: CallTurn[];
   callId: string;
   audio: string;
+  ending: string;
   originKind: string;
   originTitle: string;
 }

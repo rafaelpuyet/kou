@@ -1,4 +1,4 @@
-import { CALL_NOTE_NAME, callEnded, type CallEnding } from "./call-mode.js";
+import { CALL_NOTE_NAME, callEnded, type CallCut, type CallEnding } from "./call-mode.js";
 import type { VoiceTurn } from "./live.js";
 
 /** What a turn receives, in order and named by who wrote it. */
@@ -17,7 +17,7 @@ export class VoiceChannel {
   private accepted?: () => void;
   callId?: string;
   closed = false;
-  private how: CallEnding = "hangup";
+  private ended = callEnded("hangup");
 
   get live() { return this.current !== undefined && !this.closed; }
   get connected() { return this.current !== undefined; }
@@ -60,8 +60,8 @@ export class VoiceChannel {
     if (this.live) this.current?.run.onProgress?.(event);
   }
 
-  close(how: CallEnding = "hangup") {
-    if (!this.closed) this.how = how;
+  close(how: CallEnding = "hangup", cut?: CallCut) {
+    if (!this.closed) this.ended = callEnded(how, cut);
     this.closed = true;
     if (!this.ctrl) this.current?.done();
     this.wake?.();
@@ -77,7 +77,7 @@ export class VoiceChannel {
         if (this.ending) {
           this.current?.done();
           this.current = undefined;
-          inputs.push({ name: CALL_NOTE_NAME, content: callEnded(this.how) });
+          inputs.push({ name: CALL_NOTE_NAME, content: this.ended });
         }
         const ctrl = new AbortController();
         this.ctrl = ctrl;
@@ -114,7 +114,7 @@ export class VoiceChannel {
           inputs = [{ name: input.run.note ? CALL_NOTE_NAME : "voice", content: input.text }];
         } else {
           this.current = undefined;
-          inputs = [{ name: CALL_NOTE_NAME, content: callEnded(this.how) }];
+          inputs = [{ name: CALL_NOTE_NAME, content: this.ended }];
         }
       }
     } finally {

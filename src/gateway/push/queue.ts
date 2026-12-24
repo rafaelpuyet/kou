@@ -133,6 +133,7 @@ export type PushEvent =
       sessionId?: string;
       callId?: string;
       audio?: "ready" | "incomplete";
+      ending?: "hangup" | "interrupted" | "unanswered";
       durationSeconds: number;
       turns: CallTurn[];
     } & Partial<CallOrigin>);

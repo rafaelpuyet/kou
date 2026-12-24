@@ -19,7 +19,8 @@ export function createHandleTurn(deps: TurnDeps) {
   const intervention = async (text: string, ctx: LoopContext): Promise<LoopResult> => {
     // A fresh SendRef per run, published through the async run scope: concurrent runs each keep
     // their own delivery target and used/silent flags.
-    const delivery = ctx.resume?.delivery;
+    // What was spoken in a cut call is not the delivery of the turn that goes on in the chat.
+    const delivery = ctx.resume?.call === true ? undefined : ctx.resume?.delivery;
     const runRef: SendRef = {
       used: delivery?.used ?? false,
       silent: delivery?.silent ?? false,
@@ -81,11 +82,13 @@ export function createHandleTurn(deps: TurnDeps) {
     if (subagent || ctx.call) return intervention(text, ctx);
     const voice = ctx.voice ?? new VoiceChannel();
     voice.initiatorKind = ctx.voice ? "user" : "agent";
+    ctx.checkpoint?.watchCall?.(() => voice.connected);
     return voice.drive(text, ctx.signal, ctx.setCallWaiting, async (_text, signal, first, inputs) => {
       // The gateway already stored the message that opened the turn.
       const added = first ? inputs.slice(1) : inputs;
       if (added.length > 0) await ctx.onMessages?.(added.map((item) => ({ role: "user", ...item })));
       const input = inputs.at(-1)?.content ?? text;
+      if (added.length > 0) ctx.checkpoint?.next?.(input);
       return intervention(input, {
         ...ctx, signal, voice, call: voice.live,
         storedUserText: added.length === 0 ? ctx.storedUserText : input,

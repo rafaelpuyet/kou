@@ -1,6 +1,17 @@
-import { useChatStore } from "../chat";
+import { chatKey, useChatStore } from "../chat";
 import { useCallStore } from "./store";
-import { beginCall, clearIncoming, incomingKey } from "./transport";
+import { beginCall } from "./transport";
+
+function incomingKey(instanceId: string, sessionId?: string): string {
+  return sessionId ? chatKey(instanceId, sessionId) : instanceId;
+}
+
+function clearIncoming(instanceId: string, sessionId?: string): void {
+  const key = incomingKey(instanceId, sessionId);
+  const chat = useChatStore.getState().chats[key];
+  if (!chat?.incomingCall) return;
+  useChatStore.getState().updateChat(key, (current) => ({ ...current, incomingCall: null }));
+}
 
 export function acceptIncomingCall(instanceId: string, sessionId?: string): void {
   const state = useCallStore.getState();

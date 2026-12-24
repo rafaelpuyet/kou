@@ -30,6 +30,8 @@ export class SpokenReply {
   private waiting: Sentence[] = [];
   private sent: Sentence[] = [];
   private paused = false;
+  /** Nobody is connected: replies pile up instead of playing. */
+  private held = false;
   private running = false;
   private cut = new AbortController();
   private settled: Array<() => void> = [];
@@ -54,12 +56,28 @@ export class SpokenReply {
     this.sent = [];
   }
 
+  hold(at: number): void {
+    this.pause(at);
+    this.paused = false;
+    this.held = true;
+  }
+
+  release(): void {
+    this.held = false;
+    void this.run();
+  }
+
   /** Whether there was something left to say. */
   resume(): boolean {
     const left = this.waiting.length > 0;
     this.paused = false;
     void this.run();
     return left;
+  }
+
+  /** What the person has not heard, once held. */
+  unheard(): string {
+    return this.waiting.map(({ text }) => text).join(" ");
   }
 
   /** Gives the reply up. */
@@ -79,7 +97,7 @@ export class SpokenReply {
   private async run(): Promise<void> {
     if (this.running) return;
     this.running = true;
-    while (!this.paused && this.waiting.length > 0) {
+    while (!this.paused && !this.held && this.waiting.length > 0) {
       const sentence = this.waiting[0]!;
       const { signal } = this.cut;
       try {
@@ -91,7 +109,7 @@ export class SpokenReply {
         this.voice.failed();
         continue;
       }
-      if (signal.aborted || this.paused || this.waiting[0] !== sentence) continue;
+      if (signal.aborted || this.paused || this.held || this.waiting[0] !== sentence) continue;
       this.waiting.shift();
       const now = Date.now();
       sentence.endsAt = Math.max(now, this.sent.at(-1)?.endsAt ?? 0) + wavMs(sentence.audio);

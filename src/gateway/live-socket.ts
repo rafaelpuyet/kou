@@ -19,7 +19,7 @@ export function guardUpgrades(server: Server, serves: (path: string) => boolean)
 }
 
 /** A client that vanishes without closing emits no `close`; an unanswered ping ends its socket. */
-export function dropWhenSilent(ws: WebSocket): void {
+export function dropWhenSilent(ws: WebSocket, everyMs = PING_MS): void {
   let alive = true;
   const heard = (): void => { alive = true; };
   ws.on("pong", heard);
@@ -31,6 +31,6 @@ export function dropWhenSilent(ws: WebSocket): void {
     }
     alive = false;
     ws.ping();
-  }, PING_MS);
+  }, everyMs);
   ws.once("close", () => clearInterval(timer));
 }

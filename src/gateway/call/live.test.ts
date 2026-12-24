@@ -176,7 +176,9 @@ describe("live call", () => {
         assert.deepEqual(await status(), { available: true, busy: false, ringing: false });
         ws = await connect(channel.port, token);
         await waitFor(ws, (event) => event.type === "listening");
-        assert.deepEqual(await status(), { available: false, busy: true, ringing: false });
+        const { callId, ...inCall } = await status() as { callId?: string };
+        assert.match(callId ?? "", /^call-/, "the device learns which call it can come back to");
+        assert.deepEqual(inCall, { available: false, busy: true, ringing: false });
         await closeSocket(ws);
         ws = undefined;
         const deadline = Date.now() + 4000;

@@ -23,6 +23,7 @@ export interface PushChannelContext {
   readonly opts: PushOptions;
   handler: ((incoming: Incoming) => Promise<void>) | null;
   server: Server | null;
+  restoringCalls?: Promise<void>;
   live: ReturnType<typeof import("../call/live.js").attachLiveCall> | null;
   browserHub?: BrowserHandoffHub;
   browserLive: WebSocketServer | null;

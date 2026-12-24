@@ -1,6 +1,7 @@
 // One turn run: history, compaction preflight, stream attempts and fallback.
 import type { ModelMessage } from "ai";
 import { buildTurnPrompt } from "../../agent/prompt.js";
+import { CALL_NOTE_NAME, callEnded } from "../../gateway/call/call-mode.js";
 import type { LoopContext, LoopResult } from "../../gateway/index.js";
 import { log } from "../../logger.js";
 import { withFallback } from "../../llm/fallback.js";
@@ -33,7 +34,8 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
   return async (text: string, ctx: LoopContext, runRef: SendRef, chosen: ChosenModel): Promise<LoopResult> => {
     ctx.signal.throwIfAborted();
     // Delivery already happened before the interruption: nothing left to generate.
-    if (ctx.resume?.delivery !== undefined && (ctx.resume.delivery.used || ctx.resume.delivery.silent)) {
+    const cutCall = ctx.resume?.call === true;
+    if (!cutCall && ctx.resume?.delivery !== undefined && (ctx.resume.delivery.used || ctx.resume.delivery.silent)) {
       return { text: "[SILENT]", messages: [] };
     }
     const model = chosen.model;
@@ -152,6 +154,11 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       primary = { system: primary.system, messages: rebuilt };
     } else if (storedUser !== undefined && ctx.call !== true) {
       await saveSentUserMessage(dataDir, agentId, storedUser, JSON.stringify(sanitizeValue(primary.messages.at(-1))));
+    }
+    if (cutCall) {
+      const ended = callEnded("crash");
+      await report([{ role: "user", name: CALL_NOTE_NAME, content: ended }]);
+      primary = { system: primary.system, messages: [...primary.messages, { role: "user", content: ended }] };
     }
     const state: AttemptState = {
       attemptMessages: primary.messages,

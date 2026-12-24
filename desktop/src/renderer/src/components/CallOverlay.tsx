@@ -18,6 +18,7 @@ export function CallOverlay() {
   const instanceId = useCallStore((state) => state.instanceId);
   const startedAt = useCallStore((state) => state.startedAt);
   const muted = useCallStore((state) => state.muted);
+  const reconnecting = useCallStore((state) => state.reconnecting);
   const errorKey = useCallStore((state) => state.errorKey);
   const error = useCallStore((state) => state.error);
   const sessionId = useCallStore((state) => state.sessionId);
@@ -144,6 +145,8 @@ export function CallOverlay() {
     const statusText =
       status === "failed"
         ? t(errorKey ?? "call.failed")
+        : reconnecting
+          ? t("call.reconnecting")
         : errorKey
           ? t(errorKey)
           : userSpeaking && !muted
@@ -166,7 +169,7 @@ export function CallOverlay() {
           ? "is-speaking"
           : muted
             ? "is-muted"
-            : status === "connecting"
+            : status === "connecting" || reconnecting
               ? "is-connecting"
               : "is-listening";
     const deviceOptions = devices.some((device) => device.id === "")

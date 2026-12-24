@@ -118,6 +118,8 @@ export const CallTurnSchema = z.union([
 ]);
 export type CallTurn = z.infer<typeof CallTurnSchema>;
 
+export const CallEndingSchema = z.enum(["hangup", "interrupted", "unanswered"]);
+
 export const CallOriginSchema = z.looseObject({
   initiator: z.string(),
   initiatorKind: z.enum(["routine", "notification", "agent", "user"]).optional(),

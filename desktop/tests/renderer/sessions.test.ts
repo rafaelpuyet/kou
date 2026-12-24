@@ -133,7 +133,7 @@ describe("sessions API client", () => {
     const [, defaultSendInit] = fetchMock.mock.calls[3] as [string, RequestInit];
     expect(JSON.parse(String(defaultSendInit.body))).toEqual({ text: "sin sesion" });
 
-    const live = new URL(api().callLiveUrl("call-1", "s-2"));
+    const live = new URL(api().callLiveUrl({ id: "call-1", sessionId: "s-2" }));
     expect(live.searchParams.get("sessionId")).toBe("s-2");
   });
 });

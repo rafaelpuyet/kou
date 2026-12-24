@@ -79,6 +79,7 @@ export async function handleHistory(
                   turns: e.turns,
                   callId: e.callId,
                   audio: e.audio,
+                  ending: e.ending,
                   initiator: e.initiator,
                   initiatorKind: e.initiatorKind,
                   initiatorTitle: e.initiatorTitle,

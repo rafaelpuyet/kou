@@ -68,6 +68,7 @@ export function historyItem(message: HistoryMessage): TimelineItem | null {
         turns: message.turns,
         callId: message.callId,
         audio: message.callAudio,
+        ending: message.callEnding,
         originKind: message.originKind,
         originTitle: message.originTitle,
       };

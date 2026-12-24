@@ -1,6 +1,6 @@
 // A chat turn cut by the death of the process resumes on the next boot from its last
 // request and unanswered tool calls; a deliberate cut (a new message, a provider failure)
-// does not come back, and live calls never leave a checkpoint.
+// does not come back, and a cut call goes on in the chat.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
@@ -9,6 +9,7 @@ import { jsonSchema, tool, type ToolSet } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { withDir } from "../../testing/tmp.js";
 import { allowTools, until } from "../../testing/toolkit.js";
+import { VoiceChannel } from "../../gateway/call/channel-state.js";
 import { Gateway } from "../../gateway/index.js";
 import type { Channel, Outgoing, TurnStatus } from "../../gateway/channel.js";
 import { appendMessages, loadTranscript, withDb } from "../../session/store.js";
@@ -233,16 +234,29 @@ describe("chat turn resume", () => {
       assert.deepEqual(store.list("chat")[0]?.messages, messages);
     }));
 
-  it("never checkpoints a voice turn", () =>
+  it("goes on in the chat when a crash cuts a call", () =>
     withDir("kou-turn-voice-", async (dir) => {
       const store = createTurnCheckpointStore(dir);
       const started: string[] = [];
+      const voice = new VoiceChannel();
+      void voice.receive("hola", { signal: new AbortController().signal, onTextDelta: () => undefined });
       const model = new MockLanguageModelV3({ doStream: async () => ({ stream: toolCallStream("slow", {}) }) });
       const g = gatewayFor(dir, testChannel(), handleFor(dir, model, hangingTool(() => started.push("voice"))), store);
-      const turn = g.incoming({ id: "v", channel: "test", user: "owner", text: "hola", sessionId: "kou", name: "voice" });
+      const turn = g.incoming({ id: "v", channel: "test", user: "owner", text: "hola", sessionId: "kou", name: "voice", voice });
       turn.catch(() => undefined);
       await until(() => started.includes("voice"));
-      assert.equal(store.list("chat").length, 0, "a live call leaves no checkpoint");
+      const prompts: string[] = [];
+      const next = new MockLanguageModelV3({
+        doStream: async ({ prompt }) => {
+          prompts.push(JSON.stringify(prompt));
+          return { stream: toolCallStream("send_message", { kind: "message", text: "written" }) };
+        },
+      });
+      const channel = testChannel();
+      gatewayFor(dir, channel, handleFor(dir, next), store).resumeActiveTurns();
+      await until(() => channel.sent.some((out) => out.text === "written"));
+      assert.match(prompts[0]!, /"toolName":"slow"[\s\S]*The call has ended\. Kou stopped unexpectedly/);
+      assert.equal((await loadTranscript(dir, "kou")).filter((row) => row.name === "call").length, 1);
       g.abortInProgress();
       await assert.rejects(turn, /server shutdown/);
     }));

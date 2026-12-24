@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
-import { withDir } from "../../testing/toolkit.js";
+import { until, withDir } from "../../testing/toolkit.js";
 import { auth, rig } from "../push-test-helpers.js";
 import { PushChannel } from "../push/channel.js";
-import { endCallRecord, startCallRecord } from "./recording.js";
+import { endCallRecord, recordCall, startCallRecord } from "./recording.js";
 
 it("streams an authenticated byte range from a stored recording", () =>
   withDir("kou-call-audio-range-", async (dir) => {
@@ -30,6 +30,33 @@ it("streams an authenticated byte range from a stored recording", () =>
       assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes.subarray(5, 13));
     } finally {
       channel.stop();
+    }
+  }));
+
+it("saves a call that a crash cut, with its words, audio and length, and leaves older recordings alone", () =>
+  withDir("kou-call-crash-", async (dir) => {
+    const [cut, old] = ["call-00000000-0000-4000-8000-000000000002", "call-00000000-0000-4000-8000-000000000003"];
+    const startedAt = Date.now() - 60_000;
+    const recording = recordCall(dir, cut, startedAt, "user", "other-chat");
+    recording.mic(Buffer.alloc(32_000 * 5, 1), startedAt + 5000);
+    recording.turn({ role: "user", text: "book the table", at: startedAt + 4000 });
+    startCallRecord(dir, old, startedAt, "user");
+    const oldTrack = join(dir, "calls", `${old}.mic.pcm`);
+    writeFileSync(oldTrack, Buffer.alloc(64));
+    const channel = new PushChannel({ port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false });
+    channel.events.push({ kind: "call", callId: old, durationSeconds: 0, turns: [], audio: "incomplete" });
+    const calls = () => channel.events.since(0).flatMap((event) => event.kind === "call" && event.callId === cut ? [event] : []);
+    try {
+      await channel.listen();
+      await until(() => calls().length === 1, 8000);
+      const [call] = calls();
+      assert.deepEqual([call?.durationSeconds, call?.ending, call?.audio, call?.sessionId], [5, "interrupted", "ready", "other-chat"]);
+      assert.deepEqual(call?.turns.map((turn) => turn.text), ["book the table"]);
+      await until(() => !existsSync(join(dir, "calls", `${cut}.mic.pcm`)), 4000);
+      assert.ok(existsSync(oldTrack), "a recording that already has its history is not touched");
+      assert.equal(channel.events.since(0).filter((event) => event.kind === "call").length, 2);
+    } finally {
+      await channel.stop();
     }
   }));
 

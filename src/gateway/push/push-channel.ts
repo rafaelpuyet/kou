@@ -158,6 +158,7 @@ export class PushChannel implements Channel {
               callId: event.callId,
               durationSeconds: 0,
               turns: [],
+              ending: "unanswered",
               ...this.queue.callOrigin(event.callId),
             });
           void this.notify?.notify("Call ended", saved.id, "call-request-done", {

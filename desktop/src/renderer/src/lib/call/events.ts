@@ -9,6 +9,10 @@ function currentTranslate(key: MessageKey): string {
   return translate(resolveLocale(state.prefs.language, system), key);
 }
 
+function toolLine(tool: string, detail: string): string {
+  return [tool ? toolDisplayName(tool, currentTranslate) : "", detail].filter(Boolean).join(" · ");
+}
+
 export type CallStatus = "idle" | "connecting" | "live" | "ended" | "failed";
 
 export interface CallDevice {
@@ -86,8 +90,25 @@ function flushPartial(state: CallEventState): CallEventState {
 
 export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): CallEventResult {
   switch (event.type) {
-    case "ready":
-      return { state: { ...state, status: state.status === "connecting" ? "live" : state.status } };
+    case "ready": {
+      const status = state.status === "connecting" ? "live" : state.status;
+      if (!event.turns) return { state: { ...state, status } };
+      return {
+        state: {
+          ...state,
+          status,
+          turns: event.turns.map((turn, index) => ({
+            id: `earlier-${index}`,
+            role: turn.role === "user" || turn.role === "tool" ? turn.role : "assistant",
+            text: turn.tool ? toolLine(turn.tool, turn.detail) : turn.text,
+          })),
+          partialText: "",
+          partialId: null,
+          activeTool: null,
+        },
+        stopAudio: true,
+      };
+    }
     case "voice-ready":
       return { state: { ...state, voiceReady: true } };
     case "listening":
@@ -189,8 +210,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
       };
     }
     case "tool": {
-      const toolName = event.tool ? toolDisplayName(event.tool, currentTranslate) : "";
-      const text = [toolName, event.detail].filter(Boolean).join(" · ");
+      const text = toolLine(event.tool, event.detail);
       if (!text) return { state };
       return {
         state: {

@@ -29,6 +29,7 @@ export interface HistoryMessage {
   turns: CallTurn[];
   callId: string;
   callAudio: string;
+  callEnding: string;
   originKind: string;
   originTitle: string;
   uploadId: string;
@@ -83,6 +84,7 @@ export function parseHistoryMessage(raw: unknown): HistoryMessage {
     turns: list(json.turns).map(parseCallTurn),
     callId: str(json.callId),
     callAudio: str(json.audio),
+    callEnding: str(json.ending),
     originKind: str(json.initiatorKind),
     originTitle: str(json.initiatorTitle),
     uploadId: str(json.uploadId),

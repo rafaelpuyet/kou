@@ -3,6 +3,7 @@ import {
   ApprovalReasonCodeSchema,
   AttachmentSchema,
   ApprovalSideSchema,
+  CallEndingSchema,
   CallTurnSchema,
   MessageButtonSchema,
   NoticeCodeSchema,
@@ -242,6 +243,8 @@ export const CallEventSchema = z.looseObject({
   audio: z.enum(["ready", "incomplete"]).optional(),
   durationSeconds: z.number(),
   turns: z.array(CallTurnSchema),
+  /** How the call ended; absent in calls saved by older servers. */
+  ending: CallEndingSchema.optional(),
   initiator: z.string().optional(),
   initiatorKind: z.enum(["routine", "notification", "agent", "user"]).optional(),
   initiatorTitle: z.string().optional(),

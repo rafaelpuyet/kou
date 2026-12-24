@@ -228,6 +228,7 @@ export function applyServerEvent(
         turns: event.turns,
         callId: event.callId,
         audio: event.callAudio,
+        ending: event.callEnding,
         originKind: event.originKind,
         originTitle: event.originTitle,
       });

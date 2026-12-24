@@ -53,10 +53,8 @@ export async function begin(
     if (preface !== undefined) currentSlot.unrecorded.push({ message: preface, stored: () => undefined });
     stored = new Promise((resolve) => currentSlot.unrecorded.push({ message: userMessage, stored: resolve }));
   }
-  // A live call (voice) never leaves a checkpoint: it is cut on shutdown and stays chat.
-  const eligible = msg.channel !== "call" && msg.voice === undefined && msg.name !== "voice";
   const checkpoint =
-    state.turnStore === undefined || !eligible
+    state.turnStore === undefined || msg.channel === "call"
       ? undefined
       : new TurnCheckpointController(
           state.turnStore,

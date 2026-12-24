@@ -1,6 +1,6 @@
 import { log } from "../../logger.js";
 import { attachLiveCall, type CallOwner, type VoiceTurn } from "../call/live.js";
-import { incompleteCalls } from "../call/recording.js";
+import { incompleteCalls, recoverCall } from "../call/recording.js";
 import type { PushChannelContext } from "./context.js";
 import { consumeTicket } from "./auth.js";
 import { seedHistory } from "./seed.js";
@@ -16,7 +16,7 @@ export function configureCall(ctx: PushChannelContext, opts: { turn: (text: stri
 }
 
 export function ring(ctx: PushChannelContext, reason: string, context: string | undefined, initiator: string, signal?: AbortSignal, owner?: CallOwner, chatSessionId?: string) {
-  if (ctx.live !== null && ctx.live.clients.size > 0) {
+  if (ctx.live?.busy()) {
     return Promise.resolve({ answered: false, reason: "The user is already in an in-app call." });
   }
   if (ctx.live === null || ctx.devices.count() === 0) {
@@ -53,14 +53,16 @@ export function attachLive(ctx: PushChannelContext): void {
     turn,
     speak,
     ...(ctx.opts.callWarm !== undefined ? { warmVoice: ctx.opts.callWarm } : {}),
+    ...(ctx.opts.callReturnMs !== undefined ? { returnMs: ctx.opts.callReturnMs } : {}),
     ...(ctx.opts.callHold !== undefined ? { holdVoiceModels: ctx.opts.callHold } : {}),
-    onCall: ({ id, startedAt, endedAt, turns, audio, chatSessionId }) => {
+    onCall: ({ id, startedAt, endedAt, turns, audio, chatSessionId, ending }) => {
       ctx.queue.push({
         kind: "call",
         sessionId: chatSessionId ?? sessionOf(ctx, undefined),
         callId: id,
         ...ctx.queue.callOrigin(id),
         audio,
+        ending,
         at: endedAt,
         durationSeconds: Math.max(1, Math.round((endedAt - startedAt) / 1000)),
         turns,
@@ -70,28 +72,35 @@ export function attachLive(ctx: PushChannelContext): void {
   log.info("[call] live websocket ready at /call/live");
 }
 
-export function restoreCallHistory(ctx: PushChannelContext): void {
+/** Saves the calls that a crash cut, with everything that was on disk. */
+export async function restoreCallHistory(ctx: PushChannelContext): Promise<void> {
   const { dataDir } = ctx.opts;
   if (dataDir === undefined) return;
   try {
-    const interrupted = incompleteCalls(dataDir);
-    if (interrupted.length === 0) return;
-    seedHistory(ctx, );
-    for (const { id, startedAt, initiator } of interrupted) {
-      if (ctx.queue.byReference("call", id)) continue;
+    const cut = incompleteCalls(dataDir).filter(({ id }) => ctx.queue.byReference("call", id) === undefined);
+    if (cut.length > 0) seedHistory(ctx, );
+    for (const call of cut) {
+      const { id, startedAt, endedAt, initiator, chatSessionId, turns, audio, ending, settle } = await recoverCall(dataDir, call);
+      let sessionId = sessionOf(ctx, undefined);
+      try {
+        sessionId = sessionOf(ctx, chatSessionId);
+      } catch {
+        // its chat no longer exists
+      }
       ctx.queue.push({
         kind: "call",
-        sessionId: sessionOf(ctx, undefined),
+        sessionId,
         callId: id,
-        at: startedAt,
-        durationSeconds: 0,
-        turns: [],
-        audio: "incomplete",
+        at: endedAt,
+        durationSeconds: Math.round((endedAt - startedAt) / 1000),
+        turns,
+        audio,
+        ending,
         ...ctx.queue.callOrigin(id, initiator),
       });
+      await settle();
     }
   } catch (err) {
     log.warn(`[call] could not recover incomplete recordings: ${String(err)}`);
   }
 }
-

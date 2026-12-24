@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CallTurnSchema } from "./common.js";
 
 export const CallQuerySchema = z.looseObject({
   name: z.string().optional(),
@@ -23,6 +24,10 @@ export type CallMessage = z.infer<typeof CallMessageSchema>;
 export const CallLiveQuerySchema = z.looseObject({
   id: z.string().optional(),
   token: z.string().optional(),
+  /** `1`: the app comes back to its call after losing the connection. */
+  resumable: z.string().optional(),
+  /** Call to come back to; answered with 410 once it is over. */
+  resume: z.string().optional(),
 });
 export type CallLiveQuery = z.infer<typeof CallLiveQuerySchema>;
 
@@ -33,7 +38,12 @@ export const CallLiveServerEventSchema = z.discriminatedUnion("type", [
     voiceReady: z.boolean(),
     sampleRate: z.number(),
     frameMs: z.number(),
+    callId: z.string().optional(),
+    /** Only when a device comes back: everything said and done so far. */
+    turns: z.array(CallTurnSchema).optional(),
   }),
+  /** Heartbeat for a resumable app: several seconds without any event mean a dead connection. */
+  z.looseObject({ type: z.literal("ping") }),
   z.looseObject({ type: z.literal("voice-ready") }),
   z.looseObject({ type: z.literal("listening") }),
   z.looseObject({ type: z.literal("speech-pending") }),

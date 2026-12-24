@@ -34,6 +34,8 @@ export interface TurnCheckpoint {
   messages?: ModelMessage[];
   calls: SavedCall[];
   delivery?: TurnDeliveryFlags;
+  /** The person was on a call with this turn: the next process has to say that it ended. */
+  inCall?: boolean;
 }
 
 /** What the loop reports while it runs, so the checkpoint follows the work. */
@@ -45,6 +47,10 @@ export interface TurnCheckpointSink {
   /** Pauses the checkpoint while waiting on a person (approval); `arm` resumes it. */
   disarm(): void;
   arm(): void;
+  /** The turn is a call when `inCall` says so at the moment of saving. */
+  watchCall?(inCall: () => boolean): void;
+  /** The same turn now answers something new said in the call. */
+  next?(text: string): void;
 }
 
 export interface TurnCheckpointStore {
@@ -106,6 +112,7 @@ export class TurnCheckpointController implements TurnCheckpointSink {
   private armed = true;
   private stopped = false;
   private started = false;
+  private inCall?: () => boolean;
 
   constructor(
     private readonly store: TurnCheckpointStore,
@@ -129,7 +136,20 @@ export class TurnCheckpointController implements TurnCheckpointSink {
 
   private save(): void {
     if (this.stopped || !this.armed || !this.started) return;
+    if (this.inCall !== undefined) this.state.inCall = this.inCall();
     this.store.save(this.state);
+  }
+
+  watchCall(inCall: () => boolean): void {
+    this.inCall = inCall;
+  }
+
+  next(text: string): void {
+    const { state } = this;
+    state.text = text;
+    state.calls = [];
+    for (const key of ["messages", "delivery", "messageId", "replyTo", "replyContent", "todo"] as const) delete state[key];
+    this.save();
   }
 
   modelCall(messages: ModelMessage[]): void {

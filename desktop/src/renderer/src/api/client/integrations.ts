@@ -83,14 +83,15 @@ export class KouApiIntegrations extends KouApiDictation {
     if (response.status !== 200) await this.fail(response);
   }
 
-  async callStatus(): Promise<{ available: boolean; busy: boolean; ringing: boolean }> {
+  async callStatus(): Promise<{ available: boolean; busy: boolean; ringing: boolean; callId: string }> {
     const response = await this.request("GET", "/call/status");
     if (!response.ok) await this.fail(response);
-    const body = (await response.json()) as { available?: unknown; busy?: unknown; ringing?: unknown };
+    const body = (await response.json()) as { available?: unknown; busy?: unknown; ringing?: unknown; callId?: unknown };
     return {
       available: body.available === true,
       busy: body.busy === true,
       ringing: body.ringing === true,
+      callId: typeof body.callId === "string" ? body.callId : "",
     };
   }
 
@@ -108,10 +109,13 @@ export class KouApiIntegrations extends KouApiDictation {
     }
   }
 
-  callLiveUrl(id?: string, sessionId?: string, ticket = ""): string {
+  callLiveUrl(call: { id?: string; sessionId?: string; ticket?: string; resume?: string }): string {
+    const { id, sessionId, resume, ticket = "" } = call;
     const url = new URL(`${this.baseUrl}/call/live`);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     if (ticket !== "") url.searchParams.set("ticket", ticket);
+    url.searchParams.set("resumable", "1");
+    if (resume) url.searchParams.set("resume", resume);
     if (id) url.searchParams.set("id", id);
     if (sessionId) url.searchParams.set("sessionId", sessionId);
     return url.toString();

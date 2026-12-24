@@ -59,6 +59,8 @@ export interface PushOptions {
   transcribe?: (audio: Uint8Array, name: string) => Promise<string | null>;
   /** A call: receives the transcribed text and passes the model deltas to the channel. The
    * implementation connects `app.ts` with the gateway; without it, `/call` responds 503. */
+  /** Test seam: how long a call waits for a device that lost its connection. */
+  callReturnMs?: number;
   callTurn?: (text: string, opts: VoiceTurn) => Promise<string>;
   callTimeout?: number;
   /** The call's voice: returns the WAV of a sentence. Without this, the call is text only. */

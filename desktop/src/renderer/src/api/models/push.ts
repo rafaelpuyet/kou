@@ -135,6 +135,7 @@ export interface PushEvent {
   turns: CallTurn[];
   callId: string;
   callAudio: string;
+  callEnding: string;
   callInvitation: CallInvitation | null;
   messageId: number | null;
   /** Last event another client read, on a `read` event. */
@@ -318,6 +319,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     turns: list(json.turns).map(parseCallTurn),
     callId: str(json.callId),
     callAudio: str(json.audio),
+    callEnding: str(json.ending),
     callInvitation: kind === "call-request" ? parseCallInvitation(json) : null,
     messageId: numOrNull(json.messageId),
     through: num(json.through),

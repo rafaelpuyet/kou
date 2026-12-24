@@ -25,6 +25,7 @@ it("searches a past transcript without downloading the recording", () => {
         turns,
         callId: "",
         audio: "",
+        ending: "interrupted",
         originKind: "",
         originTitle: "",
       }}
@@ -33,6 +34,7 @@ it("searches a past transcript without downloading the recording", () => {
   fireEvent.click(screen.getByRole("button", { name: /Call ·/ }));
   const dialog = screen.getByRole("region");
   expect(dialog.textContent).toContain("Coffee");
+  expect(screen.getByText(/^Interrupted/)).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "tea" } });
   expect(dialog.textContent).not.toContain("Coffee");
   expect(dialog.textContent).toContain("Tea");

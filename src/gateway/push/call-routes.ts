@@ -2,6 +2,7 @@ import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { callAudioPath } from "../call/recording.js";
 import { takeSentences } from "../call/sentences.js";
+import { bearer } from "./auth.js";
 import type { PushChannelContext } from "./context.js";
 import { spokenText } from "../../voice/spoken-text.js";
 import { json, MAX_AUDIO_UPLOAD, readBytes } from "./http.js";
@@ -16,9 +17,11 @@ export async function handleCallRoutes(
   method: string,
 ): Promise<boolean> {
   if (method === "GET" && url.pathname === "/call/status") {
-    const busy = ctx.live !== null && ctx.live.clients.size > 0;
+    const device = ctx.devices.auth(bearer(ctx, req))?.id;
+    const busy = ctx.live?.busy(device) ?? false;
+    const callId = ctx.live?.callOf(device);
     const ringing = ctx.calls.isRingingAny();
-    json(res, 200, { available: ctx.live !== null && !busy, busy, ringing });
+    json(res, 200, { available: ctx.live !== null && !busy, busy, ringing, ...(callId !== undefined ? { callId } : {}) });
     return true;
   }
   if (method === "GET" && url.pathname === "/call/audio") {

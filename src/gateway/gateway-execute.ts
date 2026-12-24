@@ -232,12 +232,13 @@ export async function executeTurn(
       ...(channelApprover !== undefined ? { approver: channelApprover } : {}),
       ...(reactFn !== undefined ? { react: reactFn } : {}),
       ...(checkpoint !== undefined ? { checkpoint } : {}),
-      ...(resume !== undefined && (resume.messages !== undefined || resume.calls.length > 0 || resume.delivery !== undefined)
+      ...(resume !== undefined && (resume.messages !== undefined || resume.calls.length > 0 || resume.delivery !== undefined || resume.inCall === true)
         ? {
             resume: {
               ...(resume.messages !== undefined ? { messages: resume.messages } : {}),
               calls: resume.calls,
               ...(resume.delivery !== undefined ? { delivery: resume.delivery } : {}),
+              ...(resume.inCall === true ? { call: true } : {}),
             },
           }
         : {}),

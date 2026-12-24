@@ -4,7 +4,7 @@ import { log } from "../../logger.js";
 import { isSilentText } from "../../tools/send-message.js";
 import { spokenText } from "../../voice/spoken-text.js";
 import type { CallTurn } from "../push/queue.js";
-import { workerCallOpening } from "./call-mode.js";
+import { workerCallOpening, type CallEnding } from "./call-mode.js";
 import { VoiceChannel } from "./channel-state.js";
 import { addClip, transcribeClips, waitForVoicePhase } from "./live-audio.js";
 import { Hearing } from "./live-hearing.js";
@@ -18,12 +18,13 @@ const reasonOf = (err: unknown): string => err instanceof Error ? err.message : 
 /** One open call: hears the person, runs their turns and speaks the replies. */
 export class LiveCall {
   private readonly startedAt = Date.now();
-  private readonly turns: CallTurn[] = [];
+  readonly turns: CallTurn[] = [];
   private readonly channel: VoiceChannel;
   private readonly hearing: Hearing;
   private readonly reply: SpokenReply;
   private recording?: ReturnType<typeof recordCall>;
   private recordingFailed = false;
+  private ready = false;
   /** Newer speech replaces the transcript in progress. */
   private heard = 0;
   private turnCount = 0;
@@ -31,6 +32,8 @@ export class LiveCall {
   private continuation?: Buffer[];
   private current?: AbortController;
   private ended = false;
+  /** Cut by a lost connection, in the middle of a sentence or not. */
+  private lost?: { clips?: Buffer[] };
 
   constructor(
     private readonly call: LiveCallIdentity,
@@ -41,7 +44,7 @@ export class LiveCall {
     this.channel = call.owner ?? new VoiceChannel();
     const { dataDir } = opts;
     if (dataDir !== undefined) this.record(() => {
-      this.recording = recordCall(dataDir, call.id, this.startedAt, call.initiator);
+      this.recording = recordCall(dataDir, call.id, this.startedAt, call.initiator, call.chatSessionId);
     });
     this.reply = new SpokenReply({
       speak: opts.speak,
@@ -58,11 +61,17 @@ export class LiveCall {
       end: (pcm) => this.speechEnded(pcm),
       discarded: () => this.send({ type: "speech-discarded" }),
     });
+  }
+
+  /** Begins once the device is connected. */
+  start(): void {
+    const { call } = this;
     // An answered invitation opens with Kou speaking first. A call the user starts waits for
     // the user to speak instead of greeting on its own.
     if (call.owner) void this.respond("[Call answered. Speak first.]", true);
     else if (call.context) void this.respond(workerCallOpening(call.context), true);
     void this.hearing.load().then(() => {
+      this.ready = true;
       if (!this.ended) this.send({ type: "listening" });
     }, (err: unknown) => {
       log.error(`[call] silero vad failed: ${reasonOf(err)}`);
@@ -77,6 +86,28 @@ export class LiveCall {
       if (!this.recordingFailed) log.warn(`[call] recording failed: ${String(err)}`);
       this.recordingFailed = true;
     }
+  }
+
+  private keep(turn: CallTurn): void {
+    this.turns.push(turn);
+    this.record(() => this.recording?.turn(turn));
+  }
+
+  /** The device lost its connection at `at`: the turn goes on, the voice waits. */
+  pause(at: number): void {
+    if (this.ended || this.lost !== undefined) return;
+    this.reply.hold(at);
+    this.lost = this.hearing.speaking ? { clips: this.takeSpeech(this.hearing.cut()) } : {};
+  }
+
+  /** The device is back: answers what it managed to say or goes on with the reply. */
+  resume(): void {
+    const { lost } = this;
+    this.lost = undefined;
+    if (this.ready) this.send({ type: "listening" });
+    if (lost?.clips?.length) this.reply.pause();
+    this.reply.release();
+    if (lost?.clips?.length) void this.understand(lost.clips);
   }
 
   audio(bytes: Buffer): void {
@@ -159,7 +190,7 @@ export class LiveCall {
     this.transcribing = undefined;
     const at = Date.now();
     this.send({ type: "transcript", text: said, at });
-    this.turns.push({ role: "user", text: said, at });
+    this.keep({ role: "user", text: said, at });
     await this.respond(said);
   }
 
@@ -184,7 +215,7 @@ export class LiveCall {
       }
       this.send({ type: "message", id, text: clean, at });
       messages.push({ id, text: clean });
-      this.turns.push({ role: "assistant", text: clean, at });
+      this.keep({ role: "assistant", text: clean, at });
     };
     const joined = this.channel.connected || this.call.owner !== undefined;
     try {
@@ -200,7 +231,7 @@ export class LiveCall {
           if (ctrl.signal.aborted) return;
           const at = Date.now();
           this.send({ type: "tool", tool, detail, at });
-          this.turns.push({ role: "tool", text: "", tool, detail, at });
+          this.keep({ role: "tool", text: "", tool, detail, at });
         },
       });
       if (ctrl.signal.aborted) return;
@@ -216,29 +247,50 @@ export class LiveCall {
     }
   }
 
-  /** Hanging up must not lose the last sentence from the call history. */
-  private async hearLastWords(): Promise<void> {
-    const text = this.hearing.speaking
-      ? transcribeClips(this.takeSpeech(this.hearing.cut()), this.opts.transcribe)
-      : this.transcribing?.text;
-    if (text === undefined) return;
+  /** Ending the call must not lose the last sentence from its history. */
+  private async hearLastWords(): Promise<string> {
+    const clips = this.lost?.clips ?? (this.hearing.speaking ? this.takeSpeech(this.hearing.cut()) : []);
+    const text = clips.length > 0 ? transcribeClips(clips, this.opts.transcribe) : this.transcribing?.text;
+    if (text === undefined) return "";
     try {
-      const said = await waitForVoicePhase(text, new AbortController().signal, 35_000, "transcription took too long");
-      if (said) this.turns.push({ role: "user", text: said, at: Date.now() });
+      const said = (await waitForVoicePhase(text, new AbortController().signal, 35_000, "transcription took too long"))?.trim() ?? "";
+      if (said !== "") this.keep({ role: "user", text: said, at: Date.now() });
+      return said;
     } catch (err) {
       log.warn(`[call] last words lost: ${String(err)}`);
+      return "";
     }
   }
 
+  /** After a lost connection the agent goes on in the chat with what was said and what was not heard. */
+  private handOver(said: string): void {
+    if (said !== "") {
+      const run = { channel: this.channel, sessionId: this.call.id, signal: new AbortController().signal, onTextDelta: () => undefined,
+        ...(this.call.chatSessionId !== undefined ? { chatSessionId: this.call.chatSessionId } : {}) };
+      const joined = this.channel.connected || this.call.owner !== undefined;
+      void (joined ? this.channel.receive(said, run) : this.opts.turn(said, run))
+        .catch((err: unknown) => log.warn(`[call] last words not answered: ${reasonOf(err)}`));
+    }
+    this.channel.close("lost", { sentence: said !== "" && this.lost?.clips !== undefined, unheard: this.reply.unheard() });
+    this.reply.drop();
+  }
+
   /** Closes the call; resolves once it is saved. */
-  async end(): Promise<void> {
+  async end(how: CallEnding): Promise<void> {
     if (this.ended) return;
     this.ended = true;
-    this.channel.close();
+    if (how !== "lost") {
+      this.channel.close(how);
+      this.reply.drop();
+    }
     const lastWords = this.hearLastWords();
+    if (how === "lost") void lastWords.then((said) => this.handOver(said));
     this.hearing.close();
     const endedAt = Date.now();
     const { recording, turns } = this;
+    // The recording keeps the transcript of an unsaved call, so it goes last.
+    await lastWords;
+    this.recording = undefined;
     let audio: LiveCallRecord["audio"];
     if (recording !== undefined) {
       try {
@@ -249,13 +301,13 @@ export class LiveCall {
         audio = "incomplete";
       }
     } else if (this.recordingFailed) audio = "incomplete";
-    await lastWords;
     if (turns.length === 0 && this.opts.dataDir === undefined) return;
     this.opts.onCall?.({
       id: this.call.id,
       startedAt: this.startedAt,
       endedAt,
       turns,
+      ending: how === "hangup" ? "hangup" : "interrupted",
       ...(audio !== undefined ? { audio } : {}),
       ...(this.call.chatSessionId !== undefined ? { chatSessionId: this.call.chatSessionId } : {}),
     });

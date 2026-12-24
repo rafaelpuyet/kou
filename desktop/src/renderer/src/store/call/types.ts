@@ -7,6 +7,7 @@ export interface CallState extends CallEventState {
   callId: string | null;
   direction: "outgoing" | "incoming";
   muted: boolean;
+  reconnecting: boolean;
   errorKey: MessageKey | null;
   startedAt: number | null;
   micLevel: number;
@@ -33,6 +34,7 @@ export function initialCallState(): CallState {
     callId: null,
     direction: "outgoing",
     muted: false,
+    reconnecting: false,
     errorKey: null,
     startedAt: null,
     micLevel: 0,

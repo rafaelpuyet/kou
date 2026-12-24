@@ -190,7 +190,8 @@ provider failure clear it; an orderly shutdown keeps it
 the transcript is not appended twice, the prompt is rebuilt from the saved messages plus the
 outstanding tool calls (`src/llm/resume.ts`), an unanswered tool call becomes an explicit
 uncertain result with a note not to repeat it blindly, and already used/silent delivery flags
-skip a second delivery. Voice/call turns never write a checkpoint. Push's event queue is given
+skip a second delivery. A turn that was in a call also resumes, is told that the call ended and goes
+on in the chat; what it had spoken does not count as its delivery. Push's event queue is given
 the resumable turn ids so it does not mark them failed on reconnect.
 
 Subagent workers reuse the same checkpoint store with owner `subagent` (keyed by their transcript
@@ -963,11 +964,22 @@ reply continues with the next one. On close the
 route records a `call` event with its duration and the ordered sequence of speech and tool activity.
 The phone renders this as a block in the thread. The call WebSocket owns transient call status.
 The server pings `/call/live` and `/browser/live` clients every 15 seconds and drops one that stays
-silent until the next ping, so a phone that lost its network does not keep the call busy.
+silent until the next ping. An app that connects with `resumable=1` is pinged every 5 seconds, gets a
+`ping` event every 3 (several seconds without events mean a dead connection) and can come back: when
+its socket closes with anything but a hang-up (1000 or 1005) or the app being closed (1001), the call
+waits 30 seconds while the agent keeps working and replies pile up. `/call/live?resume=<callId>` from the same device returns to it: `ready`
+carries the `callId` and every turn so far, and what was not heard is spoken. A resume of a finished
+call gets 410. `/call/status` reports the device's own open `callId`. A new call from the device whose
+connection is gone or has been silent for 2 seconds ends the old one at once; other devices get 409.
+When nobody comes back the call is saved with `ending: "interrupted"` (otherwise `hangup`, or
+`unanswered` for an invitation): a sentence cut in the middle is transcribed and given to the agent
+marked as possibly incomplete, with what the person did not hear, and it goes on in the chat.
+While a call is open its words are appended to `calls/<id>.turns.jsonl` next to the two PCM tracks. The
+next start after a crash turns them into the call's history and recording, and removes them only once
+both are saved.
 The channel warms local speech synthesis and the local STT model when an invitation is announced (`ring`) and
 on every `/call/live` connection. STT warmup runs in the background so it never delays `voice-ready`
-or fails the call. Each `/call/live` connection holds the local STT model loaded until the socket
-closes, so long silences during the call do not evict it.
+or fails the call. Each call holds the local STT model loaded until it ends, so long silences during the call do not evict it.
 An agent-initiated call publishes a `call-request` with a 30-second answer window. The first
 paired device to open `/call/live?id=…` takes the invitation. In-app recordings include the
 incoming microphone and the synthesized voice with their pauses, in `data/calls/<id>.opus`.

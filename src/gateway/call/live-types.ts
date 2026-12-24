@@ -8,6 +8,7 @@ export interface LiveCallRecord {
   turns: CallTurn[];
   audio?: "ready" | "incomplete";
   chatSessionId?: string;
+  ending: "hangup" | "interrupted";
 }
 
 export type CallOwner = import("./channel-state.js").VoiceChannel;
@@ -52,6 +53,8 @@ export interface LiveCallOptions {
   warmVoice?: () => Promise<void>;
   /** Keeps local voice models loaded for the life of a connection. */
   holdVoiceModels?: () => () => void;
+  /** Test seam: how long a call waits for a device that lost its connection. */
+  returnMs?: number;
   onCall?: (call: LiveCallRecord) => void;
   onHangUp?: (id: string) => void;
 }

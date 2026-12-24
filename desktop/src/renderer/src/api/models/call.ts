@@ -1,4 +1,5 @@
 import { asObject, list, str, toEpoch } from "./parse";
+import { parseCallTurn, type CallTurn } from "./push";
 
 export interface CallLiveEvent {
   type: string;
@@ -11,6 +12,9 @@ export interface CallLiveEvent {
   tool: string;
   detail: string;
   at: number;
+  callId: string;
+  /** Everything so far, when the device comes back to its call. */
+  turns: CallTurn[] | null;
   messages: { id: string; text: string }[];
 }
 
@@ -27,6 +31,8 @@ export function parseCallLiveEvent(raw: unknown): CallLiveEvent {
     tool: str(json.tool),
     detail: str(json.detail),
     at: toEpoch(json.at),
+    callId: str(json.callId),
+    turns: Array.isArray(json.turns) ? json.turns.map(parseCallTurn) : null,
     messages: list(json.messages)
       .map((item) => asObject(item))
       .map((item) => ({ id: str(item.id), text: str(item.text) })),

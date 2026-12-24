@@ -112,6 +112,7 @@ it("opens a call with transcript and audio together and filters without hiding p
         kind: "call",
         callId: "meeting",
         audio: "ready",
+        ending: "hangup",
         durationSeconds: 31,
         originKind: "routine",
         originTitle: "Team",
