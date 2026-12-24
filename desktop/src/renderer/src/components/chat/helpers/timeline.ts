@@ -1,7 +1,7 @@
 import { messageDisplayText } from "./media";
 import { dayKey } from "../../../lib/format";
 import { localizedError } from "../../../lib/serverText";
-import type { AssistantMessageItem, TimelineItem, UserMessageItem } from "../../../store/chat";
+import type { AssistantMessageItem, InstanceChat, TimelineItem, UserMessageItem } from "../../../store/chat";
 
 export type BubbleSide = "own" | "other";
 
@@ -60,10 +60,30 @@ export function bubbleSide(item: TimelineItem): BubbleSide | null {
   return null;
 }
 
+/** The person's messages written during a call are answered when it ends. */
+export function waitsForCall(chat: InstanceChat, item: TimelineItem): boolean {
+  return (
+    chat.liveCall !== null &&
+    item.kind === "user" &&
+    (item.key.startsWith("local-") || (chat.liveCallFrom > 0 && item.id > chat.liveCallFrom))
+  );
+}
+
+/** A finished call goes before what was sent during it, as it began earlier. */
+function callsFirst(items: TimelineItem[]): TimelineItem[] {
+  const ordered: TimelineItem[] = [];
+  for (const item of items) {
+    const first = item.kind === "call" && item.callId ? ordered.findIndex((sent) => sent.callId === item.callId) : -1;
+    if (first < 0) ordered.push(item);
+    else ordered.splice(first, 0, item);
+  }
+  return ordered;
+}
+
 export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
   const rows: TimelineRow[] = [];
   let lastDay: string | null = null;
-  for (const item of items) {
+  for (const item of callsFirst(items)) {
     if (item.at > 0) {
       const key = dayKey(item.at);
       if (key !== lastDay) {

@@ -116,6 +116,7 @@ it("opens a call with transcript and audio together and filters without hiding p
         audio: "ready",
         ending: "hangup",
         durationSeconds: 31,
+        startedAt: 0,
         originKind: "routine",
         originTitle: "Team",
         items: [],
@@ -150,12 +151,13 @@ it("shows in the call what was sent during it, and resumes from the chat without
     useChatStore.getState().updateChat(chatKey("home", "agenda"), (chat) => applyServerEvent(chat, parsePushEvent(raw)).chat);
   sent({ id: 1, kind: "message", at: 1, text: "before the call" });
   sent({ id: 2, kind: "call-live", at: 1, callId: "c" });
-  sent({ id: 3, kind: "question", at: 2, callId: "c", question: "Which day?", options: ["Monday"] });
+  sent({ id: 3, kind: "view", at: 2, callId: "c", title: "December", format: "html", code: "<p>1</p>" });
+  sent({ id: 5, kind: "question", at: 2, callId: "c", question: "Which day?", options: ["Monday"] });
   sent({ id: 4, kind: "approval", at: 4, callId: "c", requestId: "r", text: "Run it?", options: [{ id: "si", text: "Yes" }], expiresAt: Date.now() + 60_000 });
   try {
     render(<CallOverlay />);
     expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
-    expect(screen.getByRole("log").textContent).toMatch(/^(?!.*before the call).*calendar.*Which day\?.*thanks.*Run it\?/);
+    expect(screen.getByRole("log").textContent).toMatch(/^(?!.*before the call)(?!.*Which day).*calendar.*December.*thanks.*Run it\?/);
     fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("log")).toBeNull();

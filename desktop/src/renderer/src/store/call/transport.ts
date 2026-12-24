@@ -26,6 +26,11 @@ let resumableId: string | null = null;
 /** The server sends something every 3 seconds, so this long without news is a dead connection. */
 const SILENT_MS = 8_000;
 
+/** How loud Kou's voice is right now, from 0 to 1. */
+export function voiceLevel(): number {
+  return player?.level ?? 0;
+}
+
 function clearIdleTimer(): void {
   if (idleTimer !== null) {
     clearTimeout(idleTimer);

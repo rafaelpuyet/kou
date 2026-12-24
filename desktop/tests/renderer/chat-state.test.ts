@@ -4,9 +4,7 @@ import {
   parsePushEvent,
 } from "../../src/renderer/src/api/models";
 import { groupFailureRows, groupToolRows } from "../../src/renderer/src/components/chat/ChatTimeline";
-import {
-  buildTimelineRows,
-} from "../../src/renderer/src/components/chat/helpers";
+import { buildTimelineRows, waitsForCall } from "../../src/renderer/src/components/chat/helpers";
 import { pendingActionCount, pendingActionKinds } from "../../src/renderer/src/lib/attention";
 import {
   applyServerEvent,
@@ -388,6 +386,12 @@ it("knows that the session is in a call, live or on opening the app, until that 
   let chat = applyServerEvent(emptyChat(), call(1, "call-live", "b")).chat;
   chat = applyServerEvent(chat, call(2, "call", "a")).chat;
   expect(chat.liveCall).toBe("b");
+  chat = applyServerEvent(chat, parsePushEvent({ id: 4, kind: "view", at: 4, callId: "b", title: "Menu", code: "" })).chat;
+  chat = applyServerEvent(chat, parsePushEvent({ id: 5, kind: "user", at: 5, text: "And water" })).chat;
+  expect(chat.items.map((item) => waitsForCall(chat, item))).toEqual([false, false, true]);
+  const ended = applyServerEvent(chat, call(6, "call", "b")).chat;
+  expect(ended.items.some((item) => waitsForCall(ended, item))).toBe(false);
+  expect(buildTimelineRows(ended.items).filter((row) => row.type === "item").map((row) => row.item.id)).toEqual([2, 6, 4, 5]);
   expect(applyServerEvent(chat, call(3, "call", "b")).chat.liveCall).toBeNull();
   expect(chatFromHistoryPage(parseHistoryPage({ messages: [], call: "c" }), emptyChat()).liveCall).toBe("c");
   expect(chatFromHistoryPage(parseHistoryPage({ messages: [] }), chat).liveCall).toBeNull();

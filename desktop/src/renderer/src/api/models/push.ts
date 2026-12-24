@@ -126,6 +126,7 @@ export interface PushEvent {
   attachments: PushAttachment[];
   at: number;
   durationSeconds: number;
+  startedAt: number;
   turns: CallTurn[];
   callId: string;
   callAudio: string;
@@ -300,6 +301,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     attachments: parseAttachments(json.attachments),
     at: toEpoch(json.at),
     durationSeconds: num(json.durationSeconds),
+    startedAt: num(json.startedAt),
     turns: list(json.turns).map(parseCallTurn),
     callId: str(json.callId),
     callAudio: str(json.audio),

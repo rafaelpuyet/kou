@@ -44,7 +44,7 @@ export function applyServerEvent(
   let working = chat.working;
   let activity = chat.activity;
   let incomingCall = chat.incomingCall;
-  let liveCall = chat.liveCall;
+  let { liveCall, liveCallFrom } = chat;
   let subagents = chat.subagents;
   const at = event.at || Date.now();
 
@@ -221,6 +221,7 @@ export function applyServerEvent(
     }
     case "call-live": {
       liveCall = event.callId;
+      liveCallFrom = event.id;
       break;
     }
     case "call": {
@@ -231,6 +232,7 @@ export function applyServerEvent(
         id: event.id,
         at,
         durationSeconds: event.durationSeconds,
+        startedAt: event.startedAt,
         turns: event.turns,
         items: event.callItems,
         callId: event.callId,
@@ -310,7 +312,7 @@ export function applyServerEvent(
   }
 
   return {
-    chat: { ...chat, items, approvals, working, activity, incomingCall, liveCall, subagents },
+    chat: { ...chat, items, approvals, working, activity, incomingCall, liveCall, liveCallFrom, subagents },
     effects,
   };
 }

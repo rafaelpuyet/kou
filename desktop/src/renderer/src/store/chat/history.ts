@@ -70,6 +70,7 @@ function timelineItem(message: HistoryMessage): TimelineItem | null {
         id: message.id,
         at,
         durationSeconds: message.durationSeconds,
+        startedAt: message.startedAt,
         turns: message.turns,
         items: message.callItems,
         callId: message.callId,

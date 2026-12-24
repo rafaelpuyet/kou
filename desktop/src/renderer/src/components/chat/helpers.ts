@@ -31,7 +31,8 @@ export {
   isRichText,
   isSelectableItem,
   reactionOf,
-  replyPreview
+  replyPreview,
+  waitsForCall
 } from "./helpers/timeline";
 
 export {

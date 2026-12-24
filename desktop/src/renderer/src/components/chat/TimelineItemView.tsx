@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n, type MessageKey } from "../../i18n";
-import { toolDisplayName } from "../../lib/tools";
+import { toolDisplayName, toolLabel } from "../../lib/tools";
 import type {
   TimelineItem,
   ToolItem,
@@ -39,28 +39,6 @@ const TOOL_ICONS: Record<string, IconName> = {
   widget: "widget",
 };
 
-const TOOL_LABELS: Record<string, MessageKey> = {
-  read: "chat.tool.read",
-  write: "chat.tool.write",
-  edit: "chat.tool.edit",
-  bash: "chat.tool.bash",
-  web_fetch: "chat.tool.webFetch",
-  web_search: "chat.tool.webSearch",
-  search_files: "chat.tool.searchFiles",
-  search_history: "chat.tool.searchHistory",
-  vision_analyze: "chat.tool.visionAnalyze",
-  clarify: "chat.tool.clarify",
-  routine: "chat.tool.routine",
-  transcribe: "chat.tool.transcribe",
-  process_manage: "chat.tool.processManage",
-  browser: "chat.tool.browser",
-  skill: "chat.tool.skill",
-  delegate_task: "chat.tool.delegateTask",
-  todo: "chat.tool.todo",
-  send_message: "chat.tool.sendMessage",
-  widget: "chat.tool.widget",
-};
-
 const OUTCOME_LABELS: Record<NonNullable<ToolItem["outcome"]>, MessageKey> = {
   "task-created": "chat.taskCreated",
   "task-closed": "chat.taskClosed",
@@ -83,8 +61,7 @@ export function ToolRow({ item, nested = false }: { item: ToolItem; nested?: boo
   }
   const tool = item.tool || item.detail;
   if (!tool) return null;
-  const labelKey = TOOL_LABELS[tool];
-  const label = labelKey ? t(labelKey) : tool;
+  const label = toolLabel(tool, t);
   const detail = item.detail && item.detail !== tool ? item.detail : "";
   const name = toolDisplayName(tool, t);
   const title = detail ? `${name} · ${detail}` : name;

@@ -39,6 +39,7 @@ export function chatFromHistoryPage(
     approvals: [...approvals, ...previous.approvals.filter((item) => arrivedLater(item.event.id))],
     subagents: page.subagents?.items ?? previous.subagents,
     liveCall: page.call,
+    liveCallFrom: page.call === previous.liveCall ? previous.liveCallFrom : 0,
     status: "ready",
     error: null,
   };

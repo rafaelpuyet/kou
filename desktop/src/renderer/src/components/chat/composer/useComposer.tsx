@@ -23,6 +23,8 @@ export interface ComposerProps {
   pendingUpload: OutboxUpload | null;
   pendingTask: TodoSummary | null;
   replyTo: ReplyTarget | null;
+  /** What is sent now waits for the call to end. */
+  inCall: boolean;
   onAttachFile: (file: File) => void;
   onOpenTaskPicker: () => void;
   onClearUpload: () => void;

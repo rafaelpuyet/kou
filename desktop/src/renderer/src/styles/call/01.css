@@ -1,336 +1,261 @@
-.call-overlay {
+.app-content { flex: 1; min-height: 0; }
+
+.call-page {
+  container-type: inline-size;
+}
+
+.call-page {
+  position: fixed;
+  inset: var(--titlebar-height) 0 0;
+  z-index: 80;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   color: var(--text);
   background: var(--paper-canvas);
-  padding: 0;
-  width: min(400px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100vh - 32px);
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--border);
-  box-shadow: var(--glass-shadow);
-  overflow: auto;
-  overscroll-behavior: contain;
-  animation: kou-pop-in var(--motion-panel) var(--motion-settle);
+  animation: view-enter var(--motion-panel) var(--motion-settle);
 }
 
-.call-overlay::backdrop {
-  background: color-mix(in srgb, var(--scrim) 72%, transparent);
-  animation: kou-fade-in var(--motion-panel) ease;
+.call-page::backdrop {
+  background: var(--paper-canvas);
 }
 
-.call-stage,
-.call-incoming,
-.call-panel .call-head {
+/* Shared by the live, incoming and past call. */
+.call-frame {
+  --seal-ink: var(--paper-canvas);
+  height: 100%;
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  display: grid;
+  grid-template: var(--header-height) minmax(0, 1fr) 128px / minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-areas: "header header" "seal talk" "controls talk";
+}
+
+.call-header {
+  grid-area: header;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
   gap: var(--air-sm);
+  padding-inline: var(--air-md);
   min-width: 0;
 }
 
-.call-stage,
-.call-incoming {
-  padding: 28px var(--air-xl) var(--air-xl);
-  background: radial-gradient(ellipse at 50% 22%, var(--ambient-warm), transparent 65%);
+.call-heading {
+  min-width: 0;
+  flex: 1;
+  padding-left: var(--air-xs);
 }
 
-.call-stage {
-  gap: var(--air-xl);
-}
-
-.call-panel .call-head {
-  width: 100%;
-  margin-block: auto;
-}
-
-.call-avatar {
-  width: 152px;
-  aspect-ratio: 1;
-  position: relative;
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-  isolation: isolate;
-  margin-bottom: var(--air-md);
-}
-
-.call-avatar .kou-avatar {
-  width: 60%;
-  height: auto;
-}
-
-.call-wave {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  opacity: .16;
-}
-
-.call-wave:nth-child(2) {
-  inset: 10%;
-  opacity: .24;
-}
-
-.call-wave:nth-child(3) {
-  inset: 19%;
-  opacity: .32;
-}
-
-.is-listening .call-wave {
-  opacity: calc(.16 + var(--level) * .7);
-  transform: scale(calc(.9 + var(--level) * .32));
-  transition: transform 120ms ease-out, opacity 120ms linear;
-}
-
-.is-listening .call-wave:nth-child(2) {
-  transition-duration: 90ms;
-}
-
-.is-listening .call-wave:nth-child(3) {
-  transition-duration: 60ms;
-}
-
-.call-avatar:is(.is-muted, .is-failed) {
-  color: var(--text-3);
-}
-
-.call-avatar:is(.is-speaking, .is-ringing, .is-connecting) .call-wave {
-  animation: call-echo 1.6s ease-out infinite backwards;
-}
-
-.call-avatar.is-speaking .call-wave {
-  animation-duration: 840ms;
-}
-
-.call-avatar.is-connecting .call-wave {
-  animation-duration: 2.4s;
-}
-
-.call-avatar .call-wave:nth-child(2) {
-  animation-delay: -220ms;
-}
-
-.call-avatar .call-wave:nth-child(3) {
-  animation-delay: -440ms;
-}
-
-@keyframes call-echo {
-  from { opacity: .08; transform: scale(.82); }
-  35% { opacity: .48; }
-  to { opacity: .08; transform: scale(1.12); }
-}
-
-.call-overlay :is(h2, h3, p) {
+.call-heading h2 {
   margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.call-overlay .call-title {
-  font-size: 26px;
-  letter-spacing: -.04em;
+  font-size: var(--text-body);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.call-session,
-.call-timer,
-.call-ended,
-.call-incoming-actions,
-.call-controls,
-.call-history-head,
-.call-history-head button,
-.call-device {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--air-sm);
-}
-
-.call-session,
-.call-incoming-origin,
-.call-incoming-countdown,
-.call-timer {
+.call-heading p,
+.call-time {
+  margin: 0;
   font-size: 13px;
   color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.call-device {
+  width: auto;
+  max-width: min(240px, 40%);
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-3);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+}
+
+.call-device:is(:hover, :focus-visible) {
+  background-color: var(--soft-action);
+  color: var(--text);
+}
+
+.call-seal {
+  grid-area: seal;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  color: var(--seal);
+  transition: opacity var(--motion-panel) ease;
+}
+
+.call-seal > * {
+  grid-area: 1 / 1;
+}
+
+.call-seal canvas {
+  width: 100cqw;
+  height: 100cqh;
+}
+
+.call-seal span {
+  width: 36.6cqmin;
+  aspect-ratio: 1;
+  will-change: transform;
+}
+
+.call-seal.is-lost {
+  opacity: .35;
+}
+
+.call-seal svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--seal-ink);
+  color: var(--seal-ink) !important;
+}
+
+.call-talk {
+  grid-area: talk;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
+.call-log {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  user-select: text;
+  mask: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.call-lines {
+  width: 100%;
+  min-width: 0;
+  margin-block: auto;
+  padding: var(--air-xxl) 48px 56px var(--air-md);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.call-lines p {
+  margin: 0;
+}
+
+.call-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  animation: kou-fade-in var(--motion-panel) ease;
+}
+
+.call-row > :not(.call-line) {
+  max-width: min(460px, 100%);
+}
+
+.call-line {
+  max-width: 30em;
+  font-size: var(--text-bar);
+  line-height: 1.45;
+  color: var(--text-3);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.call-session svg {
-  flex: none;
+.call-line.is-user {
+  align-self: flex-end;
+  text-align: right;
+  padding-left: 18%;
 }
 
-.call-status {
-  color: var(--accent);
+.call-line.is-now {
+  font-size: var(--text-title);
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -.018em;
+  color: var(--text);
+}
+
+.call-line.is-tool {
+  font-size: var(--text-ui);
+}
+
+.call-line.is-running,
+.call-state {
   font-size: var(--text-ui);
   font-weight: 500;
-}
-
-.call-panel .call-status {
-  margin-top: var(--air-sm);
+  color: var(--seal);
 }
 
 .call-error {
   color: var(--risk);
-  font-size: var(--text-meta);
-  user-select: text;
-}
-
-.call-incoming-countdown,
-.call-timer,
-.call-ended {
-  font-variant-numeric: tabular-nums;
-}
-
-.call-incoming .call-avatar {
-  margin-top: var(--air-md);
-}
-
-.call-incoming .call-incoming-reason {
-  margin-block: var(--air-sm);
-  line-height: 1.55;
-  user-select: text;
-}
-
-.call-incoming-actions,
-.call-controls {
-  width: 100%;
-}
-
-.call-incoming-actions {
-  margin-top: var(--air-md);
-}
-
-.call-incoming-actions .btn {
-  flex: 1;
-  height: 44px;
-}
-
-.call-decline {
-  background: var(--soft-action);
-  color: var(--risk);
-}
-
-.call-decline:hover {
-  background: color-mix(in srgb, var(--risk) 12%, var(--soft-action));
-}
-
-.call-panel.with-log {
-  display: grid;
-  grid-template-rows: auto minmax(220px, 1fr);
-}
-
-.call-history {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  overflow: hidden;
-  animation: kou-fade-in var(--motion-panel) ease;
-}
-
-.call-history-head {
-  justify-content: space-between;
-  padding: var(--air-lg) var(--air-xl);
-}
-
-.call-history-head h3 {
-  font-size: var(--text-ui);
-  font-weight: 600;
-}
-
-.call-history-head button {
-  font-size: var(--text-meta);
-}
-
-.call-panel .call-transcript {
-  flex: 1;
-  min-height: 0;
-  padding: 0 var(--air-xl) var(--air-lg);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  user-select: text;
-}
-
-.call-placeholder {
-  display: grid;
-  height: 100%;
-  place-items: center;
-  color: var(--text-3);
-  text-align: center;
   font-size: var(--text-ui);
 }
 
-.call-panel .call-row + .call-row,
-.call-panel .call-row + .call-turn {
-  margin-top: var(--air-lg);
-}
-
-.call-panel .call-turn-role {
-  display: block;
-  margin-bottom: var(--air-xs);
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.call-panel .call-turn-user .call-turn-role {
-  color: var(--text-3);
-}
-
-.call-panel .call-turn-text {
-  font-size: var(--text-bubble);
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-
-.call-panel .is-partial .call-turn-text::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  margin-left: var(--air-xs);
-  vertical-align: middle;
-  background: var(--accent);
+.call-to-live {
+  position: absolute;
+  left: 50%;
+  bottom: var(--air-md);
+  translate: -50%;
+  box-shadow: var(--card-shadow);
 }
 
 .call-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-}
-
-.call-controls-failed {
+  grid-area: controls;
   display: flex;
-  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--air-xl);
+  padding-top: var(--air-sm);
 }
 
 .call-control {
+  --level: 0;
+  width: 84px;
   display: grid;
-  align-content: start;
   justify-items: center;
-  gap: var(--air-sm);
-  border-radius: var(--radius-lg);
-  color: var(--text-2);
+  gap: var(--air-md);
   font-size: var(--text-meta);
+  line-height: 1.3;
   text-align: center;
-  overflow-wrap: anywhere;
+  color: var(--text-3);
 }
 
 .call-control-icon {
   position: relative;
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--soft-action);
   color: var(--text);
-  box-shadow: var(--card-shadow);
-  transition: background var(--motion-fast), color var(--motion-fast), transform var(--motion-fast);
+  transition: background var(--motion-fast), color var(--motion-fast), transform var(--motion-fast), box-shadow 80ms linear;
+}
+
+.call-control:focus-visible {
+  outline: none;
+}
+
+.call-control:focus-visible .call-control-icon {
+  outline: 2px solid var(--seal);
+  outline-offset: 3px;
+}
+
+.call-control:hover .call-control-icon {
+  background: color-mix(in srgb, var(--text) 9%, var(--soft-action));
+}
+
+.call-control.is-mic .call-control-icon {
+  box-shadow: 0 0 0 calc(var(--level) * 11px) color-mix(in srgb, var(--seal) 42%, transparent);
 }
 
 .call-control[aria-pressed="true"] .call-control-icon {
@@ -338,41 +263,128 @@
   color: var(--action-ink);
 }
 
-.call-control[aria-pressed="true"] .call-mic::after {
+.call-control[aria-pressed="true"] .call-control-icon::after {
   content: "";
   position: absolute;
   height: 2px;
-  width: 23px;
+  width: 24px;
   background: currentColor;
   border-radius: 1px;
   transform: rotate(45deg);
   box-shadow: 0 2px 0 var(--action);
 }
 
-.call-control-end .call-control-icon {
+.call-control.is-end .call-control-icon {
   background: var(--risk);
-  color: var(--surface);
+  color: var(--paper-canvas);
 }
 
-.call-control-end svg,
-.call-decline svg {
+.call-control.is-answer .call-control-icon {
+  background: var(--seal);
+  color: var(--seal-ink);
+}
+
+.call-control:is(.is-end, .is-answer):hover .call-control-icon {
+  filter: brightness(1.08);
+}
+
+.call-control.is-end svg {
   transform: rotate(135deg);
 }
 
-.call-control:hover .call-control-icon {
-  box-shadow: var(--row-active-shadow);
+.call-ended {
+  position: fixed;
+  bottom: var(--air-xl);
+  left: 50%;
+  translate: -50%;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  border-radius: 999px;
+  padding: var(--air-md) var(--air-lg);
+  color: var(--action-ink);
+  background: var(--action);
+  box-shadow: var(--glass-shadow);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  width: max-content;
+  max-width: 95%;
 }
 
-.call-device {
+.call-elsewhere {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  padding: 11px var(--air-xl);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  background: var(--seal);
+  color: var(--paper-canvas);
+}
+
+.chat-item.is-waiting .bubble {
+  opacity: .65;
+}
+
+.chat-item.is-waiting {
+  flex-wrap: wrap;
+}
+
+.call-waiting {
+  flex-basis: 100%;
+  margin-top: var(--air-xs);
+  text-align: right;
   font-size: var(--text-meta);
   color: var(--text-3);
+}
+
+.app-content:has(+ .return-call) {
+  padding-top: 38px;
+}
+
+.return-call {
+  position: fixed;
+  z-index: 75;
+  inset: var(--titlebar-height) 0 auto;
   width: 100%;
-  max-width: 320px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 0;
+  background: var(--accent);
+  padding-inline: var(--air-md);
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: var(--card-shadow);
 }
 
-.call-device-select {
-  min-width: 0;
-  padding: var(--air-sm);
-  font-size: var(--text-meta);
+.return-call span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+@container (max-width: 720px) {
+  .call-page .call-frame {
+    grid-template: var(--header-height) clamp(120px, 34%, 240px) minmax(0, 1fr) 118px / minmax(0, 1fr);
+    grid-template-areas: "header" "seal" "talk" "controls";
+  }
+
+  .call-page .call-lines {
+    margin-bottom: 0;
+    padding: var(--air-xl);
+    gap: var(--air-md);
+  }
+
+  .call-page .call-line.is-now {
+    font-size: var(--text-thread-title);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .call-control:active .call-control-icon { transform: scale(.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-control.is-mic .call-control-icon { box-shadow: none; }
+}

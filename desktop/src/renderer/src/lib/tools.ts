@@ -28,3 +28,31 @@ export function toolDisplayName(tool: string, t: (key: MessageKey) => string): s
   const key = TOOL_DISPLAY_KEYS[tool];
   return key ? t(key) : tool;
 }
+
+const TOOL_LABELS: Record<string, MessageKey> = {
+  read: "chat.tool.read",
+  write: "chat.tool.write",
+  edit: "chat.tool.edit",
+  bash: "chat.tool.bash",
+  web_fetch: "chat.tool.webFetch",
+  web_search: "chat.tool.webSearch",
+  search_files: "chat.tool.searchFiles",
+  search_history: "chat.tool.searchHistory",
+  vision_analyze: "chat.tool.visionAnalyze",
+  clarify: "chat.tool.clarify",
+  routine: "chat.tool.routine",
+  transcribe: "chat.tool.transcribe",
+  process_manage: "chat.tool.processManage",
+  browser: "chat.tool.browser",
+  skill: "chat.tool.skill",
+  delegate_task: "chat.tool.delegateTask",
+  todo: "chat.tool.todo",
+  send_message: "chat.tool.sendMessage",
+  widget: "chat.tool.widget",
+};
+
+/** What a finished step did, as the chat tells it. */
+export function toolLabel(tool: string, t: (key: MessageKey) => string): string {
+  const key = TOOL_LABELS[tool];
+  return key ? t(key) : tool;
+}

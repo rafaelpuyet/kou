@@ -1,7 +1,7 @@
 import type { CallLiveEvent } from "../../api/models";
 import { resolveLocale, translate, type MessageKey } from "../../i18n";
 import { useAppStore } from "../../store/app";
-import { toolDisplayName } from "../tools";
+import { toolLabel } from "../tools";
 
 function currentTranslate(key: MessageKey): string {
   const state = useAppStore.getState();
@@ -10,7 +10,7 @@ function currentTranslate(key: MessageKey): string {
 }
 
 function toolLine(tool: string, detail: string): string {
-  return [tool ? toolDisplayName(tool, currentTranslate) : "", detail].filter(Boolean).join(" · ");
+  return [tool ? toolLabel(tool, currentTranslate) : "", detail].filter(Boolean).join(" · ");
 }
 
 /** The server explains a failed answer in English; the person reads it in the app's language. */

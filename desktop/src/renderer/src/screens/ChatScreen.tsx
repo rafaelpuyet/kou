@@ -10,6 +10,7 @@ import { SelectionBar } from "../components/chat/SelectionBar";
 import { TaskPicker } from "../components/chat/TaskPicker";
 import { mimeForName, searchMatchKeys, type ReplyTarget } from "../components/chat/helpers";
 import type { OpenImage } from "../components/chat/MediaAttachment";
+import { useSealStyle } from "../components/calloverlay/CallFrame";
 import { Icon } from "../components/Icon";
 import { KouAvatar } from "../components/KouAvatar";
 import { useI18n } from "../i18n";
@@ -88,6 +89,15 @@ export function ChatScreen() {
     setDragOver(false);
     dragDepthRef.current = 0;
   }, [activeKey]);
+
+  const sealStyle = useSealStyle(activeKey);
+  const callingHere = useCallStore(
+    (state) =>
+      (state.status === "connecting" || state.status === "live") &&
+      state.instanceId === activeId &&
+      state.sessionId === sessionId,
+  );
+  const elsewhere = chat.liveCall !== null && !callingHere;
 
   const matchKeys = useMemo(() => searchMatchKeys(chat.items, query), [chat.items, query]);
   const attention = useMemo(() => pendingActionKinds(chat)[0] ?? null, [chat]);
@@ -271,6 +281,12 @@ export function ChatScreen() {
         searchOpen={searchOpen}
         onOpenSearch={() => searchOpen ? closeSearch() : setSearchOpen(true)}
       />
+      {elsewhere && (
+        <div className="call-elsewhere" role="status" style={sealStyle}>
+          <Icon name="phone" size={16} />
+          {t("call.elsewhere")}
+        </div>
+      )}
       {searchOpen && (
         <SearchBar
           query={query}
@@ -312,6 +328,7 @@ export function ChatScreen() {
         pendingUpload={pendingUpload}
         pendingTask={pendingTask}
         replyTo={replyTo}
+        inCall={chat.liveCall !== null}
         onAttachFile={applyFile}
         onOpenTaskPicker={() => setView("tasks")}
         onClearUpload={() => setPendingUpload(null)}

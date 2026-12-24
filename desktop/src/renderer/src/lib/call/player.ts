@@ -1,4 +1,5 @@
 import { base64ToBytes } from "../voice";
+import { audioLevels, levelAt } from "./level";
 
 export function audioBlobFromBase64(data: string, format = "wav"): Blob {
   const bytes = base64ToBytes(data);
@@ -14,12 +15,19 @@ export class CallAudioPlayer {
   private currentUrl: string | null = null;
   private finishCurrent: (() => void) | null = null;
   private playing = false;
+  private levels: Float32Array | undefined;
   private held = false;
   private playAttempt = 0;
   private generation = 0;
 
   get isPlaying(): boolean {
     return this.playing;
+  }
+
+  /** How loud the voice is right now, from 0 to 1. */
+  get level(): number {
+    if (!this.audio || this.audio.paused) return 0;
+    return this.levels ? levelAt(this.levels, this.audio.currentTime) : 0.5;
   }
 
   enqueue(data: string, format = "wav"): void {
@@ -92,8 +100,14 @@ export class CallAudioPlayer {
       let audio: HTMLAudioElement | null = null;
       let url: string | null = null;
       try {
-        url = URL.createObjectURL(audioBlobFromBase64(chunk.data, chunk.format));
-        audio = new Audio();
+        const blob = audioBlobFromBase64(chunk.data, chunk.format);
+        url = URL.createObjectURL(blob);
+        const playing = new Audio();
+        audio = playing;
+        this.levels = undefined;
+        void audioLevels(blob).then((channels) => {
+          if (this.audio === playing) this.levels = channels?.[0];
+        });
         audio.src = url;
         this.audio = audio;
         this.currentUrl = url;

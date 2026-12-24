@@ -985,7 +985,8 @@ of the chat waits with them. Other sessions are not affected.
 
 Files, images, widgets, approvals, browser handoffs and routine changes produced during a call are
 ordinary events of the chat, stored at once with the call's `callId`, so they survive any ending and appear
-once. The call screen shows them among the turns while `callId` matches the open call. What needs an answer
+once. The call screen shows them among the turns while `callId` matches the open call, and the chat places the
+finished call before them. What needs an answer
 is also announced with a short fixed phrase in the voice's language. In a live call the agent asks by voice:
 `clarify` stays in the tool list, so the cached prefix does not change, and returns an error saying so. A
 question that something else has open stays in the chat, outside the call. The `call` event keeps tool activity and the transcript, plus `startedAt` and

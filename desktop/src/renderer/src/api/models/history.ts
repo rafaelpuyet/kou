@@ -27,6 +27,7 @@ export interface HistoryMessage {
   userMessageId: number | null;
   title: string;
   durationSeconds: number;
+  startedAt: number;
   turns: CallTurn[];
   callId: string;
   callAudio: string;
@@ -85,6 +86,7 @@ export function parseHistoryMessage(raw: unknown): HistoryMessage {
     userMessageId: numOrNull(json.userMessageId),
     title: str(json.title),
     durationSeconds: num(json.durationSeconds),
+    startedAt: num(json.startedAt),
     turns: list(json.turns).map(parseCallTurn),
     callId: str(json.callId),
     callAudio: str(json.audio),

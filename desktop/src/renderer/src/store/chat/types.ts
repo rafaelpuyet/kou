@@ -85,6 +85,8 @@ export interface CallItem {
   id: number;
   at: number;
   durationSeconds: number;
+  /** 0 in calls saved before it was recorded. */
+  startedAt: number;
   turns: CallTurn[];
   items: CallReference[];
   callId: string;
@@ -166,6 +168,8 @@ export interface InstanceChat {
   incomingCall: CallInvitation | null;
   /** Call open in this session on any device: messages wait for it to end. */
   liveCall: string | null;
+  /** Event that opened that call; 0 when the call was already open. */
+  liveCallFrom: number;
   subagents: { id: string; name: string }[];
   outbox: OutboxItem[];
   draftText: string;
@@ -185,6 +189,7 @@ export function emptyChat(): InstanceChat {
     activity: null,
     incomingCall: null,
     liveCall: null,
+    liveCallFrom: 0,
     subagents: [],
     outbox: [],
     draftText: "",

@@ -10,6 +10,7 @@ export function Composer(props: ComposerProps) {
     pendingUpload,
     pendingTask,
     replyTo,
+    inCall,
     onOpenTaskPicker,
     onClearUpload,
     onClearTask,
@@ -233,7 +234,7 @@ export function Composer(props: ComposerProps) {
               onChange={(event) => updateText(event.target.value)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              placeholder={t("chat.composerPlaceholder")}
+              placeholder={t(inCall ? "call.afterCall" : "chat.composerPlaceholder")}
               aria-label={t("chat.composerAria")}
             />
             {text.trim() || pendingUpload || pendingTask ? (

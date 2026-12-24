@@ -24,6 +24,7 @@ it("searches a past transcript and jumps to what was sent, without downloading t
         id: 8,
         at: 1,
         durationSeconds: 11,
+        startedAt: 0,
         turns,
         items: [{ id: 5, kind: "view", at: 0.5, title: "Menu" }],
         callId: "",

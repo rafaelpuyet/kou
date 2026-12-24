@@ -5,7 +5,7 @@ import { Icon } from "../../Icon";
 import { SessionEmblem } from "../../SessionEmblem";
 import { ApprovalCard } from "../ApprovalCard";
 import { FailureGroup } from "../FailureGroup";
-import { bubbleSide, isSelectableItem, matchesQuery, replyPreview, searchableText } from "../helpers";
+import { bubbleSide, isSelectableItem, matchesQuery, replyPreview, searchableText, waitsForCall } from "../helpers";
 import { TimelineItemView, ToolGroup } from "../TimelineItemView";
 import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
 import { useChatTimeline } from "./useChatTimeline";
@@ -61,11 +61,6 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
   return (
     <>
       {banner}
-      {chat.liveCall && (
-        <div className="chat-banner" role="status">
-          <span>{t("call.chatWaits")}</span>
-        </div>
-      )}
       <div
         className={`chat-timeline${isEmpty ? " is-empty" : ""}`}
         ref={scrollRef}
@@ -133,6 +128,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                   }
                   const item = row.item;
                   const side = bubbleSide(item);
+                  const waits = waitsForCall(chat, item);
                   const isNotice = item.kind === "assistant" && item.notice;
                   const isTool = item.kind === "tool";
                   const isCard =
@@ -183,6 +179,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                     hit ? "is-search-hit" : null,
                     active ? "is-search-active" : null,
                     highlightKey === item.key ? "is-jump-target" : null,
+                    waits ? "is-waiting" : null,
                   ]
                     .filter(Boolean)
                     .join(" ");
@@ -232,6 +229,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                         onReply={handleReply}
                         onJumpTo={jumpTo}
                       />
+                      {waits && !row.joinedBottom && <small className="call-waiting">{t("call.waiting")}</small>}
                     </div>
                   );
                 })}

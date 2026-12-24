@@ -31,7 +31,7 @@ const paths = {
 };
 const medusaSnake =
   "M30 13C26 1 12 0 7 9L3 9L1 17L9 16L12 12Q18 6 23 13C21 20 11 17 6 24C-2 35 12 37 10 44Q8 48 3 43C3 56 19 54 16 43C14 36 8 35 12 28L14 26Q26 23 30 13ZM16 53Q22 54 18 62Q28 61 26 55L20 49Z";
-type Mark = keyof typeof paths;
+export type Mark = keyof typeof paths;
 const marks = Object.keys(paths) as Mark[];
 
 const colors: Record<Exclude<Mark, "perseus">, string> = {
@@ -46,6 +46,10 @@ const colors: Record<Exclude<Mark, "perseus">, string> = {
   ares: "light-dark(#994855, #df98a3)",
   medusa: "light-dark(#3d7066, #8fc4b6)",
 };
+
+export function emblemColor(mark: Mark = "athena"): string {
+  return mark === "perseus" ? "var(--accent)" : colors[mark];
+}
 
 type Assignments = Record<string, Mark>;
 const useChoices = create(
