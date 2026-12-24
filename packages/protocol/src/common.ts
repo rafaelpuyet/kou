@@ -121,7 +121,7 @@ export type CallTurn = z.infer<typeof CallTurnSchema>;
 /** What was sent during a call; the event `id` holds it. */
 export const CallItemSchema = z.looseObject({
   id: z.number(),
-  kind: z.enum(["message", "view", "question", "approval", "handoff", "progress"]),
+  kind: z.enum(["message", "view", "approval", "handoff", "progress"]),
   at: z.number(),
   title: z.string().optional(),
 });

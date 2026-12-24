@@ -144,13 +144,12 @@ export type PushEvent = {
       items?: CallItem[];
     } & Partial<CallOrigin>));
 
-const CALL_ITEMS: ReadonlySet<string> = new Set<CallItem["kind"]>(["message", "view", "question", "approval", "handoff", "progress"]);
+const CALL_ITEMS: ReadonlySet<string> = new Set<CallItem["kind"]>(["message", "view", "approval", "handoff", "progress"]);
 
 function itemTitle(event: PushEvent): string | undefined {
   switch (event.kind) {
     case "message": return (event.attachments?.[0] ?? event.attachment)?.name ?? event.text;
     case "view": return event.title;
-    case "question": return event.question;
     case "handoff": return event.message;
     case "approval": return event.tool;
     case "progress": return event.detail;

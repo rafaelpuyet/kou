@@ -200,7 +200,6 @@ export const QuestionEventSchema = z.looseObject({
   kind: z.literal("question"),
   at: z.number(),
   sessionId: z.string().optional(),
-  callId: duringCall,
   question: z.string(),
   options: z.array(z.string()),
   questions: z.array(z.object({question: z.string(), options: z.array(z.string()).optional()})).min(1).max(5).optional(),

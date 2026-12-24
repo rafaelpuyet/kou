@@ -50,8 +50,6 @@ export interface LiveCallOptions {
   speak: (text: string) => Promise<Uint8Array>;
   /** Language of the voice. */
   language?: () => string;
-  /** The person said something, starting at `since`. */
-  onSpeech?: (id: string, said: string, since: number) => void;
   /** Load the local voice and transcription while the caller is still connecting, before the
    *  first sentence. Runs again on every connection so an idle-stopped model is restarted. */
   warmVoice?: () => Promise<void>;

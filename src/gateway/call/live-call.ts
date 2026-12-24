@@ -183,8 +183,6 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
         await call.over;
       }
     },
-    /** Gives the agent an answer the person tapped during the call, as if they had said it. */
-    tell: (sessionId: string, text: string): boolean => open?.sessionId === sessionId && open.call.tell(text),
     announce: (sessionId: string, kind: OnScreen): void => {
       if (open?.sessionId === sessionId) open.call.announce(onScreenPhrase(kind, opts.language?.()));
     },

@@ -149,11 +149,14 @@ describe("turn flow", () => {
       const voice = new VoiceChannel();
       const heard: string[] = [];
       const prompts: string[] = [];
+      const toolLists: string[] = [];
       const model = new MockLanguageModelV3({
-        doStream: async ({ prompt, abortSignal }) => {
+        doStream: async ({ prompt, tools, abortSignal }) => {
           prompts.push(JSON.stringify(prompt));
+          toolLists.push(JSON.stringify(tools));
           if (prompts.length === 1) await new Promise<void>((resolve) => abortSignal!.addEventListener("abort", () => resolve(), { once: true }));
-          return { stream: toolCallStream("send_message", { kind: "message", bubbles: [prompts.length === 2 ? { text: "Confirmed.", media: [file] } : { text: "[SILENT]" }] }) };
+          if (prompts.length === 2 || prompts.length === 4) return { stream: toolCallStream("clarify", { questions: [{ question: `Question ${prompts.length}?` }] }) };
+          return { stream: toolCallStream("send_message", { kind: "message", bubbles: [prompts.length === 3 ? { text: "Confirmed.", media: [file] } : { text: "[SILENT]" }] }) };
         },
       });
       const push = new PushChannel({ dataDir: dir, printPairing: false });
@@ -173,11 +176,15 @@ describe("turn flow", () => {
         await request;
         assert.deepEqual(heard, ["Confirmed."]);
         assert.deepEqual(push.events.since(0).flatMap((e) => e.kind === "message" ? [e.attachment?.name] : []), ["photo.png"], "a file sent by voice reaches the chat");
-        assert.equal(prompts.length, 3);
-        assert.match(prompts[2]!, /Previous request[\s\S]*You are now in a live voice call[\s\S]*First question[\s\S]*Correction[\s\S]*Confirmed[\s\S]*The call has ended\. The connection was lost/);
+        assert.equal(prompts.length, 5);
+        assert.match(prompts[2]!, /"ok":false,"error":"clarify is not available because call mode is on/);
+        assert.deepEqual(push.events.since(0).flatMap((e) => e.kind === "question" ? [e.question] : []), ["Question 4?"], "clarify works again once the call ends");
+        assert.match(toolLists[0]!, /"clarify"/);
+        assert.equal(new Set(toolLists).size, 1, "a call keeps the tool list");
+        assert.match(prompts[3]!, /Previous request[\s\S]*You are now in a live voice call[\s\S]*First question[\s\S]*Correction[\s\S]*Confirmed[\s\S]*The call has ended\. The connection was lost/);
         const systems = prompts.map((prompt) => JSON.stringify(JSON.parse(prompt)[0]));
         assert.equal(new Set(systems).size, 1, "a call keeps the cached prefix");
-        assert.equal(readConversation(dir, CHAT_SESSION_ID, 20).length, 1);
+        assert.deepEqual(readConversation(dir, CHAT_SESSION_ID, 20).flatMap((row) => row.kind === "progress" ? [] : [row.text]), ["Previous request."]);
         const rows = (await loadTranscript(dir, CHAT_SESSION_ID)).filter((row) => row.role === "user").slice(1);
         assert.deepEqual(rows.map((row) => row.name), ["call", "voice", "voice", "call"], "Kou's notes are not stored as the person's words");
         assert.match(buildStructuredSummary(rows), /# Goal\nFirst question/);

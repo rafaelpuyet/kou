@@ -3,6 +3,7 @@ import type { Tool } from "ai";
 import { z } from "zod";
 import { VISTA_RULES, validateView, viewFormat } from "../view/rules.js";
 import { NO_PERSON_NOTE } from "./ask-user.js";
+import { CLARIFY_IN_CALL } from "../gateway/call/call-mode.js";
 import { currentRunScope } from "./run-scope.js";
 import { gated } from "./context/context-approval.js";
 import type { ToolContext } from "./context/context-types.js";
@@ -16,8 +17,10 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
   const clarify = tool({
     description: "Ask one to five questions together when only the user can provide the answers. One request per chat may be pending. Continue independent work, defer dependent actions until the answers arrive and finish the turn if nothing else remains.",
     inputSchema: zodSchema(clarification),
-    execute: (input: z.infer<typeof clarification>, options?: { abortSignal?: AbortSignal }) =>
-      gated("clarify", ctx, input, async () => {
+    execute: async (input: z.infer<typeof clarification>, options?: { abortSignal?: AbortSignal }) => {
+      // It stays in the tool list, so a call does not change the cached prefix.
+      if (currentRunScope()?.voice?.live) return { ok: false, error: CLARIFY_IN_CALL };
+      return gated("clarify", ctx, input, async () => {
         const { questions } = clarification.parse(input);
         const first = questions[0]!;
         const request = questions.length === 1 ? first : { ...first, questions };
@@ -26,7 +29,8 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
         const outcome = await ask.fn(request, options?.abortSignal);
         ask.used = true;
         return { ...request, ...outcome };
-      }),
+      });
+    },
   });
 
   const widget = tool({

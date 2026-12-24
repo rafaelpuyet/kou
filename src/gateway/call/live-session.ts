@@ -27,7 +27,6 @@ export class LiveCall {
   private ready = false;
   /** Newer speech replaces the transcript in progress. */
   private heard = 0;
-  private speechAt = 0;
   private announced = 0;
   private turnCount = 0;
   private transcribing?: { clips: Buffer[]; text: Promise<string | null> };
@@ -133,21 +132,6 @@ export class LiveCall {
     if (!this.ended) this.utter(`screen:${++this.announced}`, text);
   }
 
-  /** What the person answered on the screen, taken as said. */
-  tell(text: string): boolean {
-    if (this.ended) return false;
-    this.heard += 1;
-    this.said(text);
-    return true;
-  }
-
-  private said(text: string): void {
-    const at = Date.now();
-    this.send({ type: "transcript", text, at });
-    this.keep({ role: "user", text, at });
-    void this.respond(text);
-  }
-
   /** Stops the turn and gives its reply up. */
   private silence(): void {
     this.current?.abort();
@@ -159,7 +143,6 @@ export class LiveCall {
     // Only audio that has not reached the agent may be replayed.
     this.continuation = this.transcribing?.clips;
     this.heard += 1;
-    this.speechAt = Date.now();
     this.reply.pause();
     this.send({ type: "speech-start" });
     this.record(() => this.recording?.interrupt(Date.now()));
@@ -212,8 +195,10 @@ export class LiveCall {
     }
     log.info(`[call] transcript ${said.length} chars`);
     this.transcribing = undefined;
-    this.opts.onSpeech?.(this.call.id, said, this.speechAt);
-    this.said(said);
+    const at = Date.now();
+    this.send({ type: "transcript", text: said, at });
+    this.keep({ role: "user", text: said, at });
+    void this.respond(said);
   }
 
   private utter(id: string, text: string): void {

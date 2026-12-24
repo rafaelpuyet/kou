@@ -44,7 +44,7 @@ export function attachLive(ctx: PushChannelContext): void {
   ctx.queue.call = {
     of: (sessionId) => ctx.live?.callIn(sessionId),
     sent: ({ kind, sessionId }) => {
-      if (kind === "question" || kind === "approval" || kind === "handoff") ctx.live?.announce(sessionId!, kind);
+      if (kind === "approval" || kind === "handoff") ctx.live?.announce(sessionId!, kind);
     },
   };
   ctx.live = attachLiveCall(ctx.server, {
@@ -63,14 +63,6 @@ export function attachLive(ctx: PushChannelContext): void {
     turn,
     speak,
     ...(ctx.opts.callLanguage !== undefined ? { language: ctx.opts.callLanguage } : {}),
-    onSpeech: (id, said, since) => {
-      // What the person says next answers the question they had in front of them.
-      for (const event of ctx.queue.pending()) {
-        if (event.kind === "question" && event.callId === id && event.at < since) {
-          ctx.queue.push({ kind: "question-done", sessionId: event.sessionId, questionId: event.id, answer: said });
-        }
-      }
-    },
     ...(ctx.opts.callWarm !== undefined ? { warmVoice: ctx.opts.callWarm } : {}),
     ...(ctx.opts.callReturnMs !== undefined ? { returnMs: ctx.opts.callReturnMs } : {}),
     ...(ctx.opts.callHold !== undefined ? { holdVoiceModels: ctx.opts.callHold } : {}),

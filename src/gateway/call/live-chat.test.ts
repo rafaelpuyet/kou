@@ -16,8 +16,7 @@ it("keeps the chat waiting while its session is in a call, and runs it in order 
       port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false, transcribe: async () => "hello",
       resolveSession: (id) => id ?? "main",
     });
-    const spoken: string[] = [];
-    channel.configureCall({ turn: async (text) => { spoken.push(text); return ""; }, speak: async () => voiceNote });
+    channel.configureCall({ turn: async () => "", speak: async () => voiceNote });
     const ran: Incoming[] = [];
     channel.receive(async (message) => { ran.push(message); });
     await until(() => channel.port !== 0);
@@ -39,12 +38,10 @@ it("keeps the chat waiting while its session is in a call, and runs it in order 
       const question = channel.events.push({ kind: "question", sessionId: "main", question: "Which day?", options: ["Monday"] });
       const answer = await fetch(`http://127.0.0.1:${channel.port}/answer`, { method: "POST", headers, body: JSON.stringify({ id: question.id, answer: "Monday" }) });
       assert.equal(answer.status, 200);
-      await until(() => spoken.length === 1);
-      assert.match(spoken[0]!, /Which day\?\nMonday/, "an answer is part of the call");
 
       await closeSocket(ws);
-      await until(() => ran.length === 3, 4000);
-      assert.deepEqual(ran.slice(1).map((message) => [message.text, message.afterCall]), [["one", true], ["two", true]]);
+      await until(() => ran.length === 4, 4000);
+      assert.deepEqual(ran.slice(1).map((message) => [message.text, message.afterCall]), [["one", true], ["two", true], ["Which day?\nMonday", true]]);
       assert.equal(await openCall(), null);
       assert.equal(channel.events.pending().length, 0);
     } finally {
@@ -100,29 +97,27 @@ it("keeps what is sent during a call in the chat, once, and points to it from th
       await channel.sendBubbles({ user: "owner", channel: "push", text: "", bubbles: [{ text: "Look", media: [file] }] });
       channel.progress("owner", { tool: "routine", detail: "Morning", outcome: "routine-created" });
       await channel.ask({ question: "Which day?", options: ["Monday"] });
-      await until(() => said.includes("Te dejé una pregunta en la pantalla."));
       sendVoice(ws);
       await waitFor(ws, (event) => event.type === "transcript");
-      const [done] = channel.events.since(0).filter((event) => event.kind === "question-done");
-      assert.ok(done?.kind === "question-done" && done.answer === "Monday is fine", "the spoken answer closes the question");
       const approval = channel.requestApproval("owner", { tool: "bash", args: {}, reason: "why" });
-      await until(() => said.includes("Necesito tu aprobación en la pantalla."));
+      await until(() => said.length > 0);
+      assert.deepEqual(said, ["Necesito tu aprobación en la pantalla."], "a question of the chat is not announced");
 
       ws.terminate();
       const calls = () => channel.events.since(0).flatMap((event) => event.kind === "call" ? [event] : []);
       await until(() => calls().length === 1, 4000);
       const [call] = calls();
       assert.deepEqual(call?.items?.map((item) => [item.kind, item.title]), [
-        ["view", "Week"], ["message", "photo.png"], ["progress", "Morning"], ["question", "Which day?"], ["approval", "bash"],
+        ["view", "Week"], ["message", "photo.png"], ["progress", "Morning"], ["approval", "bash"],
       ]);
       assert.ok(call.startedAt! <= call.items![0]!.at && call.items![0]!.at <= call.at);
       channel.showView({ title: "Later", code: "<p>later</p>", format: "html" });
       const response = await fetch(`http://127.0.0.1:${channel.port}/history`, { headers: { authorization: `Bearer ${token}` } });
       const history = await response.json() as { messages: Array<{ kind: string; callId?: string; closed?: boolean }>; approvals: unknown[] };
       assert.deepEqual(history.messages.map((message) => [message.kind, message.callId === callId]), [
-        ["view", true], ["message", true], ["progress", true], ["question", true], ["call", true], ["view", false],
+        ["view", true], ["message", true], ["progress", true], ["question", false], ["call", true], ["view", false],
       ]);
-      assert.equal(history.messages[3]?.closed, true);
+      assert.equal(history.messages[3]?.closed, false, "what the person says does not close it");
       assert.equal(history.approvals.length, 1, "what still needs an answer stays open");
       await channel.stop();
       assert.equal(await approval, "interrupted");

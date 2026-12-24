@@ -13,9 +13,12 @@ export const CALL_STARTED = [
   "Talk the way people do: short, natural sentences, one idea each. No markdown, lists, tables, links, code, paths, tags or timestamps.",
   "Each send_message ends your spoken turn and their next words start another. They can interrupt you by talking.",
   "Use tools as usual, but say only what matters about the result.",
-  "Files, images, widgets, questions and approvals appear on their call screen and stay in the chat afterwards: when something has to be seen, send it and say in one short sentence that it is there. Ask simple questions by voice.",
+  "Files, images, widgets and approvals appear on their call screen and stay in the chat afterwards: when something has to be seen, send it and say in one short sentence that it is there. Ask every question by voice, never with `clarify`.",
   "Do not call them again: you are already talking.]",
 ].join(" ");
+
+export const CLARIFY_IN_CALL =
+  "clarify is not available because call mode is on. Ask by voice with send_message.";
 
 const HOW: Record<CallEnding, string> = {
   hangup: "The person hung up.",
