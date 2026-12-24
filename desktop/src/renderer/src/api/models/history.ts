@@ -1,8 +1,9 @@
 import { parseOutcome, type ProgressOutcome } from "./push";
 import { asObject, instantString, list, num, numOrNull, parseParams, str } from "./parse";
 import type { TextParams } from "./parse";
-import { parseAgentError, parseAttachment, parseAttachments, parseCallTurn, parseHandoffInfo, parsePushEvent, parseQuestion, parseSubagents, parseTodoAttachment, parseView } from "./push";
-import type { AgentError, CallTurn, HandoffInfo, PushAttachment, PushEvent, PushView, Question, SubagentInfo, TodoSummary } from "./push";
+import { parseAgentError, parseAttachment, parseAttachments, parseHandoffInfo, parsePushEvent, parseQuestion, parseSubagents, parseTodoAttachment, parseView } from "./push";
+import type { AgentError, HandoffInfo, PushAttachment, PushEvent, PushView, Question, SubagentInfo, TodoSummary } from "./push";
+import { parseCallReference, parseCallTurn, type CallReference, type CallTurn } from "./call";
 
 export interface HistoryMessage {
   outcome?: ProgressOutcome;
@@ -30,6 +31,7 @@ export interface HistoryMessage {
   callId: string;
   callAudio: string;
   callEnding: string;
+  callItems: CallReference[];
   originKind: string;
   originTitle: string;
   uploadId: string;
@@ -87,6 +89,7 @@ export function parseHistoryMessage(raw: unknown): HistoryMessage {
     callId: str(json.callId),
     callAudio: str(json.audio),
     callEnding: str(json.ending),
+    callItems: list(json.items).map(parseCallReference),
     originKind: str(json.initiatorKind),
     originTitle: str(json.initiatorTitle),
     uploadId: str(json.uploadId),

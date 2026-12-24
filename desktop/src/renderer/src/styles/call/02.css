@@ -69,6 +69,7 @@
 .call-sheet .call-avatar { width: 106px; margin-bottom: var(--air-xs); }
 .call-sheet .call-head { gap: var(--air-xs); }
 .call-sheet .call-panel.with-log { grid-template-rows: auto clamp(112px, 23vh, 180px); }
+.call-sheet .call-panel.with-log.with-items { grid-template-rows: auto clamp(180px, 42vh, 440px); }
 .call-sheet .call-history-head { padding: var(--air-sm) var(--air-lg); }
 .call-sheet .call-transcript { padding: 0 var(--air-lg) var(--air-md); }
 .call-sheet .call-device { max-width: 100%; }

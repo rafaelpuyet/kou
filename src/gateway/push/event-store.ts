@@ -71,7 +71,7 @@ function reference(e: PushEvent) {
     case "turn-status": return e.state === "started" ? e.sourceMessage : undefined;
     case "call-request":
     case "call": return e.callId;
-    default: return undefined;
+    default: return e.callId;
   }
 }
 

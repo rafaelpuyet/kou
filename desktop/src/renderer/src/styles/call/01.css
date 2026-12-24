@@ -263,7 +263,8 @@
   font-size: var(--text-ui);
 }
 
-.call-panel .call-turn + .call-turn {
+.call-panel .call-row + .call-row,
+.call-panel .call-row + .call-turn {
   margin-top: var(--air-lg);
 }
 

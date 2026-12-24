@@ -1,4 +1,4 @@
-import type { ApprovalReasonCode, NoticeCode, ProgressOutcome, TextParams } from "@kou/protocol";
+import type { ApprovalReasonCode, CallItem, NoticeCode, ProgressOutcome, TextParams } from "@kou/protocol";
 import { randomUUID } from "node:crypto";
 import { EventStore, insertEvent, query, related, sessionScope } from "./event-store.js";
 import { isRetiredDraftApproval } from "./events.js";
@@ -31,7 +31,10 @@ export interface PushTodo {
   due?: string;
 }
 
-export type PushEvent =
+export type PushEvent = {
+  /** Call during which it was sent; a call event carries its own. */
+  callId?: string;
+} & (
   | {
       id: number;
       kind: "message";
@@ -135,9 +138,25 @@ export type PushEvent =
       callId?: string;
       audio?: "ready" | "incomplete";
       ending?: "hangup" | "interrupted" | "unanswered";
+      startedAt?: number;
       durationSeconds: number;
       turns: CallTurn[];
-    } & Partial<CallOrigin>);
+      items?: CallItem[];
+    } & Partial<CallOrigin>));
+
+const CALL_ITEMS: ReadonlySet<string> = new Set<CallItem["kind"]>(["message", "view", "question", "approval", "handoff", "progress"]);
+
+function itemTitle(event: PushEvent): string | undefined {
+  switch (event.kind) {
+    case "message": return (event.attachments?.[0] ?? event.attachment)?.name ?? event.text;
+    case "view": return event.title;
+    case "question": return event.question;
+    case "handoff": return event.message;
+    case "approval": return event.tool;
+    case "progress": return event.detail;
+    default: return undefined;
+  }
+}
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -150,6 +169,8 @@ export class EventQueue {
   private readonly waiters = new Set<() => void>();
   private generation: string;
   private nextId: number;
+  /** The open call of a session, and what to do with what is sent during it. */
+  call?: { of: (sessionId: string) => string | undefined; sent: (event: PushEvent) => void };
 
   constructor(file?: string, resumable: ReadonlySet<string> = new Set()) {
     this.store = new EventStore(file);
@@ -179,6 +200,8 @@ export class EventQueue {
       if (!Number.isSafeInteger(start)) throw new Error("Event store changed");
       const inserted = events.map((event, index) => {
         const row = { ...event, id: start + index, at: event.at ?? now } as PushEvent;
+        const callId = CALL_ITEMS.has(row.kind) && row.sessionId !== undefined ? this.call?.of(row.sessionId) : undefined;
+        if (callId !== undefined) row.callId = callId;
         // Only a new inbound message can quote a retired marker. Preserve that distinction on retry.
         if (dispatch && row.kind === "user" && isRetiredDraftApproval(row)) row.literalText = true;
         insertEvent(db, row);
@@ -198,6 +221,7 @@ export class EventQueue {
     this.generation = epoch;
     for (const wake of this.waiters) wake();
     this.waiters.clear();
+    for (const row of rows) if (CALL_ITEMS.has(row.kind) && row.callId !== undefined) this.call?.sent(row);
     return rows;
   }
 
@@ -257,6 +281,15 @@ export class EventQueue {
 
   byReference(kind: PushEvent["kind"], key: string | number): PushEvent | undefined {
     return this.store.read(db => query(db,"SELECT body FROM events WHERE kind=? AND ref=? ORDER BY id DESC LIMIT 1",kind,String(key))[0]);
+  }
+
+  callItems(callId: string): { items?: CallItem[] } {
+    const items = this.store.read(db => query(db,`SELECT body FROM events WHERE kind IN (${[...CALL_ITEMS].map(() => "?").join()}) AND ref=? ORDER BY id`,...CALL_ITEMS,callId))
+      .map((event) => {
+        const title = itemTitle(event)?.trim().slice(0, 120);
+        return { id: event.id, kind: event.kind as CallItem["kind"], at: event.at, ...(title ? { title } : {}) };
+      });
+    return items.length > 0 ? { items } : {};
   }
 
   callOrigin(callId: string, fallback = "user"): CallOrigin {

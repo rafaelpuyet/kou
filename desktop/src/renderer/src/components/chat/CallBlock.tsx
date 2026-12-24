@@ -4,21 +4,31 @@ import { useI18n } from "../../i18n";
 import { formatClock, formatDuration } from "../../lib/format";
 import { toolDisplayName } from "../../lib/tools";
 import { apiFor } from "../../session/manager";
-import type { CallItem } from "../../store/chat";
-import { Icon } from "../Icon";
+import { eventKey, type CallItem } from "../../store/chat";
+import { Icon, type IconName } from "../Icon";
 import { callOriginKey } from "./helpers";
 import { HighlightedText } from "./HighlightedText";
 import { VoicePlayer } from "./MediaAttachment";
 import "../../styles/audio.css";
 
+const ITEM_ICONS: Record<string, IconName> = {
+  view: "widget",
+  question: "chat",
+  approval: "key",
+  handoff: "globe",
+  progress: "clock",
+};
+
 function Transcript({
   item,
   instance,
   onClose,
+  onJumpTo,
 }: {
   item: CallItem;
   instance: string | null;
   onClose: () => void;
+  onJumpTo?: (key: string) => void;
 }) {
   const { t } = useI18n();
   const title = useId();
@@ -26,13 +36,25 @@ function Transcript({
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const lines = item.turns.map((turn, index) => ({
-    id: `${turn.at}-${index}`,
-    role:
-      turn.role === "user" ? t("call.you") : turn.role === "tool" ? t("call.tool") : t("call.kou"),
-    text: [turn.text, toolDisplayName(turn.tool, t), turn.detail].filter(Boolean).join(" · "),
-    kind: turn.role,
-  }));
+  const lines = [
+    ...item.turns.map((turn, index) => ({
+      at: turn.at,
+      sent: null,
+      id: `${turn.at}-${index}`,
+      role:
+        turn.role === "user" ? t("call.you") : turn.role === "tool" ? t("call.tool") : t("call.kou"),
+      text: [turn.text, toolDisplayName(turn.tool, t), turn.detail].filter(Boolean).join(" · "),
+      kind: turn.role,
+    })),
+    ...item.items.map((sent) => ({
+      at: sent.at,
+      sent,
+      id: `item-${sent.id}`,
+      role: t("call.sent"),
+      text: sent.title || t("call.sent"),
+      kind: "item",
+    })),
+  ].sort((a, b) => a.at - b.at);
   const needle = query.trim().toLocaleLowerCase();
   const visible = lines.filter((line) => line.text.toLocaleLowerCase().includes(needle));
 
@@ -70,7 +92,7 @@ function Transcript({
           <span>{t("chat.callBlock", { duration: formatDuration(item.durationSeconds) })}</span>
         </div>
       </header>
-      {item.turns.length > 0 && (
+      {lines.length > 0 && (
         <div className="record-tools">
           <label>
             <Icon name="search" size={17} />
@@ -102,7 +124,7 @@ function Transcript({
           {t("common.error")}
         </span>
       )}
-      {item.turns.length > 0 && (
+      {lines.length > 0 && (
         <div className="record-log">
           {!visible.length && (
             <p className="empty-note" role="status">
@@ -112,9 +134,23 @@ function Transcript({
           {visible.map((line) => (
             <div key={line.id} className={`record-turn is-${line.kind}`}>
               <strong>{line.role}</strong>
-              <p>
-                <HighlightedText text={line.text} query={query.trim()} />
-              </p>
+              {line.sent ? (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    onClose();
+                    onJumpTo?.(eventKey(line.sent.id));
+                  }}
+                >
+                  <Icon name={ITEM_ICONS[line.sent.kind] ?? "file"} size={14} />
+                  <HighlightedText text={line.text} query={query.trim()} />
+                </button>
+              ) : (
+                <p>
+                  <HighlightedText text={line.text} query={query.trim()} />
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -133,7 +169,15 @@ function Transcript({
   );
 }
 
-export function CallBlock({ item, activeId }: { item: CallItem; activeId: string }) {
+export function CallBlock({
+  item,
+  activeId,
+  onJumpTo,
+}: {
+  item: CallItem;
+  activeId: string;
+  onJumpTo?: (key: string) => void;
+}) {
   const { t, locale } = useI18n();
   const trigger = useRef<HTMLButtonElement>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
@@ -161,7 +205,7 @@ export function CallBlock({ item, activeId }: { item: CallItem; activeId: string
   }, [page]);
   const canPlay = item.audio.trim() !== "" && item.audio !== "incomplete" && item.callId !== "";
   const origin = t(callOriginKey(item.originKind));
-  const available = canPlay || item.turns.length > 0;
+  const available = canPlay || item.turns.length > 0 || item.items.length > 0;
   return (
     <>
       <button
@@ -193,6 +237,7 @@ export function CallBlock({ item, activeId }: { item: CallItem; activeId: string
             item={item}
             instance={canPlay ? activeId : null}
             onClose={() => setPage(null)}
+            onJumpTo={onJumpTo}
           />,
           page,
         )}

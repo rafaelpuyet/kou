@@ -4,6 +4,7 @@ import {
   AttachmentSchema,
   ApprovalSideSchema,
   CallEndingSchema,
+  CallItemSchema,
   CallTurnSchema,
   MessageButtonSchema,
   NoticeCodeSchema,
@@ -15,11 +16,15 @@ import {
   TurnPhaseSchema,
 } from "../common.js";
 
+/** Call during which it was sent; its `call` event lists it in `items`. */
+const duringCall = z.string().optional();
+
 export const PushMessageEventSchema = z.looseObject({
   id: z.number(),
   kind: z.literal("message"),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   text: z.string(),
   replyTo: z.number().optional(),
   buttons: z.array(MessageButtonSchema).optional(),
@@ -137,6 +142,7 @@ export const ProgressEventSchema = z.looseObject({
   outcome: ProgressOutcomeSchema.optional(),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   tool: z.string(),
   detail: z.string(),
 });
@@ -161,6 +167,7 @@ export const ApprovalEventSchema = z.looseObject({
   kind: z.literal("approval"),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   requestId: z.string(),
   text: z.string(),
   options: z.array(PushOptionSchema),
@@ -193,6 +200,7 @@ export const QuestionEventSchema = z.looseObject({
   kind: z.literal("question"),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   question: z.string(),
   options: z.array(z.string()),
   questions: z.array(z.object({question: z.string(), options: z.array(z.string()).optional()})).min(1).max(5).optional(),
@@ -215,6 +223,7 @@ export const HandoffEventSchema = z.looseObject({
   kind: z.literal("handoff"),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   handoffId: z.string(),
   message: z.string(),
   expiresAt: z.number(),
@@ -236,6 +245,7 @@ export const ViewEventSchema = z.looseObject({
   kind: z.literal("view"),
   at: z.number(),
   sessionId: z.string().optional(),
+  callId: duringCall,
   viewId: z.string(),
   title: z.string(),
   code: z.string(),
@@ -254,6 +264,9 @@ export const CallEventSchema = z.looseObject({
   turns: z.array(CallTurnSchema),
   /** How the call ended; absent in calls saved by older servers. */
   ending: CallEndingSchema.optional(),
+  /** Start of the recording: a turn or an item is at `at - startedAt` in it. */
+  startedAt: z.number().optional(),
+  items: z.array(CallItemSchema).optional(),
   initiator: z.string().optional(),
   initiatorKind: z.enum(["routine", "notification", "agent", "user"]).optional(),
   initiatorTitle: z.string().optional(),

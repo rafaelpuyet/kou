@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CallOverlay } from "../../src/renderer/src/components/CallOverlay";
+import { parsePushEvent } from "../../src/renderer/src/api/models";
+import { applyServerEvent, chatKey, useChatStore } from "../../src/renderer/src/store/chat";
 import { useCallStore } from "../../src/renderer/src/store/call";
 import { MessageBubble } from "../../src/renderer/src/components/chat/MessageBubble";
 import { VoicePlayer } from "../../src/renderer/src/components/chat/MediaAttachment";
@@ -116,6 +118,7 @@ it("opens a call with transcript and audio together and filters without hiding p
         durationSeconds: 31,
         originKind: "routine",
         originTitle: "Team",
+        items: [],
         turns: [
           { role: "user", at: 1, text: "When?", tool: "", detail: "" },
           { role: "assistant", at: 2, text: message.text, tool: "", detail: "" },
@@ -133,18 +136,26 @@ it("opens a call with transcript and audio together and filters without hiding p
   expect(screen.getByRole("button", { name: "Play recording" })).toBeTruthy();
 });
 
-it("returns to the chat and resumes a live call without hanging up", () => {
+it("shows in the call what was sent during it, and resumes from the chat without hanging up", () => {
   const original = useCallStore.getState();
   const endCall = vi.fn();
   useCallStore.setState({
     status: "live",
     endCall,
-    turns: [{ id: "1", role: "tool", text: "calendar" }],
+    turns: [{ id: "1", role: "tool", text: "calendar", at: 1 }, { id: "2", role: "user", text: "thanks", at: 3 }],
+    instanceId: "home",
+    sessionId: "agenda",
   });
+  const sent = (raw: Record<string, unknown>) =>
+    useChatStore.getState().updateChat(chatKey("home", "agenda"), (chat) => applyServerEvent(chat, parsePushEvent(raw)).chat);
+  sent({ id: 1, kind: "message", at: 1, text: "before the call" });
+  sent({ id: 2, kind: "call-live", at: 1, callId: "c" });
+  sent({ id: 3, kind: "question", at: 2, callId: "c", question: "Which day?", options: ["Monday"] });
+  sent({ id: 4, kind: "approval", at: 4, callId: "c", requestId: "r", text: "Run it?", options: [{ id: "si", text: "Yes" }], expiresAt: Date.now() + 60_000 });
   try {
     render(<CallOverlay />);
     expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
-    expect(screen.getByRole("log").textContent).toContain("calendar");
+    expect(screen.getByRole("log").textContent).toMatch(/^(?!.*before the call).*calendar.*Which day\?.*thanks.*Run it\?/);
     fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("log")).toBeNull();
@@ -154,5 +165,6 @@ it("returns to the chat and resumes a live call without hanging up", () => {
   } finally {
     cleanup();
     useCallStore.setState(original);
+    useChatStore.getState().removeChat(chatKey("home", "agenda"));
   }
 });

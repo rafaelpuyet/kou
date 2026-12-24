@@ -256,9 +256,6 @@ async function prepareCall({ ctx, input, worker, scope }: PendingCall): Promise<
     if (worker && ("emoji" in result || ("bubbles" in result && (
       result.replyTo || result.bubbles.length !== 1 || result.bubbles[0]!.media?.length
     )))) return { reason: "A routine finishes with one text or [SILENT]." };
-    if (scope?.voice?.connected && "bubbles" in result && result.bubbles.some((b) => b.media?.length)) {
-      return { reason: "Voice takes text only." };
-    }
     return result;
   } catch (err) {
     return { reason: err instanceof Error ? err.message : String(err) };
@@ -280,7 +277,11 @@ async function deliverCall(target: SendRef, call: PendingCall, validation: Valid
     const result = await gated<SendResult>("send_message", ctx, input, async () => {
       currentRunScope()?.signal?.throwIfAborted();
       if (scope?.voice?.connected && "bubbles" in validation) {
-        for (const bubble of validation.bubbles) scope.voice.speak(bubble.text);
+        for (const [index, bubble] of (scope.voice.live ? validation.bubbles : []).entries()) {
+          // Files go to the chat, which the call screen shows; their caption is spoken.
+          if (bubble.media?.length && await target.bubbles?.([bubble]) === "failed") return retryable(`Bubble ${index} could not be delivered; send only from that one on.`);
+          if (bubble.text.trim() !== "") scope.voice.speak(bubble.text);
+        }
         target.used = true;
         target.onChange?.();
         return { delivered: scope.voice.live };

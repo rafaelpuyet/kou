@@ -2,8 +2,13 @@ import { useI18n } from "../../i18n";
 import { useCallStore } from "../../store/call";
 import { Icon } from "../Icon";
 import { SessionEmblem, useEmblem } from "../SessionEmblem";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useChatStore, type InstanceChat } from "../../store/chat";
+import { ApprovalCard } from "../chat/ApprovalCard";
+import { ImageViewer } from "../chat/ImageViewer";
+import type { OpenImage } from "../chat/MediaAttachment";
+import { TimelineItemView } from "../chat/TimelineItemView";
 
 export function VoiceMark({ sessionKey, state }: { sessionKey: string; state: string }) {
   const mark = useEmblem(sessionKey);
@@ -22,15 +27,70 @@ export function VoiceMark({ sessionKey, state }: { sessionKey: string; state: st
   );
 }
 
-export function Transcript() {
+/** What was sent during the call in progress, for its screen. */
+function sentIn(chat: InstanceChat | undefined) {
+  const callId = chat?.liveCall;
+  if (!chat || !callId) return { items: [], approvals: [] };
+  return {
+    items: chat.items.filter((item) => item.callId === callId && item.kind !== "call"),
+    approvals: chat.approvals.filter((item) => item.event.callId === callId),
+  };
+}
+
+export function useSentCount(sessionKey: string): number {
+  return useChatStore((state) => {
+    const { items, approvals } = sentIn(state.chats[sessionKey]);
+    return items.length + approvals.length;
+  });
+}
+
+export function Transcript({ sessionKey, instanceId, sessionId }: { sessionKey: string; instanceId: string; sessionId: string }) {
   const { t } = useI18n();
+  const [image, setImage] = useState<OpenImage | null>(null);
+  const { items, approvals } = sentIn(useChatStore((state) => state.chats[sessionKey]));
+  const count = items.length + approvals.length;
   const turns = useCallStore((state) => state.turns);
   const partialText = useCallStore((state) => state.partialText);
   const [follow, setFollow] = useState(true);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (follow && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [turns, partialText, follow]);
+  }, [turns, partialText, count, follow]);
+
+  const target = { activeId: instanceId, sessionId };
+  const rows: { key: string; at: number; node: ReactNode }[] = [
+    ...turns.map((turn) => ({
+      key: turn.id,
+      at: turn.at,
+      node: (
+        <div className={`call-turn call-turn-${turn.role}`}>
+          <span className="call-turn-role">
+            {turn.role === "user" ? t("call.you") : turn.role === "tool" ? t("call.tool") : t("call.kou")}
+          </span>
+          <p className="call-turn-text">{turn.text}</p>
+        </div>
+      ),
+    })),
+    ...items.map((item) => ({
+      key: item.key,
+      at: item.at,
+      node: (
+        <TimelineItemView
+          // The voice says the text of a message: here only its files are missing.
+          item={item.kind === "assistant" ? { ...item, text: "" } : item}
+          {...target}
+          side={item.kind === "assistant" ? "other" : null}
+          searchQuery=""
+          onOpenImage={setImage}
+        />
+      ),
+    })),
+    ...approvals.map((approval) => ({
+      key: approval.key,
+      at: approval.event.at,
+      node: <ApprovalCard approval={approval} {...target} />,
+    })),
+  ].sort((a, b) => a.at - b.at);
 
   return (
     <section className="call-history">
@@ -53,16 +113,11 @@ export function Transcript() {
           setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 32);
         }}
       >
-        {!turns.length && !partialText.trim() && (
+        {!rows.length && !partialText.trim() && (
           <p className="call-placeholder">{t("call.noTurns")}</p>
         )}
-        {turns.map((turn) => (
-          <div key={turn.id} className={`call-turn call-turn-${turn.role}`}>
-            <span className="call-turn-role">
-              {turn.role === "user" ? t("call.you") : turn.role === "tool" ? t("call.tool") : t("call.kou")}
-            </span>
-            <p className="call-turn-text">{turn.text}</p>
-          </div>
+        {rows.map((row) => (
+          <div key={row.key} className="call-row">{row.node}</div>
         ))}
         {partialText.trim() && (
           <div className="call-turn call-turn-assistant is-partial">
@@ -71,6 +126,7 @@ export function Transcript() {
           </div>
         )}
       </div>
+      {image && <ImageViewer image={image} onClose={() => setImage(null)} />}
     </section>
   );
 }

@@ -94,7 +94,9 @@ export function createHandleTurn(deps: TurnDeps) {
         storedUserText: added.length === 0 ? ctx.storedUserText : input,
         onMessages: (messages) => ctx.onMessages?.(voice.connected
           ? messages.map((m) => ({ ...m, name: "voice" })) : messages),
-        onProgress: (event) => voice.connected ? voice.progress(event) : ctx.onProgress?.(event),
+        // A change to a routine is a card of the chat, also during a call.
+        onProgress: (event) => voice.connected && !event.outcome?.startsWith("routine-")
+          ? voice.progress(event) : ctx.onProgress?.(event),
       });
     });
   };

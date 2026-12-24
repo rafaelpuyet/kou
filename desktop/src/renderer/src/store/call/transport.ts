@@ -146,22 +146,7 @@ function micHandlers(gen: number): MicrophoneHandlers {
 function handleLiveEvent(gen: number, event: CallLiveEvent): void {
   if (gen !== generation) return;
   const current = useCallStore.getState();
-  const result = reduceCallEvent(
-    {
-      status: current.status,
-      turns: current.turns,
-      partialText: current.partialText,
-      partialId: current.partialId,
-      seenIds: current.seenIds,
-      kouSpeaking: current.kouSpeaking,
-      listening: current.listening,
-      userSpeaking: current.userSpeaking,
-      activeTool: current.activeTool,
-      error: current.error,
-      voiceReady: current.voiceReady,
-    },
-    event,
-  );
+  const result = reduceCallEvent(current, event);
   if (event.type === "speech-pending") player?.hold();
   if (event.type === "speech-discarded") player?.resume();
   if (result.stopAudio) player?.stop();

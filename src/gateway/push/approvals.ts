@@ -240,6 +240,7 @@ export function waiting(
   reasonCode?: PushApproval["reasonCode"];
   reasonParams?: TextParams;
   preview?: string;
+  callId?: string;
 }> {
   const now = Date.now();
   const defaultId = sessionOf(ctx, undefined);
@@ -259,6 +260,7 @@ export function waiting(
             ...(e.reasonCode !== undefined ? { reasonCode: e.reasonCode } : {}),
             ...(e.reasonParams !== undefined ? { reasonParams: e.reasonParams } : {}),
             ...(e.preview !== undefined ? { preview: e.preview } : {}),
+            ...(e.callId !== undefined ? { callId: e.callId } : {}),
           },
         ]
       : [],

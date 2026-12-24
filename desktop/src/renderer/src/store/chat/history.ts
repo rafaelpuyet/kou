@@ -6,6 +6,11 @@ import { eventKey, isRoutineNotice, noticeFailure } from "./types";
 import type { TimelineItem, UserMessageItem } from "./types";
 
 export function historyItem(message: HistoryMessage): TimelineItem | null {
+  const item = timelineItem(message);
+  return item && message.callId ? { ...item, callId: message.callId } : item;
+}
+
+function timelineItem(message: HistoryMessage): TimelineItem | null {
   const key = eventKey(message.id);
   const at = Date.parse(message.at) || 0;
   switch (message.kind) {
@@ -66,6 +71,7 @@ export function historyItem(message: HistoryMessage): TimelineItem | null {
         at,
         durationSeconds: message.durationSeconds,
         turns: message.turns,
+        items: message.callItems,
         callId: message.callId,
         audio: message.callAudio,
         ending: message.callEnding,

@@ -1,19 +1,13 @@
 import { asObject, bool, cleanFileName, instantString, list, num, numOrNull, parseParams, str, toEpoch } from "./parse";
 import type { Json, TextParams } from "./parse";
+import { parseCallReference, parseCallTurn } from "./call";
+import type { CallReference, CallTurn } from "./call";
 
 export interface PushAttachment {
   path: string;
   mime: string;
   name: string;
   bytes: number;
-}
-
-export interface CallTurn {
-  role: string;
-  text: string;
-  at: number;
-  tool: string;
-  detail: string;
 }
 
 export type QuestionState = "pending" | "answered" | "expired" | "interrupted";
@@ -136,6 +130,7 @@ export interface PushEvent {
   callId: string;
   callAudio: string;
   callEnding: string;
+  callItems: CallReference[];
   callInvitation: CallInvitation | null;
   messageId: number | null;
   /** Last event another client read, on a `read` event. */
@@ -184,17 +179,6 @@ export function parseAttachments(raw: unknown): PushAttachment[] {
   return list(raw)
     .map(parseAttachment)
     .filter((item): item is PushAttachment => item !== null);
-}
-
-export function parseCallTurn(raw: unknown): CallTurn {
-  const json = asObject(raw);
-  return {
-    role: str(json.role, "assistant"),
-    text: str(json.text),
-    at: toEpoch(json.at),
-    tool: str(json.tool),
-    detail: str(json.detail),
-  };
 }
 
 export function parseQuestionResult(raw: unknown): QuestionResult {
@@ -320,6 +304,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     callId: str(json.callId),
     callAudio: str(json.audio),
     callEnding: str(json.ending),
+    callItems: list(json.items).map(parseCallReference),
     callInvitation: kind === "call-request" ? parseCallInvitation(json) : null,
     messageId: numOrNull(json.messageId),
     through: num(json.through),

@@ -118,6 +118,15 @@ export const CallTurnSchema = z.union([
 ]);
 export type CallTurn = z.infer<typeof CallTurnSchema>;
 
+/** What was sent during a call; the event `id` holds it. */
+export const CallItemSchema = z.looseObject({
+  id: z.number(),
+  kind: z.enum(["message", "view", "question", "approval", "handoff", "progress"]),
+  at: z.number(),
+  title: z.string().optional(),
+});
+export type CallItem = z.infer<typeof CallItemSchema>;
+
 export const CallEndingSchema = z.enum(["hangup", "interrupted", "unanswered"]);
 
 export const CallOriginSchema = z.looseObject({

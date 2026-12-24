@@ -210,7 +210,7 @@ export function TimelineItemView({
     case "view":
       return <ViewCard item={item} activeId={activeId} sessionId={sessionId} />;
     case "call":
-      return <CallBlock item={item} activeId={activeId} />;
+      return <CallBlock item={item} activeId={activeId} onJumpTo={onJumpTo} />;
     case "handoff":
       return <HandoffCard item={item} activeId={activeId} sessionId={sessionId} />;
     default:

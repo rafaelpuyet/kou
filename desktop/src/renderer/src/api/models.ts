@@ -14,7 +14,6 @@ export type {
 export {
   parseAttachment,
   parseAttachments,
-  parseCallTurn,
   parseQuestionResult,
   parseQuestion,
   questionState,
@@ -29,7 +28,6 @@ export {
 } from "./models/push";
 export type {
   PushAttachment,
-  CallTurn,
   QuestionState,
   QuestionResult,
   Question,
@@ -127,10 +125,14 @@ export type {
   ConnectorImport
 } from "./models/connectors";
 export {
-  parseCallLiveEvent
+  parseCallLiveEvent,
+  parseCallReference,
+  parseCallTurn
 } from "./models/call";
 export type {
-  CallLiveEvent
+  CallLiveEvent,
+  CallReference,
+  CallTurn
 } from "./models/call";
 export {
   parsePairResult,

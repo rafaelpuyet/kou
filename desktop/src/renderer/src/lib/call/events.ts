@@ -24,6 +24,8 @@ export interface CallLine {
   id: string;
   role: "user" | "assistant" | "tool";
   text: string;
+  /** On the server's clock, like what is sent to the chat meanwhile. */
+  at: number;
 }
 
 export interface CallEventState {
@@ -31,6 +33,7 @@ export interface CallEventState {
   turns: CallLine[];
   partialText: string;
   partialId: string | null;
+  partialAt: number;
   seenIds: string[];
   kouSpeaking: boolean;
   listening: boolean;
@@ -46,6 +49,7 @@ export function initialCallEventState(): CallEventState {
     turns: [],
     partialText: "",
     partialId: null,
+    partialAt: 0,
     seenIds: [],
     kouSpeaking: false,
     listening: false,
@@ -60,6 +64,10 @@ export interface CallEventResult {
   state: CallEventState;
   audio?: string;
   stopAudio?: boolean;
+}
+
+function lastAt(state: CallEventState): number {
+  return state.turns.at(-1)?.at ?? 0;
 }
 
 function flushPartial(state: CallEventState): CallEventState {
@@ -80,6 +88,7 @@ function flushPartial(state: CallEventState): CallEventState {
         id: state.partialId ?? `assistant-${state.turns.length}`,
         role: "assistant",
         text: state.partialText,
+        at: state.partialAt || lastAt(state),
       },
     ],
     partialText: "",
@@ -101,6 +110,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
             id: `earlier-${index}`,
             role: turn.role === "user" || turn.role === "tool" ? turn.role : "assistant",
             text: turn.tool ? toolLine(turn.tool, turn.detail) : turn.text,
+            at: turn.at,
           })),
           partialText: "",
           partialId: null,
@@ -138,7 +148,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
         state: {
           ...state,
           turns: text
-            ? [...state.turns, { id: `user-${state.turns.length}`, role: "user", text }]
+            ? [...state.turns, { id: `user-${state.turns.length}`, role: "user", text, at: event.at || lastAt(state) }]
             : state.turns,
           partialText: "",
           partialId: null,
@@ -150,7 +160,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
     }
     case "message-start": {
       const next = state.partialText.trim() ? flushPartial(state) : state;
-      return { state: { ...next, partialId: event.id || null, partialText: "" } };
+      return { state: { ...next, partialId: event.id || null, partialAt: event.at, partialText: "" } };
     }
     case "text": {
       if (!event.delta) return { state };
@@ -190,6 +200,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
               id: event.id || `assistant-${next.turns.length}`,
               role: "assistant",
               text: event.text,
+              at: event.at || lastAt(next),
             },
           ],
         };
@@ -216,7 +227,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
         state: {
           ...state,
           activeTool: event.tool || event.detail,
-          turns: [...state.turns, { id: `tool-${state.turns.length}`, role: "tool", text }],
+          turns: [...state.turns, { id: `tool-${state.turns.length}`, role: "tool", text, at: event.at || lastAt(state) }],
         },
       };
     }
@@ -238,6 +249,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
               id: message.id || `assistant-${next.turns.length}`,
               role: "assistant",
               text: message.text,
+              at: event.at || lastAt(next),
             },
           ],
           seenIds:

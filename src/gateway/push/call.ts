@@ -7,11 +7,12 @@ import { seedHistory } from "./seed.js";
 import { sessionOf } from "./session.js";
 import { transcribeSafely } from "./voice-uploads.js";
 
-export function configureCall(ctx: PushChannelContext, opts: { turn: (text: string, run: VoiceTurn) => Promise<string>; speak: (text: string) => Promise<Uint8Array>; warm?: () => Promise<void>; hold?: () => () => void }): void {
+export function configureCall(ctx: PushChannelContext, opts: { turn: (text: string, run: VoiceTurn) => Promise<string>; speak: (text: string) => Promise<Uint8Array>; warm?: () => Promise<void>; hold?: () => () => void; language?: () => string }): void {
   ctx.opts.callTurn = opts.turn;
   ctx.opts.callSpeak = opts.speak;
   ctx.opts.callWarm = opts.warm;
   ctx.opts.callHold = opts.hold;
+  ctx.opts.callLanguage = opts.language;
   attachLive(ctx, );
 }
 
@@ -40,11 +41,17 @@ export function attachLive(ctx: PushChannelContext): void {
   const turn = ctx.opts.callTurn;
   const speak = ctx.opts.callSpeak;
   if (turn === undefined || speak === undefined) return;
+  ctx.queue.call = {
+    of: (sessionId) => ctx.live?.callIn(sessionId),
+    sent: ({ kind, sessionId }) => {
+      if (kind === "question" || kind === "approval" || kind === "handoff") ctx.live?.announce(sessionId!, kind);
+    },
+  };
   ctx.live = attachLiveCall(ctx.server, {
     devices: ctx.devices,
     consumeTicket: (ticket) => consumeTicket(ctx, ticket, "call-live"),
     dataDir: ctx.opts.dataDir,
-    ...(ctx.opts.resolveSession !== undefined ? { resolveSession: ctx.opts.resolveSession } : {}),
+    resolveSession: (id) => sessionOf(ctx, id),
     isRinging: (id) => ctx.calls.isRinging(id),
     isRingingAny: () => ctx.calls.isRingingAny(),
     accept: (id) => ctx.calls.take(id),
@@ -55,6 +62,15 @@ export function attachLive(ctx: PushChannelContext): void {
     transcribe: (audio, name) => transcribeSafely(ctx, audio, name),
     turn,
     speak,
+    ...(ctx.opts.callLanguage !== undefined ? { language: ctx.opts.callLanguage } : {}),
+    onSpeech: (id, said, since) => {
+      // What the person says next answers the question they had in front of them.
+      for (const event of ctx.queue.pending()) {
+        if (event.kind === "question" && event.callId === id && event.at < since) {
+          ctx.queue.push({ kind: "question-done", sessionId: event.sessionId, questionId: event.id, answer: said });
+        }
+      }
+    },
     ...(ctx.opts.callWarm !== undefined ? { warmVoice: ctx.opts.callWarm } : {}),
     ...(ctx.opts.callReturnMs !== undefined ? { returnMs: ctx.opts.callReturnMs } : {}),
     ...(ctx.opts.callHold !== undefined ? { holdVoiceModels: ctx.opts.callHold } : {}),
@@ -66,6 +82,8 @@ export function attachLive(ctx: PushChannelContext): void {
         ...ctx.queue.callOrigin(id),
         audio,
         ending,
+        ...ctx.queue.callItems(id),
+        startedAt,
         at: endedAt,
         durationSeconds: Math.max(1, Math.round((endedAt - startedAt) / 1000)),
         turns,
@@ -99,6 +117,8 @@ export async function restoreCallHistory(ctx: PushChannelContext): Promise<void>
         turns,
         audio,
         ending,
+        startedAt,
+        ...ctx.queue.callItems(id),
         ...ctx.queue.callOrigin(id, initiator),
       });
       await settle();

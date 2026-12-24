@@ -69,6 +69,7 @@ export interface PushOptions {
   callWarm?: () => Promise<void>;
   /** Keeps the local transcription model loaded while the call is connected. */
   callHold?: () => () => void;
+  callLanguage?: () => string;
   /** Snapshot of the subagents working in one chat session, included in `/history`. */
   subagents?: (sessionId: string) => { active: number; items: Array<{ id: string; name: string }> };
   /** Desktop control state for the on-screen indicator (`/computer/status`). */

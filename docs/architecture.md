@@ -982,6 +982,14 @@ A session holds one conversation at a time. Opening a call publishes `call-live`
 meanwhile, from any device, are stored and accepted at once, keep their dispatch pending and run in
 order once the call is saved and the agent has finished what the call left. An answer to a question
 goes into the call as if it had been said. Other sessions are not affected.
+
+Files, images, widgets, questions, approvals, browser handoffs and routine changes produced during a call are
+ordinary events of the chat, stored at once with the call's `callId`, so they survive any ending and appear
+once. The call screen shows them among the turns while `callId` matches the open call. What needs an answer
+is also announced with a short fixed phrase in the voice's language, and what the person says next closes a
+question they had on screen. The `call` event keeps tool activity and the transcript, plus `startedAt` and
+`items` (`id`, `kind`, `at`, `title`), references to those events; `at - startedAt` is the position in the
+recording. Both fields are absent from older calls.
 The channel warms local speech synthesis and the local STT model when an invitation is announced (`ring`) and
 on every `/call/live` connection. STT warmup runs in the background so it never delays `voice-ready`
 or fails the call. Each call holds the local STT model loaded until it ends, so long silences during the call do not evict it.

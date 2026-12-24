@@ -27,6 +27,8 @@ export class LiveCall {
   private ready = false;
   /** Newer speech replaces the transcript in progress. */
   private heard = 0;
+  private speechAt = 0;
+  private announced = 0;
   private turnCount = 0;
   private transcribing?: { clips: Buffer[]; text: Promise<string | null> };
   private continuation?: Buffer[];
@@ -126,6 +128,11 @@ export class LiveCall {
     this.record(() => this.recording?.interrupt(Date.now()));
   }
 
+  /** Says that something on the screen needs the person. */
+  announce(text: string): void {
+    if (!this.ended) this.utter(`screen:${++this.announced}`, text);
+  }
+
   /** What the person answered on the screen, taken as said. */
   tell(text: string): boolean {
     if (this.ended) return false;
@@ -152,6 +159,7 @@ export class LiveCall {
     // Only audio that has not reached the agent may be replayed.
     this.continuation = this.transcribing?.clips;
     this.heard += 1;
+    this.speechAt = Date.now();
     this.reply.pause();
     this.send({ type: "speech-start" });
     this.record(() => this.recording?.interrupt(Date.now()));
@@ -204,7 +212,21 @@ export class LiveCall {
     }
     log.info(`[call] transcript ${said.length} chars`);
     this.transcribing = undefined;
+    this.opts.onSpeech?.(this.call.id, said, this.speechAt);
     this.said(said);
+  }
+
+  private utter(id: string, text: string): void {
+    const at = Date.now();
+    this.send({ type: "message-start", id, at });
+    this.send({ type: "text", id, delta: text, at });
+    const { sentences, rest } = takeSentences(text);
+    for (const sentence of [...sentences, rest]) {
+      const spoken = spokenText(sentence);
+      if (spoken !== "") this.reply.say(spoken);
+    }
+    this.send({ type: "message", id, text, at });
+    this.keep({ role: "assistant", text, at });
   }
 
   private async respond(text: string, note = false): Promise<void> {
@@ -218,17 +240,8 @@ export class LiveCall {
       const clean = cleanSpokenText(reply);
       if (clean === "" || isSilentText(clean)) return;
       const id = `${number}:${messages.length + 1}`;
-      const at = Date.now();
-      this.send({ type: "message-start", id, at });
-      this.send({ type: "text", id, delta: clean, at });
-      const { sentences, rest } = takeSentences(clean);
-      for (const sentence of [...sentences, rest]) {
-        const spoken = spokenText(sentence);
-        if (spoken !== "") this.reply.say(spoken);
-      }
-      this.send({ type: "message", id, text: clean, at });
+      this.utter(id, clean);
       messages.push({ id, text: clean });
-      this.keep({ role: "assistant", text: clean, at });
     };
     const joined = this.channel.connected || this.call.owner !== undefined;
     try {

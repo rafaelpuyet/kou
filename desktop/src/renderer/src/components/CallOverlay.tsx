@@ -10,7 +10,7 @@ import { useSessionsStore } from "../store/sessions";
 import { toolDisplayName } from "../lib/tools";
 import { Icon } from "./Icon";
 import { useTicker } from "./calloverlay/hooks";
-import { Transcript, VoiceMark } from "./calloverlay/widgets";
+import { Transcript, useSentCount, VoiceMark } from "./calloverlay/widgets";
 
 export function CallOverlay() {
   const { t } = useI18n();
@@ -70,6 +70,7 @@ export function CallOverlay() {
   const target = active ? instanceId : incomingInstanceId;
   const session = active ? sessionId : incomingSessionId;
   const sessionKey = target && session ? chatKey(target, session) : "";
+  const sent = useSentCount(sessionKey);
   const profile =
     useAppStore((state) => state.instances.find((item) => item.id === target)?.name) ||
     t("call.kou");
@@ -108,6 +109,11 @@ export function CallOverlay() {
       setTranscript(true);
     }
   }, [status, startedAt]);
+
+  // Something sent has to be seen, and may need an answer.
+  useEffect(() => {
+    if (sent > 0) setTranscript(true);
+  }, [sent]);
 
   useEffect(() => {
     if (!ended) return;
@@ -187,7 +193,7 @@ export function CallOverlay() {
             </button>
           </header>
         )}
-        <div className={`call-panel${showTranscript ? " with-log" : ""}`}>
+        <div className={`call-panel${showTranscript ? " with-log" : ""}${sent > 0 ? " with-items" : ""}`}>
           <div className="call-stage">
             <div className="call-head">
               <VoiceMark sessionKey={sessionKey} state={avatarState} />
@@ -278,7 +284,7 @@ export function CallOverlay() {
               </>
             )}
           </div>
-          {showTranscript && <Transcript />}
+          {showTranscript && <Transcript sessionKey={sessionKey} instanceId={target ?? ""} sessionId={session ?? ""} />}
         </div>
         </div>
       </section>

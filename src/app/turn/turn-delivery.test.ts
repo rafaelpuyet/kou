@@ -144,6 +144,8 @@ describe("turn flow", () => {
 
   it("speech interrupts a voice turn, idle hangup resumes silently, and the call tells the agent when it starts and how it ends", () =>
     withDir("kou-voice-turn-", async (dir) => {
+      const file = join(dir, "photo.png");
+      await writeFile(file, "photo");
       const voice = new VoiceChannel();
       const heard: string[] = [];
       const prompts: string[] = [];
@@ -151,7 +153,7 @@ describe("turn flow", () => {
         doStream: async ({ prompt, abortSignal }) => {
           prompts.push(JSON.stringify(prompt));
           if (prompts.length === 1) await new Promise<void>((resolve) => abortSignal!.addEventListener("abort", () => resolve(), { once: true }));
-          return { stream: toolCallStream("send_message", { kind: "message", text: prompts.length === 2 ? "Confirmed." : "[SILENT]" }) };
+          return { stream: toolCallStream("send_message", { kind: "message", bubbles: [prompts.length === 2 ? { text: "Confirmed.", media: [file] } : { text: "[SILENT]" }] }) };
         },
       });
       const push = new PushChannel({ dataDir: dir, printPairing: false });
@@ -170,6 +172,7 @@ describe("turn flow", () => {
         voice.close("lost");
         await request;
         assert.deepEqual(heard, ["Confirmed."]);
+        assert.deepEqual(push.events.since(0).flatMap((e) => e.kind === "message" ? [e.attachment?.name] : []), ["photo.png"], "a file sent by voice reaches the chat");
         assert.equal(prompts.length, 3);
         assert.match(prompts[2]!, /Previous request[\s\S]*You are now in a live voice call[\s\S]*First question[\s\S]*Correction[\s\S]*Confirmed[\s\S]*The call has ended\. The connection was lost/);
         const systems = prompts.map((prompt) => JSON.stringify(JSON.parse(prompt)[0]));

@@ -12,7 +12,8 @@ export const CALL_STARTED = [
   "They hear what you write in send_message: it is turned into speech, so never call `speak` or send audio.",
   "Talk the way people do: short, natural sentences, one idea each. No markdown, lists, tables, links, code, paths, tags or timestamps.",
   "Each send_message ends your spoken turn and their next words start another. They can interrupt you by talking.",
-  "Use tools as usual, but say only what matters about the result. If something needs a screen or a signature, say so in one sentence.",
+  "Use tools as usual, but say only what matters about the result.",
+  "Files, images, widgets, questions and approvals appear on their call screen and stay in the chat afterwards: when something has to be seen, send it and say in one short sentence that it is there. Ask simple questions by voice.",
   "Do not call them again: you are already talking.]",
 ].join(" ");
 

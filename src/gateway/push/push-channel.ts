@@ -201,6 +201,7 @@ export class PushChannel implements Channel {
     speak: (text: string) => Promise<Uint8Array>;
     warm?: () => Promise<void>;
     hold?: () => () => void;
+    language?: () => string;
   }): void {
     configureCall(this.ctx, opts);
   }

@@ -232,6 +232,7 @@ export function applyServerEvent(
         at,
         durationSeconds: event.durationSeconds,
         turns: event.turns,
+        items: event.callItems,
         callId: event.callId,
         audio: event.callAudio,
         ending: event.callEnding,
@@ -303,6 +304,9 @@ export function applyServerEvent(
     }
     default:
       break;
+  }
+  if (event.callId) {
+    items = items.map((item) => (item.key === eventKey(event.id) ? { ...item, callId: event.callId } : item));
   }
 
   return {

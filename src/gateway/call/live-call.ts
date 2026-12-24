@@ -4,6 +4,7 @@ import type { CallLiveClientEvent, CallLiveServerEvent } from "@kou/protocol";
 import { log } from "../../logger.js";
 import { dropWhenSilent } from "../live-socket.js";
 import type { CallEnding } from "./call-mode.js";
+import { onScreenPhrase, type OnScreen } from "./on-screen.js";
 import { SAMPLE_RATE, VAD_FRAME_SAMPLES } from "./live-audio.js";
 import { LiveCall } from "./live-session.js";
 import type { LiveCallIdentity, LiveCallOptions } from "./live-types.js";
@@ -184,6 +185,9 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
     },
     /** Gives the agent an answer the person tapped during the call, as if they had said it. */
     tell: (sessionId: string, text: string): boolean => open?.sessionId === sessionId && open.call.tell(text),
+    announce: (sessionId: string, kind: OnScreen): void => {
+      if (open?.sessionId === sessionId) open.call.announce(onScreenPhrase(kind, opts.language?.()));
+    },
     async drain() {
       open?.end("shutdown");
       for (const socket of wss.clients) socket.terminate();

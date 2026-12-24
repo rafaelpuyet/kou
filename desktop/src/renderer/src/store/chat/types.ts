@@ -1,5 +1,5 @@
 import type { ProgressOutcome } from "../../api/models/push";
-import type { AgentError, CallInvitation, CallTurn, HandoffInfo, PushAttachment, PushEvent, PushView, Question, TodoSummary } from "../../api/models";
+import type { AgentError, CallInvitation, CallReference, CallTurn, HandoffInfo, PushAttachment, PushEvent, PushView, Question, TodoSummary } from "../../api/models";
 
 export type SessionStatus = "idle" | "loading" | "ready" | "offline" | "unpaired";
 
@@ -86,6 +86,7 @@ export interface CallItem {
   at: number;
   durationSeconds: number;
   turns: CallTurn[];
+  items: CallReference[];
   callId: string;
   audio: string;
   ending: string;
@@ -101,7 +102,10 @@ export interface HandoffItem {
   handoff: HandoffInfo;
 }
 
-export type TimelineItem =
+export type TimelineItem = {
+  /** Call during which it was sent. */
+  callId?: string;
+} & (
   | UserMessageItem
   | AssistantMessageItem
   | ToolItem
@@ -109,7 +113,7 @@ export type TimelineItem =
   | QuestionItem
   | ViewItem
   | CallItem
-  | HandoffItem;
+  | HandoffItem);
 
 export interface ApprovalItem {
   key: string;

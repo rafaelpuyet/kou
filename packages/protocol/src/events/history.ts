@@ -3,6 +3,7 @@ import {
   ApprovalReasonCodeSchema,
   AttachmentSchema,
   CallEndingSchema,
+  CallItemSchema,
   CallTurnSchema,
   NoticeCodeSchema,
   PushOptionSchema,
@@ -17,6 +18,7 @@ export const HistoryApprovalSchema = z.looseObject({
   requestId: z.string(),
   text: z.string(),
   options: z.array(PushOptionSchema),
+  callId: z.string().optional(),
   at: z.string(),
   expiresAt: z.string(),
   challenge: z.string().optional(),
@@ -33,6 +35,8 @@ const historyBase = {
   id: z.number(),
   text: z.string(),
   at: z.string(),
+  /** Call during which it was sent. */
+  callId: z.string().optional(),
 };
 
 export const UserHistoryMessageSchema = z.looseObject({
@@ -96,6 +100,8 @@ export const CallHistoryMessageSchema = z.looseObject({
   durationSeconds: z.number(),
   turns: z.array(CallTurnSchema),
   ending: CallEndingSchema.optional(),
+  startedAt: z.number().optional(),
+  items: z.array(CallItemSchema).optional(),
   callId: z.string().optional(),
   audio: z.enum(["ready", "incomplete"]).optional(),
   initiator: z.string().optional(),

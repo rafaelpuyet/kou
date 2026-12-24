@@ -1,5 +1,20 @@
-import { asObject, list, str, toEpoch } from "./parse";
-import { parseCallTurn, type CallTurn } from "./push";
+import { asObject, list, num, str, toEpoch } from "./parse";
+
+export interface CallTurn {
+  role: string;
+  text: string;
+  at: number;
+  tool: string;
+  detail: string;
+}
+
+/** Something sent during a call: `id` is its message in the chat. */
+export interface CallReference {
+  id: number;
+  kind: string;
+  at: number;
+  title: string;
+}
 
 export interface CallLiveEvent {
   type: string;
@@ -36,5 +51,21 @@ export function parseCallLiveEvent(raw: unknown): CallLiveEvent {
     messages: list(json.messages)
       .map((item) => asObject(item))
       .map((item) => ({ id: str(item.id), text: str(item.text) })),
+  };
+}
+
+export function parseCallReference(raw: unknown): CallReference {
+  const json = asObject(raw);
+  return { id: num(json.id), kind: str(json.kind), at: toEpoch(json.at), title: str(json.title) };
+}
+
+export function parseCallTurn(raw: unknown): CallTurn {
+  const json = asObject(raw);
+  return {
+    role: str(json.role, "assistant"),
+    text: str(json.text),
+    at: toEpoch(json.at),
+    tool: str(json.tool),
+    detail: str(json.detail),
   };
 }

@@ -80,6 +80,8 @@ export async function handleHistory(
                   callId: e.callId,
                   audio: e.audio,
                   ending: e.ending,
+                  startedAt: e.startedAt,
+                  items: e.items,
                   initiator: e.initiator,
                   initiatorKind: e.initiatorKind,
                   initiatorTitle: e.initiatorTitle,
@@ -115,6 +117,7 @@ export async function handleHistory(
             ...(e.kind === "view"
               ? { viewId: e.viewId, title: e.title, code: e.code, format: e.format }
               : {}),
+            ...(e.kind !== "call" && e.callId !== undefined ? { callId: e.callId } : {}),
             at: new Date(e.at).toISOString(),
           },
     );

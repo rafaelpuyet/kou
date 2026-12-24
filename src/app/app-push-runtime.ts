@@ -92,6 +92,7 @@ export function setupPushRuntime({
         return lines.join("\n");
       },
       speak: async (text) => (await synthesizeVoiceBytes(text, voiceSystem.voiceSettings(), dataDir, { phonon: residentPhonon.run })).audio,
+      language: () => voiceSystem.voiceSettings().language,
       warm: async () => {
         void voiceSystem.warmLocalStt().catch((err: unknown) =>
           log.warn(

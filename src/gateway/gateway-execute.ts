@@ -40,7 +40,7 @@ export async function executeTurn(
   signal.throwIfAborted();
   // Live progress: the loop emits, the channel renders (the phone = bubble + typing).
   // Internal turns keep their tool activity out of the chat channel.
-  const flush = msg.name === undefined ? channel.progress?.bind(channel) : undefined;
+  const flush = msg.name === undefined || msg.voice !== undefined ? channel.progress?.bind(channel) : undefined;
   let chain: Promise<unknown> = Promise.resolve();
   const onProgress =
     flush === undefined
@@ -55,6 +55,7 @@ export async function executeTurn(
           ) {
             return;
           }
+          if (msg.name !== undefined && p.outcome === undefined) return;
           // Drop stale progress so it cannot pollute the next turn's fresh bubble.
           if (signal.aborted) return;
           liveness.touch();

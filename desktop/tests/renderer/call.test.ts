@@ -43,7 +43,7 @@ describe("call live events", () => {
     result = reduceCallEvent(result.state, event({ type: "speech-start" }));
     expect(result.stopAudio).toBe(true);
     result = reduceCallEvent(result.state, event({ type: "transcript", text: "Hola Kou" }));
-    expect(result.state.turns).toEqual([{ id: "user-0", role: "user", text: "Hola Kou" }]);
+    expect(result.state.turns).toEqual([{ id: "user-0", role: "user", text: "Hola Kou", at: 1 }]);
     result = reduceCallEvent(result.state, event({ type: "message-start", id: "1:1" }));
     result = reduceCallEvent(result.state, event({ type: "text", id: "1:1", delta: "Hola" }));
     expect(result.state.partialText).toBe("Hola");
@@ -70,13 +70,14 @@ describe("call live events", () => {
         status: "live",
         partialId: "2:1",
         partialText: "Estoy diciendo",
+        partialAt: 7,
         kouSpeaking: true,
       },
       event({ type: "interrupted" }),
     );
     expect(result.stopAudio).toBe(true);
     expect(result.state.kouSpeaking).toBe(false);
-    expect(result.state.turns).toEqual([{ id: "2:1", role: "assistant", text: "Estoy diciendo" }]);
+    expect(result.state.turns).toEqual([{ id: "2:1", role: "assistant", text: "Estoy diciendo", at: 7 }]);
   });
 
   it("surfaces audio chunks and server errors", () => {
