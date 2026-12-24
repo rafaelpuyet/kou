@@ -77,7 +77,7 @@ export function Transcript({ sessionKey, instanceId, sessionId }: { sessionKey: 
       node: (
         <TimelineItemView
           // The voice says the text of a message: here only its files are missing.
-          item={item.kind === "assistant" ? { ...item, text: "" } : item}
+          item={item.kind === "assistant" && item.attachments.length > 0 ? { ...item, text: "" } : item}
           {...target}
           side={item.kind === "assistant" ? "other" : null}
           searchQuery=""

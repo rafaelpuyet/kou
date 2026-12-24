@@ -87,8 +87,9 @@ describe("call live events", () => {
     );
     expect(audio.audio).toBe("AAAA");
     expect(audio.state.kouSpeaking).toBe(true);
-    const failed = reduceCallEvent(audio.state, event({ type: "error", message: "no se entendió" }));
-    expect(failed.state.error).toBe("no se entendió");
+    const failed = reduceCallEvent(audio.state, event({ type: "error", message: "speech was not understood" }));
+    expect(failed.state.error).toMatch(/didn't catch|No te entendí/);
+    expect(reduceCallEvent(failed.state, event({ type: "speech-discarded" })).state.error).toBeNull();
   });
 });
 

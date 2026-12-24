@@ -13,6 +13,13 @@ function toolLine(tool: string, detail: string): string {
   return [tool ? toolDisplayName(tool, currentTranslate) : "", detail].filter(Boolean).join(" · ");
 }
 
+/** The server explains a failed answer in English; the person reads it in the app's language. */
+const ERROR_KEYS: Record<string, MessageKey> = {
+  "the voice detector could not be loaded": "call.listenFailed",
+  "speech was not understood": "call.notUnderstood",
+  "The reply could not be played. It is available as text.": "call.replyNotPlayed",
+};
+
 export type CallStatus = "idle" | "connecting" | "live" | "ended" | "failed";
 
 export interface CallDevice {
@@ -135,8 +142,9 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
         stopAudio: true,
       };
     case "speech-end":
-    case "speech-discarded":
       return { state: { ...state, userSpeaking: false } };
+    case "speech-discarded":
+      return { state: { ...state, userSpeaking: false, error: null } };
     case "interrupted":
       return {
         state: { ...flushPartial(state), kouSpeaking: false, activeTool: null },
@@ -270,7 +278,7 @@ export function reduceCallEvent(state: CallEventState, event: CallLiveEvent): Ca
       };
     }
     case "error":
-      return { state: { ...state, error: event.message.trim() || null } };
+      return { state: { ...state, error: currentTranslate(ERROR_KEYS[event.message.trim()] ?? "call.turnFailed") } };
     default:
       return { state };
   }
