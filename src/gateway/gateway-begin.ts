@@ -38,6 +38,7 @@ export async function begin(
   const ctrl = new AbortController();
   const signal = msg.signal === undefined ? ctrl.signal : AbortSignal.any([ctrl.signal, msg.signal]);
   currentSlot.inProgress = ctrl;
+  currentSlot.inCall = resume?.inCall ? () => true : undefined;
   const liveness = new TurnLiveness({ onTimeout: (err) => ctrl.abort(err) });
   const turnId = resume?.turnId ?? randomUUID();
   // The tagged subagent result is already in the transcript. This only wakes the parent.
@@ -158,6 +159,7 @@ export async function begin(
       }
       if (currentSlot.inProgress === ctrl) {
         currentSlot.inProgress = undefined;
+        currentSlot.inCall = undefined;
         if (status.state === "done") startCompaction();
       }
       if (!skipped) {

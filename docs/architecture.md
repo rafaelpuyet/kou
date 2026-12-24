@@ -967,9 +967,9 @@ The server pings `/call/live` and `/browser/live` clients every 15 seconds and d
 silent until the next ping. An app that connects with `resumable=1` is pinged every 5 seconds, gets a
 `ping` event every 3 (several seconds without events mean a dead connection) and can come back: when
 its socket closes with anything but a hang-up (1000 or 1005) or the app being closed (1001), the call
-waits 30 seconds while the agent keeps working and replies pile up. `/call/live?resume=<callId>` from the same device returns to it: `ready`
-carries the `callId` and every turn so far, and what was not heard is spoken. A resume of a finished
-call gets 410. `/call/status` reports the device's own open `callId`. A new call from the device whose
+waits 30 seconds while the agent keeps working and replies pile up. `/call/live?resume=<callId>` from
+the same device returns to it: `ready` carries the `callId` and every turn so far, and what was not
+heard is spoken. A resume of a finished call gets 410. `/call/status` reports the device's own open `callId`. A new call from the device whose
 connection is gone or has been silent for 2 seconds ends the old one at once; other devices get 409.
 When nobody comes back the call is saved with `ending: "interrupted"` (otherwise `hangup`, or
 `unanswered` for an invitation): a sentence cut in the middle is transcribed and given to the agent
@@ -977,6 +977,11 @@ marked as possibly incomplete, with what the person did not hear, and it goes on
 While a call is open its words are appended to `calls/<id>.turns.jsonl` next to the two PCM tracks. The
 next start after a crash turns them into the call's history and recording, and removes them only once
 both are saved.
+A session holds one conversation at a time. Opening a call publishes `call-live` in its session, and
+`/history` returns the open call's id as `call`; the final `call` event closes it. Chat messages sent
+meanwhile, from any device, are stored and accepted at once, keep their dispatch pending and run in
+order once the call is saved and the agent has finished what the call left. An answer to a question
+goes into the call as if it had been said. Other sessions are not affected.
 The channel warms local speech synthesis and the local STT model when an invitation is announced (`ring`) and
 on every `/call/live` connection. STT warmup runs in the background so it never delays `voice-ready`
 or fails the call. Each call holds the local STT model loaded until it ends, so long silences during the call do not evict it.

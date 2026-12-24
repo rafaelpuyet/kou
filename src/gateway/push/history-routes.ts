@@ -126,6 +126,7 @@ export async function handleHistory(
       approvals: waiting(ctx, sessionId),
       questions,
       turn: ctx.queue.openTurn(sessionId, defaultId) ?? null,
+      call: ctx.live?.callIn(sessionId) ?? null,
       ...(ctx.opts.subagents !== undefined ? { subagents: ctx.opts.subagents(sessionId) } : {}),
       cursor: ctx.queue.cursor(),
       epoch: ctx.queue.epoch,

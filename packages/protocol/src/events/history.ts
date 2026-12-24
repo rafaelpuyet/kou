@@ -171,5 +171,7 @@ export const HistoryResponseSchema = z.looseObject({
   before: z.number().nullable(),
   sessionId: z.string().optional(),
   turn: TurnStatusEventSchema.nullable().optional(),
+  /** Call open in this session on any device; messages sent meanwhile wait for it to end. */
+  call: z.string().nullable().optional(),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;

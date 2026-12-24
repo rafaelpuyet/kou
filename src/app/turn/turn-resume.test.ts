@@ -255,7 +255,7 @@ describe("chat turn resume", () => {
       const channel = testChannel();
       gatewayFor(dir, channel, handleFor(dir, next), store).resumeActiveTurns();
       await until(() => channel.sent.some((out) => out.text === "written"));
-      assert.match(prompts[0]!, /"toolName":"slow"[\s\S]*The call has ended\. Kou stopped unexpectedly/);
+      assert.match(prompts[0]!, /"toolName":"slow"[\s\S]*The call has ended\. Kou stopped and started again/);
       assert.equal((await loadTranscript(dir, "kou")).filter((row) => row.name === "call").length, 1);
       g.abortInProgress();
       await assert.rejects(turn, /server shutdown/);

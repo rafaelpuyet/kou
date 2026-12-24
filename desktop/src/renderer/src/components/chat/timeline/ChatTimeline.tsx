@@ -61,6 +61,11 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
   return (
     <>
       {banner}
+      {chat.liveCall && (
+        <div className="chat-banner" role="status">
+          <span>{t("call.chatWaits")}</span>
+        </div>
+      )}
       <div
         className={`chat-timeline${isEmpty ? " is-empty" : ""}`}
         ref={scrollRef}

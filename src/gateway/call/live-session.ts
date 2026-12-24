@@ -126,6 +126,21 @@ export class LiveCall {
     this.record(() => this.recording?.interrupt(Date.now()));
   }
 
+  /** What the person answered on the screen, taken as said. */
+  tell(text: string): boolean {
+    if (this.ended) return false;
+    this.heard += 1;
+    this.said(text);
+    return true;
+  }
+
+  private said(text: string): void {
+    const at = Date.now();
+    this.send({ type: "transcript", text, at });
+    this.keep({ role: "user", text, at });
+    void this.respond(text);
+  }
+
   /** Stops the turn and gives its reply up. */
   private silence(): void {
     this.current?.abort();
@@ -189,10 +204,7 @@ export class LiveCall {
     }
     log.info(`[call] transcript ${said.length} chars`);
     this.transcribing = undefined;
-    const at = Date.now();
-    this.send({ type: "transcript", text: said, at });
-    this.keep({ role: "user", text: said, at });
-    await this.respond(said);
+    this.said(said);
   }
 
   private async respond(text: string, note = false): Promise<void> {

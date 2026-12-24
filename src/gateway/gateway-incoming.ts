@@ -18,7 +18,7 @@ export async function incoming(state: GatewayState, msg: Incoming): Promise<Outg
 }
 
 async function receive(state: GatewayState, msg: Incoming): Promise<Outgoing> {
-  if (msg.clarificationId !== undefined) return schedule(state, msg);
+  if (msg.clarificationId !== undefined || msg.afterCall || (msg.voice === undefined && slot(state, resolveSessionId(state, msg.sessionId)).inCall?.())) return schedule(state, msg);
   const channelName = msg.channel;
   const msgText = msg.text;
   const msgUser = msg.user;

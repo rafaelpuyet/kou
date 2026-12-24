@@ -28,6 +28,8 @@ export interface Incoming {
   /** Message id in the active channel's conversation. */
   messageId?: number;
   clarificationId?: number;
+  /** It waited for a call: it runs in order, after what the call left running. */
+  afterCall?: boolean;
   /** Chat event id the owner replied to, plus a readable rendering of that message's content. */
   replyTo?: number;
   replyContent?: string;

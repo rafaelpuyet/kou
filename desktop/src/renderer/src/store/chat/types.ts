@@ -160,6 +160,8 @@ export interface InstanceChat {
   working: boolean;
   activity: string | null;
   incomingCall: CallInvitation | null;
+  /** Call open in this session on any device: messages wait for it to end. */
+  liveCall: string | null;
   subagents: { id: string; name: string }[];
   outbox: OutboxItem[];
   draftText: string;
@@ -178,6 +180,7 @@ export function emptyChat(): InstanceChat {
     working: false,
     activity: null,
     incomingCall: null,
+    liveCall: null,
     subagents: [],
     outbox: [],
     draftText: "",

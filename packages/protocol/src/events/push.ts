@@ -53,6 +53,15 @@ export const CallRequestEventSchema = z.looseObject({
 });
 export type CallRequestEvent = z.infer<typeof CallRequestEventSchema>;
 
+/** A call opened in this session; its `call` event says that it is over. */
+export const CallLiveEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("call-live"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  callId: z.string(),
+});
+
 export const CallRequestDoneEventSchema = z.looseObject({
   id: z.number(),
   kind: z.literal("call-request-done"),
@@ -282,6 +291,7 @@ export const PushEventSchema = z.discriminatedUnion("kind", [
   PushMessageEventSchema,
   NoticeEventSchema,
   CallRequestEventSchema,
+  CallLiveEventSchema,
   CallRequestDoneEventSchema,
   ErrorEventSchema,
   RetryEventSchema,

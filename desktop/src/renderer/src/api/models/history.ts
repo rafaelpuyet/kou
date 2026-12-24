@@ -46,6 +46,8 @@ export interface HistoryPage {
   epoch: string | null;
   reset: boolean;
   subagents: { active: number; items: SubagentInfo[] } | null;
+  /** Call open in this session. */
+  call: string | null;
 }
 
 export interface Pending {
@@ -130,6 +132,7 @@ export function parseHistoryPage(raw: unknown): HistoryPage {
     epoch: typeof json.epoch === "string" ? json.epoch : null,
     reset: json.reset === true,
     subagents: parseSubagents(json.subagents),
+    call: str(json.call) || null,
   };
 }
 

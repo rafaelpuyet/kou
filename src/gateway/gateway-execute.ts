@@ -11,7 +11,7 @@ import type { TurnLiveness } from "./turn-liveness.js";
 import type { LoopContext, LoopResult, BeforeTurn } from "./gateway-types.js";
 import type { TurnMetrics } from "./gateway-metrics.js";
 import type { GatewayState } from "./gateway-state.js";
-import { fireReview, recordWaiting, resolveSessionId, traceEvent } from "./gateway-state.js";
+import { fireReview, recordWaiting, resolveSessionId, slot, traceEvent } from "./gateway-state.js";
 import { awaitAnswer, cancelPendingAsk } from "./gateway-ask.js";
 import { waitForTurn } from "./gateway-notices.js";
 
@@ -224,6 +224,10 @@ export async function executeTurn(
         ? { showView: (view: { title: string; code: string; format: "html" | "svg" }) => channel.showView!({ ...view, sessionId }) }
         : {}),
       ask,
+      watchCall: (inCall) => {
+        slot(state, sessionId).inCall = inCall;
+        checkpoint?.watchCall(inCall);
+      },
       onMessages: appendTurn,
       afterClose,
       userMessageStored: userMessageStored && state.session !== undefined,

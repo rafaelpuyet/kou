@@ -44,6 +44,7 @@ export function applyServerEvent(
   let working = chat.working;
   let activity = chat.activity;
   let incomingCall = chat.incomingCall;
+  let liveCall = chat.liveCall;
   let subagents = chat.subagents;
   const at = event.at || Date.now();
 
@@ -218,7 +219,12 @@ export function applyServerEvent(
       effects.notify = { kind: "view", text: view.title.trim() || viewTitleFallback() };
       break;
     }
+    case "call-live": {
+      liveCall = event.callId;
+      break;
+    }
     case "call": {
+      if (liveCall === event.callId) liveCall = null;
       items = upsertItem(items, {
         kind: "call",
         key: eventKey(event.id),
@@ -300,7 +306,7 @@ export function applyServerEvent(
   }
 
   return {
-    chat: { ...chat, items, approvals, working, activity, incomingCall, subagents },
+    chat: { ...chat, items, approvals, working, activity, incomingCall, liveCall, subagents },
     effects,
   };
 }

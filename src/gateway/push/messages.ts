@@ -102,22 +102,31 @@ export function checkpointedMessages(ctx: PushChannelContext): Set<string> {
   return new Set(dataDir === undefined ? [] : createTurnCheckpointStore(dataDir).list("chat").map((turn) => turn.id));
 }
 
-/** A handler that throws left the message unrun: its dispatch stays pending for the next start. */
+/** A message to a session in a call waits for the call to end; an answer goes into the call.
+ *  A handler that throws left the message unrun: its dispatch stays pending for the next start. */
 export async function dispatchUserEvent(ctx: PushChannelContext, event: Extract<PushEvent, { kind: "user" }>): Promise<void> {
   if (ctx.handler === null) return;
   if (isRetiredDraftApproval(event)) {
     ctx.queue.dispatched(event.id);
     return;
   }
+  const sessionId = event.sessionId ?? sessionOf(ctx, undefined);
+  if (event.clarificationId !== undefined && ctx.live?.tell(sessionId, event.text)) {
+    ctx.queue.dispatched(event.id);
+    return;
+  }
+  const afterCall = await ctx.live?.released(sessionId);
+  if (ctx.handler === null) return;
   const replyContent = event.replyTo !== undefined ? replyContext(ctx, event.replyTo) : undefined;
-  await ctx.handler?.({
+  await ctx.handler({
     id: `push-${event.id}`,
     user: OWNER,
     channel: ctx.name,
     text: event.text,
     messageId: event.id,
     ...(event.clarificationId !== undefined ? { clarificationId: event.clarificationId } : {}),
-    sessionId: event.sessionId ?? sessionOf(ctx, undefined),
+    sessionId,
+    ...(afterCall ? { afterCall } : {}),
     ...(event.replyTo !== undefined && replyContent !== undefined
       ? { replyTo: event.replyTo, replyContent }
       : {}),

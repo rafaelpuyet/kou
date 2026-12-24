@@ -55,6 +55,7 @@ export interface LiveCallOptions {
   holdVoiceModels?: () => () => void;
   /** Test seam: how long a call waits for a device that lost its connection. */
   returnMs?: number;
+  onOpen?: (call: LiveCallIdentity) => void;
   onCall?: (call: LiveCallRecord) => void;
   onHangUp?: (id: string) => void;
 }

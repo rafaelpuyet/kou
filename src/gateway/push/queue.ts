@@ -55,6 +55,7 @@ export type PushEvent =
       params?: TextParams;
     }
   | ({ id: number; kind: "call-request"; at: number; sessionId?: string; callId: string; reason: string; expiresAt: number } & CallOrigin)
+  | { id: number; kind: "call-live"; at: number; sessionId?: string; callId: string }
   | { id: number; kind: "call-request-done"; at: number; sessionId?: string; callId: string; answered: boolean }
   | {
       id: number;

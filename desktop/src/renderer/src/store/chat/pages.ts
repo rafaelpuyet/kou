@@ -38,6 +38,7 @@ export function chatFromHistoryPage(
     items: sortItems([...items, ...pendingLocal]),
     approvals: [...approvals, ...previous.approvals.filter((item) => arrivedLater(item.event.id))],
     subagents: page.subagents?.items ?? previous.subagents,
+    liveCall: page.call,
     status: "ready",
     error: null,
   };

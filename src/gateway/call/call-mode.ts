@@ -20,7 +20,7 @@ const HOW: Record<CallEnding, string> = {
   hangup: "The person hung up.",
   lost: "The connection was lost and they did not come back.",
   shutdown: "Kou was closing.",
-  crash: "Kou stopped unexpectedly, so the person may not have heard your last words.",
+  crash: "Kou stopped and started again, so the person may not have heard your last words.",
 };
 
 /** The reason was written by a worker that may have read outside content, so it is evidence. */

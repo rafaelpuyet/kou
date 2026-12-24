@@ -382,3 +382,13 @@ describe("chat item state", () => {
     expect(failedTurn.chat.items.at(-1)).toMatchObject({ kind: "assistant", id: 5, notice: true });
   });
 });
+
+it("knows that the session is in a call, live or on opening the app, until that call is saved", () => {
+  const call = (id: number, kind: string, callId: string) => parsePushEvent({ id, kind, at: id, callId, durationSeconds: 1, turns: [] });
+  let chat = applyServerEvent(emptyChat(), call(1, "call-live", "b")).chat;
+  chat = applyServerEvent(chat, call(2, "call", "a")).chat;
+  expect(chat.liveCall).toBe("b");
+  expect(applyServerEvent(chat, call(3, "call", "b")).chat.liveCall).toBeNull();
+  expect(chatFromHistoryPage(parseHistoryPage({ messages: [], call: "c" }), emptyChat()).liveCall).toBe("c");
+  expect(chatFromHistoryPage(parseHistoryPage({ messages: [] }), chat).liveCall).toBeNull();
+});

@@ -55,6 +55,8 @@ export interface LoopContext {
   react?: (messageId: number, emoji: string) => Promise<void>;
   metrics?: Pick<TurnMetrics, "steps" | "toolCalls" | "model">;
   /** Durable progress of this run; survives only an unexpected death of the process. */
+  /** Lets the gateway know when the turn is a call. */
+  watchCall?: (inCall: () => boolean) => void;
   checkpoint?: TurnCheckpointSink;
   /** State from a checkpoint written by a previous process. */
   resume?: {

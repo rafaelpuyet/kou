@@ -19,6 +19,8 @@ export interface SessionSlot {
   /** In arrival order; the next turn that gets to record writes them all. */
   unrecorded: UnrecordedMessage[];
   inProgress?: AbortController;
+  /** The running turn belongs to a call: other messages wait instead of cutting it. */
+  inCall?: () => boolean;
   last: Promise<unknown>;
   /** Serializes harness-injected turns (subagent results) behind user turns of the session. */
   queueTail: Promise<unknown>;

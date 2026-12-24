@@ -48,6 +48,9 @@ export function attachLive(ctx: PushChannelContext): void {
     isRinging: (id) => ctx.calls.isRinging(id),
     isRingingAny: () => ctx.calls.isRingingAny(),
     accept: (id) => ctx.calls.take(id),
+    onOpen: ({ id, chatSessionId }) => {
+      ctx.queue.push({ kind: "call-live", sessionId: sessionOf(ctx, chatSessionId), callId: id });
+    },
     onHangUp: (id) => ctx.calls.hangUp(id),
     transcribe: (audio, name) => transcribeSafely(ctx, audio, name),
     turn,

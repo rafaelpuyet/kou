@@ -35,6 +35,8 @@ interface OpenCall {
   ws?: WebSocket;
   heardAt: number;
   end: (how: CallEnding) => void;
+  /** Settles once the call is saved and its last words are with the agent. */
+  over: Promise<void>;
 }
 
 /**
@@ -56,6 +58,8 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
   const writes = new Set<Promise<void>>();
   const wss = new WebSocketServer({ noServer: true });
   let open: OpenCall | undefined;
+  /** The open call and the ones still being saved. */
+  const unsettled = new Set<OpenCall>();
 
   const emit = (ws: WebSocket | undefined, event: CallLiveServerEvent): void => {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event));
@@ -131,12 +135,14 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
     voiceReady = opts.warmVoice === undefined;
     const send = (event: CallLiveServerEvent): void => emit(current.ws, event);
     const call = new LiveCall(identity, opts, send, () => voiceReady ? VOICE_LIMIT_MS : FIRST_VOICE_LIMIT_MS);
+    let settled = (): void => undefined;
     const current: OpenCall = {
       id: identity.id,
       ...(identity.chatSessionId !== undefined ? { sessionId: identity.chatSessionId } : {}),
       ...client,
       call,
       heardAt: Date.now(),
+      over: new Promise((resolve) => { settled = resolve; }),
       end: (how) => {
         if (open === current) open = undefined;
         if (how === "lost") call.pause(current.heardAt);
@@ -145,12 +151,16 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
           .finally(() => {
             releaseVoiceModels?.();
             writes.delete(saved);
+            unsettled.delete(current);
+            settled();
           });
         writes.add(saved);
         opts.onHangUp?.(identity.id);
       },
     };
     open = current;
+    unsettled.add(current);
+    opts.onOpen?.(identity);
     attach(current, ws);
     void warmVoice().then(() => {
       send({ type: "voice-ready" });
@@ -163,6 +173,17 @@ export function attachLiveCall(server: Server, opts: LiveCallOptions) {
     /** Whether `device` has to wait to call; without one, whether there is any call. */
     busy,
     callOf: (device?: string): string | undefined => open?.device === device ? open?.id : undefined,
+    callIn: (sessionId: string): string | undefined => open?.sessionId === sessionId ? open.id : undefined,
+    /** Resolves when the session is not in a call, with whether it had to wait. */
+    async released(sessionId: string): Promise<boolean> {
+      for (let waited = false; ; waited = true) {
+        const call = [...unsettled].find((item) => item.sessionId === sessionId);
+        if (call === undefined) return waited;
+        await call.over;
+      }
+    },
+    /** Gives the agent an answer the person tapped during the call, as if they had said it. */
+    tell: (sessionId: string, text: string): boolean => open?.sessionId === sessionId && open.call.tell(text),
     async drain() {
       open?.end("shutdown");
       for (const socket of wss.clients) socket.terminate();

@@ -47,8 +47,6 @@ export interface TurnCheckpointSink {
   /** Pauses the checkpoint while waiting on a person (approval); `arm` resumes it. */
   disarm(): void;
   arm(): void;
-  /** The turn is a call when `inCall` says so at the moment of saving. */
-  watchCall?(inCall: () => boolean): void;
   /** The same turn now answers something new said in the call. */
   next?(text: string): void;
 }
@@ -140,6 +138,7 @@ export class TurnCheckpointController implements TurnCheckpointSink {
     this.store.save(this.state);
   }
 
+  /** The turn is a call when `inCall` says so at the moment of saving. */
   watchCall(inCall: () => boolean): void {
     this.inCall = inCall;
   }
