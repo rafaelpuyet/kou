@@ -33,6 +33,60 @@ it("streams an authenticated byte range from a stored recording", () =>
     }
   }));
 
+it("serves a stereo recording with both voices in one channel, whole and by ranges", () =>
+  withDir("kou-call-audio-mono-", async (dir) => {
+    const calls = join(dir, "calls");
+    mkdirSync(calls, { recursive: true });
+    // The first page of a real stereo recording, and the same one as decoders accept it in mono.
+    const stereoPage = Buffer.from("4f6767530002000000000000000030b122400000000019b045dd01134f7075734865616401023801803e0000000000", "hex");
+    const monoPage = Buffer.from("4f6767530002000000000000000030b12240000000005de7b72801134f7075734865616401013801803e0000030300", "hex");
+    const packets = Buffer.from("OggS audio packets");
+    const wav = (channels: number, samples: number[]): Buffer => {
+      const header = Buffer.from("RIFF....WAVEfmt ....................data....", "latin1");
+      header.writeUInt32LE(36 + samples.length * 2, 4);
+      header.writeUInt32LE(16, 16);
+      header.writeUInt16LE(1, 20);
+      header.writeUInt16LE(channels, 22);
+      header.writeUInt32LE(16_000, 24);
+      header.writeUInt32LE(32_000 * channels, 28);
+      header.writeUInt16LE(2 * channels, 32);
+      header.writeUInt16LE(16, 34);
+      header.writeUInt32LE(samples.length * 2, 40);
+      return Buffer.concat([header, Buffer.from(Int16Array.from(samples).buffer)]);
+    };
+    const channel = new PushChannel({ port: 0, host: "127.0.0.1", dataDir: dir, printPairing: false });
+    await channel.listen();
+    const token = channel.store.redeem(channel.store.newPairCode(), "phone")!.token;
+    try {
+      for (const { file, stored, mono } of [
+        { file: "call-00000000-0000-4000-8000-000000000004.opus", stored: Buffer.concat([stereoPage, packets]), mono: Buffer.concat([monoPage, packets]) },
+        // The person alone, Kou alone, and both too loud for one channel.
+        { file: "call-00000000-0000-4000-8000-000000000005.wav", stored: wav(2, [10_000, 0, 0, -10_000, 32_000, 32_000]), mono: wav(1, [7071, -7071, 32_767]) },
+      ]) {
+        const path = join(calls, file);
+        const id = file.replace(/\..*/, "");
+        writeFileSync(path, stored);
+        startCallRecord(dir, id, Date.now(), "user");
+        endCallRecord(dir, id, Date.now(), 1, path);
+        const get = async (query: string, range?: string) => {
+          const response = await fetch(`http://127.0.0.1:${channel.port}/call/audio?id=${id}${query}`, {
+            headers: { authorization: `Bearer ${token}`, ...(range !== undefined ? { range } : {}) },
+          });
+          return { size: response.headers.get("content-range"), bytes: Buffer.from(await response.arrayBuffer()) };
+        };
+        assert.deepEqual((await get("")).bytes, stored, "without mono nothing changes");
+        assert.deepEqual((await get("&mono=1")).bytes, mono);
+        for (let start = 0; start < mono.length; start += 1) {
+          const part = await get("&mono=1", `bytes=${start}-${start + 6}`);
+          assert.deepEqual(part.bytes, mono.subarray(start, start + 7));
+          assert.equal(part.size, `bytes ${start}-${Math.min(start + 6, mono.length - 1)}/${mono.length}`);
+        }
+      }
+    } finally {
+      await channel.stop();
+    }
+  }));
+
 it("saves a call that a crash cut, with its words, audio and length, and leaves older recordings alone", () =>
   withDir("kou-call-crash-", async (dir) => {
     const [cut, old] = ["call-00000000-0000-4000-8000-000000000002", "call-00000000-0000-4000-8000-000000000003"];

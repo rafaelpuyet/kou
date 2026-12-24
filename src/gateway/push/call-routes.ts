@@ -1,5 +1,6 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { monoAudio } from "../call/mono.js";
 import { callAudioPath } from "../call/recording.js";
 import { takeSentences } from "../call/sentences.js";
 import { bearer } from "./auth.js";
@@ -26,11 +27,14 @@ export async function handleCallRoutes(
   }
   if (method === "GET" && url.pathname === "/call/audio") {
     const path = callAudioPath(ctx.opts.dataDir ?? "data", url.searchParams.get("id") ?? "");
-    const size = path === undefined ? undefined : statSync(path, { throwIfNoEntry: false })?.size;
-    if (path === undefined || size === undefined) {
+    const stored = path === undefined ? undefined : statSync(path, { throwIfNoEntry: false })?.size;
+    if (path === undefined || stored === undefined) {
       json(res, 404, { error: "Call recording unavailable" });
       return true;
     }
+    const { size, stream } = url.searchParams.get("mono") === "1"
+      ? await monoAudio(path, stored)
+      : { size: stored, stream: (start: number, end: number) => createReadStream(path, { start, end }) };
     const range = req.headers.range;
     const match = range?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
@@ -67,7 +71,7 @@ export async function handleCallRoutes(
       ...(partial ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
       "cache-control": "private",
     });
-    const audio = createReadStream(path, { start, end });
+    const audio = stream(start, end);
     res.on("close", () => audio.destroy());
     audio.on("error", () => res.destroy()).pipe(res);
     return true;

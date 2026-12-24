@@ -998,6 +998,11 @@ ready, after the person spoke and before Kou's voice, so the desktop places each
 loudness of its channel (`desktop/src/renderer/src/lib/call/timeline.ts`). Without that audio, and in recordings
 over 15 minutes, it estimates the position from `at` and the length of the text.
 
+`GET /call/audio?id=…` serves that file, with byte ranges. With `mono=1` both voices come in one channel, each with
+the power it had in one ear, so neither is heard on one side only. The stored file is not touched or encoded again:
+an Opus recording changes only its first page, which declares one channel and the gain, and the decoder mixes the
+same packets; the WAV kept when FFmpeg is missing is mixed while it is sent.
+
 The channel warms local speech synthesis and the local STT model when an invitation is announced (`ring`) and
 on every `/call/live` connection. STT warmup runs in the background so it never delays `voice-ready`
 or fails the call. Each call holds the local STT model loaded until it ends, so long silences during the call do not evict it.
