@@ -1,6 +1,7 @@
 .app-content { flex: 1; min-height: 0; }
 
-.call-page {
+.call-page,
+.record-page {
   container-type: inline-size;
 }
 

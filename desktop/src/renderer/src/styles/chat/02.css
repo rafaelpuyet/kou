@@ -282,7 +282,7 @@
   box-shadow: 0 0 0 2px var(--accent), var(--card-shadow);
 }
 
-.chat-screen mark {
+:is(.chat-screen, .record-page) mark {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
   color: inherit;
   border-radius: 3px;

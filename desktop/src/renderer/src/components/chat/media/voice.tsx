@@ -10,9 +10,7 @@ export interface VoicePlayerProps {
   loading?: boolean;
   error?: boolean;
   durationSeconds?: number;
-  name?: string;
   peaks?: number[];
-  loadRecording?: () => Promise<Blob>;
 }
 
 export const speeds = [1, 1.25, 1.5, 2, 0.75];
@@ -22,12 +20,10 @@ export function VoicePlayer({
   loading,
   error,
   durationSeconds,
-  name,
   peaks,
-  loadRecording,
 }: VoicePlayerProps) {
   const { t } = useI18n();
-  const player = useAudioPlayer(url, loadRecording);
+  const player = useAudioPlayer(url);
   const [decoded, setDecoded] = useState<number[] | null>(null);
   const total = player.duration || durationSeconds || 0;
   const source = player.source;
@@ -52,7 +48,7 @@ export function VoicePlayer({
       </div>
     );
   }
-  if (error || (!loadRecording && !url)) {
+  if (error || !url) {
     return (
       <div className="attachment-missing">
         <Icon name="mic" size={14} />
@@ -63,16 +59,16 @@ export function VoicePlayer({
 
   const samples = peaks?.length ? peaks : decoded;
   // Pair adjacent peaks on compact players while keeping the full timeline seekable.
-  const bars = samples && samples.length > 48 && !loadRecording
+  const bars = samples && samples.length > 48
     ? Array.from({ length: Math.ceil(samples.length / 2) }, (_, i) =>
         Math.max(samples[i * 2] ?? 0, samples[i * 2 + 1] ?? 0))
     : samples;
   const label = player.failed
     ? t("common.retry")
     : player.playing
-      ? t(loadRecording ? "audio.pause" : "chat.pauseVoice")
-      : t(loadRecording ? "chat.callPlay" : "chat.playVoice");
-  const seekLabel = t(loadRecording ? "audio.seek" : "chat.seekVoice");
+      ? t("chat.pauseVoice")
+      : t("chat.playVoice");
+  const seekLabel = t("chat.seekVoice");
   const speed = t("chat.videoSpeed");
 
   return (
@@ -164,17 +160,6 @@ export function VoicePlayer({
       >
         {player.speed}×
       </button>
-      {loadRecording && source && (
-        <a
-          className="icon-btn icon-btn-sm"
-          href={source}
-          download={name}
-          aria-label={t("audio.save")}
-          title={t("audio.save")}
-        >
-          <Icon name="download" size={16} />
-        </a>
-      )}
       {player.failed && (
         <span className="error-text" role="alert">
           {t("audio.error")}

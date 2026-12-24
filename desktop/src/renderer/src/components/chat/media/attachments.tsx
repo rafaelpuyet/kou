@@ -57,7 +57,7 @@ export function AudioAttachment({
   attachment: PushAttachment;
 }) {
   const { url, loading, error } = useMediaUrl(instanceId, attachment.path, attachment.mime);
-  return <VoicePlayer url={url} loading={loading} error={error} name={attachment.name} />;
+  return <VoicePlayer url={url} loading={loading} error={error} />;
 }
 
 export function VideoAttachment({

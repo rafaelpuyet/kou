@@ -33,7 +33,6 @@ export function LocalUploadPreview({
         url={upload.previewUrl ?? null}
         durationSeconds={upload.voiceDuration}
         peaks={upload.peaks}
-        name={upload.name}
       />
     );
   }

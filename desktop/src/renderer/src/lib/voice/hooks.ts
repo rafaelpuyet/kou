@@ -71,13 +71,7 @@ export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
     }
   }, [source, speed]);
 
-  async function toggle() {
-    const audio = audioRef.current;
-    if (!audio || busy) return;
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
+  async function start(audio: HTMLAudioElement, action?: () => Promise<void>) {
     setFailed(false);
     setBusy(true);
     try {
@@ -90,9 +84,7 @@ export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
       } else if (audio.error) {
         audio.load();
       }
-      if (audio.ended) audio.currentTime = 0;
-      audio.playbackRate = speed;
-      await audio.play();
+      await action?.();
     } catch {
       if (audio === audioRef.current) setFailed(true);
     } finally {
@@ -100,13 +92,36 @@ export function useAudioPlayer(url: string | null, load?: () => Promise<Blob>) {
     }
   }
 
+  /** Fetches the audio without playing it. */
+  async function prepare() {
+    if (audioRef.current) await start(audioRef.current);
+  }
+
+  async function play(from?: number) {
+    const audio = audioRef.current;
+    if (!audio || busy) return;
+    await start(audio, async () => {
+      if (from !== undefined) audio.currentTime = from;
+      else if (audio.ended) audio.currentTime = 0;
+      audio.playbackRate = speed;
+      await audio.play();
+    });
+  }
+
+  async function toggle() {
+    if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
+    else await play();
+  }
+
+  const time = () => audioRef.current?.currentTime ?? 0;
+
   function seek(time: number) {
     if (!audioRef.current || !duration) return;
     audioRef.current.currentTime = time;
     setElapsed(time);
   }
 
-  return { source, toggle, seek, playing, failed, busy, duration, elapsed, speed, setSpeed };
+  return { source, prepare, play, toggle, time, seek, playing, failed, busy, duration, elapsed, speed, setSpeed };
 }
 
 export async function requestMicrophonePermission(): Promise<boolean> {

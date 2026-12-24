@@ -109,6 +109,7 @@ it("opens a call with transcript and audio together and filters without hiding p
   render(
     <CallBlock
       activeId="home"
+      sessionId="agenda"
       item={{
         ...message,
         kind: "call",
@@ -132,6 +133,7 @@ it("opens a call with transcript and audio together and filters without hiding p
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("region")).toBeTruthy();
   expect(screen.getByText("When?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Search transcript" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nine" } });
   expect(screen.queryByText("When?")).toBeNull();
   expect(screen.getByRole("button", { name: "Play recording" })).toBeTruthy();

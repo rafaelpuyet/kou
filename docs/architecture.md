@@ -992,6 +992,12 @@ is also announced with a short fixed phrase in the voice's language. In a live c
 question that something else has open stays in the chat, outside the call. The `call` event keeps tool activity and the transcript, plus `startedAt` and
 `items` (`id`, `kind`, `at`, `title`), references to those events; `at - startedAt` is the position in the
 recording. Both fields are absent from older calls.
+
+The recording is stereo: the person on the first channel, Kou on the second. A turn's `at` is when its text was
+ready, after the person spoke and before Kou's voice, so the desktop places each line on the recording by the
+loudness of its channel (`desktop/src/renderer/src/lib/call/timeline.ts`). Without that audio, and in recordings
+over 15 minutes, it estimates the position from `at` and the length of the text.
+
 The channel warms local speech synthesis and the local STT model when an invitation is announced (`ring`) and
 on every `/call/live` connection. STT warmup runs in the background so it never delays `voice-ready`
 or fails the call. Each call holds the local STT model loaded until it ends, so long silences during the call do not evict it.
@@ -1469,7 +1475,7 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
 for received and pending attachments rendered page by page in the app, with a full-screen viewer
 to zoom, pan and move between pages, audio and video players — voice
 notes, tasks, approvals, questions, search, selection), session list (create, rename, delete with confirmation, recently deleted sessions to restore or purge), calls
-  (live WebSocket `/call/live`), routines, profile and settings
+  (live WebSocket `/call/live`; a finished one replays its recording along the transcript), routines, profile and settings
   (editable instance name, also reachable from the sidebar instance menu; appearance/language,
   a unified Models section with providers, a live model-profiles editor — name, primary
   provider/model/reasoning/optional context window and optional fallback — and compaction, with no
