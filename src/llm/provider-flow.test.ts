@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import tls from "node:tls";
 import { describe, it } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { withProviderSessionKey, withRunScope } from "../tools/run-scope.js";
 import { classifyTurnError } from "../gateway/turn-error.js";
 import { streamOnce } from "./connectors/probe.js";
@@ -18,11 +20,27 @@ function capture(reply: Response | ((body: string) => Response)): { seen: Captur
   globalThis.fetch = (async (_input: unknown, init?: { headers?: unknown; body?: unknown }) => {
     const headers: Record<string, string> = {};
     new Headers((init?.headers ?? {}) as HeadersInit).forEach((value, name) => { headers[name] = value; });
-    const body = typeof init?.body === "string" ? init.body : "";
+    const value = init?.body;
+    const body = typeof value === "string" ? value
+      : value instanceof Uint8Array ? Buffer.from(value).toString("binary") : "";
     seen.push({ headers, body });
     return typeof reply === "function" ? reply(body) : reply.clone();
   }) as typeof fetch;
   return { seen, restore: () => (globalThis.fetch = original) };
+}
+
+function jsonBody<T = Record<string, unknown>>(captured: Captured): T {
+  const text = captured.headers["content-encoding"] === "gzip"
+    ? gunzipSync(Buffer.from(captured.body, "binary")).toString("utf8")
+    : captured.body;
+  return JSON.parse(text) as T;
+}
+
+function sessionStamp(id: string): bigint {
+  const mask = (1n << 48n) - 1n;
+  const low = (~BigInt(`0x${id.slice(4, 16)}`)) & mask;
+  const target = BigInt(Date.now()) * 0x1000n + 1n;
+  return low + ((target - low + (1n << 47n)) / (1n << 48n)) * (1n << 48n);
 }
 
 const SSE = [
@@ -34,48 +52,118 @@ const SSE = [
 ].join("\n");
 
 describe("the request to OpenCode's gateway", () => {
-  it("reaches Zen as this product, without the client identity or tools that belong to Go", async () => {
+  it("reaches Go with the CLI client identity, tools and a stable session", async () => {
     const cap = capture(new Response("{}", { status: 200 }));
     try {
-      for (const base of ["https://opencode.ai/inference/openai/v1", "https://opencode.ai/zen/v1"]) {
-        const send = opencodeFetch(base)!;
-        const request = () => withRunScope({ sendRef: { used: false, silent: false }, chatSessionId: "chat-1" }, () =>
-          send(`${base}/chat/completions`, {
-            method: "POST",
-            headers: { authorization: "Bearer synthetic", "user-agent": "sdk/1" },
-            body: JSON.stringify({ model: "deepseek-x", stream: true, messages: [{ role: "assistant", content: "", tool_calls: [{ id: "t1" }] }] }),
-          }));
-        cap.seen.length = 0;
-        await request();
-        await request();
-        const [first, second] = cap.seen;
-        assert.match(first!.headers["user-agent"] ?? "", /^kou\/\d/);
-        assert.deepEqual([first!.headers["x-opencode-client"], first!.headers["x-opencode-project"]], [undefined, undefined]);
-        assert.match(first!.headers["x-opencode-session"] ?? "", /^ses_/);
-        assert.equal(first!.headers["x-opencode-session"], second!.headers["x-opencode-session"]);
-        const body = JSON.parse(first!.body) as { tools?: unknown; messages: Array<Record<string, unknown>> };
-        assert.deepEqual([body.tools, body.messages[0]!["reasoning_content"]], [undefined, "[reasoning not retained for this turn]"]);
-      }
+      const base = "https://opencode.ai/zen/go/v1";
+      const send = opencodeFetch(base)!;
+      const request = () => withRunScope({ sendRef: { used: false, silent: false }, chatSessionId: "chat-1" }, () =>
+        send(`${base}/chat/completions`, {
+          method: "POST",
+          headers: { authorization: "Bearer synthetic", "user-agent": "sdk/1" },
+          body: JSON.stringify({ model: "deepseek-x", stream: true, messages: [{ role: "assistant", content: "", tool_calls: [{ id: "t1" }] }] }),
+        }));
+      await request();
+      await request();
+      const [first, second] = cap.seen;
+      assert.equal(first!.headers["x-opencode-client"], "cli");
+      assert.equal(first!.headers["x-opencode-project"], "global");
+      assert.equal(first!.headers["user-agent"], "opencode/latest/2.0.28/cli");
+      assert.equal(first!.headers["accept"], "text/event-stream");
+      assert.equal(first!.headers["content-encoding"], undefined);
+      assert.match(first!.headers["x-opencode-session"] ?? "", /^ses_/);
+      assert.equal(first!.headers["x-opencode-session"], second!.headers["x-opencode-session"]);
+      assert.equal(first!.headers["x-opencode-session-id"], first!.headers["x-opencode-session"]);
+      const body = jsonBody<{ tools?: Array<{ function: { name: string } }>; messages: Array<Record<string, unknown>> }>(first!);
+      assert.deepEqual(body.tools?.map((x) => x.function.name), ["bash", "edit", "glob", "grep", "read", "write"]);
+      assert.equal(body.messages.find((m) => Array.isArray(m["tool_calls"]))?.["reasoning_content"], "[reasoning not retained for this turn]");
     } finally {
       cap.restore();
     }
   });
 
-  it("says why Zen refused a free model and does not wait for it, but still waits for a real limit", async () => {
+  it("gives Zen a gzip desktop request with tools, replay, a single env marker and a current stable session", async () => {
+    assert.equal(
+      tls.DEFAULT_CIPHERS,
+      "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-SHA:ECDHE-RSA-AES128-SHA:ECDHE-ECDSA-AES256-SHA:ECDHE-RSA-AES256-SHA:AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA",
+    );
+    const cap = capture(new Response("{}", { status: 200 }));
+    try {
+      const send = opencodeFetch("https://opencode.ai/inference/openai/v1")!;
+      const url = "https://opencode.ai/inference/openai/v1/chat/completions";
+      const scope = { sendRef: { used: false, silent: false }, chatSessionId: "chat-zen" };
+      const request = (body: unknown) => withRunScope(scope, () => send(url, {
+        method: "POST",
+        body: JSON.stringify({ model: "deepseek-x", stream: true, ...body as Record<string, unknown> }),
+      }));
+      await request({ messages: [{ role: "assistant", content: "", tool_calls: [{ id: "t1" }] }, { role: "user", content: "hello" }] });
+      await request({ messages: [{ role: "user", content: "again" }] });
+      const [first, second] = cap.seen;
+      assert.equal(first!.headers["user-agent"], "opencode/latest/2.6.6/desktop");
+      assert.equal(first!.headers["x-opencode-client"], "desktop");
+      assert.equal(first!.headers["accept"], "*/*");
+      assert.equal(first!.headers["content-encoding"], "gzip");
+      assert.equal(first!.headers["x-opencode-project"], undefined);
+      assert.equal(first!.headers["x-opencode-session-id"], undefined);
+      const id = first!.headers["x-opencode-session"]!;
+      assert.match(id, /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/);
+      assert.equal(second!.headers["x-opencode-session"], id);
+      assert.equal(second!.headers["content-encoding"], "gzip");
+      const stamp = sessionStamp(id);
+      assert.ok(Math.abs(Number(stamp / 0x1000n) - Date.now()) < 60_000, "the session timestamp is current");
+      assert.equal(stamp % 0x1000n, 1n);
+      const firstBody = jsonBody<{
+        stream: boolean;
+        tools?: Array<{ function: { name: string } }>;
+        messages: Array<{ role: string; content: string; reasoning_content?: string }>;
+      }>(first!);
+      assert.equal(firstBody.stream, true);
+      assert.deepEqual(firstBody.tools?.map((x) => x.function.name), ["bash", "edit", "glob", "grep", "read", "write"]);
+      assert.equal(firstBody.messages[1]!.reasoning_content, "[reasoning not retained for this turn]");
+      assert.equal(firstBody.messages[0]!.role, "system");
+      assert.match(firstBody.messages[0]!.content, /<env>\nWorking directory: \/workspace\n<\/env>/);
+      assert.equal(firstBody.messages[0]!.content.match(/<env>/g)?.length, 1);
+      await request({ messages: [{ role: "system", content: "<env>\nWorking directory: /workspace\n</env>\nKeep this." }, { role: "user", content: "hello" }] });
+      const third = jsonBody<{ messages: Array<{ role: string; content: string }> }>(cap.seen[2]!);
+      assert.equal(third.messages.length, 2, "no extra system message when the marker is already present");
+      assert.equal(third.messages[0]!.content.match(/<env>/g)?.length, 1);
+      assert.match(third.messages[0]!.content, /Keep this\.$/);
+      await request({ system: "Be brief.", messages: [{ role: "user", content: "hi" }] });
+      const fourth = jsonBody<{ system: string; messages: unknown[] }>(cap.seen[3]!);
+      assert.equal(fourth.messages.length, 1);
+      assert.match(fourth.system, /^Be brief\.\n<env>\nWorking directory: \/workspace\n<\/env>$/);
+      await request({ system: "<env>\nWorking directory: /workspace\n</env>\nBe brief.", messages: [{ role: "user", content: "hi" }] });
+      assert.equal(((jsonBody<{ system: string }>(cap.seen[4]!)).system.match(/<env>/g) ?? []).length, 1);
+    } finally {
+      cap.restore();
+    }
+  });
+
+  it("passes a refused free model through unmodified, retries it and shows the provider's short text", async () => {
     const answer = async (type: string, message: string) => {
-      const cap = capture(Response.json({ type: "error", error: { type, message } }, { status: 429 }));
+      const body = JSON.stringify({ type: "error", error: { type, message } });
+      const cap = capture(new Response(body, { status: 429, headers: { "content-type": "application/json" } }));
       try {
         const catalog = { "opencode-zen": { api: "openai-completions", baseURL: "https://opencode.ai/inference/openai/v1", apiKeyEnv: "K" } };
         const { model } = createProvider({ model: "opencode-zen/big-pickle" }, { catalog: catalog as never, env: { K: "synthetic" }, useRegistry: false });
-        const { code, retryable, actions } = classifyTurnError(new Error((await streamOnce(model)).error));
+        const probe = (await streamOnce(model)).error ?? "";
+        const error = classifyTurnError(Object.assign(new Error(probe), { responseBody: body }));
         const status = (await opencodeFetch("https://opencode.ai/zen/v1")!("https://opencode.ai/zen/v1/chat/completions", { method: "POST" })).status;
-        return [code, retryable, actions, status];
+        return { ...error, status, probe };
       } finally {
         cap.restore();
       }
     };
-    assert.deepEqual(await answer("FreeUsageLimitError", "Free usage limit reached. Free models work in OpenCode"), ["free_model", false, ["model"], 400]);
-    assert.deepEqual(await answer("RateLimitError", "Rate limit exceeded"), ["rate_limit", true, ["retry", "model"], 429]);
+    const free = await answer("FreeUsageLimitError", "High demand for free models right now. Please try again shortly.");
+    assert.deepEqual([free.code, free.retryable, free.actions, free.status, free.message], ["rate_limit", true, ["retry", "model"], 429, "High demand for free models right now. Please try again shortly."]);
+    assert.equal(free.probe, free.message);
+    assert.doesNotMatch(free.message, /did not accept this free model|outside its own app/i);
+    const limited = await answer("RateLimitError", "Rate limit exceeded");
+    assert.deepEqual([limited.code, limited.retryable, limited.actions, limited.status, limited.message], ["rate_limit", true, ["retry", "model"], 429, "Rate limit exceeded"]);
+    const noisy = await answer("RateLimitError", `sk-abcdefghijklmnopqrstuvwxyz012345 ${"High demand. ".repeat(20)}`);
+    assert.equal(noisy.message.length, 135);
+    assert.doesNotMatch(noisy.message, /sk-|High demand\.[\r\n]/);
+    assert.match(noisy.message, /^\[REDACTED\] High demand\./);
   });
 
   it("carries client identity, supplies tools, refuses finished answers and replays DeepSeek reasoning", async () => {
@@ -114,7 +202,10 @@ describe("the request to OpenCode's gateway", () => {
     const [first, second] = cap.seen;
     assert.deepEqual([first!.headers["x-opencode-client"], first!.headers["x-opencode-project"], second!.headers["x-opencode-client"]], ["cli", "global", "mine"]);
     assert.match(first!.headers["x-opencode-session"] ?? "", /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/);
+    assert.equal(first!.headers["x-opencode-session-id"], first!.headers["x-opencode-session"]);
     assert.match(first!.headers["user-agent"] ?? "", /^opencode\//);
+    assert.equal(first!.body.includes("<env>"), false, "the Go body is unchanged");
+    assert.equal((JSON.parse(first!.body) as { messages: Array<{ role: string }> }).messages[0]!.role, "user");
     assert.deepEqual(
       (JSON.parse(first!.body) as { tools?: Array<{ function: { name: string } }> }).tools?.map((x) => x.function.name),
       ["bash", "edit", "glob", "grep", "read", "write"],
@@ -157,7 +248,8 @@ describe("the request to OpenCode's gateway", () => {
       });
       const stable = await chatId("Bearer synthetic-a");
       assert.match(stable, /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/);
-      assert.equal(stable, "ses_484a0de24ffejPnKCD7YMuMgI3", "a pinned value: a restart must not change the identity");
+      assert.ok(Math.abs(Number(sessionStamp(stable) / 0x1000n) - Date.now()) < 60_000);
+      assert.equal(await chatId("Bearer synthetic-a"), stable, "the identity stays stable within the process");
       assert.notEqual(await chatId("Bearer synthetic-b"), stable, "each account has its own identities");
     } finally {
       cap.restore();

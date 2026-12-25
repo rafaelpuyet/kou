@@ -2,6 +2,7 @@
 // the person tests a specific one.
 
 import { streamText } from "ai";
+import { providerText } from "../../gateway/turn-error.js";
 import { createProvider, fetchCatalogModels, type ProviderCatalog } from "../provider.js";
 import { providerFor } from "./catalog.js";
 import type { ConnectorCredential } from "./types.js";
@@ -17,21 +18,6 @@ export interface CredentialTest {
 
 const PROBE_TIMEOUT_MS = 45_000;
 const PROBE_PROMPT = "Reply only: ok";
-
-function messageOf(err: unknown): string {
-  const body = (err as { responseBody?: unknown }).responseBody;
-  if (typeof body === "string" && body.trim() !== "") {
-    try {
-      const parsed = JSON.parse(body) as { error?: { message?: unknown } };
-      const nested = parsed.error?.message;
-      if (typeof nested === "string" && nested.trim() !== "") return nested.slice(0, 300);
-    } catch {
-      // Not JSON: the text is shown as is, trimmed.
-    }
-    return body.slice(0, 300);
-  }
-  return (err instanceof Error ? err.message : String(err)).slice(0, 300);
-}
 
 /** The provider catalog entry, to resolve it like in a normal turn. */
 function catalogOf(credential: ConnectorCredential): ProviderCatalog {
@@ -105,7 +91,7 @@ export async function testAddress(opts: {
       ? { ok: true, model: opts.model, ms: Date.now() - started }
       : { ok: false, model: opts.model, ms: Date.now() - started, error: answer.error };
   } catch (err) {
-    return { ok: false, model: opts.model, ms: Date.now() - started, error: messageOf(err) };
+    return { ok: false, model: opts.model, ms: Date.now() - started, error: providerText(err) };
   }
 }
 
@@ -125,7 +111,7 @@ export async function streamOnce(model: Parameters<typeof streamText>[0]["model"
   let text = "";
   for await (const delta of result.textStream) text += delta;
   if (text.trim() === "") {
-    return { ok: false, error: failure === undefined ? "the provider replied empty" : messageOf(failure) };
+    return { ok: false, error: failure === undefined ? "the provider replied empty" : providerText(failure) };
   }
   return { ok: true };
 }

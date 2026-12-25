@@ -215,7 +215,7 @@ describe("the delivery", () => {
       assert.deepEqual([timedOut.ok, timedOut.delivered, notes.length], [false, false, 0], "no failure text is sent to the chat");
       const [error] = errors;
       assert.deepEqual([errors.length, error?.kind, error?.code, error?.retryable, error?.actions], [1, "error", "timeout", false, ["model"]]);
-      assert.doesNotMatch(error?.message ?? "", /Connect Timeout|111|\//, "no address, no command, no raw text");
+      assert.equal(error?.message, "watchdog delivery failed: Connect Timeout Error", "the provider's short reason is shown");
       assert.match((await loadTranscript(dir, CHAT_SESSION_ID)).at(-1)?.content ?? "", /^\[routine:watchdog @ .+?\] Failed: watchdog delivery failed: Connect Timeout Error/);
     }));
 });

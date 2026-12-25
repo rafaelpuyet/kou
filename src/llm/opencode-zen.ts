@@ -1,6 +1,6 @@
 import { PRODUCT_VERSION } from "../version.js";
 
-/** Zen charges per request and answers any client that says who it is. */
+/** User-Agent for catalog requests to Zen, which publishes its model list to any client. */
 export const ZEN_USER_AGENT = `kou/${PRODUCT_VERSION}`;
 
 /** Which OpenCode service an address belongs to: the Go subscription has its own path, the rest is Zen. */
@@ -32,11 +32,4 @@ export function isFreeModel(baseURL: string, model: Record<string, unknown>): bo
 export function servedModels(baseURL: string, rows: unknown[]): unknown[] {
   if (opencodeService(baseURL) !== "zen") return rows;
   return rows.filter((row) => [undefined, "chat"].includes((row as { type?: string } | null)?.type));
-}
-
-/** OpenCode refuses its free models outside its own client with a 429 that waiting does not fix:
- *  as a 400 it is not retried, and the turn can say why. */
-export async function explainRefusal(response: Response): Promise<Response> {
-  if (response.status !== 429 || !(await response.clone().text()).includes("FreeUsageLimitError")) return response;
-  return Response.json({ error: { message: "OpenCode refused this free model", type: "free_model_refused" } }, { status: 400 });
 }

@@ -65,7 +65,7 @@ it("publishes a persisted start and terminal status for successful, failed and i
       r.close();
     }
   })));
-it("reports a failed turn as a structured error the phone can act on, and keeps the raw text out", () =>
+it("reports a failed turn as a structured error the phone can act on, with the provider's short reason", () =>
   withDir("kou-push-error-", async (dir) => {
     const r = await rig(dir);
     const gateway = new Gateway({
@@ -94,7 +94,9 @@ it("reports a failed turn as a structured error the phone can act on, and keeps 
         { kind: failure.kind, code: failure.code, retryable: failure.retryable, actions: failure.actions },
         { kind: "error", code: "timeout", retryable: true, actions: ["retry", "model"] },
       );
-      assert.doesNotMatch(failure.message, /104\.18|Connect Timeout|\/retry|\/model|\d{3,}/, "no address, no command");
+      assert.match(failure.message, /^llm error: Cannot connect to API: Connect Timeout Error/, "the provider's short reason is shown");
+      assert.ok(failure.message.length <= 135);
+      assert.doesNotMatch(failure.message, /[\r\n]|\/retry|\/model|at .+:\d+:\d+/, "one line, no commands or stack");
 
       const pending = await fetch(`${r.base}/pending?since=0`, { headers: auth(r.token) });
       const phone = await pending.json() as { events: Array<{ kind: string; message?: string; code?: string }> };

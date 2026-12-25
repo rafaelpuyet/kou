@@ -208,6 +208,26 @@ it("groups tasks by session, opens one to read it and attaches it only on reques
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+it("shows a short provider message directly with its recovery actions", () => {
+  render(
+    <ErrorCard
+      activeId="a"
+      sessionId="s"
+      item={{
+        kind: "error",
+        key: "error",
+        id: 13,
+        at: 2,
+        error: { code: "rate_limit", message: "High demand for free models right now. Please try again shortly.", retryable: true, actions: ["retry", "model"] },
+      }}
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toContain("High demand for free models right now. Please try again shortly.");
+  expect(screen.queryByText("Error details")).toBeNull();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Change model" })).toBeTruthy();
+});
+
 it("keeps long provider failures folded and recovery actions in reach", () => {
   const message = "Failed to finish the request. ".repeat(12).trim();
   render(

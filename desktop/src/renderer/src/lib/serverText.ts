@@ -15,7 +15,6 @@ const ERROR_BODY_KEYS: Record<string, MessageKey> = {
   auth: "chat.errorAuth",
   rate_limit: "chat.errorRateLimit",
   model: "chat.errorModel",
-  free_model: "chat.errorFreeModel",
   server: "chat.errorServer",
   unknown: "chat.errorUnknown",
 };
@@ -25,7 +24,8 @@ export function errorBodyKey(code: string): MessageKey | null {
 }
 
 export function localizedError(error: AgentError): string {
-  return translateNow(ERROR_BODY_KEYS[error.code] ?? "chat.errorUnknown");
+  const message = (error.message ?? "").trim();
+  return message || translateNow(ERROR_BODY_KEYS[error.code] ?? "chat.errorUnknown");
 }
 
 export function approvalReasonText(code: string, params: Params, fallback: string): string {
