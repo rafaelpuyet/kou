@@ -14,6 +14,7 @@ export function ModelPicker({
   triggerIcon,
   value,
   catalog,
+  options: givenOptions,
   placeholder,
   disabled = false,
   allowEmpty = false,
@@ -25,6 +26,7 @@ export function ModelPicker({
   triggerIcon: IconName;
   value: string;
   catalog: ModelCatalog;
+  options?: ModelOption[];
   placeholder: string;
   disabled?: boolean;
   allowEmpty?: boolean;
@@ -38,7 +40,10 @@ export function ModelPicker({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const withFree = (name: string, free?: boolean) => (free ? `${name} · ${t("settings.freeModel")}` : name);
-  const allOptions = useMemo(() => buildOptions(catalog), [catalog]);
+  const allOptions = useMemo(
+    () => givenOptions ?? buildOptions(catalog),
+    [catalog, givenOptions],
+  );
   const selected = allOptions.find((option) => option.id === value) ?? null;
   const prefix = value.includes("/") ? value.split("/")[0] ?? "" : "";
   const triggerProvider = selected?.provider || prefix;

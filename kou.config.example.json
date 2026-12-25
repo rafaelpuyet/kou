@@ -13,6 +13,11 @@
       "fallback": null
     }
   },
+  "$decisionModel": "Global decision model used only by codemode's classify tool: { provider, model } naming a provider entry and one of its decision models. Leave both empty to disable. Never a chat model and independent of modelProfiles. Also editable live from the app's Models settings.",
+  "decisionModel": {
+    "provider": "",
+    "model": ""
+  },
   "dataDir": "./data",
   "$memoryDir": "Memory folder (relative to dataDir, or absolute). Holds knowledge notes and journal/default/. Env: MEMORY_DIR. Default: memory.",
   "memoryDir": "memory",

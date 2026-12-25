@@ -24,6 +24,7 @@ import { createCodemodeTool } from "../../tools/codemode/index.js";
 import { createBaseTools, createDelegateTaskTool } from "../../tools/registry.js";
 import { startTodoFollowup } from "../../tools/todo/todo-followup.js";
 import type { TodoFollowupScheduler } from "../../tools/todo/todo-followup.js";
+import { createClassifyTool } from "../../tools/classify.js";
 import { EPHEMERAL_SESSION_ID } from "../config.js";
 import { createRoutineExecutor, createNativeRoutines, journalSchedule } from "./routine-jobs.js";
 import { createNotificationRuntime } from "./routine-notifications.js";
@@ -111,9 +112,13 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
         routineSync: (records) => routineSyncRef.fn?.(records),
       });
       const core = { ...base, [SKILL_TOOL]: skillTool(skillsDirs, policy) };
+      const codemodeCore =
+        deps.classify === undefined
+          ? core
+          : { ...core, classify: createClassifyTool({ dataDir, policy }, deps.classify) };
       const codemode = createCodemodeTool(
         { dataDir, policy },
-        { catalog: mcpCatalog, coreTools: () => core },
+        { catalog: mcpCatalog, coreTools: () => codemodeCore },
       );
       // Subagents inherit the routine toolset and a prompt without project context or memory.
       const withDelegate = (tools: Record<string, Tool>, channel: string) => ({

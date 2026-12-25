@@ -40,3 +40,20 @@ export function buildOptions(catalog: ModelCatalog): ModelOption[] {
   }
   return options;
 }
+
+export function buildDecisionOptions(catalog: ModelCatalog): ModelOption[] {
+  const seen = new Set<string>();
+  const options: ModelOption[] = [];
+  const paidLast = [...catalog.providers].sort(
+    (a, b) => Number(a.name === PAY_PER_USE_PROVIDER) - Number(b.name === PAY_PER_USE_PROVIDER),
+  );
+  for (const provider of paidLast) {
+    for (const model of provider.decisionModels ?? []) {
+      const id = `${provider.name}/${model}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      options.push({ id, label: model, provider: provider.name });
+    }
+  }
+  return options;
+}

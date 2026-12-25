@@ -65,7 +65,7 @@ function readJsonFile(path: string): DeepPartial<KouConfig> {
 
 /** Keys the schema understands; anything else is a typo it would strip silently. */
 const KNOWN_TOP_LEVEL_KEYS = new Set([
-  "modelProfiles", "contextWindow", "compactionThreshold", "dataDir", "memoryDir", "timezone",
+  "modelProfiles", "decisionModel", "contextWindow", "compactionThreshold", "dataDir", "memoryDir", "timezone",
   "permissions", "memory", "gateway",
   "review", "embeddings", "reranker", "mcp", "mcpServers",
   "subagents", "voice", "curator",

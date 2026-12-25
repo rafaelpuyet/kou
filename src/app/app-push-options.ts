@@ -146,6 +146,11 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
         );
       },
     },
+    decisionModel: {
+      configPath: configFilePath(),
+      read: () => models.decisionModel,
+      replace: models.replaceDecisionModel,
+    },
     catalog: catalogHandlers.catalog,
     routines: () => routineAgenda(dataDir, getRoutine()),
     setRoutineProfile: async (id, profile) => {

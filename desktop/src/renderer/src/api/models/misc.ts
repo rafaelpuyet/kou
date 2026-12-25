@@ -53,6 +53,19 @@ export interface ModelProfilesSnapshot {
   profiles: ModelProfile[];
 }
 
+export interface DecisionModel {
+  provider: string;
+  model: string;
+}
+
+export function parseDecisionModel(raw: unknown): DecisionModel {
+  const entry = asObject(raw);
+  return {
+    provider: str(entry.provider).trim(),
+    model: str(entry.model).trim(),
+  };
+}
+
 function parseModelTarget(raw: unknown): ModelTarget {
   const entry = asObject(raw);
   const contextRaw = entry.contextWindow;

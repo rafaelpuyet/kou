@@ -15,6 +15,13 @@ import {
 import { hasCredential } from "../../llm/credentials.js";
 import { withUsageCapture } from "../../llm/usage.js";
 import { processEnv } from "../../env.js";
+import {
+  normalizeDecisionModel,
+  requestDecision,
+  type DecisionAnswer,
+  type DecisionModel,
+  type DecisionRequest,
+} from "../../llm/decision-model.js";
 import { resolveProviderPlan } from "../../llm/provider-plan.js";
 import {
   DEFAULT_MODEL_PROFILE_ID,
@@ -42,6 +49,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   // their object identity so every closure sees live edits without a restart.
   const modelProfiles: ModelProfiles = normalizeModelProfiles(config.modelProfiles);
   const profileNames: string[] = modelProfileNameList(modelProfiles);
+  // Global decision model for codemode `classify`: mutated in place so live edits apply.
+  const decisionModel: DecisionModel = normalizeDecisionModel(config.decisionModel);
 
   /** Builds provider options for a canonical `provider/model` reference. Catalog providers resolve
    *  through their providers.json entry; manual endpoints fall back to the runtime endpoint env. */
@@ -238,6 +247,18 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     await refreshCapabilities();
   };
 
+  const replaceDecisionModel = (next: DecisionModel): void => {
+    const normalized = normalizeDecisionModel(next);
+    decisionModel.provider = normalized.provider;
+    decisionModel.model = normalized.model;
+  };
+
+  const classify = (
+    request: DecisionRequest,
+    signal?: AbortSignal,
+  ): Promise<DecisionAnswer> =>
+    requestDecision(decisionModel, request, signal === undefined ? {} : { signal });
+
   const unknownProfile = (wanted: string): ResolvedRunModel => ({
     profile: wanted,
     profileName: wanted,
@@ -358,6 +379,9 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     forgetProviderCapabilities,
     refreshCapabilities,
     replaceModelProfiles,
+    decisionModel,
+    replaceDecisionModel,
+    classify,
     initialize,
     resolveProfileId: (input: string): string | undefined => findModelProfileId(modelProfiles, input),
     modelRefError,

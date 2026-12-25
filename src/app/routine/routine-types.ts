@@ -13,6 +13,7 @@ import type { ComputerController } from "../../tools/computer/index.js";
 import type { Policy } from "../../tools/policy.js";
 import type { ProcessRegistry } from "../../tools/process/process.js";
 import type { ToolContext } from "../../tools/registry.js";
+import type { ClassifyFn } from "../../tools/classify.js";
 import type { ProviderFor } from "../turn/turn.js";
 
 export interface RoutineModelChoice {
@@ -52,6 +53,8 @@ export interface RoutineDeps extends Pick<ToolContext, "memoryEmbedder" | "memor
   profileNames?: readonly string[];
   /** Resolves a profile id or display name to its canonical id. */
   resolveProfileId?: (input: string) => string | undefined;
+  /** Decision model runner exposed only inside routine codemode. */
+  classify?: ClassifyFn;
   enqueueJournal: (span: TranscriptMessage[], date?: string, timing?: string) => Promise<string | void>;
   afterRun?: (sessionId?: string) => void;
   channels: Channel[];

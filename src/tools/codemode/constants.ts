@@ -18,6 +18,7 @@ export const CODEMODE_CORE_TOOL_NAMES: readonly string[] = [
   "transcribe",
   "process_manage",
   "skill",
+  "classify",
 ] as const;
 
 export const CODEMODE_TIMEOUT_MS = 60_000;

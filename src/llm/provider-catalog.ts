@@ -10,7 +10,7 @@ import {
   resolveCredential,
   type ResolvedCredential,
 } from "./credentials.js";
-import { opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
+import { decisionRows, opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
 
 export type ProviderKind = "openai" | "openai-compatible" | "openai-responses";
 
@@ -43,6 +43,8 @@ export interface CatalogEntry {
   apiKeyEnv: string;
   headers?: Record<string, string>;
   models?: string[];
+  /** Declared decision models for endpoints that do not publish them on `/models`. */
+  decisionModels?: string[];
   /** Extra parameters to request the catalog, when the provider requires them. */
   modelsQuery?: string;
 }
@@ -185,6 +187,11 @@ export function loadProvidersCatalog(cwd = process.cwd()): ProviderCatalog {
       const models = Array.isArray(rec["models"])
         ? (rec["models"] as unknown[]).filter((m): m is string => typeof m === "string")
         : undefined;
+      const decisionModels = Array.isArray(rec["decisionModels"])
+        ? (rec["decisionModels"] as unknown[]).filter(
+            (m): m is string => typeof m === "string" && m.trim() !== "",
+          )
+        : undefined;
       const modelsQuery = typeof rec["modelsQuery"] === "string" ? rec["modelsQuery"] : undefined;
       out[k] = {
         api,
@@ -192,6 +199,7 @@ export function loadProvidersCatalog(cwd = process.cwd()): ProviderCatalog {
         apiKeyEnv,
         headers,
         ...(models !== undefined && models.length > 0 ? { models } : {}),
+        ...(decisionModels !== undefined && decisionModels.length > 0 ? { decisionModels } : {}),
         ...(modelsQuery === undefined ? {} : { modelsQuery }),
       };
     }
@@ -201,28 +209,27 @@ export function loadProvidersCatalog(cwd = process.cwd()): ProviderCatalog {
   return out;
 }
 
-/** Models a provider publishes: the catalog's own list when it has one, otherwise whatever
- * the endpoint reports on `/models`. Empty when it cannot be asked — the caller falls back to
- * telling the person the id to type. */
-export async function fetchCatalogModels(
+/** Rows published on `/models`, shared by the chat and decision model lists. */
+async function publishedModelRows(
   name: string,
-  ctx: ProviderContext = {},
-): Promise<string[]> {
+  ctx: ProviderContext,
+): Promise<{ rows: unknown[]; base: string } | undefined> {
   const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
   const entry = catalog[name];
-  if (entry === undefined) return [];
-  if (entry.models !== undefined && entry.models.length > 0) return entry.models;
+  if (entry === undefined) return undefined;
   const base = entry.baseURL.trim().replace(/\/+$/, "");
-  if (base === "") return [];
+  if (base === "") return undefined;
   let credentials: { env: Record<string, string | undefined>; resolved?: ResolvedCredential };
   try {
     credentials = await credentialsFor(name, ctx);
   } catch {
-    return [];
+    return undefined;
   }
   const env = credentials.env;
   const resolved = credentials.resolved;
-  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) return [];
+  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) {
+    return undefined;
+  }
   const noRedirect = resolved !== undefined || ctx.redirectError === true;
   const key = resolved !== undefined ? resolved.apiKey : entry.apiKeyEnv ? (env[entry.apiKeyEnv] ?? "") : "";
   // A provider may require parameters to publish its catalog (the client version, for
@@ -242,7 +249,7 @@ export async function fetchCatalogModels(
       ...(noRedirect ? { redirect: "error" as const } : {}),
       signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return undefined;
     const body = (await res.json()) as { data?: unknown; models?: unknown };
     // OpenAI publishes `data`; the Codex catalog publishes `models` with `slug`.
     const rows = Array.isArray(body.data)
@@ -250,14 +257,49 @@ export async function fetchCatalogModels(
       : Array.isArray(body.models)
         ? body.models
         : [];
-    return servedModels(base, rows)
-      .map((m) => {
-        if (typeof m !== "object" || m === null) return undefined;
-        const row = m as Record<string, unknown>;
-        return row["id"] ?? row["slug"];
-      })
-      .filter((id): id is string => typeof id === "string" && id.trim() !== "");
+    return { rows, base };
   } catch {
-    return [];
+    return undefined;
   }
+}
+
+function modelIds(rows: unknown[]): string[] {
+  return rows
+    .map((m) => {
+      if (typeof m !== "object" || m === null) return undefined;
+      const row = m as Record<string, unknown>;
+      return row["id"] ?? row["slug"];
+    })
+    .filter((id): id is string => typeof id === "string" && id.trim() !== "");
+}
+
+/** Models a provider publishes: the catalog's own list when it has one, otherwise whatever
+ * the endpoint reports on `/models`. Empty when it cannot be asked — the caller falls back to
+ * telling the person the id to type. */
+export async function fetchCatalogModels(
+  name: string,
+  ctx: ProviderContext = {},
+): Promise<string[]> {
+  const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
+  const entry = catalog[name];
+  if (entry === undefined) return [];
+  if (entry.models !== undefined && entry.models.length > 0) return entry.models;
+  const published = await publishedModelRows(name, ctx);
+  if (published === undefined) return [];
+  return modelIds(servedModels(published.base, published.rows));
+}
+
+/** Decision models a provider publishes on `/models` (`type: "decision"`) or declares in its
+ *  catalog entry. Empty when there are none or they cannot be asked. */
+export async function fetchDecisionModels(
+  name: string,
+  ctx: ProviderContext = {},
+): Promise<string[]> {
+  const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
+  const entry = catalog[name];
+  if (entry === undefined) return [];
+  if (entry.decisionModels !== undefined && entry.decisionModels.length > 0) return entry.decisionModels;
+  const published = await publishedModelRows(name, ctx);
+  if (published === undefined) return [];
+  return modelIds(decisionRows(published.rows));
 }

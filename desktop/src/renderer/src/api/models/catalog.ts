@@ -12,6 +12,7 @@ export interface ModelProvider {
   name: string;
   baseURL: string;
   models: CatalogModel[];
+  decisionModels?: string[];
 }
 
 export interface ModelCatalog {
@@ -121,8 +122,11 @@ export function parseModelCatalog(raw: unknown): ModelCatalog {
       models: list(item.models)
         .map(parseCatalogModel)
         .filter((model) => model.id.length > 0),
+      decisionModels: list(item.decisionModels).filter(
+        (id): id is string => typeof id === "string" && id.trim() !== "",
+      ),
     }))
-    .filter((provider) => provider.name.length > 0 && provider.models.length > 0);
+    .filter((provider) => provider.name.length > 0 && (provider.models.length > 0 || provider.decisionModels.length > 0));
   const current = asObject(json.current);
   return {
     providers,

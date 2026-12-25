@@ -2,6 +2,7 @@
 // persisted atomically into kou.config.json preserving every other key, and applied to the
 // running instance without restarting.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { DecisionModelSchema } from "@kou/protocol";
 import type { PushChannelContext } from "./context.js";
 import { writeFileAtomicSync } from "../../atomic.js";
 import {
@@ -21,6 +22,7 @@ import {
   type ModelProfile,
   type ModelProfiles,
 } from "../../llm/model-profiles.js";
+import type { DecisionModel } from "../../llm/decision-model.js";
 
 export interface PermissionsSnapshot {
   tools: Array<{
@@ -48,6 +50,12 @@ export interface LiveModelProfilesOptions {
   replace: (profiles: ModelProfiles) => void | Promise<void>;
   /** True while a session or routine still references the profile id. */
   inUse?: (id: string) => boolean | Promise<boolean>;
+}
+
+export interface LiveDecisionModelOptions {
+  configPath: string;
+  read: () => DecisionModel;
+  replace: (model: DecisionModel) => void;
 }
 
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -224,4 +232,27 @@ export function profileIdFor(ctx: PushChannelContext, input: string): string | u
   const wanted = input.trim();
   const profiles = ctx.opts.modelProfiles?.list();
   return wanted === "" || profiles === undefined ? wanted : findModelProfileId(profiles, wanted);
+}
+
+export function decisionModelSnapshot(model: DecisionModel): DecisionModel {
+  return { provider: model.provider.trim(), model: model.model.trim() };
+}
+
+/** Validates, persists and applies the global decision model. Throws a readable Error for
+ *  invalid input; the route maps it to 400. */
+export function applyDecisionModelPatch(
+  body: unknown,
+  opts: LiveDecisionModelOptions,
+): DecisionModel {
+  const parsed = DecisionModelSchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(issue === undefined ? "invalid decision model" : issue.message);
+  }
+  const next: DecisionModel = { provider: parsed.data.provider, model: parsed.data.model };
+  const config = readConfigObject(opts.configPath);
+  config["decisionModel"] = next;
+  writeConfigObject(opts.configPath, config);
+  opts.replace(next);
+  return decisionModelSnapshot(opts.read());
 }

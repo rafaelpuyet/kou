@@ -56,6 +56,15 @@ export const settingsModelsEn = {
   "settings.agentUnavailable": "Kou's settings are not available on this instance.",
   "settings.reasoningDefault": "Default",
   "settings.reasoningPlaceholder": "low, medium, high",
+  "settings.decisionModel": "Decision model",
+  "settings.decisionModelHint": "Used by scripts run from codemode to classify or score content. It is separate from chat models and can be left empty.",
+  "settings.decisionModelPlaceholder": "No decision model",
+  "settings.decisionModelIncomplete": "Enter both a provider and a model, or leave both empty.",
+  "settings.decisionModelSave": "Save decision model",
+  "settings.decisionModelSaved": "Decision model saved.",
+  "settings.decisionModelFailed": "Could not save the decision model.",
+  "settings.decisionModelLoadError": "Could not load the decision model.",
+  "settings.decisionModelUnavailable": "Decision model settings are not available on this instance.",
 };
 
 export const settingsModelsEs: typeof settingsModelsEn = {
@@ -116,4 +125,13 @@ export const settingsModelsEs: typeof settingsModelsEn = {
   "settings.agentUnavailable": "La configuración de Kou no está disponible en esta instancia.",
   "settings.reasoningDefault": "Predeterminado",
   "settings.reasoningPlaceholder": "bajo, medio, alto",
+  "settings.decisionModel": "Modelo de decisión",
+  "settings.decisionModelHint": "Lo usan los scripts que se ejecutan desde codemode para clasificar o puntuar contenido. Es independiente de los modelos de chat y puede quedar vacío.",
+  "settings.decisionModelPlaceholder": "Sin modelo de decisión",
+  "settings.decisionModelIncomplete": "Escribe proveedor y modelo, o deja ambos vacíos.",
+  "settings.decisionModelSave": "Guardar modelo de decisión",
+  "settings.decisionModelSaved": "Modelo de decisión guardado.",
+  "settings.decisionModelFailed": "No se pudo guardar el modelo de decisión.",
+  "settings.decisionModelLoadError": "No se pudo cargar el modelo de decisión.",
+  "settings.decisionModelUnavailable": "La configuración del modelo de decisión no está disponible en esta instancia.",
 };

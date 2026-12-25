@@ -69,6 +69,7 @@ export function startRoutine({
     resolveModel: (profile?: string) => models.modelForProfile(profile),
     profileNames: models.profileNames,
     resolveProfileId: models.resolveProfileId,
+    classify: models.classify,
     getModelError: (profile?: string) => models.modelForProfile(profile).modelError,
     enqueueJournal: journal.enqueueJournal,
     afterRun: (sessionId) => {

@@ -12,7 +12,7 @@ import type { SectionId } from "./types";
 
 export function useSettingsScreen() {
   const core = useSettingsCore();
-  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, selectSection, setAgentError, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, threshold, toast, tunnelBusy, voiceDraft } = core;
+  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, decisionDirty, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, selectSection, setAgentError, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, threshold, toast, tunnelBusy, voiceDraft } = core;
   function goToSection(id: SectionId) {
     selectSection(id);
   }
@@ -243,7 +243,7 @@ export function useSettingsScreen() {
   const agentDirty = Math.abs(threshold - savedThreshold) > 1e-9;
   const changedVoice = !!settings && voiceDirty(voiceDraft, settings);
   const changedMemory = !!settings && memoryDirty(memoryDraft, settings);
-  const changedAgent = (!!settings && agentDirty) || profilesDirty;
+  const changedAgent = (!!settings && agentDirty) || profilesDirty || decisionDirty;
   const changedEngine = !!(engineDraft.name || engineDraft.command || engineDraft.args || engineDraft.format !== "wav");
   const pending = changedVoice || changedMemory || changedAgent || changedEngine;
 

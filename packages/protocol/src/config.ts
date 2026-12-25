@@ -98,8 +98,21 @@ export const CatalogProviderSchema = z.looseObject({
   name: z.string(),
   baseURL: z.string(),
   models: z.array(CatalogModelSchema),
+  /** Decision models published beside the chat list; absent when the provider has none. */
+  decisionModels: z.array(z.string()).optional(),
 });
 export type CatalogProvider = z.infer<typeof CatalogProviderSchema>;
+
+/** One global decision model `{ provider, model }`; both empty means unconfigured. */
+export const DecisionModelSchema = z
+  .strictObject({
+    provider: z.string().trim(),
+    model: z.string().trim(),
+  })
+  .refine((value) => (value.provider === "") === (value.model === ""), {
+    message: "provider and model must both be set or both be empty",
+  });
+export type DecisionModel = z.infer<typeof DecisionModelSchema>;
 
 export const ModelCatalogResponseSchema = z.looseObject({
   providers: z.array(CatalogProviderSchema),

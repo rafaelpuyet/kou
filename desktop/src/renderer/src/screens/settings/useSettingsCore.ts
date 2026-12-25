@@ -43,6 +43,7 @@ export function useSettingsCore() {
   const [agentError, setAgentError] = useState<string | null>(null);
   const [savingAgent, setSavingAgent] = useState(false);
   const [profilesDirty, setProfilesDirty] = useState(false);
+  const [decisionDirty, setDecisionDirty] = useState(false);
   const [threshold, setThreshold] = useState(0.8);
   const [savedThreshold, setSavedThreshold] = useState(0.8);
 
@@ -101,6 +102,7 @@ export function useSettingsCore() {
       setAgentUnavailable(true);
       setAgentLoading(false);
       setProfilesDirty(false);
+      setDecisionDirty(false);
       setThreshold(0.8);
       setSavedThreshold(0.8);
       setVoiceDraft(DEFAULT_VOICE_DRAFT);
@@ -111,6 +113,7 @@ export function useSettingsCore() {
     setAgentUnavailable(false);
     setAgentError(null);
     setProfilesDirty(false);
+    setDecisionDirty(false);
     setSettings(undefined);
     setVoiceError(null);
     setMemoryError(null);
@@ -268,5 +271,5 @@ export function useSettingsCore() {
     };
   }, [activeSection, settingsSectionRequest]);
 
-  return { activeId, activeInstance, activeSection, agentError, agentLoading, agentUnavailable, applyUpdate, captureShortcutError, checkUpdates, closeSettings, dictationShortcutError, engineDraft, engineError, engineOpen, hostBusy, hostError, hostStatus, info, leaveRef, localModelsDownloading, locale, memoryDraft, memoryError, needsTunnelPoll, now, pairingVisible, prefs, profilesDirty, providerRevision, refreshTunnel, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, screenRef, serverRef, selectSection, setAgentError, setAgentLoading, setAgentUnavailable, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setProfilesDirty, setProviderRevision, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setTunnelLoadFailed, setTunnelLoading, setVoiceDraft, setVoiceError, settings, settingsSection, settingsSectionRequest, systemTheme, t, threshold, toast, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm, voiceDraft, voiceError };
+  return { activeId, activeInstance, activeSection, agentError, agentLoading, agentUnavailable, applyUpdate, captureShortcutError, checkUpdates, closeSettings, decisionDirty, dictationShortcutError, engineDraft, engineError, engineOpen, hostBusy, hostError, hostStatus, info, leaveRef, localModelsDownloading, locale, memoryDraft, memoryError, needsTunnelPoll, now, pairingVisible, prefs, profilesDirty, providerRevision, refreshTunnel, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, screenRef, serverRef, selectSection, setAgentError, setAgentLoading, setAgentUnavailable, setCaptureShortcutError, setDecisionDirty, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setProfilesDirty, setProviderRevision, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setTunnelLoadFailed, setTunnelLoading, setVoiceDraft, setVoiceError, settings, settingsSection, settingsSectionRequest, systemTheme, t, threshold, toast, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm, voiceDraft, voiceError };
 }

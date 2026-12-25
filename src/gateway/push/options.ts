@@ -12,7 +12,11 @@ import type {
   VoiceTestSettings,
 } from "../../voice/voice-api.js";
 import type { DeviceStore } from "./devices.js";
-import type { LiveModelProfilesOptions, LivePermissionsOptions } from "./live-config.js";
+import type {
+  LiveDecisionModelOptions,
+  LiveModelProfilesOptions,
+  LivePermissionsOptions,
+} from "./live-config.js";
 import type { EventQueue } from "./queue.js";
 import type { VoiceTurn } from "../call/live.js";
 import type { runOpenTunnel } from "./tunnel.js";
@@ -23,6 +27,7 @@ export interface Catalog {
     name: string;
     baseURL: string;
     models: Array<{ id: string; context?: number; images?: boolean; reasoning?: boolean }>;
+    decisionModels?: string[];
   }>;
   levels: string[];
 }
@@ -176,6 +181,8 @@ export interface PushOptions {
   permissions?: LivePermissionsOptions;
   /** Live model profiles: list and full replacement persisted to kou.config.json. */
   modelProfiles?: LiveModelProfilesOptions;
+  /** Global decision model used only by codemode `classify`. */
+  decisionModel?: LiveDecisionModelOptions;
   /** Aggregated local token usage; `days` is 7, 30 or 0 for all time. */
   usage?: (days: number) => unknown | Promise<unknown>;
 }

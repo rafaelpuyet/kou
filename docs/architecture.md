@@ -1061,7 +1061,8 @@ automatically. New chats are sessions created from the app (`POST /sessions`).
 
 Configuration and lifecycle actions live in the app UI and the authenticated HTTP routes:
 `GET/POST /settings` (voice, stt, memory, compactionThreshold and telemetry only),
-`GET/POST /permissions`, `GET/POST /model-profiles`, `POST /sessions/profile` (used by the
+`GET/POST /permissions`, `GET/POST /model-profiles`, `GET/POST /decision-model`,
+`POST /sessions/profile` (used by the
 per-session model-profile selector in the profile screen), vault settings (`/vault/*`), and
 `POST /retry`. The old `/config` route
 and the global model/provider/reasoning/fallback/context-window settings and choice files are gone;
@@ -1132,6 +1133,19 @@ or the service supervisor, never from chat.
   it to `providers.json.invalid.bak`; the settings files in `DATA_DIR` do the same. Model profiles pair a provider name with a model id:
   the provider entry (or a manual endpoint via `PROVIDER`/`BASE_URL`/`API_KEY`) supplies the
   endpoint and credential.
+- **Decision model**: `decisionModel` in `kou.config.json` is the one global `{ provider, model }`
+  pair used only by codemode `classify`; both fields empty disables it, and it never appears as a
+  chat model or profile. `GET /decision-model` returns it and `POST /decision-model` validates a
+  strict `{ provider, model }` object (no unknown fields; strings trimmed; both set or both empty),
+  persists it atomically preserving every other key and applies it live without restarting;
+  invalid input returns 400. `GET /models` extends each provider entry with optional
+  `decisionModels`: Zen publishes them as rows with `type: "decision"` (served chat `models` stay
+  chat-only), and a `providers.json` entry may declare `decisionModels` for endpoints without
+  `/models`. A decision request POSTs `{ model, state, questions }` as JSON to the provider's
+  `systemone` endpoint derived from its base URL (Zen replaces its `/openai/` segment with
+  `/systemone/` and appends `/systemone`; every other base appends `/systemone`), sends
+  `Authorization: Bearer` only when a credential is present, times out after 30 s, and returns
+  validated `{ model, answers }` or the provider's short error text (`src/llm/decision-model.ts`).
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
   detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by
   asking only for its model list (no model is called, and a failed check is reported in `test` without
@@ -1385,8 +1399,12 @@ it is approved later.
   filtered. `run` executes the body of an async function in a fresh worker thread per call:
   external tools are called as `await tools.<server>.<tool>(args)`, core tools from the allowlist
   (`read`, `write`, `edit`, `bash`, `browser`, `search_files`, `search_history`, `memory`, `manual`, `todo`,
-  `sessions`, `record`, `transcribe`, `process_manage`, `skill`) as
-  `await tools.<name>(args)`. `browser` is available for every action except `handoff`, which is
+  `sessions`, `record`, `transcribe`, `process_manage`, `skill`, `classify`) as
+  `await tools.<name>(args)`. `classify` takes `{ state, questions }`, has no model parameter and
+  calls the configured global decision model, returning `{ model, answers }` or a readable error
+  when it is unset or the provider fails. It is policy-gated under `classify`, never registered as
+  a native tool, and only exposed inside codemode `run`: the main agent and subagents reach it
+  only through codemode, the goal reviewer and notification collectors do not receive it. `browser` is available for every action except `handoff`, which is
   rejected inside the sandbox; user-facing, computer, vault, routine, delegation and codemode itself
   stay outside `run`. Every inner call still passes the policy gate, argument
   validation and audit under its real tool name (`mcp` for external calls). The limit is a fixed 60 s (not
@@ -1508,15 +1526,17 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   (live WebSocket `/call/live`; a finished one replays its recording along the transcript), routines, profile and settings
   (editable instance name, also reachable from the sidebar instance menu; appearance/language,
   a unified Models section with providers, a live model-profiles editor — name, primary
-  provider/model/reasoning/optional context window and optional fallback — and compaction, with no
+  provider/model/reasoning/optional context window and optional fallback — a global
+  decision-model picker (one provider/model picked from the catalog's decision models or typed
+  manually, separate from chat models, used only by codemode `classify`), and compaction, with no
   global model/provider/reasoning/window fields, plus the chat's per-session model-profile
   selector; a Permissions section with per-tool and per-action Allow/Ask/Block controls, shell
   pattern editors and MCP tool permissions, voice, memory, vault, remote tunnel + QR, local server
   controls, notifications, version), with settings organized as tabs that show one section at a
   time; settings search switches to the tab containing the match and focuses the control, and
   unsaved drafts persist across tabs. The Permissions and Models edits go through
-  `GET/POST /permissions` and `GET/POST /model-profiles`, and the session selector through
-  `POST /sessions/profile`; all apply without restarting. Rows disable while saving and errors
+  `GET/POST /permissions`, `GET/POST /model-profiles` and `GET/POST /decision-model`, and the
+  session selector through `POST /sessions/profile`; all apply without restarting. Rows disable while saving and errors
   revert the optimistic state with a toast.
   Routines and tasks remain accessible while disconnected and show the profile connection state.
   Widget cards (wire kind `view`) register their built document through the main-process widget

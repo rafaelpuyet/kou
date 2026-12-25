@@ -20,6 +20,7 @@ export function resolveModelId(arg: string, catalog?: ProviderCatalog): string {
 export {
   builtinProviderEntry,
   fetchCatalogModels,
+  fetchDecisionModels,
   installedProviders,
   loadProvidersCatalog,
   splitModelId,

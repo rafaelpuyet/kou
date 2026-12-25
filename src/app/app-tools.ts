@@ -9,6 +9,7 @@ import { ComputerController } from "../tools/computer/index.js";
 import { McpManager } from "../mcp/manager.js";
 import { buildMcpCatalog } from "../mcp/tools.js";
 import { createSpeakTool } from "../voice/speak.js";
+import { createClassifyTool } from "../tools/classify.js";
 import { skillTool, SKILL_TOOL } from "../skills/index.js";
 import { productSkillsDir, skillsDirsFor } from "../skills/locate.js";
 import { syncProductSkills } from "../skills/product.js";
@@ -150,11 +151,14 @@ export async function registerTools(deps: RegisterToolsDeps) {
   registry.register(SKILL_TOOL, skillTool(skillsDirs, policy));
   // External tools (MCP) are reached only through codemode; core tools stay native.
   const mcpCatalog = () => buildMcpCatalog(mcp.catalog());
+  const classify = createClassifyTool({ dataDir, policy }, (request, signal) =>
+    models.classify(request, signal),
+  );
   registry.register(
     CODEMODE_TOOL_NAME,
     createCodemodeTool(
       { dataDir, policy },
-      { catalog: mcpCatalog, coreTools: () => registry.toToolSet() },
+      { catalog: mcpCatalog, coreTools: () => ({ ...registry.toToolSet(), classify }) },
     ),
   );
 

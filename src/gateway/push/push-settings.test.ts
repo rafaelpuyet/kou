@@ -252,3 +252,56 @@ it("lists and replaces model profiles live, protecting the default and profiles 
     }
   });
 });
+it("reads and updates the global decision model live, preserving other config keys", async () => {
+  await withDir("kou-push-decision-", async (dir) => {
+    const configPath = join(dir, "kou.config.json");
+    writeFileSync(configPath, JSON.stringify({
+      $comment: "keep me",
+      modelProfiles: { default: { name: "Base" } },
+      decisionModel: { provider: "old", model: "old-model" },
+    }), "utf-8");
+    let live = { provider: "old", model: "old-model" };
+    const r = await rig(dir, {
+      decisionModel: {
+        configPath,
+        read: () => live,
+        replace: (next) => { live = next; },
+      },
+    });
+    try {
+      assert.equal((await fetch(`${r.base}/decision-model`)).status, 401);
+      const before = await (await fetch(`${r.base}/decision-model`, { headers: auth(r.token) })).json();
+      assert.deepEqual(before, { provider: "old", model: "old-model" });
+
+      const saved = await post(r.base, "/decision-model", { provider: " opencode-zen ", model: " jev-1.13-free " }, r.token);
+      assert.equal(saved.status, 200);
+      assert.deepEqual(await saved.json(), { provider: "opencode-zen", model: "jev-1.13-free" });
+      assert.deepEqual(live, { provider: "opencode-zen", model: "jev-1.13-free" });
+      let persisted = JSON.parse(readFileSync(configPath, "utf-8")) as Record<string, any>;
+      assert.equal(persisted["$comment"], "keep me");
+      assert.deepEqual(persisted["modelProfiles"], { default: { name: "Base" } });
+      assert.deepEqual(persisted["decisionModel"], { provider: "opencode-zen", model: "jev-1.13-free" });
+
+      const cleared = await post(r.base, "/decision-model", { provider: "", model: "" }, r.token);
+      assert.equal(cleared.status, 200);
+      assert.deepEqual(await cleared.json(), { provider: "", model: "" });
+      assert.deepEqual(live, { provider: "", model: "" });
+
+      for (const bad of [
+        { provider: "openai" },
+        { provider: "", model: "m" },
+        { provider: "openai", model: "m", extra: true },
+        { provider: 5, model: "m" },
+        [],
+        "nope",
+      ]) {
+        assert.equal((await post(r.base, "/decision-model", bad, r.token)).status, 400);
+      }
+      persisted = JSON.parse(readFileSync(configPath, "utf-8")) as Record<string, any>;
+      assert.deepEqual(persisted["decisionModel"], { provider: "", model: "" }, "rejected patches change neither file nor live model");
+      assert.deepEqual(live, { provider: "", model: "" });
+    } finally {
+      r.close();
+    }
+  });
+});

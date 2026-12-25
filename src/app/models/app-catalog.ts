@@ -13,7 +13,7 @@ import {
 } from "../../llm/connectors/index.js";
 import { testCredential } from "../../llm/connectors/probe.js";
 import { forgetProvider, registerCredential } from "../../llm/credentials.js";
-import { fetchCatalog, installedProviders, loadProvidersCatalog, splitModelId } from "../../llm/provider.js";
+import { fetchCatalog, fetchDecisionModels, installedProviders, loadProvidersCatalog, splitModelId } from "../../llm/provider.js";
 import type { AppBase } from "../app-bootstrap.js";
 import type { ModelsSubsystem } from "./app-models.js";
 import { linkCompanion } from "./accounts.js";
@@ -51,14 +51,16 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     };
     const parts = await Promise.all(
       names.map(async (name) => {
-        const fetched = await fetchCatalog(name, {
-          catalog: actual,
-          catalogCwd: process.cwd(),
-        });
+        const context = { catalog: actual, catalogCwd: process.cwd() };
+        const [fetched, decisionModels] = await Promise.all([
+          fetchCatalog(name, context),
+          fetchDecisionModels(name, context),
+        ]);
         return {
           name,
           baseURL: actual[name]?.baseURL ?? "",
           models: fetched.map((m) => ({ ...m, id: withPrefix(name, m.id) })),
+          decisionModels,
         };
       }),
     );

@@ -138,6 +138,7 @@ export {
   parsePairResult,
   parsePermissionsSnapshot,
   parseModelProfilesSnapshot,
+  parseDecisionModel,
   parseTunnelStatus,
   parseUpdateStatus
 } from "./models/misc";
@@ -152,5 +153,6 @@ export type {
   ModelProfile,
   ModelProfilePatch,
   ModelProfilesSnapshot,
+  DecisionModel,
   TunnelStatus
 } from "./models/misc";

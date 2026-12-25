@@ -4,8 +4,10 @@ import { McpManifestError } from "../../mcp/manifest.js";
 import type { PushChannelContext } from "./context.js";
 import { attempt, json, readJson, readRequest, unavailable } from "./http.js";
 import {
+  applyDecisionModelPatch,
   applyModelProfilesPatch,
   applyPermissionsPatch,
+  decisionModelSnapshot,
   modelProfilesSnapshot,
   permissionsSnapshot,
 } from "./live-config.js";
@@ -21,7 +23,7 @@ export async function handleAdminRoutes(
   url: URL,
   method: string,
 ): Promise<boolean> {
-  const { mcp, usage, settings, permissions, modelProfiles } = ctx.opts;
+  const { mcp, usage, settings, permissions, modelProfiles, decisionModel } = ctx.opts;
   if (method === "GET" && url.pathname === "/inventory" && ctx.opts.inventory) {
     json(res, 200, { plugins: [], ...ctx.opts.inventory() });
     return true;
@@ -125,6 +127,19 @@ export async function handleAdminRoutes(
     return attempt(res, 400, async () =>
       json(res, 200, await applyModelProfilesPatch(body, modelProfiles)),
     );
+  }
+
+  if (method === "GET" && url.pathname === "/decision-model") {
+    if (decisionModel === undefined) return unavailable(res);
+    json(res, 200, decisionModelSnapshot(decisionModel.read()));
+    return true;
+  }
+
+  if (method === "POST" && url.pathname === "/decision-model") {
+    if (decisionModel === undefined) return unavailable(res);
+    const body = await readJson(req, res);
+    if (body === undefined) return true;
+    return attempt(res, 400, () => json(res, 200, applyDecisionModelPatch(body, decisionModel)));
   }
   return false;
 }

@@ -33,3 +33,8 @@ export function servedModels(baseURL: string, rows: unknown[]): unknown[] {
   if (opencodeService(baseURL) !== "zen") return rows;
   return rows.filter((row) => [undefined, "chat"].includes((row as { type?: string } | null)?.type));
 }
+
+/** Rows a provider publishes as decision models for the `systemone` endpoint. */
+export function decisionRows(rows: unknown[]): unknown[] {
+  return rows.filter((row) => (row as { type?: string } | null)?.type === "decision");
+}

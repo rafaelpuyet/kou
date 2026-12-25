@@ -41,6 +41,13 @@ const ModelProfileSchema = z.object({
 
 export const ConfigSchema = z.object({
   modelProfiles: z.record(z.string(), ModelProfileSchema).default({}),
+  /** Global decision model for codemode `classify`; never a chat model. */
+  decisionModel: z
+    .object({
+      provider: z.string().default(""),
+      model: z.string().default(""),
+    })
+    .default({ provider: "", model: "" }),
   /** Context window fallback in tokens when the model catalog carries none. */
   contextWindow: z.coerce.number().int().positive().optional(),
   /** Compaction threshold as a fraction of the context window. */
@@ -102,6 +109,7 @@ export type KouConfig = z.infer<typeof ConfigSchema>;
 
 export const defaults: KouConfig = {
   modelProfiles: {},
+  decisionModel: { provider: "", model: "" },
   dataDir: "./data",
   memoryDir: "memory",
   compactionThreshold: 0.8,

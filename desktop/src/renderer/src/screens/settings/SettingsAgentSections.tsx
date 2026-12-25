@@ -1,10 +1,11 @@
 import { ProviderManager } from "../OnboardingScreen";
+import { DecisionModelManager } from "../../components/screens/DecisionModelManager";
 import { ModelProfilesManager } from "../../components/screens/ModelProfilesManager";
 import { PermissionsSettings } from "../../components/screens/PermissionsSettings";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsAgentSections({ state }: { state: SettingsState }) {
-  const { activeId, activeInstance, activeSection, agentDirty, agentError, agentLoading, agentUnavailable, profileScope, providerRevision, saveAgent, savedThreshold, savingAgent, setAgentError, setProfilesDirty, setProviderRevision, setThreshold, settings, t, threshold } = state;
+  const { activeId, activeInstance, activeSection, agentDirty, agentError, agentLoading, agentUnavailable, profileScope, providerRevision, saveAgent, savedThreshold, savingAgent, setAgentError, setDecisionDirty, setProfilesDirty, setProviderRevision, setThreshold, settings, t, threshold } = state;
   return (
     <>
           <section id="settings-agent" className="card settings-card" hidden={activeSection !== "agent"}>
@@ -15,9 +16,16 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
             ) : null}
             {activeId ? (
               <ModelProfilesManager
-                key={`${activeId}:${providerRevision}`}
+                key={`profiles:${activeId}:${providerRevision}`}
                 activeId={activeId}
                 onDirtyChange={setProfilesDirty}
+              />
+            ) : null}
+            {activeId ? (
+              <DecisionModelManager
+                key={`decision:${activeId}:${providerRevision}`}
+                activeId={activeId}
+                onDirtyChange={setDecisionDirty}
               />
             ) : null}
             {agentLoading ? (

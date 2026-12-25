@@ -1,7 +1,7 @@
 import { translateNow } from "../../i18n";
 import { KouApiRemote } from "./remote";
-import { parseInventory, parseModelProfilesSnapshot, parsePermissionsSnapshot, parseServerSettings, parseUsageSnapshot } from "../models";
-import type { ModelProfile, ModelProfilePatch, ModelTarget, PermissionsPatch, PermissionsSnapshot, ServerSettings, UsageSnapshot } from "../models";
+import { parseDecisionModel, parseInventory, parseModelProfilesSnapshot, parsePermissionsSnapshot, parseServerSettings, parseUsageSnapshot } from "../models";
+import type { DecisionModel, ModelProfile, ModelProfilePatch, ModelTarget, PermissionsPatch, PermissionsSnapshot, ServerSettings, UsageSnapshot } from "../models";
 
 function profileTarget(target: ModelTarget) {
   return {
@@ -124,5 +124,20 @@ export class KouApiSettings extends KouApiRemote {
     const response = await this.request("POST", "/model-profiles", { json: payload });
     if (!response.ok) await this.fail(response);
     return parseModelProfilesSnapshot(await response.json()).profiles;
+  }
+
+  async decisionModel(): Promise<DecisionModel | null> {
+    const response = await this.request("GET", "/decision-model");
+    if (response.status === 404) return null;
+    if (!response.ok) await this.fail(response);
+    return parseDecisionModel(await response.json());
+  }
+
+  async setDecisionModel(model: DecisionModel): Promise<DecisionModel> {
+    const response = await this.request("POST", "/decision-model", {
+      json: { provider: model.provider.trim(), model: model.model.trim() },
+    });
+    if (!response.ok) await this.fail(response);
+    return parseDecisionModel(await response.json());
   }
 }
