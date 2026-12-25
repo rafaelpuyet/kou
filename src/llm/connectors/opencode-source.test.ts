@@ -1,11 +1,12 @@
-// OpenCode's current CLI stores its own account under `opencode-go`; older files and saved
-// links use `opencode`. Both resolve to the OpenCode Go provider, each only from its own entry.
-// Zen reads the same account and is linked with it.
+// OpenCode's current app keeps linked accounts in `opencode.db` (`credential.active = 1` marks
+// the one in use); older files store the account under `opencode-go` or `opencode` in `auth.json`.
+// Both resolve to the OpenCode Go provider, each only from its own entry; Zen reads the same account.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { companionOf, extractCredential } from "./index.js";
 import { opencodeConnector, opencodeZenConnector } from "./opencode.js";
 
@@ -91,5 +92,56 @@ describe("OpenCode account source", () => {
       });
     }
     assert.equal(companionOf({ connector: "codex", source: "codex:session" }), undefined);
+  });
+
+  it("follows the active account in OpenCode's store and keeps auth.json as fallback", async () => {
+    const home = await mkdtemp(join(tmpdir(), "kou-opencode-"));
+    try {
+      const dir = join(home, ".local/share/opencode");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(home, AUTH_PATH), JSON.stringify({ "opencode-go": { type: "key", key: "legacy-linked-key" } }), "utf-8");
+      const dbPath = join(dir, "opencode.db");
+      const db = new DatabaseSync(dbPath);
+      db.exec("create table credential (id text, integration_id text, label text, value text, active integer)");
+      const insert = db.prepare("insert into credential values (?, ?, ?, ?, ?)");
+      const oauth = (access: string, refresh: string) =>
+        JSON.stringify({ type: "oauth", access, refresh, expires: Date.now() + 3_600_000 });
+      insert.run("cred_a", "opencode", "Default", oauth("active-account-token", "refresh-secret"), 1);
+      insert.run("cred_b", "opencode", "Default", oauth("other-account-token", "other-secret"), 0);
+      db.close();
+
+      const report = await opencodeConnector.detect(home);
+      assert.deepEqual(
+        [report.found, report.sources.map((s) => s.id), report.sources[0]?.kind, report.sources[0]?.status, report.sources[0]?.provider],
+        [true, ["opencode:active"], "oauth", "ready", "opencode"],
+      );
+      for (const secret of ["active-account-token", "refresh-secret", "other-account-token", "legacy-linked-key"]) {
+        assert.equal(JSON.stringify(report).includes(secret), false, "detection never reports secrets");
+      }
+
+      // A link saved before this change follows the active account too.
+      assert.equal((await opencodeConnector.extract(home, "opencode:opencode-go")).apiKey, "active-account-token");
+      const zen = companionOf({ connector: "opencode", source: "opencode:active" })!;
+      const zenCredential = await extractCredential(zen.connector, zen.source, home);
+      assert.deepEqual(
+        [zenCredential.provider, zenCredential.apiKey, zenCredential.baseURL],
+        ["opencode-zen", "active-account-token", "https://opencode.ai/inference/openai/v1"],
+      );
+
+      // Switching the active account in OpenCode takes effect on the next read.
+      const switched = new DatabaseSync(dbPath);
+      switched.exec("update credential set active = case id when 'cred_a' then 0 when 'cred_b' then 1 end");
+      switched.close();
+      assert.equal((await opencodeConnector.extract(home, "opencode:active")).apiKey, "other-account-token");
+
+      // Without an active row the legacy file still answers.
+      const cleared = new DatabaseSync(dbPath);
+      cleared.exec("update credential set active = 0");
+      cleared.close();
+      assert.equal((await opencodeConnector.extract(home, "opencode:opencode-go")).apiKey, "legacy-linked-key");
+      assert.deepEqual((await opencodeConnector.detect(home)).sources.map((s) => s.id), ["opencode:opencode-go"]);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
   });
 });

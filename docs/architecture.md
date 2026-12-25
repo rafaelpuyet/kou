@@ -1163,7 +1163,11 @@ or the service supervisor, never from chat.
   with stale environment references to unknown connectors.
 - **OpenCode Go and Zen**: one OpenCode account serves two providers. `opencode` is the Go subscription;
   `opencode-zen` charges the account credit per request. Linking the account adds both, each with its own
-  source, address and model list, and removing `opencode` removes both. An installation linked before Zen
+  source, address and model list, and removing `opencode` removes both. Detection and use follow the
+  account OpenCode currently has active in its local store (`opencode.db`, table `credential`,
+  `active = 1`, preferring the integration that serves each provider), re-read on every request so
+  switching accounts in OpenCode applies on the next call and existing links follow the active
+  account; without an active row there it falls back to legacy `auth.json` entries. An installation linked before Zen
   existed gets it at startup (`src/app/models/accounts.ts`); a removed Zen is kept as `dismissed` in
   `connector-sources.json` until the account is linked again. Zen is only listed: linking changes no model
   profile, and the desktop never preselects it. Its list keeps only
