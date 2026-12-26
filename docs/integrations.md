@@ -2,8 +2,8 @@
 
 ## What can be done today
 
-The person opens Integrations from the profile sidebar. The screen shows the MCP servers of the
-active profile.
+The person opens Integrations from the sidebar. The screen shows the MCP servers of the active
+profile as integrations, grouped into connected ones and those that need attention.
 
 The active server's inventory is shown. The Windows application can add and remove
 entries from the local `mcp.json` file of the server it manages. The user confirms the

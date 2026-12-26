@@ -1,85 +1,4 @@
-.routine-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 
-.routine-title {
-  font-size: 14px;
-  font-weight: 560;
-  line-height: 1.35;
-  letter-spacing: -0.3px;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.routine-card.is-featured .routine-title {
-  font-size: 14px;
-  letter-spacing: -0.3px;
-}
-
-.routine-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-3);
-}
-
-.routine-card.is-featured .routine-when {
-  color: var(--text-3);
-  font-weight: 400;
-}
-
-.routine-paused-chip {
-  height: 20px;
-  padding: 0 8px;
-  font-size: 11px;
-}
-
-.routine-session-chip {
-  height: 20px;
-  padding: 0 8px;
-  font-size: 11px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.routine-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  max-width: 42%;
-  flex-shrink: 0;
-  text-align: right;
-}
-
-.routine-time {
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-  line-height: 1.4;
-}
-
-.routine-card.is-featured .routine-time {
-  font-size: 13px;
-  color: var(--text-3);
-}
-
-.routine-pattern {
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-3);
-  overflow-wrap: anywhere;
-  transition: color var(--motion-fast) ease;
-}
 
 .routine-chevron {
   display: inline-grid;
@@ -120,23 +39,8 @@
   transition: opacity var(--motion-routines) ease;
 }
 
-.routine-card.is-featured .routine-detail {
-  padding-left: 18px;
-  padding-right: 18px;
-}
-
 .routine-card.is-open .routine-detail {
   opacity: 1;
-}
-
-.routine-detail-divider {
-  display: none;
-}
-
-.routine-meta-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .routine-meta-label {
@@ -211,39 +115,6 @@
   border-radius: var(--radius-md);
   background: var(--surface);
   overflow-x: auto;
-}
-
-@container (max-width: 420px) {
-  .routine-head {
-    flex-wrap: wrap;
-  }
-
-  .routine-side {
-    flex-basis: 100%;
-    max-width: 100%;
-    align-items: flex-end;
-    padding-left: calc(20px + var(--air-sm));
-  }
-
-  .routine-chevron {
-    margin-left: auto;
-  }
-}
-
-@media (max-width: 520px) {
-  .routines-search {
-    flex-basis: 150px;
-  }
-
-  .routine-head {
-    flex-wrap: wrap;
-  }
-
-  .routine-side {
-    flex-basis: 100%;
-    max-width: 100%;
-    align-items: flex-end;
-  }
 }
 
 /* Profile */

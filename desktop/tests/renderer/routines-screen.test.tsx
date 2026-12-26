@@ -60,7 +60,7 @@ afterEach(cleanup);
 it("shows event polling separately from scheduled runs", async () => {
   render(<RoutinesScreen />);
   fireEvent.click(await screen.findByRole("button", { name: /Inbox/ }));
-  expect(screen.getByText("By event")).toBeTruthy();
+  expect(screen.getByText("Watching")).toBeTruthy();
   expect(screen.getByText(/Checks every 30/)).toBeTruthy();
 });
 

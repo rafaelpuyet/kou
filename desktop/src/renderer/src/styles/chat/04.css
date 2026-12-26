@@ -51,9 +51,9 @@
 .chat-card {
   width: fit-content;
   max-width: min(474px, 100%);
-  padding: 11px 13px;
-  border-radius: 23px;
-  border-bottom-left-radius: 7px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border-bottom-left-radius: 6px;
   background: var(--card-bubble);
   border: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
   box-shadow: 0 1px 3px var(--shade);
@@ -230,7 +230,7 @@
   margin-top: 4px;
   padding: 0 4px 0 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 20px;
 }
 
 .question-reply:focus-within {
@@ -271,10 +271,6 @@
   margin-top: var(--air-md);
 }
 
-.question-actions .btn {
-  border-radius: 10px;
-}
-
 .question-actions .btn-primary {
   margin-left: auto;
 }
@@ -308,17 +304,9 @@
   margin-bottom: 4px;
 }
 
-.approval-label > span {
-  margin-left: auto;
-  font-size: var(--text-meta);
-  font-weight: 500;
-  color: var(--text-3);
-  overflow-wrap: anywhere;
-}
-
 .approval-text {
-  font-size: var(--text-body);
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1.35;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -326,8 +314,8 @@
 
 .approval-detail {
   margin-top: 6px;
-  font-size: var(--text-meta);
-  color: var(--text-3);
+  font-size: 13px;
+  color: var(--text-2);
   overflow-wrap: anywhere;
 }
 
@@ -336,14 +324,6 @@
   flex-wrap: wrap;
   gap: var(--air-sm);
   margin-top: var(--air-md);
-}
-
-.approval-options.is-stacked {
-  flex-direction: column;
-}
-
-.approval-options.is-stacked .approval-option {
-  width: 100%;
 }
 
 .approval-card.is-expired .approval-options {
@@ -355,9 +335,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 6px 14px;
-  border-radius: 10px;
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: var(--radius-control);
   font-size: var(--text-ui);
   font-weight: 600;
   color: var(--text);
@@ -365,18 +345,22 @@
 }
 
 .approval-option.is-primary {
-  background: var(--soft-action);
+  background: var(--action);
+  color: var(--action-ink);
 }
 
 .approval-option.is-primary:hover:not(:disabled) {
-  background: var(--touch);
+  opacity: 0.88;
+}
+
+.approval-option.is-primary ~ .is-primary:not(.is-selected) {
+  order: 1;
+  background: none;
+  color: var(--accent);
 }
 
 .approval-option.is-deny {
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-2);
-  font-weight: 500;
+  background: var(--soft-action);
 }
 
 .approval-option.is-deny:hover:not(:disabled) {
@@ -385,7 +369,6 @@
 
 .approval-option.is-selected {
   background: var(--action);
-  border-color: var(--action);
   color: var(--action-ink);
 }
 

@@ -44,7 +44,7 @@ it("opens directly on the active profile's MCP inventory", async () => {
   useAppStore.setState({ activeId: "remote", instances: [] });
   render(<IntegrationsScreen />);
   await waitFor(() => expect(inventory).toHaveBeenCalled());
-  expect(screen.queryByRole("button", { name: "Add server" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add integration" })).toBeNull();
 });
 
 it("adds a local HTTP server, refreshes names and shows it as pending", async () => {
@@ -59,17 +59,17 @@ it("adds a local HTTP server, refreshes names and shows it as pending", async ()
   expect(await screen.findByText("calendar")).toBeTruthy();
   expect(screen.getByText("Offline")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Add server" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add integration" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "notes" } });
-  fireEvent.change(screen.getByLabelText("HTTP URL"), {
+  fireEvent.change(screen.getByLabelText("Address"), {
     target: { value: "https://example.com/mcp" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Save server" }));
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
   await waitFor(() => expect(add).toHaveBeenCalledWith({ name: "notes", url: "https://example.com/mcp" }));
   expect(await screen.findByText("notes")).toBeTruthy();
   expect(screen.getByText("Not connected yet")).toBeTruthy();
-  expect(screen.getByText("Saved. Waiting for the server to connect.")).toBeTruthy();
+  expect(screen.getByText("Saved. Waiting for it to connect.")).toBeTruthy();
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   expect(inventory).toHaveBeenCalled();
 });
@@ -86,10 +86,10 @@ it("shows remote MCP servers read-only without bridge management", async () => {
 
   render(<McpPanel activeId="remote" local={false} />);
   expect(await screen.findByText("calendar")).toBeTruthy();
-  expect(screen.getByText("Connected")).toBeTruthy();
+  expect(screen.getByText("Connected", { selector: ".mcp-status" })).toBeTruthy();
   expect(screen.getByText("1 tool")).toBeTruthy();
-  expect(screen.getByText(/managed on the computer running the server/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Add server" })).toBeNull();
+  expect(screen.getByText(/manage them on the computer running the server/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Add integration" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
   expect(list).not.toHaveBeenCalled();
   expect(add).not.toHaveBeenCalled();
@@ -100,19 +100,19 @@ it("shows remote MCP servers read-only without bridge management", async () => {
 it("sends access only when a default permission is chosen while adding a server", async () => {
   const { add } = bridge();
   render(<McpPanel activeId="desk" local />);
-  await screen.findByText("No MCP servers configured.");
-  fireEvent.click(screen.getByRole("button", { name: "Add server" }));
+  await screen.findByText("No integrations yet.");
+  fireEvent.click(screen.getByRole("button", { name: "Add integration" }));
 
   const readOnly = screen.getByLabelText("Read only") as HTMLInputElement;
   const ask = screen.getByLabelText("Ask before every tool") as HTMLInputElement;
   expect(readOnly.checked).toBe(false);
   expect(ask.checked).toBe(false);
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "local-tools" } });
-  fireEvent.click(screen.getByRole("button", { name: "Local command" }));
-  fireEvent.change(screen.getByLabelText("Command"), { target: { value: "node" } });
+  fireEvent.click(screen.getByRole("button", { name: "Command" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Command" }), { target: { value: "node" } });
   fireEvent.click(readOnly);
   fireEvent.click(ask);
-  fireEvent.click(screen.getByRole("button", { name: "Save server" }));
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
   await waitFor(() =>
     expect(add).toHaveBeenCalledWith({

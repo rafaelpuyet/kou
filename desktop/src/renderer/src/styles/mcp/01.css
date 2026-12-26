@@ -1,6 +1,5 @@
 .mcp-panel {
   width: 100%;
-  max-width: 780px;
   min-width: 0;
   box-sizing: border-box;
   color: var(--text);
@@ -20,8 +19,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--air-md);
-  padding-bottom: var(--air-md);
-  border-bottom: 1px solid var(--border);
 }
 
 .mcp-head-text {
@@ -31,22 +28,15 @@
   gap: var(--air-xs);
 }
 
-.mcp-title {
-  margin: 0;
-  font-size: var(--text-bar);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.mcp-head .screen-title {
+  font-size: 24px;
+  letter-spacing: -.03em;
 }
 
 .mcp-hint,
 .mcp-warning {
   margin: 0;
-  color: var(--text-3);
-  font-size: var(--text-meta);
-}
-
-.mcp-warning {
-  margin-top: var(--air-sm);
+  color: var(--text-2);
 }
 
 .mcp-head-actions {
@@ -81,8 +71,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--air-md);
-  padding: var(--air-md) 0;
-  border-bottom: 1px solid var(--border);
+  padding: 26px 0 var(--air-md);
 }
 
 .mcp-form-grid {
@@ -220,7 +209,7 @@
   border: 0;
   border-bottom: 1px solid transparent;
   background: transparent;
-  color: var(--text-3);
+  color: var(--accent);
   font: inherit;
   font-size: var(--text-meta);
   white-space: nowrap;
@@ -365,9 +354,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--air-sm);
+  gap: 14px;
   min-width: 0;
-  padding: var(--air-sm) 0;
+  min-height: 54px;
+  padding: 9px 0;
   list-style: none;
   color: var(--text);
   font-size: var(--text-ui);

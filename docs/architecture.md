@@ -1527,7 +1527,9 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
 for received and pending attachments rendered page by page in the app, with a full-screen viewer
 to zoom, pan and move between pages, audio and video players — voice
 notes, tasks, approvals, questions, search, selection), session list (create, rename, delete with confirmation, recently deleted sessions to restore or purge), calls
-  (live WebSocket `/call/live`; a finished one replays its recording along the transcript), routines, profile and settings
+  (live WebSocket `/call/live`; a finished one replays its recording along the transcript), routines,
+  integrations, session profile (name, emblem, model profile, and the photos, files, audio and links
+  of the conversation read from `/history`), instance profile and settings
   (editable instance name, also reachable from the sidebar instance menu; appearance/language,
   a unified Models section with providers, a live model-profiles editor — name, primary
   provider/model/reasoning/optional context window and optional fallback — a global
@@ -1559,6 +1561,9 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   one step at a time with a review before sending (dictation fills the current step through
   `POST /dictation/transcribe`), and the video player's
   playback-speed selector is a custom glass listbox with keyboard navigation.
+- **Navigation**: the chat header opens the session profile and the instance menu opens the
+  instance profile. Routines, tasks, integrations and profiles have no back button: the sidebar
+  stays available, behind its toggle in narrow windows.
 - **Sidebar**: instances are headings with their connection state and their sessions indented
   below. They reorder by drag or `Alt`+`↑`/`↓`; the order lives in `instances.json`.
   Each heading folds only its own sessions and does not change the open conversation; an instance

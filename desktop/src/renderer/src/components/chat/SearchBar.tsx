@@ -74,13 +74,13 @@ export function SearchBar({
         />
         {hasQuery && (
           <span className="search-count" aria-live="polite">
-            {matchCount > 0 ? `${activeIndex + 1}/${matchCount}` : t("chat.searchNoResults")}
+            {matchCount > 0 ? t("chat.searchCount", { index: activeIndex + 1, count: matchCount }) : t("chat.searchNoResults")}
           </span>
         )}
         {matchCount > 0 && (
           <button
             type="button"
-            className="icon-btn icon-btn-sm"
+            className="icon-btn"
             aria-expanded={expanded}
             aria-label={t("chat.matches")}
             title={t("chat.matches")}
@@ -91,7 +91,7 @@ export function SearchBar({
         )}
         <button
           type="button"
-          className="icon-btn icon-btn-sm"
+          className="icon-btn"
           aria-label={t("chat.searchPrev")}
           title={t("chat.searchPrev")}
           disabled={matchCount === 0}
@@ -100,11 +100,11 @@ export function SearchBar({
             onPrev();
           }}
         >
-          <Icon name="arrowUp" size={17} />
+          <Icon name="chevronDown" className="is-up" />
         </button>
         <button
           type="button"
-          className="icon-btn icon-btn-sm"
+          className="icon-btn"
           aria-label={t("chat.searchNext")}
           title={t("chat.searchNext")}
           disabled={matchCount === 0}
@@ -113,16 +113,16 @@ export function SearchBar({
             onNext();
           }}
         >
-          <Icon name="arrowDown" size={17} />
+          <Icon name="chevronDown" />
         </button>
         <button
           type="button"
-          className="icon-btn icon-btn-sm"
+          className="icon-btn"
           aria-label={t("common.close")}
           title={t("common.close")}
           onClick={onClose}
         >
-          <Icon name="x" size={17} />
+          <Icon name="x" />
         </button>
       </div>
       {expanded && matches.length > 0 && (

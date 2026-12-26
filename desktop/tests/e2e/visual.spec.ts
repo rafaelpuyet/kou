@@ -50,18 +50,18 @@ async function openRoutines(page: Page): Promise<void> {
 }
 
 async function closeRoutines(page: Page): Promise<void> {
-  await page.locator(".routines-back").click();
+  await page.locator(".sidebar-session-main").first().click();
   await page.locator(".app-shell").waitFor({ state: "visible" });
 }
 
 async function openProfile(page: Page): Promise<void> {
   await page.locator(".chat-header-identity").click();
-  await page.locator(".profile-screen").waitFor({ state: "visible" });
+  await page.locator(".session-profile").waitFor({ state: "visible" });
   await page.waitForTimeout(1200);
 }
 
 async function closeProfile(page: Page): Promise<void> {
-  await page.locator(".profile-screen .icon-btn").first().click();
+  await page.locator(".sidebar-session-main").first().click();
   await page.locator(".app-shell").waitFor({ state: "visible" });
 }
 

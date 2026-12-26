@@ -16,12 +16,12 @@ export interface ChatTimelineProps {
   activeId: string;
   sessionId: string;
   chat: InstanceChat;
+  sessionName?: string;
   searchQuery: string;
   activeMatchKey: string | null;
   selectMode: boolean;
   selectedKeys: Set<string>;
   onToggleSelect: (key: string) => void;
-  onStartCall: () => void;
   onSelectItem: (key: string) => void;
   onOpenImage: OpenImageHandler;
   onReply: (target: ReplyTarget) => void;

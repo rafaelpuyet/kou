@@ -69,18 +69,6 @@
   }
 }
 
-@container (max-width: 660px) {
-  .routine-card .routine-head,
-  .routine-card.is-featured .routine-head {
-    gap: var(--air-sm);
-    padding-inline: var(--air-sm);
-  }
-
-  .routine-side {
-    max-width: 170px;
-  }
-}
-
 @container (max-width: 420px) {
   .agenda-toolbar {
     flex-direction: column;
@@ -101,23 +89,6 @@
   .agenda-filters button {
     gap: var(--air-xs);
     font-size: 13px;
-  }
-
-  .routine-card .routine-head {
-    grid-template-columns: 40px minmax(0, 1fr) 20px;
-  }
-
-  .routine-chevron {
-    grid-row: 1;
-    grid-column: 3;
-  }
-
-  .routine-side {
-    grid-column: 2 / -1;
-    padding: 0;
-    max-width: none;
-    align-items: flex-start;
-    text-align: left;
   }
 
   .routine-meta-row {
@@ -150,15 +121,15 @@
   padding-inline-start: var(--air-md);
 }
 
-.routine-group { margin-block: var(--air-xl); min-width: 0; }
+.routine-group { margin-top: 26px; min-width: 0; }
 .routine-group h2 {
   display: flex;
   align-items: center;
-  gap: var(--air-md);
-  font-size: var(--text-bar);
+  gap: 10px;
+  font-size: 15px;
   color: var(--text);
   font-weight: 600;
-  margin: 0 0 var(--air-md);
+  margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
-.routine-group h2 > span:last-child { color: var(--text-3); font-size: var(--text-meta); }
+.routine-group:has(.is-featured) { margin-top: 0; }

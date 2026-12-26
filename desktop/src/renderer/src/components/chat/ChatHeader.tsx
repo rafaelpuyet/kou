@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useI18n, type MessageKey } from "../../i18n";
 import type { PendingActionKind } from "../../lib/attention";
 import type { SessionStatus } from "../../store/chat";
@@ -14,26 +15,26 @@ interface ChatHeaderProps {
   sessionKey?: string;
   instanceName: string;
   sessionName: string | undefined;
-  searchOpen?: boolean;
   status: SessionStatus;
   working: boolean;
   attention?: PendingActionKind | null;
   onOpenProfile: () => void;
   onStartCall: () => void;
   onOpenSearch: () => void;
+  menu?: ReactNode;
 }
 
 export function ChatHeader({
   sessionKey,
   instanceName,
   sessionName,
-  searchOpen,
   status,
   working,
   attention = null,
   onOpenProfile,
   onStartCall,
   onOpenSearch,
+  menu,
 }: ChatHeaderProps) {
   const { t } = useI18n();
   const emblem = useEmblem(sessionKey ?? "");
@@ -53,36 +54,34 @@ export function ChatHeader({
           {(sessionName || statusText) && (
             <span className="chat-header-status" title={statusText || instanceName}>
               {sessionName && instanceName}
-              {sessionName && statusText && " · "}
+              {sessionName && statusText && ", "}
               {statusText && <span className={attention && status === "ready" ? "is-waiting" : undefined}>{statusText}</span>}
             </span>
           )}
         </span>
-        <Icon name="chevronDown" size={16} />
       </button>
 
       <div className="chat-header-actions">
         <button
           type="button"
           className="icon-btn"
-          aria-pressed={searchOpen}
           aria-keyshortcuts="Control+f"
           aria-label={t("chat.menuSearch")}
           title={`${t("chat.menuSearch")}  Ctrl F`}
           onClick={onOpenSearch}
         >
-          <Icon name="search" size={19} />
+          <Icon name="search" />
         </button>
         <button
           type="button"
-          className="icon-btn chat-call"
+          className="icon-btn"
           aria-label={t("chat.startCall")}
           title={t("chat.startCall")}
           onClick={onStartCall}
         >
-          <Icon name="phone" size={18} />
-          <span>{t("chat.callAction")}</span>
+          <Icon name="phone" />
         </button>
+        {menu}
       </div>
     </header>
   );

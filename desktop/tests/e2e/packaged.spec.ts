@@ -162,14 +162,14 @@ test.describe("packaged Windows build", () => {
         await page.locator(".routines-screen").waitFor({ state: "visible" });
         await settle(page);
         await capture(page, "packaged-routines");
-        await page.locator(".routines-back").click();
+        await page.locator(".sidebar-session-main").first().click();
         await page.locator(".app-shell").waitFor({ state: "visible" });
         await page.locator(".chat-header-identity").click();
-        await page.locator(".profile-screen").waitFor({ state: "visible" });
+        await page.locator(".session-profile").waitFor({ state: "visible" });
         await page.waitForTimeout(1200);
         await settle(page);
         await capture(page, "packaged-profile");
-        await page.locator(".profile-screen .icon-btn").first().click();
+        await page.locator(".sidebar-session-main").first().click();
         await page.locator(".app-shell").waitFor({ state: "visible" });
 
         // Local server data and config live under %LOCALAPPDATA%\kou\server.

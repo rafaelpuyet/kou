@@ -7,7 +7,6 @@ import { approvalErrorText, approvalReasonText } from "../../lib/serverText";
 import { toolDisplayName } from "../../lib/tools";
 import { answerApproval, apiFor } from "../../session/manager";
 import type { ApprovalItem } from "../../store/chat";
-import { useAppStore } from "../../store/app";
 import { Icon } from "../Icon";
 import { approvalOptionKey } from "./helpers";
 import { useNow } from "./useNow";
@@ -28,7 +27,6 @@ export function ApprovalCard({
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinSubmitted, setPinSubmitted] = useState(false);
-  const instance = useAppStore((state) => state.instances.find((item) => item.id === activeId));
   const event = approval.event;
   const deadline = toEpoch(event.expiresAt);
   const resolvedSide = approval.resolvedSide ?? null;
@@ -194,12 +192,11 @@ export function ApprovalCard({
       <div className="approval-label">
         <Icon name="permission" size={20} />
         {t("chat.approvalTitle")}
-        {instance && <span>{instance.name}</span>}
       </div>
       <div className="approval-text">{primary}</div>
       {detail && <div className="approval-detail">{detail}</div>}
       {options.length > 0 && (
-        <div className={`approval-options${options.length >= 3 ? " is-stacked" : ""}`}>
+        <div className="approval-options">
           {options.map((option) => {
             const key = approvalOptionKey(option.id);
             const isDeny = key === "chat.approvalDeny";

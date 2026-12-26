@@ -179,7 +179,7 @@ export function Composer(props: ComposerProps) {
                       fileInputRef.current?.click();
                     }}
                   >
-                    <Icon name="file" size={17} />
+                    <Icon name="file" />
                     <span>{t("chat.attachFile")}</span>
                   </button>
                   <button
@@ -191,7 +191,7 @@ export function Composer(props: ComposerProps) {
                       imageInputRef.current?.click();
                     }}
                   >
-                    <Icon name="image" size={17} />
+                    <Icon name="image" />
                     <span>{t("chat.attachImage")}</span>
                   </button>
                   <button
@@ -203,7 +203,7 @@ export function Composer(props: ComposerProps) {
                       onOpenTaskPicker();
                     }}
                   >
-                    <Icon name="task" size={17} />
+                    <Icon name="task" />
                     <span>{t("chat.attachTask")}</span>
                   </button>
                 </div>

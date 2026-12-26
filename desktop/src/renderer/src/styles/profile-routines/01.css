@@ -5,21 +5,6 @@
   background: var(--paper-canvas);
 }
 
-.agenda-instance {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-left: var(--air-md);
-  border-left: 1px solid var(--border-strong);
-  color: var(--text-2);
-  font-weight: 500;
-}
-
-.agenda-refresh {
-  margin-left: auto;
-}
-
 .agenda-refresh:disabled svg {
   animation: agenda-refresh 900ms linear infinite;
 }
@@ -39,7 +24,6 @@
 .agenda-toolbar,
 .agenda-filters,
 .agenda-filters button,
-.agenda-session,
 .identity-search,
 .identity-connection,
 .identity-provider,
@@ -142,116 +126,93 @@
 }
 
 .routine-card {
-  border: 0;
-  border-radius: var(--radius-xl);
-  transition: background var(--motion-routines), box-shadow var(--motion-routines);
+  border-bottom: 1px solid var(--hair);
 }
 
-.routine-card.is-featured,
-.routine-card.is-open {
-  background: var(--surface);
-  box-shadow: var(--lift-shadow);
-}
-
-.routine-card.is-featured {
-  margin-bottom: var(--air-md);
-  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));
-}
-
-.routine-card .routine-head {
+.routine-head {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) minmax(0, max-content) 20px;
-  gap: var(--air-lg);
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, max-content) 16px;
+  gap: 14px;
   align-items: center;
-  padding: var(--air-xl) var(--air-lg);
-  border-radius: var(--radius-xl);
+  width: 100%;
+  min-height: 54px;
+  padding: 9px 0;
+  color: var(--text);
+  text-align: left;
 }
 
-.routine-card.is-featured .routine-head {
-  padding: 24px var(--air-lg);
+.routine-main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.routine-head:hover {
-  background: var(--shade);
+.routine-title {
+  font-weight: 500;
+}
+
+.routine-head:hover .routine-title {
+  color: var(--accent);
+}
+
+.routine-pattern,
+.routine-time {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.routine-time {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .agenda-dial {
   display: grid;
   place-items: center;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .agenda-clock {
-  width: 27px;
+  width: 24px;
 }
 
-.is-featured .agenda-dial svg {
-  width: 40px;
+.is-featured .routine-head {
+  grid-template-columns: 38px minmax(0, 1fr) max-content 16px;
+  padding: 14px 0;
 }
 
-.routine-card .routine-title {
-  font-size: var(--text-body);
+.is-featured .agenda-clock {
+  width: 36px;
+}
+
+.is-featured .routine-title {
+  font-size: 18px;
   font-weight: 600;
+  letter-spacing: -.02em;
 }
 
-.routine-card.is-featured .routine-title {
-  font-size: var(--text-thread-title);
-  letter-spacing: -.025em;
+.is-featured .routine-time {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -.02em;
 }
 
 .agenda-featured,
-.routine-card.is-featured .agenda-dial,
-.routine-card.is-featured .routine-time {
+.is-featured :is(.agenda-dial, .routine-time) {
   color: var(--accent);
 }
 
 .agenda-featured {
-  font-size: var(--text-meta);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.routine-side {
-  max-width: 260px;
-}
-
-.routine-card .routine-time {
-  color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -.03em;
-}
-
-.routine-card.is-featured .routine-time {
-  font-size: 26px;
-}
-
-.routine-sub,
-.routine-pattern {
-  font-size: var(--text-meta);
-}
-
-.routine-sub {
-  gap: var(--air-sm);
-}
-
-.agenda-session {
-  min-width: 0;
-  gap: var(--air-xs);
-  max-width: 100%;
-}
-
-.agenda-session span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.routine-detail,
-.routine-card.is-featured .routine-detail {
+.routine-detail {
   border: none;
-  border-top: 1px solid var(--border);
-  margin: 0 var(--air-xl);
-  padding: var(--air-lg) 0 var(--air-xl);
+  margin: 0;
+  padding: 4px 0 20px 40px;
   gap: var(--air-md);
   user-select: text;
 }
@@ -263,7 +224,8 @@
 }
 
 .routine-prompt {
-  background: var(--paper-canvas);
+  padding: 0;
+  background: none;
   border: none;
 }
 

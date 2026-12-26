@@ -1,37 +1,12 @@
 .chat-empty .shell-title {
-  font-size: clamp(23px, 3.2cqw, 32px);
-  letter-spacing: -0.045em;
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
 
 .chat-empty .shell-avatar {
-  margin-bottom: 20px;
-}
-
-.empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--air-sm);
-  margin-top: var(--air-lg);
-  justify-content: center;
-}
-
-.empty-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  background: var(--card-bubble);
-  box-shadow: var(--card-shadow);
-  border-radius: 999px;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 500;
-  transition: background var(--motion-fast), translate var(--motion-fast);
-}
-
-.empty-actions button:hover {
-  background: var(--soft-action);
-  translate: 0 -2px;
+  width: auto;
+  height: auto;
+  margin-bottom: 12px;
 }
 
 .chat-banner {

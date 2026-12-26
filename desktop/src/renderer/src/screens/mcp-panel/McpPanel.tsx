@@ -40,30 +40,35 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
     unavailable,
   } = state;
 
+  const sections = [
+    { title: "integrations.connected" as const, items: rows.filter((row) => row.integration?.active) },
+    { title: "integrations.attention" as const, items: rows.filter((row) => !row.integration?.active) },
+  ];
+
   return (
   <div className="mcp-panel">
     <header className="mcp-head">
       <div className="mcp-head-text">
-        <h2 className="mcp-title">{t("mcp.title")}</h2>
-        <p className="mcp-hint">{local ? t("mcp.localHint") : t("mcp.remoteReadOnly")}</p>
+        <h1 className="screen-title">{t("integrations.title")}</h1>
+        <p className="mcp-hint">{local ? t("integrations.hint") : t("mcp.remoteReadOnly")}</p>
       </div>
       <div className="mcp-head-actions">
         <button
           type="button"
-          className="icon-btn icon-btn-sm"
+          className="icon-btn"
           aria-label={t("mcp.refresh")}
           title={t("mcp.refresh")}
           disabled={loading}
           onClick={() => setRefreshKey((key) => key + 1)}
         >
-          <Icon name="refresh" size={16} />
+          <Icon name="refresh" />
         </button>
         {local && !formOpen ? (
           <>
             {!blocked && rows.length > 0 ? (
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost"
                 disabled={busy}
                 onClick={() => void reconnectAll()}
               >
@@ -72,7 +77,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
             ) : null}
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary"
               disabled={busy || blocked}
               onClick={() => {
                 setNotice(null);
@@ -141,8 +146,11 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
         <span>{t("mcp.loading")}</span>
       </div>
     ) : rows.length > 0 ? (
+      sections.filter(({ items }) => items.length > 0).map(({ title, items }) => (
+      <section key={title} className="routine-group">
+      <h2>{t(title)}</h2>
       <ul className="mcp-list">
-        {rows.map((row) => {
+        {items.map((row) => {
           const tools = row.integration?.tools ?? [];
           const managedName = row.managedName;
           const active = row.integration?.active;
@@ -152,11 +160,16 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
             tools.length === 1 ? t("mcp.toolOne") : t("mcp.toolCount", { count: String(tools.length) });
           const content = (
             <>
+              <span className="mcp-logo" aria-hidden="true">
+                <Icon name="integrations" size={18} />
+              </span>
               <span className="mcp-main">
-                <span className={`mcp-dot ${dotClass}`} aria-hidden="true" />
                 <span className="mcp-name">{row.name}</span>
-                <span className="mcp-status">{t(statusKey)}</span>
                 <span className="mcp-count">{countLabel}</span>
+              </span>
+              <span className="mcp-status">
+                <span className={`mcp-dot ${dotClass}`} aria-hidden="true" />
+                {t(statusKey)}
               </span>
               <span className="mcp-row-end">
                 {local && managedName ? (
@@ -172,12 +185,12 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
                       void removeServer(managedName);
                     }}
                   >
-                    <Icon name="trash" size={15} />
+                    <Icon name="trash" size={18} />
                   </button>
                 ) : null}
                 {tools.length > 0 ? (
                   <span className="mcp-chevron" aria-hidden="true">
-                    <Icon name="chevronDown" size={14} />
+                    <Icon name="chevronDown" size={16} />
                   </span>
                 ) : null}
               </span>
@@ -306,6 +319,8 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
           );
         })}
       </ul>
+      </section>
+      ))
     ) : !formOpen && !failed && inventory ? (
       <p className="mcp-empty">{t("mcp.empty")}</p>
     ) : null}

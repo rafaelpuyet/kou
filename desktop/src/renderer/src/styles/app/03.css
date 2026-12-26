@@ -41,9 +41,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 68% 80% at 0 12%, var(--ambient-warm), transparent 75%),
-    radial-gradient(ellipse 78% 65% at 95% 100%, var(--ambient-cool), transparent 80%);
 }
 
 .paper-sky {

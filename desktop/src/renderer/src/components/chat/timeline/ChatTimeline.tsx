@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import { formatDayLabel } from "../../../lib/format";
 import { eventKey, type AssistantMessageItem, type UserMessageItem } from "../../../store/chat";
 import { Icon } from "../../Icon";
-import { SessionEmblem } from "../../SessionEmblem";
+import { SessionSeal } from "../../SessionEmblem";
 import { ApprovalCard } from "../ApprovalCard";
 import { FailureGroup } from "../FailureGroup";
 import { bubbleSide, isSelectableItem, matchesQuery, replyPreview, searchableText, waitsForCall } from "../helpers";
@@ -18,13 +18,13 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
     activeId,
     sessionId,
     chat,
+    sessionName,
     searchQuery,
     activeMatchKey,
     selectMode,
     selectedKeys,
     onToggleSelect,
     onSelectItem,
-    onStartCall,
     onOpenImage,
     onReply,
   } = props;
@@ -76,13 +76,10 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
             {isEmpty ? (
               <div className="chat-empty">
                 <div className="shell-avatar">
-                  <SessionEmblem mark={emblem} size={72} />
+                  <SessionSeal mark={emblem} size={170} />
                 </div>
-                <h1 className="shell-title">{t("chat.emptyTitle")}</h1>
+                <h1 className="shell-title">{sessionName ? t("chat.emptySession", { name: sessionName }) : t("chat.emptyTitle")}</h1>
                 <p className="shell-subtitle">{t("chat.emptySubtitle")}</p>
-                <div className="empty-actions">
-                  <button type="button" onClick={onStartCall}><Icon name="phone" size={17} />{t("chat.startCall")}</button>
-                </div>
               </div>
             ) : (
               <>

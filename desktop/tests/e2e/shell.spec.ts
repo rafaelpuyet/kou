@@ -91,7 +91,6 @@ test("profile navigation survives a cold offline start and window resizing", asy
     await page.locator(".app-shell").waitFor();
     await open("Routines");
     await expect(page.locator(".routines-state [role=alert]")).toContainText("Could not connect");
-    await page.locator(".routines-back").click();
     await open("Tasks");
     await expect(page.locator(".tasks-screen .routines-state [role=alert]")).toContainText("Could not connect");
     await page.keyboard.press("Escape");
@@ -105,13 +104,11 @@ test("profile navigation survives a cold offline start and window resizing", asy
     await capture(page, "tasks-compact");
     await page.locator(".task-row").last().scrollIntoViewIfNeeded();
     await expect(page.locator(".task-row").last()).toBeInViewport();
-    await expect(page.locator(".tasks-screen .routines-header")).toBeInViewport();
     expect(await page.locator(".tasks-screen").evaluate((screen) => screen.scrollWidth <= screen.clientWidth)).toBe(true);
     await page.keyboard.press("Escape");
     await open("Integrations");
     await expect(page.locator(".mcp-panel")).toBeVisible();
     await capture(page, "integrations-compact");
-    await page.locator(".integrations-back").click();
     await open("Settings");
     for (const width of [760, 1080]) {
       await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setSize(w, 600), width);

@@ -3,48 +3,17 @@ import { chatKey } from "../store/chat";
 import { useEffect, useRef, useState } from "react";
 import type { ModelProfile, Routine, Session } from "../api/models";
 import { Icon } from "../components/Icon";
-import {
-  scheduleText,
-  routineCron,
-  featuredRoutine,
-  normalizeSearch,
-  routineNextMs,
-  sortRoutines,
-} from "../components/screens/helpers";
-import { ProfileSelect } from "../components/screens/model-profiles/ProfileSelect";
+import { KouAvatar } from "../components/KouAvatar";
+import { featuredRoutine, normalizeSearch, scheduleText, sortRoutines } from "../components/screens/helpers";
 import { useNow } from "../components/screens/useNow";
 import "../styles/profile-routines.css";
 import { useI18n } from "../i18n";
-import { formatClock, formatDayLabel, formatNextRun } from "../lib/format";
-import { Markdown } from "../lib/markdown";
 import { routineTitleFor } from "../lib/serverText";
 import { routineSessionName } from "../lib/sessions";
 import { apiFor } from "../session/manager";
+import { RoutineRow } from "./routines/RoutineRow";
 import { useAppStore } from "../store/app";
 import { useSessionsStore } from "../store/sessions";
-
-function ScheduleDial({ time, paused }: { time: number | null; paused: boolean }) {
-  if (!time || paused) return <Icon name={paused ? "pause" : "calendar"} size={20} />;
-  const date = new Date(time);
-  const minutes = date.getMinutes();
-  return (
-    <svg
-      aria-hidden="true"
-      className="agenda-clock"
-      viewBox="0 0 36 36"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeWidth="1.6"
-    >
-      <circle cx="18" cy="18" r="16" />
-      <path opacity=".6" d="M18 5v1M18 30v1M5 18h1M30 18h1" />
-      <path d="M18 18V11" transform={`rotate(${date.getHours() * 30 + minutes / 2} 18 18)`} />
-      <path d="M18 18V8" transform={`rotate(${minutes * 6} 18 18)`} />
-      <circle cx="18" cy="18" r="1" />
-    </svg>
-  );
-}
 
 const EMPTY_SESSIONS: Session[] = [];
 
@@ -60,7 +29,6 @@ function Agenda({ activeId }: { activeId: string | null }) {
   );
   const status = useSessionsStore((state) => activeId && state.byInstance[activeId]?.status);
   const offline = status === "offline" || status === "unpaired";
-  const name = useAppStore((state) => state.instances.find((item) => item.id === activeId)?.name);
   const onBack = () => setView("chat");
   const { t, locale } = useI18n();
   const sessionsKey = sessions.map((session) => session.id).join(",");
@@ -138,42 +106,21 @@ function Agenda({ activeId }: { activeId: string | null }) {
     ).includes(normalized);
   });
   const emblemFor = useEmblems();
+  const featured = featuredRoutine(routines ?? [], now);
+  const sessionLabel = (routine: Routine) =>
+    routineSessionName(routine, sessions, t("routines.system"), t("routines.unassigned"));
   const groups = new Map<string, [Routine, ...Routine[]]>();
   for (const routine of visible) {
-    const key = routine.system ? "system" : routine.sessionId ? `session:${routine.sessionId}` : "unassigned";
+    const key = routine.name === featured?.name ? "featured" : routine.system ? "system" : routine.sessionId ? `session:${routine.sessionId}` : "unassigned";
     const items = groups.get(key);
     if (items) items.push(routine);
     else groups.set(key, [routine]);
   }
   const paused = sorted.filter((item) => item.paused).length;
   const count = { all: sorted.length, paused, active: sorted.length - paused };
-  const featured = featuredRoutine(routines ?? [], now);
 
   return (
     <div className="screen routines-screen">
-      <div className="screen-header routines-header">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm routines-back"
-          aria-label={t("routines.back")}
-          title={t("routines.back")}
-          onClick={onBack}
-        >
-          <Icon name="arrowLeft" size={16} />
-          <span>{t("chat.tabChat")}</span>
-        </button>
-        <span className="agenda-instance">{name}</span>
-        <button
-          type="button"
-          className="icon-btn agenda-refresh"
-          aria-label={t("routines.refresh")}
-          title={t("routines.refresh")}
-          onClick={() => void load()}
-          disabled={loading || offline}
-        >
-          <Icon name="refresh" size={18} />
-        </button>
-      </div>
       <div className="routines-body">
         <div className="agenda-toolbar">
           <h1 className="screen-title">{t("routines.title")}</h1>
@@ -188,6 +135,16 @@ function Agenda({ activeId }: { activeId: string | null }) {
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          <button
+            type="button"
+            className="icon-btn agenda-refresh"
+            aria-label={t("routines.refresh")}
+            title={t("routines.refresh")}
+            onClick={() => void load()}
+            disabled={loading || offline}
+          >
+            <Icon name="refresh" />
+          </button>
         </div>
         {sorted.length > 0 && (
           <div className="agenda-filters">
@@ -256,136 +213,36 @@ function Agenda({ activeId }: { activeId: string | null }) {
             ) : (
               Array.from(groups, ([key, items]) => {
                 const first = items[0];
-                const label = routineSessionName(first, sessions, t("routines.system"), t("routines.unassigned"));
+                const label = sessionLabel(first);
                 return (
                   <section className="routine-group" key={key}>
-                    <h2>
-                      {first.sessionId && !first.system && activeId ? (
-                        <SessionEmblem mark={emblemFor(chatKey(activeId, first.sessionId))} size={25} />
-                      ) : (
-                        <Icon name={first.system ? "settings" : "clock"} size={19} />
-                      )}
-                      {label}
-                      <span>{items.length}</span>
-                    </h2>
+                    {key !== "featured" && (
+                      <h2>
+                        {first.sessionId && !first.system && activeId ? (
+                          <SessionEmblem mark={emblemFor(chatKey(activeId, first.sessionId))} size={22} />
+                        ) : first.system ? (
+                          <KouAvatar identity="kou" size={22} />
+                        ) : (
+                          <Icon name="clock" size={20} />
+                        )}
+                        {label}
+                      </h2>
+                    )}
                     <ul className="routines-list">
-                {items.map((routine) => {
-                  const isFeatured = featured?.name === routine.name && !routine.paused;
-                  const isOpen = open.has(routine.name);
-                  const eventMs = routine.eventIntervalMs;
-                  const nextMs = routine.paused ? null : routineNextMs(routine.next, now);
-                  return (
-                    <li
-                      key={routine.name}
-                      className={`routine-card${isFeatured ? " is-featured" : ""}${isOpen ? " is-open" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="routine-head"
-                        aria-expanded={isOpen}
-                        onClick={() => toggle(routine.name)}
-                      >
-                        <span className="agenda-dial" aria-hidden="true">
-                          {eventMs && !routine.paused ? <Icon name="pulse" size={20} /> : <ScheduleDial time={nextMs} paused={routine.paused} />}
-                        </span>
-                        <span className="routine-main">
-                          {isFeatured && (
-                            <span className="agenda-featured">{t("routines.featured")}</span>
-                          )}
-                          <span className="routine-title">
-                            {routineTitleFor(routine, t("routines.untitled"))}
-                          </span>
-                          <span className="routine-sub">
-                            {routine.paused ? (
-                              <span className="chip routine-paused-chip">
-                                {t("routines.paused")}
-                              </span>
-                            ) : (
-                              <span className="routine-when">
-                                {nextMs !== null
-                                  ? t("routines.next", {
-                                      time: formatDayLabel(
-                                        nextMs,
-                                        locale,
-                                        {
-                                          today: t("chat.today"),
-                                          yesterday: t("chat.yesterday"),
-                                        },
-                                        now,
-                                      ),
-                                    })
-                                  : eventMs ? t("routines.detect") : t("routines.noNext")}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                        <span className="routine-side">
-                          {nextMs !== null ? (
-                            <span className="routine-time">{formatClock(nextMs, locale)}</span>
-                          ) : null}
-                          <span className="routine-pattern">{scheduleText(routine, t, locale)}</span>
-                        </span>
-                        <span className="routine-chevron" aria-hidden="true">
-                          <Icon name="chevronRight" size={20} />
-                        </span>
-                      </button>
-                      <div className="routine-detail-wrap" aria-hidden={!isOpen}>
-                        <div className="routine-detail-inner">
-                          <div className="routine-detail" inert={!isOpen}>
-                            <div className="routine-meta-row">
-                              <span className="routine-meta-label">{t("routines.detailNext")}</span>
-                              <span className="routine-meta-value">
-                                {nextMs !== null
-                                  ? formatNextRun(routine.next, locale)
-                                  : eventMs ? t("routines.eventHint") : t("routines.noNext")}
-                              </span>
-                            </div>
-                            <div className="routine-meta-row">
-                              <span className="routine-meta-label">
-                                {t("routines.detailSession")}
-                              </span>
-                              <span className="routine-meta-value">{label}</span>
-                            </div>
-                            <div className="routine-meta-row">
-                              <span className="routine-meta-label">
-                                {t("routines.detailSchedule")}
-                              </span>
-                              <span className={`routine-meta-value${routineCron(routine.schedule) ? " routine-code" : ""}`}>
-                                {eventMs ? t("routines.poll", {
-                                  interval: new Intl.NumberFormat(locale, {
-                                    style: "unit", unit: eventMs % 60000 === 0 ? "minute" : "second",
-                                  }).format(eventMs / (eventMs % 60000 === 0 ? 60000 : 1000)),
-                                }) : routineCron(routine.schedule) ?? scheduleText(routine, t, locale)}
-                              </span>
-                            </div>
-                            {routine.id && routine.modelProfile !== undefined && profiles.length > 0 ? (
-                              <div className="routine-meta-row">
-                                <span className="routine-meta-label">{t("chat.modelProfile")}</span>
-                                <ProfileSelect
-                                  profiles={profiles}
-                                  value={routine.modelProfile}
-                                  inherit={t("routines.profileInherit")}
-                                  disabled={savingProfile}
-                                  onChange={(profile) => void chooseProfile(routine.id!, profile)}
-                                />
-                              </div>
-                            ) : null}
-                            {routine.prompt.trim() ? (
-                              <div className="routine-meta-row">
-                                <span className="routine-meta-label">
-                                  {t("routines.detailPrompt")}
-                                </span>
-                                <div className="routine-prompt">
-                                  <Markdown text={routine.prompt} />
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
+                      {items.map((routine) => (
+                        <RoutineRow
+                          key={routine.name}
+                          routine={routine}
+                          session={sessionLabel(routine)}
+                          featured={key === "featured"}
+                          open={open.has(routine.name)}
+                          now={now}
+                          profiles={profiles}
+                          savingProfile={savingProfile}
+                          onToggle={() => toggle(routine.name)}
+                          onProfile={(profile) => void chooseProfile(routine.id!, profile)}
+                        />
+                      ))}
                     </ul>
                   </section>
                 );

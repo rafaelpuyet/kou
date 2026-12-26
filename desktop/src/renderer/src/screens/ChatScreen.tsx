@@ -6,6 +6,7 @@ import { ChatTimeline, type ChatTimelineHandle } from "../components/chat/ChatTi
 import { Composer } from "../components/chat/Composer";
 import { ImageViewer } from "../components/chat/ImageViewer";
 import { SearchBar } from "../components/chat/SearchBar";
+import { SessionMenu } from "../components/chat/SessionMenu";
 import { SelectionBar } from "../components/chat/SelectionBar";
 import { TaskPicker } from "../components/chat/TaskPicker";
 import { mimeForName, searchMatchKeys, type ReplyTarget } from "../components/chat/helpers";
@@ -240,7 +241,6 @@ export function ChatScreen() {
   const picker = taskPickerOpen && activeId && instance && (
     <TaskPicker
       key={activeId}
-      profileName={instance.name}
       activeId={activeId}
       onClose={() => setView("chat")}
       onPick={setPendingTask}
@@ -272,7 +272,7 @@ export function ChatScreen() {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <ChatHeader
+      {!searchOpen && <ChatHeader
         sessionKey={activeKey}
         sessionName={sessionName}
         instanceName={instance.name}
@@ -281,9 +281,9 @@ export function ChatScreen() {
         attention={attention}
         onOpenProfile={() => setView("session")}
         onStartCall={openCall}
-        searchOpen={searchOpen}
-        onOpenSearch={() => searchOpen ? closeSearch() : setSearchOpen(true)}
-      />
+        onOpenSearch={() => setSearchOpen(true)}
+        menu={activeSession && <SessionMenu instanceId={activeId} session={activeSession} only={sessions?.list.length === 1} />}
+      />}
       {elsewhere && (
         <div className="call-elsewhere" role="status" style={sealStyle}>
           <Icon name="phone" size={16} />
@@ -314,7 +314,7 @@ export function ChatScreen() {
         activeId={activeId}
         sessionId={sessionId}
         chat={chat}
-        onStartCall={openCall}
+        sessionName={sessionName}
         searchQuery={searchOpen ? query : ""}
         activeMatchKey={activeMatchKey}
         selectMode={selectMode}

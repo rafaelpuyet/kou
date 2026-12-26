@@ -83,7 +83,7 @@ describe("chat header", () => {
       />,
     );
     const status = document.querySelector(".chat-header-status");
-    expect(status?.textContent).toBe("kou · Working…");
+    expect(status?.textContent).toBe("kou, Working…");
     expect(status?.getAttribute("title")).toBe("Working…");
     expect(status?.textContent).not.toContain("shell");
   });
@@ -185,10 +185,10 @@ it("groups tasks by session, opens one to read it and attaches it only on reques
   });
   const onPick = vi.fn();
   const onClose = vi.fn();
-  render(<TaskPicker activeId="inst" profileName="Office" onClose={onClose} onPick={onPick} />);
+  render(<TaskPicker activeId="inst" onClose={onClose} onPick={onPick} />);
   await screen.findByText("Plan");
   const sections = Array.from(document.querySelectorAll(".routine-group"));
-  expect(sections.map((section) => section.querySelector("h2")?.textContent)).toEqual(["Home1", "Work1"]);
+  expect(sections.map((section) => section.querySelector("h2")?.textContent)).toEqual(["Home", "Work"]);
   expect(sections[0]?.textContent).toContain("Legacy");
   expect(sections[1]?.textContent).toContain("Plan");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "work" } });

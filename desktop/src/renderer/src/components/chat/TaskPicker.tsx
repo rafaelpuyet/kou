@@ -13,7 +13,6 @@ import { normalizeSearch } from "./helpers";
 
 interface TaskPickerProps {
   activeId: string;
-  profileName?: string;
   onClose: () => void;
   onPick: (todo: TodoSummary) => void;
 }
@@ -32,7 +31,7 @@ function sessionLabel(id: string | null, sessions: Session[], fallback: string):
   return (id ? sessions.find((session) => session.id === id)?.name : undefined) ?? fallback;
 }
 
-export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPickerProps) {
+export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
   const { t, locale } = useI18n();
   const status = useSessionsStore((state) => state.byInstance[activeId]?.status);
   const sessions = useSessionsStore((state) =>
@@ -146,29 +145,6 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
 
   return (
     <div className="screen tasks-screen">
-      <div className="screen-header routines-header">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm routines-back"
-          aria-label={t("routines.back")}
-          title={t("routines.back")}
-          onClick={onClose}
-        >
-          <Icon name="arrowLeft" size={16} />
-          <span>{t("chat.tabChat")}</span>
-        </button>
-        <span className="agenda-instance">{profileName}</span>
-        <button
-          type="button"
-          className="icon-btn agenda-refresh"
-          aria-label={t("routines.refresh")}
-          title={t("routines.refresh")}
-          onClick={() => void load()}
-          disabled={loading || offline}
-        >
-          <Icon name="refresh" size={18} />
-        </button>
-      </div>
       <div className="routines-body tasks-body">
         <div className="agenda-toolbar">
           <h1 className="screen-title">{t("chat.tasks")}</h1>
@@ -184,6 +160,16 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
               aria-label={t("chat.taskSearch")}
             />
           </div>
+          <button
+            type="button"
+            className="icon-btn agenda-refresh"
+            aria-label={t("routines.refresh")}
+            title={t("routines.refresh")}
+            onClick={() => void load()}
+            disabled={loading || offline}
+          >
+            <Icon name="refresh" />
+          </button>
         </div>
         {loading && (
           <div className="routines-state" role="status" aria-live="polite">
@@ -231,12 +217,11 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
             <section className="routine-group" key={group.key}>
               <h2>
                 {group.sessionId && activeId ? (
-                  <SessionEmblem mark={emblemFor(chatKey(activeId, group.sessionId))} size={25} />
+                  <SessionEmblem mark={emblemFor(chatKey(activeId, group.sessionId))} size={22} />
                 ) : (
-                  <Icon name="task" size={19} />
+                  <Icon name="task" size={20} />
                 )}
                 {group.label}
-                <span>{group.items.length}</span>
               </h2>
               <ul className="routines-list tasks-list">
                 {group.items.map((todo) => {
@@ -254,12 +239,10 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
                         <span className="task-row-title">
                           <HighlightedText text={todo.title} query={query} />
                         </span>
-                        {due && (
-                          <span className={late ? "task-row-due late" : "task-row-due"} title={dueHint(todo.due)}>
-                            {due}
-                          </span>
-                        )}
-                        <Icon name="chevronRight" size={14} className="task-row-chevron" />
+                        <span className={late ? "task-row-due late" : "task-row-due"} title={dueHint(todo.due)}>
+                          {due || t("chat.taskNoDate")}
+                        </span>
+                        <Icon name="chevronRight" size={16} className="task-row-chevron" />
                         {!open && todo.description && (
                           <span className="task-row-desc">
                             <HighlightedText text={todo.description} query={query} />
@@ -275,12 +258,13 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
                           )}
                           <button
                             type="button"
-                            className="btn btn-soft btn-sm"
+                            className="btn btn-soft"
                             onClick={() => {
                               onPick(todo);
                               onClose();
                             }}
                           >
+                            <Icon name="chat" size={18} />
                             {t("chat.taskUse")}
                           </button>
                         </div>
@@ -291,6 +275,7 @@ export function TaskPicker({ activeId, profileName, onClose, onPick }: TaskPicke
               </ul>
             </section>
           ))}
+        {!loading && !error && <p className="section-hint tasks-hint">{t("chat.taskHint")}</p>}
       </div>
     </div>
   );

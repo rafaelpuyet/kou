@@ -364,7 +364,7 @@ describe("sidebar sessions", () => {
     try {
       render(<Sidebar />);
       fireEvent.click(screen.getByRole("button", { name: "Options for kou" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Rename instance" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Change name" }));
       const input = screen.getByLabelText("Name") as HTMLInputElement;
       expect(input.value).toBe("kou");
       fireEvent.change(input, { target: { value: "Casa" } });

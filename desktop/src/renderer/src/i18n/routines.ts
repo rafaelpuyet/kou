@@ -1,8 +1,6 @@
 export const routinesEn = {
   "routines.title": "Routines",
-  "routines.back": "Back to chat",
   "routines.search": "Search routines",
-  "routines.next": "Next: {time}",
   "routines.paused": "Paused",
   "routines.empty": "No routines yet",
   "routines.noMatches": "No matching routines",
@@ -17,7 +15,8 @@ export const routinesEn = {
   "routines.detect": "On new activity",
   "routines.poll": "Checks every {interval}",
   "routines.eventHint": "Kou checks the source for changes. The routine only runs when it finds something new or updated.",
-  "routines.system": "System",
+  "routines.system": "From Kou",
+  "routines.watching": "Watching",
   "routines.detailSession": "Session",
   "routines.profileInherit": "Same as the session",
   "routines.scheduleNone": "No schedule set",
@@ -39,9 +38,7 @@ export const routinesEn = {
 
 export const routinesEs: typeof routinesEn = {
   "routines.title": "Rutinas",
-  "routines.back": "Volver al chat",
   "routines.search": "Buscar rutinas",
-  "routines.next": "Próxima: {time}",
   "routines.paused": "Pausada",
   "routines.empty": "Todavía no hay rutinas",
   "routines.noMatches": "No hay rutinas que coincidan",
@@ -56,7 +53,8 @@ export const routinesEs: typeof routinesEn = {
   "routines.detect": "Al detectar actividad nueva",
   "routines.poll": "Revisa cada {interval}",
   "routines.eventHint": "Kou revisa la fuente en busca de cambios. La rutina solo se ejecuta cuando encuentra algo nuevo o actualizado.",
-  "routines.system": "Sistema",
+  "routines.system": "De Kou",
+  "routines.watching": "Atenta",
   "routines.detailSession": "Sesión",
   "routines.profileInherit": "El de la sesión",
   "routines.scheduleNone": "Sin horario definido",

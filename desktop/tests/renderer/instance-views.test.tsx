@@ -277,7 +277,7 @@ it("finds a connected tool and protects the local profile", async () => {
   expect(screen.getByText("find_note").closest("details")?.open).toBe(true);
   expect(screen.queryByText("calendar")).toBeNull();
   fireEvent.change(search, { target: { value: "missing" } });
-  expect(screen.getByText("No servers or tools match.")).toBeTruthy();
+  expect(screen.getByText("No integrations or tools match.")).toBeTruthy();
   expect(screen.queryByText("Unlink instance")).toBeNull();
   expect(screen.queryByText(/localhost/)).toBeNull();
 });
