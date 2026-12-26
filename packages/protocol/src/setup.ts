@@ -13,6 +13,8 @@ export const SetupDownloadSchema = z.looseObject({
   state: z.enum(["idle", "downloading", "ready", "error"]),
   /** From 0 to 1; null while the size is unknown. */
   progress: z.number().nullable(),
+  /** Its turn has not come yet. */
+  queued: z.boolean().optional(),
   error: z.string().optional(),
 });
 export type SetupDownload = z.infer<typeof SetupDownloadSchema>;

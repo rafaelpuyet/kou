@@ -2,9 +2,12 @@
 // non-blocking startup.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MemoryProvisioner } from "../memory/search/provisioning.js";
 import { VoiceProvisioner } from "./provisioning.js";
 import { COHERE_BIG_MODEL, COHERE_NANO_MODEL } from "./cohere-local.js";
 import { DEFAULT_STT_MODEL } from "./transcribe.js";
+import { DEFAULT_EMBEDDING_MODEL } from "../memory/search/embedder.js";
+import { DEFAULT_RERANKER_MODEL } from "../memory/search/reranker.js";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -118,6 +121,37 @@ describe("VoiceProvisioner", () => {
     prepared.prepare({ tts: false });
     await tick();
     assert.equal(preparedTts, 1);
+  });
+
+  it("downloads by itself in order, one at a time, without holding back what the person asks for", async () => {
+    const started: string[] = [];
+    const gates = new Map<string, ReturnType<typeof deferred<void>>>();
+    const load = (name: string) => async () => {
+      const gate = deferred<void>();
+      gates.set(name, gate);
+      started.push(name);
+      await gate.promise;
+      if (name === "tts") throw new Error("network down");
+    };
+    const memory = new MemoryProvisioner({ warmEmbedder: load("embedder"), warmReranker: load("reranker"), isCached: () => false });
+    const voice = new VoiceProvisioner("data", {
+      loadStt: (model) => load(model === COHERE_BIG_MODEL ? "chosen" : "stt")(), warmTts: load("tts"),
+      isSttCached: () => false, isTtsCached: () => false,
+    });
+    memory.start(DEFAULT_EMBEDDING_MODEL, DEFAULT_RERANKER_MODEL);
+    voice.start();
+    await tick();
+    assert.deepEqual(started, ["tts"]);
+    assert.deepEqual([voice.snapshot().tts.queued, voice.snapshot().stt.queued], [undefined, true]);
+    void voice.ensureStt(COHERE_BIG_MODEL);
+    assert.deepEqual(started, ["tts", "chosen"], "a model picked in Settings does not wait");
+    for (const name of ["tts", "stt", "embedder", "reranker"]) {
+      gates.get(name)!.resolve();
+      await tick();
+    }
+    assert.deepEqual(started, ["tts", "chosen", "stt", "embedder", "reranker"], "a failed download does not stop the rest");
+    assert.deepEqual([voice.snapshot().tts.state, memory.snapshot().reranker.state], ["error", "ready"]);
+    gates.get("chosen")!.resolve();
   });
 
   it("marks cached startup models ready without loading and warms only missing ones", async () => {

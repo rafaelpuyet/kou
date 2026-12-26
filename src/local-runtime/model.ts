@@ -51,6 +51,8 @@ export type LocalModelState = "idle" | "downloading" | "ready" | "error";
 export interface LocalModelStatus {
   state: LocalModelState;
   progress: number | null;
+  /** Its turn to download has not come yet. */
+  queued?: true;
   model?: string;
   error?: string;
 }

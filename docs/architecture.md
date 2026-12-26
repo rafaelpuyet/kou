@@ -700,7 +700,7 @@ schemas, not just message text.
 - **First run** — the server owns it, so an app paired later goes on where another left it.
   `GET /setup` returns `{ step, model, downloads }`: `step` is `model` while the default profile has no usable
   model, `sessions` until the person decides which chats to start with, then `done`; `downloads` lists `tts`, `stt`,
-  `embedder` and `reranker` with `{ id, state, progress, error? }`. `POST /setup/finish` takes
+  `embedder` and `reranker` with `{ id, state, progress, queued?, error? }`, in the order they download. `POST /setup/finish` takes
   `{ sessions?: [{ name, context? }] }` (up to 8; none keeps the initial session), renames the initial session to
   the first one, creates the rest, stores each context in its session as a product note and returns
   `{ state, sessions }`; repeating it adds nothing. An upgraded installation and one where the person already wrote in a
@@ -906,7 +906,10 @@ Local models are not preinstalled: on server startup a non-blocking provisioner 
 already cached in `<dataDir>/models` and the Phonon runtime/model/voice under
 `<dataDir>/voice/phonon` as ready without loading them, and downloads missing default local STT
 and Phonon assets in the background, tracking `{state: idle|downloading|ready|error, progress,
-model, error}` for `stt` and `tts`; selecting another local STT model or saving another voice
+queued, model, error}` for `stt` and `tts`. Downloads the server starts by itself or through a prepare
+request go one at a time (voice, transcription, embedder, reranker): one waiting for its turn is `downloading` with
+`queued: true`, and one that fails, or gives no sign for 10 minutes, lets the next start
+(`src/local-runtime/downloads.ts`). A choice saved in Settings does not wait; selecting another local STT model or saving another voice
 language or voice starts its download too. Explicit warm paths (dictation prepare, call
 announcement/connection, and synthesis or transcription on first use) make the local engines
 ready on demand. `POST /voice/prepare` starts or reports provisioning (returning ready

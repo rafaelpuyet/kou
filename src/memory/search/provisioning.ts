@@ -1,6 +1,7 @@
 // Background provisioning for the local semantic search models: the default Qwen3
 // embedder and reranker. Nothing blocks server startup and nothing touches the network
 // in tests (injected seams or NODE_TEST_CONTEXT guard).
+import { downloadInOrder } from "../../local-runtime/downloads.js";
 import { getModelCacheDir, isModelCached, type LocalModelStatus } from "../../local-runtime/model.js";
 import { DEFAULT_EMBEDDING_MODEL, warmEmbedder } from "./embedder.js";
 import { DEFAULT_RERANKER_MODEL, warmReranker } from "./reranker.js";
@@ -35,6 +36,8 @@ export function resolveLocalRerankerModel(model?: string): string {
 }
 
 type ModelKind = "embedder" | "reranker";
+/** `ordered` waits for its turn among the automatic downloads. */
+type EnsureOptions = { select?: boolean; ordered?: boolean };
 
 export class MemoryProvisioner {
   private readonly statuses = new Map<string, LocalModelStatus>();
@@ -83,12 +86,12 @@ export class MemoryProvisioner {
         continue;
       }
       void (kind === "embedder"
-        ? this.ensureEmbedder(resolved)
-        : this.ensureReranker(resolved));
+        ? this.ensureEmbedder(resolved, { ordered: true })
+        : this.ensureReranker(resolved, { ordered: true }));
     }
   }
 
-  private ensure(kind: ModelKind, model: string, select: boolean): Promise<void> {
+  private ensure(kind: ModelKind, model: string, { select = true, ordered = false }: EnsureOptions): Promise<void> {
     const resolved =
       kind === "embedder" ? resolveLocalEmbedderModel(model) : resolveLocalRerankerModel(model);
     if (select) {
@@ -100,15 +103,21 @@ export class MemoryProvisioner {
     if (existing !== undefined) return existing;
     const status = this.statuses.get(key);
     if (status?.state === "ready") return Promise.resolve();
-    this.statuses.set(key, { state: "downloading", progress: 0, model: resolved });
+    const downloading: LocalModelStatus = { state: "downloading", progress: 0, model: resolved };
+    this.statuses.set(key, ordered ? { ...downloading, queued: true } : downloading);
+    const load = (alive?: () => void): Promise<unknown> => {
+      this.statuses.set(key, downloading);
+      return this.runLoad(kind, resolved, (progress) => {
+        alive?.();
+        const current = this.statuses.get(key);
+        if (current?.state !== "downloading") return;
+        const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+        this.statuses.set(key, { ...current, progress: clamped });
+      });
+    };
     const task = (async () => {
       try {
-        await this.runLoad(kind, resolved, (progress) => {
-          const current = this.statuses.get(key);
-          if (current?.state !== "downloading") return;
-          const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
-          this.statuses.set(key, { ...current, progress: clamped });
-        });
+        await (ordered ? downloadInOrder(kind, load) : load());
         this.statuses.set(key, { state: "ready", progress: 1, model: resolved });
       } catch (err) {
         this.statuses.set(key, {
@@ -125,12 +134,12 @@ export class MemoryProvisioner {
     return task;
   }
 
-  ensureEmbedder(model: string = DEFAULT_EMBEDDING_MODEL, opts: { select?: boolean } = {}): Promise<void> {
-    return this.ensure("embedder", model, opts.select !== false);
+  ensureEmbedder(model: string = DEFAULT_EMBEDDING_MODEL, opts: EnsureOptions = {}): Promise<void> {
+    return this.ensure("embedder", model, opts);
   }
 
-  ensureReranker(model: string = DEFAULT_RERANKER_MODEL, opts: { select?: boolean } = {}): Promise<void> {
-    return this.ensure("reranker", model, opts.select !== false);
+  ensureReranker(model: string = DEFAULT_RERANKER_MODEL, opts: EnsureOptions = {}): Promise<void> {
+    return this.ensure("reranker", model, opts);
   }
 
   statusForEmbedder(model?: string): LocalModelStatus {
@@ -163,12 +172,13 @@ export class MemoryProvisioner {
       typeof opts.rerankerModel === "string" && opts.rerankerModel.trim() !== ""
         ? opts.rerankerModel
         : undefined;
-    if (embedderModel !== undefined) void this.ensureEmbedder(embedderModel);
-    if (rerankerModel !== undefined) void this.ensureReranker(rerankerModel);
-    if (opts.reranker === true) void this.ensureReranker(rerankerModel ?? DEFAULT_RERANKER_MODEL);
+    const ordered = { ordered: true };
+    if (embedderModel !== undefined) void this.ensureEmbedder(embedderModel, ordered);
+    if (rerankerModel !== undefined) void this.ensureReranker(rerankerModel, ordered);
+    if (opts.reranker === true) void this.ensureReranker(rerankerModel ?? DEFAULT_RERANKER_MODEL, ordered);
     if (embedderModel === undefined && rerankerModel === undefined && opts.reranker === undefined) {
-      void this.ensureEmbedder(DEFAULT_EMBEDDING_MODEL);
-      void this.ensureReranker(DEFAULT_RERANKER_MODEL);
+      void this.ensureEmbedder(DEFAULT_EMBEDDING_MODEL, ordered);
+      void this.ensureReranker(DEFAULT_RERANKER_MODEL, ordered);
     }
     return this.snapshot();
   }

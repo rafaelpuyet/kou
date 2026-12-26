@@ -5,6 +5,7 @@ import { DEFAULT_STT_MODEL, resolveLocalSttModel, warmAsr } from "./transcribe.j
 import { phononAssetsCached, warmPhonon, type PhononTarget } from "./phonon-runtime.js";
 import { DEFAULT_SPEECH_LANGUAGE } from "./speak-types.js";
 import { isCohereCached } from "./cohere-runtime.js";
+import { downloadInOrder } from "../local-runtime/downloads.js";
 import type { LocalModelState, LocalModelStatus } from "../local-runtime/model.js";
 
 export type { LocalModelState, LocalModelStatus };
@@ -90,7 +91,7 @@ export class VoiceProvisioner {
       this.statuses.set(normalized, { state: "ready", progress: 1, model: normalized });
       return;
     }
-    void this.ensureStt(normalized, { select });
+    void this.ensureStt(normalized, { select, ordered: true });
   }
 
   private provisionTts(): void {
@@ -103,7 +104,7 @@ export class VoiceProvisioner {
       this.ttsStatus = { state: "ready", progress: null, model: TTS_MODEL };
       return;
     }
-    void this.ensureTts();
+    void this.ensureTts({ ordered: true });
   }
 
   /** Starts provisioning without blocking the caller; cached models are marked ready unloaded. */
@@ -114,7 +115,7 @@ export class VoiceProvisioner {
     if (opts.tts !== false) this.provisionTts();
   }
 
-  ensureStt(model: string = DEFAULT_STT_MODEL, opts: { select?: boolean } = {}): Promise<void> {
+  ensureStt(model: string = DEFAULT_STT_MODEL, opts: { select?: boolean; ordered?: boolean } = {}): Promise<void> {
     const normalized = resolveLocalSttModel(model);
     if (opts.select !== false) this.currentSttModel = normalized;
     const existing = this.inflight.get(normalized);
@@ -126,15 +127,20 @@ export class VoiceProvisioner {
       progress: 0,
       model: normalized,
     };
-    this.statuses.set(normalized, downloading);
+    this.statuses.set(normalized, opts.ordered === true ? { ...downloading, queued: true } : downloading);
+    const load = (alive?: () => void): Promise<unknown> => {
+      this.statuses.set(normalized, downloading);
+      return this.runLoadStt(normalized, (progress) => {
+        alive?.();
+        const current = this.statuses.get(normalized);
+        if (current?.state !== "downloading") return;
+        const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+        this.statuses.set(normalized, { ...current, progress: clamped });
+      });
+    };
     const task = (async () => {
       try {
-        await this.runLoadStt(normalized, (progress) => {
-          const current = this.statuses.get(normalized);
-          if (current?.state !== "downloading") return;
-          const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
-          this.statuses.set(normalized, { ...current, progress: clamped });
-        });
+        await (opts.ordered === true ? downloadInOrder("stt", load) : load());
         this.statuses.set(normalized, { state: "ready", progress: 1, model: normalized });
       } catch (err) {
         this.statuses.set(normalized, {
@@ -151,20 +157,25 @@ export class VoiceProvisioner {
     return task;
   }
 
-  ensureTts(): Promise<void> {
+  ensureTts(opts: { ordered?: boolean } = {}): Promise<void> {
     const target = this.currentTtsTarget();
     const key = targetKey(target);
     if (this.ttsStatus.state === "ready" && this.ttsReadyKey === key) return Promise.resolve();
     if (this.ttsInflight !== null) {
       if (this.ttsInflightKey === key) return this.ttsInflight;
-      return this.ttsInflight.then(() => this.ensureTts());
+      return this.ttsInflight.then(() => this.ensureTts(opts));
     }
     this.ttsReadyKey = "";
-    this.ttsStatus = { state: "downloading", progress: null, model: TTS_MODEL };
+    const downloading: LocalModelStatus = { state: "downloading", progress: null, model: TTS_MODEL };
+    this.ttsStatus = opts.ordered === true ? { ...downloading, queued: true } : downloading;
     this.ttsInflightKey = key;
+    const load = (): Promise<unknown> => {
+      this.ttsStatus = downloading;
+      return this.runWarmTts(target);
+    };
     const task = (async () => {
       try {
-        await this.runWarmTts(target);
+        await (opts.ordered === true ? downloadInOrder("tts", load) : load());
         this.ttsReadyKey = key;
         this.ttsStatus = { state: "ready", progress: null, model: TTS_MODEL };
       } catch (err) {
@@ -203,11 +214,11 @@ export class VoiceProvisioner {
   /** Triggers the requested local downloads (non-blocking) and returns the current status. */
   prepare(opts: { sttModel?: string; tts?: boolean } = {}): VoiceModelsStatus {
     const hasStt = typeof opts.sttModel === "string" && opts.sttModel.trim() !== "";
-    if (hasStt) void this.ensureStt(opts.sttModel ?? DEFAULT_STT_MODEL);
-    if (opts.tts === true) void this.ensureTts();
+    if (hasStt) void this.ensureStt(opts.sttModel ?? DEFAULT_STT_MODEL, { ordered: true });
+    if (opts.tts === true) void this.ensureTts({ ordered: true });
     if (!hasStt && opts.tts === undefined) {
-      void this.ensureStt(DEFAULT_STT_MODEL);
-      void this.ensureTts();
+      void this.ensureStt(DEFAULT_STT_MODEL, { ordered: true });
+      void this.ensureTts({ ordered: true });
     }
     return this.snapshot();
   }
