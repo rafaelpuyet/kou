@@ -98,11 +98,13 @@ describe("usage settings panel", () => {
   it("renders totals, daily bars, breakdowns and reloads the period with the right days", async () => {
     api.usage.mockResolvedValue(usageSnapshot());
     render(<Harness />);
-    await screen.findByText("acme / m1");
-    expect(screen.getByText("1.2k")).toBeTruthy();
-    expect(screen.getByText("340")).toBeTruthy();
-    expect(screen.getByText("Work")).toBeTruthy();
-    expect(screen.getByText("daily")).toBeTruthy();
+    await screen.findByText("m1");
+    expect(screen.getByText("1.54K tokens")).toBeTruthy();
+    expect(screen.getByText("New input", { selector: "dt" }).closest("div")?.textContent).toContain("1.14K, 74%");
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    expect(screen.getByRole("row", { name: /Work/ }).textContent).toContain("1 failed");
+    fireEvent.click(screen.getByRole("button", { name: "Routines" }));
+    expect(screen.getByRole("row", { name: /daily/ })).toBeTruthy();
     expect(screen.getAllByRole("listitem").length).toBe(2);
     expect(api.usage).toHaveBeenCalledWith(7);
 
@@ -140,15 +142,15 @@ describe("usage settings panel", () => {
     expect(screen.getByText("Could not load usage.")).toBeTruthy();
     api.usage.mockResolvedValueOnce(usageSnapshot());
     fireEvent.click(retry);
-    await screen.findByText("acme / m1");
+    await screen.findByText("m1");
   });
 
   it("saves and reverts the telemetry toggle", async () => {
     api.usage.mockResolvedValue(usageSnapshot());
     api.setSettings.mockResolvedValueOnce(serverSettings({ telemetry: { enabled: false } }));
     const { unmount } = render(<Harness telemetryEnabled />);
-    await screen.findByText("acme / m1");
-    expect(screen.getByText(/anonymous information to help improve Kou/i)).toBeTruthy();
+    await screen.findByText("m1");
+    expect(screen.getByText(/never your conversations/)).toBeTruthy();
     const toggle = screen.getByRole("switch", { name: "Help improve Kou" });
     fireEvent.click(toggle);
     await waitFor(() =>
@@ -159,7 +161,7 @@ describe("usage settings panel", () => {
 
     api.setSettings.mockRejectedValueOnce(new Error("denied"));
     render(<Harness telemetryEnabled />);
-    await screen.findByText("acme / m1");
+    await screen.findByText("m1");
     const second = screen.getByRole("switch", { name: "Help improve Kou" });
     fireEvent.click(second);
     await waitFor(() => expect(second.getAttribute("aria-checked")).toBe("true"));

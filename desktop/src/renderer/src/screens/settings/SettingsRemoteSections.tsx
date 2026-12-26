@@ -18,7 +18,6 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
   return (
     <>
           <section id="settings-usage" className="card settings-card" hidden={activeSection !== "usage"}>
-            <h2 className="settings-section-title">{t("settings.sectionUsage")}</h2>
             <UsageSettings
               activeId={activeId}
               telemetryEnabled={settings ? settings.telemetry.enabled : null}

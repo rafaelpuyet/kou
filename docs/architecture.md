@@ -257,9 +257,10 @@ byDay, byProviderModel, byRoutine, bySession, byOrigin }` with local dates and t
 ok, failed, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }`; failed counts errors
 and aborted attempts. Sessions resolve their name from the session store and fall back to the id
 when the session no longer exists. The desktop Settings screen has a Usage section with the
-period selector, totals, daily token bars, breakdowns and the telemetry toggle (its UI copy
-describes anonymous information sent to help improve Kou; the payload detail stays in this
-document). The Permissions section groups multi-action tools and MCP servers into collapsed rows
+period selector, the total split into new input, cache read, output and cache written, the same
+split per day (per month in long periods), a table by model, provider, session, routine or type,
+and the telemetry toggle (its UI copy says it sends anonymous usage data and never conversations;
+the payload detail stays in this document). The Permissions section groups multi-action tools and MCP servers into collapsed rows
 showing a rule summary, with clean action names and Allow / Ask / Block controls inside.
 
 ### Anonymous telemetry

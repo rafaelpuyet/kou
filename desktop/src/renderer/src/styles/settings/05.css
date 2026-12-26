@@ -1,0 +1,235 @@
+.settings-content:has(#settings-usage:not([hidden])) {
+  max-width: 920px;
+}
+
+.usage-settings,
+.usage-panel,
+.usage-section {
+  display: grid;
+  gap: var(--air-md);
+  min-width: 0;
+}
+
+.usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--air-sm);
+}
+
+.usage-head legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.usage-total {
+  margin: 8px 0 0;
+  color: var(--text-2);
+}
+
+.usage-total strong {
+  display: block;
+  color: var(--text);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+.usage-bar,
+.usage-column {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.usage-bar {
+  height: 14px;
+  min-width: 6px;
+  border-radius: 4px;
+}
+
+.usage-bar i,
+.usage-column i {
+  flex: 0 1 0;
+  min-width: 2px;
+  min-height: 2px;
+}
+
+:is(.usage-bar, .usage-column, .usage-legend, .usage-tip) .is-fresh { background: var(--usage-fresh); }
+:is(.usage-bar, .usage-column, .usage-legend, .usage-tip) .is-read { background: var(--usage-read); }
+:is(.usage-bar, .usage-column, .usage-legend, .usage-tip) .is-output { background: var(--usage-output); }
+:is(.usage-bar, .usage-column, .usage-legend, .usage-tip) .is-write { background: var(--usage-write); }
+
+.usage-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--air-md);
+  margin: 0;
+}
+
+.usage-legend dt {
+  font-weight: 600;
+}
+
+:is(.usage-legend, .usage-tip) i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 9px;
+  border-radius: 3px;
+}
+
+.usage-legend dd {
+  margin: 0 0 0 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-section small,
+.usage-legend small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.usage-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 190px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-days li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 0;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-column {
+  flex-direction: column;
+  width: min(44px, 80%);
+  border-radius: 4px 4px 0 0;
+}
+
+.usage-day-label {
+  height: 18px;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.usage-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  gap: 4px;
+  width: 210px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--lift-shadow);
+  color: var(--text);
+  translate: -50%;
+}
+
+.usage-days li:nth-child(-n + 3) .usage-tip {
+  left: 0;
+  translate: 0;
+}
+
+.usage-days li:nth-last-child(-n + 3) .usage-tip {
+  right: 0;
+  left: auto;
+  translate: 0;
+}
+
+.usage-days li:is(:hover, :focus-visible) .usage-tip {
+  display: grid;
+}
+
+.usage-tip span {
+  display: flex;
+  align-items: center;
+}
+
+.usage-tip b {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.usage-section .agenda-filters {
+  margin: 0;
+}
+
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table :is(th, td) {
+  padding: 11px 0 11px 14px;
+  border-bottom: 1px solid var(--hair);
+  font-weight: 400;
+  text-align: right;
+}
+
+.usage-table :is(th:first-child, th:last-child, td:last-child) {
+  text-align: left;
+}
+
+.usage-table :is(th:first-child) {
+  padding-left: 0;
+}
+
+.usage-table :is(th:last-child, td:last-child) {
+  width: 130px;
+}
+
+.usage-table thead th {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.usage-table tbody th {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.usage-table .usage-bar {
+  height: 8px;
+  margin-bottom: 4px;
+}
+
+.usage-table .is-failed {
+  color: var(--risk);
+}
+
+.usage-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@container (max-width: 640px) {
+  .usage-table .is-extra {
+    display: none;
+  }
+}
