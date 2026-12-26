@@ -10,7 +10,7 @@ import { pendingActionCount } from "./lib/attention";
 import { createComputerOverlaySync } from "./lib/computer-status";
 import { saveResumePoint } from "./lib/resume";
 import { AppShell } from "./screens/AppShell";
-import { OnboardingScreen } from "./screens/OnboardingScreen";
+import { LinkDialog, OnboardingScreen } from "./screens/OnboardingScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ShellScreen } from "./screens/ShellScreen";
 import { apiFor, openSessionById, startAllSessions, stopSession } from "./session/manager";
@@ -28,6 +28,7 @@ export function App() {
   const ready = useAppStore((state) => state.ready);
   const screen = useAppStore((state) => state.screen);
   const view = useAppStore((state) => state.view);
+  const onboardingTarget = useAppStore((state) => state.onboardingTarget);
   const activeId = useAppStore((state) => state.activeId);
   const instances = useAppStore((state) => state.instances);
   const activeSessionId = useSessionsStore((state) =>
@@ -135,12 +136,13 @@ export function App() {
     return () => sync.stop();
   }, [ready, screen, activeId, activeIsLocal]);
 
+  const linking = screen === "onboarding" && onboardingTarget === "remote" && instances.length > 0;
   const previewShell = typeof window !== "undefined" && window.location.hash === "#shell";
   const content = previewShell
     ? <ShellScreen />
     : !ready
       ? <ShellScreen />
-      : screen === "onboarding"
+      : screen === "onboarding" && !linking
         ? <OnboardingScreen />
         : view === "settings"
           ? <SettingsScreen />
@@ -151,6 +153,7 @@ export function App() {
       <div className="app-frame">
         <TitleBar />
         <div className="app-content">{content}</div>
+        {ready && linking && <LinkDialog />}
         {!previewShell && <CallOverlay />}
         {!previewShell && <HandoffViewer />}
         {!previewShell && <Toasts />}

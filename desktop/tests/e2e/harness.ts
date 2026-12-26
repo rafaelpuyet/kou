@@ -103,26 +103,15 @@ export async function waitForHealth(url: string, timeoutMs: number): Promise<voi
 
 export async function finishProvidersStep(page: Page): Promise<void> {
   // Providers step: either the detected list or an error notice, both offer "Continue without syncing".
+  // Setup starts the local downloads by itself; answer for the server so the test never fetches models.
+  for (const route of ["**/voice/prepare", "**/memory/prepare"]) {
+    await page.route(route, (request) => request.fulfill({ json: { ok: true, models: {} } }));
+  }
   const skip = page.getByRole("button", { name: "Continue without syncing" });
   await skip.waitFor({ state: "visible", timeout: 60_000 });
   await skip.click();
   await page.locator("#onboarding-provider").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Save and continue" }).click();
-  const finish = page.getByRole("button", { name: "Save voice settings" });
-  await finish.waitFor({ state: "visible", timeout: 60_000 });
-  await finish.click();
-  // Point memory at external endpoints so the test never downloads local models.
-  await page.getByRole("button", { name: "Save memory settings" }).waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator(".onboarding-screen .welcome-change").first().click();
-  await page
-    .locator('input[name="onboarding-memory-embedder-provider"][value="http"]')
-    .check({ force: true });
-  await page.locator("#onboarding-memory-embedder-url").fill("http://127.0.0.1:9/v1");
-  await page.locator("#onboarding-memory-embedder-model").fill("test-embedding");
-  await page
-    .locator('input[name="onboarding-memory-reranker-provider"][value="off"]')
-    .check({ force: true });
-  await page.getByRole("button", { name: "Save memory settings" }).click();
   await page.locator("#onboarding-session-name").waitFor({ state: "visible", timeout: 60_000 });
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
 }

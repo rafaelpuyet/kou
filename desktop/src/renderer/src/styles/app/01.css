@@ -107,8 +107,7 @@
     radial-gradient(ellipse at center, transparent 54%, var(--vignette) 100%);
 }
 
-.shell-glow::after,
-.onboarding-glow::after {
+.shell-glow::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -116,19 +115,6 @@
   background-size: 180px 180px;
   opacity: var(--grain-opacity);
   mix-blend-mode: var(--grain-blend);
-}
-
-.shell .mosaic,
-.app-bg .mosaic {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: var(--text);
-  opacity: 0.05;
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, transparent 38%, #000 100%);
-  mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, transparent 38%, #000 100%);
 }
 
 .shell-center {

@@ -107,10 +107,10 @@ test.describe("real harness", () => {
       await expect(providers.locator('[aria-current="true"]')).toContainText("127.0.0.1:12345");
       await settle(page);
       await capture(page, "switch-provider");
-      await providers.getByRole("button", { name: /oc-go.*Use/ }).click();
+      await providers.getByRole("button", { name: /OpenCode Go.*Use/ }).click();
       await expect(providers).toBeHidden({ timeout: 60000 });
       await manage.click();
-      await expect(providers.locator('[aria-current="true"]')).toContainText("oc-go");
+      await expect(providers.locator('[aria-current="true"]')).toContainText("OpenCode Go");
       await page.keyboard.press("Escape");
       await expect(providers).toBeHidden();
 
@@ -324,14 +324,13 @@ test.describe("real harness", () => {
       await page.locator("#onboarding-address").press("Enter");
       await expect(page.locator("#onboarding-code")).toBeFocused();
       await expect(page.locator("#onboarding-address")).toHaveValue(baseUrl);
-      await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "2");
+      await expect(page.getByRole("dialog", { name: "Link another Kou" })).toBeVisible();
       await page.locator("#onboarding-code").fill(code);
       await settle(page);
       await capture(page, "onboarding-remote");
-      await page.getByRole("button", { name: "Connect" }).click();
+      await page.getByRole("button", { name: "Link", exact: true }).click();
       await page.locator("#onboarding-session-name").waitFor({ state: "visible", timeout: 60_000 });
-      await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-      await page.getByRole("button", { name: "Start" }).click();
+      await page.getByRole("button", { name: "Start", exact: true }).click();
 
       // Adding another instance pairs and returns to the chat.
       await page.locator(".app-shell").waitFor({ state: "visible", timeout: 60_000 });

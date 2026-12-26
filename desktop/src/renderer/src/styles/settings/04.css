@@ -97,7 +97,7 @@
 }
 
 .model-profile-badge {
-  margin-left: auto;
+  flex: none;
   color: var(--text-2);
   font-size: 13px;
 }

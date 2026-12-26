@@ -14,7 +14,6 @@ import {
   localSttModelId,
   localSttSelectValue,
   needsLocalReadiness,
-  onboardingVoiceValid,
   parseEngineArgs,
   prepareOptionsForDraft,
   sttTestSettings,
@@ -223,10 +222,6 @@ describe("voice settings", () => {
         sttModel: "whisper-1",
       }),
     ).toBeNull();
-
-    expect(onboardingVoiceValid(DEFAULT_VOICE_DRAFT)).toBe(true);
-    expect(onboardingVoiceValid({ ...DEFAULT_VOICE_DRAFT, sttProvider: "openai" })).toBe(false);
-    expect(onboardingVoiceValid({ ...DEFAULT_VOICE_DRAFT, engine: "openai" })).toBe(false);
   });
 
   it("handles local model choices and readiness options", () => {

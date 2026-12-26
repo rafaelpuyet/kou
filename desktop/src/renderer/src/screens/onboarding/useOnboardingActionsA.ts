@@ -2,68 +2,45 @@ import type { OnboardingState } from "./useOnboardingState";
 import { useEffect } from "react";
 import { ApiError, KouApi, TimeoutError } from "../../api/client";
 import type { ConnectorTest, PairResult } from "../../api/models";
-import { DEFAULT_EMBEDDING_MODEL, DEFAULT_RERANKER_MODEL } from "../../api/models";
-import { localSttModelId, type VoiceDraft } from "../../components/screens/voice";
-import type { MemoryDraft, MemoryPrepareOptions } from "../../components/screens/memory";
+import { draftFromSettings, prepareOptionsForDraft } from "../../components/screens/voice";
+import { draftFromMemorySettings, prepareOptionsForMemoryDraft } from "../../components/screens/memory";
 import { hostErrorText, normalizeHttpUrl } from "../../components/screens/helpers";
 import { getBridge } from "../../lib/bridge";
 import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../../lib/sessions";
 import { DEFAULT_HOST_CONFIG, waitForHostRunning } from "./types";
 
 export function useOnboardingActionsA(ctx: OnboardingState) {
-  const { page, addInstance, address, busy, codeInput, localRef, memoryDraft, onboardingTarget, pendingRef, profileName, sessionName, setBusy, setCodeInput, setError, setLocalPhase, setLooking, setMemoryDraft, setMemoryError, setMemoryModels, setPrefs, setProfileName, setReports, setSelected, setStep, setVoiceDraft, setVoiceError, setVoiceModels, setup, startedRef, t, voiceDraft } = ctx;
-  async function prepareOnboardingVoice(options: { sttModel?: string; tts?: boolean }) {
-    const context = localRef.current;
-    if (!context) return;
-    setVoiceError(null);
+  const { page, addInstance, address, busy, codeInput, localRef, onboardingTarget, pendingRef, profileName, sessionName, setBusy, setCodeInput, setError, setExpanded, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setStep, setup, startedRef, t } = ctx;
+  /** Local voice and memory models download on the server while setup goes on. */
+  async function prepareLocalModels(api: KouApi) {
     try {
-      setVoiceModels(await context.api.voicePrepare(options));
+      const settings = await api.settings();
+      if (!settings) return;
+      const voice = prepareOptionsForDraft(draftFromSettings(settings));
+      if (voice.sttModel || voice.tts) await api.voicePrepare(voice);
+      const memory = prepareOptionsForMemoryDraft(draftFromMemorySettings(settings));
+      if (memory.embedderModel || memory.rerankerModel) await api.memoryPrepare(memory);
     } catch {
-      // The status chips and Finish action surface any provisioning failure.
+      // Settings reports the state of each model and lets the person retry.
     }
   }
 
-  function changeVoiceDraft(patch: Partial<VoiceDraft>) {
-    const next = { ...voiceDraft, ...patch };
-    setVoiceDraft(next);
-    setVoiceError(null);
-    if (
-      next.sttProvider === "local" &&
-      (patch.sttProvider !== undefined || patch.sttModel !== undefined)
-    ) {
-      void prepareOnboardingVoice({ sttModel: localSttModelId(next) });
-    } else if (next.engine === "phonon" && patch.engine !== undefined) {
-      void prepareOnboardingVoice({ tts: true });
-    }
-  }
-
-  async function prepareOnboardingMemory(options: MemoryPrepareOptions) {
+  function openLocalSession(from: "providers" | "models" | "manual") {
     const context = localRef.current;
-    if (!context) return;
-    setMemoryError(null);
-    try {
-      setMemoryModels(await context.api.memoryPrepare(options));
-    } catch {
-      // The status chips and Finish action surface any provisioning failure.
-    }
-  }
-
-  function changeMemoryDraft(patch: Partial<MemoryDraft>) {
-    const next = { ...memoryDraft, ...patch };
-    setMemoryDraft(next);
-    setMemoryError(null);
-    const options: MemoryPrepareOptions = {};
-    if (patch.embedderProvider === "local") options.embedderModel = DEFAULT_EMBEDDING_MODEL;
-    if (
-      next.rerankerEnabled &&
-      next.rerankerProvider === "local" &&
-      (patch.rerankerEnabled !== undefined || patch.rerankerProvider !== undefined)
-    ) {
-      options.rerankerModel = DEFAULT_RERANKER_MODEL;
-    }
-    if (options.embedderModel !== undefined || options.rerankerModel !== undefined) {
-      void prepareOnboardingMemory(options);
-    }
+    if (!context || !("token" in context)) return;
+    pendingRef.current = {
+      api: context.api,
+      token: context.token,
+      baseUrl: context.localUrl,
+      instanceName: context.instanceName,
+      mode: "local",
+    };
+    void prepareLocalModels(context.api);
+    setProfileName(context.instanceName);
+    setSessionFrom(from);
+    setExpanded(false);
+    setBusy(false);
+    setStep("session");
   }
 
   function pairErrorText(caught: unknown): string {
@@ -93,7 +70,9 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
     try {
       await setPrefs({ hostEnabled: true });
       const host = kou.host;
-      if ((await host.config()) == null) {
+      const saved = await host.config();
+      const configured = Boolean(saved?.model?.trim());
+      if (saved == null) {
         await host.saveConfig({ ...DEFAULT_HOST_CONFIG });
       }
       await host.start();
@@ -131,10 +110,14 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
         localUrl: baseUrl,
         instanceName: paired.instanceName.trim() || "Kou",
       };
-      setBusy(false);
       setError(null);
-      setStep("providers");
       void loadConnectors(authed);
+      if (configured) {
+        openLocalSession("providers");
+        return;
+      }
+      setBusy(false);
+      setStep("providers");
     } catch {
       setError(t("onboarding.localFailed"));
       setBusy(false);
@@ -325,7 +308,7 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
   }
 
 
-  return { changeMemoryDraft, changeVoiceDraft, connectRemote, loadConnectors, pairErrorText, pasteCode, prepareOnboardingMemory, prepareOnboardingVoice, sessionErrorText, startLocal, submitSessionName, testReason, toggleReport };
+  return { connectRemote, loadConnectors, openLocalSession, pairErrorText, pasteCode, prepareLocalModels, sessionErrorText, startLocal, submitSessionName, testReason, toggleReport };
 }
 
 export type OnboardingActionsA = ReturnType<typeof useOnboardingActionsA>;

@@ -274,14 +274,14 @@ export function ModelProfileRow({
               <span className="model-profile-name">
                 {row.name.trim() || t("settings.modelProfileName")}
               </span>
-              {row.id === DEFAULT_ID ? (
-                <span className="model-profile-badge">
-                  {t("settings.modelProfileDefaultBadge")}
-                </span>
-              ) : null}
             </span>
             <span className="model-profile-summary-meta">{meta}</span>
           </span>
+          {row.id === DEFAULT_ID ? (
+            <span className="model-profile-badge">
+              {t("settings.modelProfileDefaultBadge")}
+            </span>
+          ) : null}
           <Icon name="chevronDown" size={16} />
         </button>
         {row.id !== DEFAULT_ID ? (

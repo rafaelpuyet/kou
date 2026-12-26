@@ -929,8 +929,8 @@ starts provisioning the selected local models. `POST /memory/prepare`
 return ready immediately) and returns `{ok: true, models}`; with no options it prepares both
 defaults, and `reranker: false` is a no-op. All routes use the same device authorization as
 `/settings`. The desktop Settings screen has a Memory section (embedding always on, local or
-external; reranker local, external or off) and onboarding adds a mandatory memory step after voice
-that waits for the chosen local models and reports download progress or errors.
+external; reranker local, external or off). Onboarding keeps the defaults: it starts the local voice and
+memory downloads, shows their progress or errors and lets the person finish without waiting.
 
 ### Calls
 
@@ -1522,7 +1522,8 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
   private half stays in the main process (`device-key.json`); instance tokens and provider
   configuration are encrypted with `safeStorage` (`secrets.json`, `host-config.json`). The
   renderer receives tokens in memory over IPC.
-- **Screens**: onboarding (local host or remote address + code + profile and first session
+- **Screens**: onboarding (provider, model and first session on this computer; it goes on from
+  the session when a model was already saved) and a dialog to link another Kou (address + code +
   names), chat
 (timeline with virtualized rendering, markdown with section hierarchy, tasks, proportional tables, callouts, copyable code blocks and remote images that load only when tapped, attachments — including an inline PDF preview
 for received and pending attachments rendered page by page in the app, with a full-screen viewer

@@ -37,7 +37,7 @@ export function ReasoningControl({
           disabled={disabled}
           onChange={() => onChange("provider-default")}
         />
-        <Icon name="gauge" size={13} />
+        <Icon name="brain" size={13} />
         <span>{t("settings.reasoningDefault")}</span>
       </label>
       {allLevels.map((level) => (
@@ -82,7 +82,7 @@ export function ReasoningField({
   return (
     <div className="field">
       <span className="field-label field-label-icon" id={labelId}>
-        <Icon name="gauge" size={14} />
+        <Icon name="brain" size={14} />
         {label}
       </span>
       {levels.length > 0 ? (
@@ -96,7 +96,7 @@ export function ReasoningField({
         />
       ) : (
         <div className="input-with-icon">
-          <Icon name="gauge" size={16} />
+          <Icon name="brain" size={16} />
           <input
             id={id}
             className="input"

@@ -1,115 +1,6 @@
-.onboarding-screen[data-step="voice"] .onboarding-card:has(.voice-section),
-.onboarding-screen[data-step="memory"] .onboarding-card:has(.voice-section) {
-  max-width: 900px;
-}
-
-.onboarding-screen[data-step="voice"] .onboarding-panel,
-.onboarding-screen[data-step="memory"] .onboarding-panel {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 334px), 1fr));
-  align-items: stretch;
-}
-
-.onboarding-screen .voice-section {
-  min-width: 0;
-  padding: var(--air-xl);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--lift-shadow);
-}
-
-.onboarding-screen .voice-section .segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 100%;
-  text-align: center;
-}
-
-.onboarding-screen .voice-section .segmented:has(> :nth-child(3)) {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.onboarding-screen .voice-section .segmented-option {
-  display: grid;
-  place-content: center;
-  padding: 6px;
-  min-height: 32px;
-}
-
-.onboarding-screen .voice-heading {
-  font-size: var(--text-bar);
-}
-
-.onboarding-screen .voice-heading svg {
-  color: var(--accent);
-}
-
-.onboarding-screen .voice-section .input {
-  background: var(--band);
-}
-
 @container (width < 480px) {
   .onboarding-screen .provider-choice-grid {
     grid-template-columns: 1fr;
-  }
-
-  .onboarding-screen .voice-section {
-    padding: var(--air-md);
-  }
-}
-
-@media (max-width: 800px), (max-height: 520px) {
-  .screen.onboarding-screen {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .welcome-guide {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--air-md) var(--air-xl);
-    border-bottom: 1px solid var(--border);
-    border-right: none;
-    gap: var(--air-md);
-  }
-
-  .welcome-brand {
-    display: flex;
-    align-items: center;
-    gap: var(--air-xs);
-  }
-
-  .welcome-brand .kou-wordmark {
-    font-size: var(--text-title) !important;
-  }
-
-  .welcome-brand .welcome-face {
-    width: 38px;
-  }
-
-  .welcome-stages {
-    display: flex;
-    gap: var(--air-xs);
-    max-width: 50%;
-  }
-
-  .welcome-stages li {
-    background: var(--border);
-    width: clamp(12px, 6vw, 36px);
-    height: 4px;
-    border-radius: 4px;
-    font-size: 0;
-    overflow: hidden;
-  }
-
-  .welcome-stages :is(.is-done, [aria-current]) {
-    background: var(--kou-clay);
-  }
-
-  .welcome-stages li > span {
-    display: none;
   }
 }
 
@@ -126,11 +17,6 @@
     animation: none;
   }
 
-  .welcome-stages [aria-current] > span,
-  .welcome-session-preview svg:first-child {
-    animation: welcome-echo var(--motion-arrival) var(--motion-settle);
-  }
-
   .onboarding-screen .provider-choice-card,
   .onboarding-screen .provider-card.is-available {
     transition: translate var(--motion-fast), border-color var(--motion-fast), background var(--motion-fast);
@@ -139,7 +25,7 @@
   .onboarding-screen .provider-choice-card:hover,
   .onboarding-screen .provider-card.is-available:hover {
     translate: 0 -2px;
-    border-color: var(--accent);
+    border-color: var(--border-strong);
   }
 }
 
@@ -237,3 +123,7 @@
 .provider-dialog .onboarding-actions { padding-top: 4px; }
 .provider-dialog :is(.field-label-icon > svg, .input-with-icon > svg, .picker-trigger-icon, .reasoning-option > svg) { display: none; }
 .provider-dialog .input-with-icon .input { padding-left: var(--air-md); }
+.link-dialog { width: min(560px, 95vw); }
+.link-dialog .onboarding-actions { justify-content: flex-end; }
+.link-dialog .onboarding-actions .btn-lg { width: auto; }
+.link-dialog .provider-close { top: -6px; }

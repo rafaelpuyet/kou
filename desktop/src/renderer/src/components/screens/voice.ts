@@ -190,11 +190,6 @@ export function validateSttDraft(draft: VoiceDraft): VoiceValidationKey | null {
   return null;
 }
 
-/** Both onboarding blocks are mandatory: local defaults are valid, remote needs its fields. */
-export function onboardingVoiceValid(draft: VoiceDraft): boolean {
-  return validateTtsDraft(draft) === null && validateSttDraft(draft) === null;
-}
-
 export function needsLocalReadiness(draft: VoiceDraft): { stt: boolean; tts: boolean } {
   return {
     stt: (draft.sttProvider || "local") === "local",

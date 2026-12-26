@@ -1,15 +1,13 @@
 import type { ConnectorReport } from "../../api/models";
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
-import { needsLocalReadiness, onboardingVoiceValid } from "../../components/screens/voice";
-import { memoryNeedsLocal, validateMemoryDraft } from "../../components/screens/memory";
 import { connectorStateText, normalizeHttpUrl } from "../../components/screens/helpers";
 import { useEffect } from "react";
 import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 
 export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
-  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, memoryDraft, memoryError, memorySaving, onboardingTarget, pendingRef, primary, reports, selected, setError, setExpanded, setStep, startLocal, step, t, toggleReport, voiceDraft, voiceError, voiceFrom, voiceSaving } = ctx;
+  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, startLocal, step, t, toggleReport } = ctx;
   function goBack() {
     if (busy) return;
     setError(null);
@@ -29,15 +27,9 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
       case "manual":
         setStep(manualFrom);
         break;
-      case "voice":
-        setExpanded(voiceFrom === "manual" && !keyOptional);
-        setStep(voiceFrom);
-        break;
-      case "memory":
-        setStep("voice");
-        break;
       case "session":
-        setStep("memory");
+        setExpanded(sessionFrom === "manual" && !keyOptional);
+        setStep(sessionFrom);
         break;
       default:
         break;
@@ -47,17 +39,15 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
   const remote = step === "remote" || (step === "session" && pendingRef.current?.mode === "remote");
   const stages = remote
     ? (["pair", "session"] as const)
-    : (["model", "voice", "memory", "session"] as const);
+    : (["provider", "model", "session"] as const);
   const stage = {
     local: 0,
     remote: 0,
     providers: 0,
     sync: 0,
     manual: 0,
-    models: 0,
-    voice: 1,
-    memory: 2,
-    session: remote ? 1 : 3,
+    models: 1,
+    session: remote ? 1 : 2,
   }[step];
   const stepLabel = t("onboarding.step", { current: stage + 1, total: stages.length });
 
@@ -74,9 +64,9 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
   }, [step]);
 
   useEffect(() => {
-    if (error || voiceError || memoryError)
+    if (error)
       page.current?.querySelector(".notice-error")?.scrollIntoView?.({ block: "nearest" });
-  }, [error, voiceError, memoryError]);
+  }, [error]);
 
   const ready: ConnectorReport[] = [];
   const unavailable: ConnectorReport[] = [];
@@ -130,16 +120,7 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
   const providers = catalog?.providers ?? [];
   const isCustomProvider = manualProvider === "openai-compatible";
 
-  const voiceLocal = needsLocalReadiness(voiceDraft);
-  const voiceValid = onboardingVoiceValid(voiceDraft);
-  const memoryLocal = memoryNeedsLocal(memoryDraft);
-  const memoryInvalid = validateMemoryDraft(memoryDraft);
-  const memoryValid = memoryInvalid === null;
   const canSummarizeModel = Boolean(primary.trim() && providers.length > 0 && !catalogError);
-  useEffect(() => {
-    if (step === "voice" && !voiceValid) setExpanded(true);
-    if (step === "memory" && !memoryValid) setExpanded(true);
-  }, [step, voiceValid, memoryValid]);
   const canSummarizeManual = Boolean(normalizeHttpUrl(manualBaseUrl) && manualModel.trim());
 
   function changeOptions(label: string) {
@@ -149,7 +130,7 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
         className="welcome-change"
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        disabled={busy || voiceSaving || memorySaving}
+        disabled={busy}
       >
         <Icon name={expanded ? "check" : "sliders"} size={16} />
         {expanded ? t("welcome.done") : label}
@@ -181,7 +162,7 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
     );
   }
 
-  return { canSummarizeManual, canSummarizeModel, changeOptions, goBack, isCustomProvider, memoryInvalid, memoryLocal, memoryValid, modelSummary, notice, page, providerRow, providers, ready, remote, stage, stages, stepLabel, unavailable, voiceLocal, voiceValid };
+  return { canSummarizeManual, canSummarizeModel, changeOptions, goBack, isCustomProvider, modelSummary, notice, page, providerRow, providers, ready, remote, stage, stages, stepLabel, unavailable };
 }
 
 export type OnboardingView = ReturnType<typeof useOnboardingView>;

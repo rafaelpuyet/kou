@@ -161,21 +161,12 @@ test.describe("visual review", () => {
       await page.locator("#onboarding-provider").waitFor({ state: "visible" });
       await settle(page);
       await capture(page, "visual-onboarding-manual-light-1440");
-      await page.getByRole("button", { name: "Change", exact: true }).click();
       await expect(page.locator("#onboarding-model")).toBeVisible();
-      await capture(page, "visual-onboarding-manual-expanded-light-1440");
-      await page.getByRole("button", { name: "Done", exact: true }).click();
       await page.getByRole("button", { name: "Save and continue" }).click();
-      await page.getByRole("button", { name: "Customize and test" }).waitFor({ state: "visible" });
-      await settle(page);
-      await capture(page, "visual-onboarding-voice-summary-light-1440");
-      await page.getByRole("button", { name: "Customize and test" }).click();
-      await page.locator(".onboarding-panel .voice-section").first().waitFor({ state: "visible" });
-      await settle(page);
-      await capture(page, "visual-onboarding-voice-light-1440");
-      await page.getByRole("button", { name: "Save voice settings" }).click();
       await page.locator("#onboarding-session-name").waitFor({ state: "visible", timeout: 60_000 });
-      await page.getByRole("button", { name: "Start" }).click();
+      await settle(page);
+      await capture(page, "visual-onboarding-session-light-1440");
+      await page.getByRole("button", { name: "Start", exact: true }).click();
       await page.locator(".app-shell").waitFor({ state: "visible", timeout: 180_000 });
 
       const composer = page.locator(".composer-input");
@@ -221,6 +212,7 @@ test.describe("visual review", () => {
       await page.locator(".sidebar-tools button[aria-label='Tasks']").click();
       await expect(page.locator(".tasks-screen")).toBeVisible();
       await page.locator(".task-row", { hasText: "Buscar algo sobre Goku" }).click();
+      await page.getByRole("button", { name: "Use in the chat" }).click();
       await expect(page.locator(".tasks-screen")).toBeHidden();
       await expect(page.locator(".composer-chip-task")).toContainText(
         "Buscar algo sobre Goku",

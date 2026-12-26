@@ -4,20 +4,22 @@ import { normalizeHttpUrl, providerLabel, providerName, providerService } from "
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingEntrySteps({ state }: { state: OnboardingController }) {
-  const { activate, address, busy, codeInput, confirmRemove, connectRemote, error, goBack, localPhase, looking, notice, openManual, pasteCode, providerRow, ready, removeProvider, runSync, selected, setAddress, setCodeInput, setConfirmRemove, setError, setStep, setup, startLocal, step, t, unavailable } = state;
+  const { activate, address, busy, codeInput, confirmRemove, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, providerRow, ready, removeProvider, runSync, selected, setAddress, setCodeInput, setConfirmRemove, setError, setStep, setup, startLocal, step, t, unavailable } = state;
   return (
     <>
           {step === "remote" ? (
             <>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm onboarding-back"
-                onClick={goBack}
-                disabled={busy}
-              >
-                <Icon name="arrowLeft" size={16} />
-                {t("onboarding.backToStart")}
-              </button>
+              {!inDialog && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm onboarding-back"
+                  onClick={goBack}
+                  disabled={busy}
+                >
+                  <Icon name="arrowLeft" size={16} />
+                  {t("onboarding.backToStart")}
+                </button>
+              )}
               <div>
                 <h1 className="onboarding-title" tabIndex={-1}>
                   {t("onboarding.remoteTitlePage")}

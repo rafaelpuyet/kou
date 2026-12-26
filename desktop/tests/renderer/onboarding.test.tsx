@@ -77,8 +77,8 @@ it("names the profile and first session and renames the profile on the server", 
   fireEvent.change(screen.getByLabelText("Address"), {
     target: { value: "http://127.0.0.1:8788" },
   });
-  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABCD" } });
-  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  fireEvent.change(screen.getByLabelText("Code"), { target: { value: "ABCD" } });
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
 
   const profileInput = (await screen.findByLabelText("Instance name")) as HTMLInputElement;
   expect(profileInput.value).toBe("kou");
@@ -147,6 +147,7 @@ it("links a provider whose models do not answer, by hand or from an account of t
 
 it("links OpenCode once, offers Go and Zen and never preselects the one that charges per use", async () => {
   const imported: string[] = [];
+  const renamed: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/pair")) return jsonResponse({ token: "device-token", name: "kou" });
@@ -160,13 +161,20 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
     if (url.endsWith("/models")) {
       return jsonResponse({ providers: ["opencode-zen", "opencode"].map((name) => ({ name, baseURL: "", models: [{ id: `${name}/a-model` }, ...(name === "opencode-zen" ? [{ id: `${name}/pickle`, free: true }] : [])] })), levels: [], current: { model: "" } });
     }
-    return jsonResponse({});
+    if (url.endsWith("/sessions")) return jsonResponse({ sessions: [{ id: "s-1", name: "Kou", default: true, createdAt: "2026-01-01T00:00:00.000Z", lastAt: "2026-01-01T00:00:00.000Z" }] });
+    if (url.endsWith("/sessions/rename")) renamed.push((JSON.parse(String(init?.body)) as { name: string }).name);
+    return jsonResponse({ session: { id: "s-1", name: "Work", default: true } });
   }));
   const running = { state: "running", enabled: true, localUrl: "http://127.0.0.1:9", error: null };
-  const saveConfig = vi.fn(async (_config: { provider: string }) => undefined);
+  let config = {};
+  const add = vi.fn(async (input) => ({ id: "inst-1", ...input, createdAt: 1 }));
+  const saveConfig = vi.fn(async (next: { provider: string }) => {
+    config = next;
+  });
   vi.stubGlobal("kou", {
     deviceKey: { publicKey: async () => "public-key" },
-    host: { config: async () => ({}), start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD", saveConfig },
+    instances: { add, list: async () => ({ instances: [], activeId: null }) },
+    host: { config: async () => config, start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD", saveConfig },
   });
   useAppStore.setState({ onboardingTarget: "local", setPrefs: async () => undefined } as never);
 
@@ -189,4 +197,15 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   await waitFor(() => expect(saveConfig).toHaveBeenCalled());
   expect(imported).toEqual(["opencode:opencode"]);
   expect(saveConfig.mock.calls[0]?.[0]).toMatchObject({ provider: "opencode", model: "opencode/a-model", source: "opencode:opencode" });
+  await screen.findByRole("button", { name: /Work or business/ });
+  cleanup();
+
+  // Closed before the end: the next start goes on from the session because the model is already saved.
+  render(<OnboardingScreen />);
+  fireEvent.click(await screen.findByRole("button", { name: /Work or business/ }));
+  expect((screen.getByLabelText("Session name") as HTMLInputElement).value).toBe("Work");
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  expect(renamed).toEqual(["Work"]);
+  expect(saveConfig).toHaveBeenCalledTimes(1);
 });

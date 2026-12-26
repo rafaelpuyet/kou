@@ -30,7 +30,7 @@ for (const theme of THEMES) {
         const background = await page.evaluate(() =>
           getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
         );
-        expect(background).toBe(theme === "light" ? "#efefef" : "#141414");
+        expect(background).toBe(theme === "light" ? "#efefef" : "#171716");
 
         const isolated = await page.evaluate(() => {
           const w = window as unknown as Record<string, unknown>;

@@ -1,4 +1,3 @@
-import type { SVGProps } from "react";
 import type { MessageKey } from "../i18n";
 import { useI18n } from "../i18n";
 import { Icon } from "../components/Icon";
@@ -32,81 +31,6 @@ const TOOLS: { id: CaptureTool; key: MessageKey }[] = [
   { id: "text", key: "capture.tool.text" },
   { id: "eraser", key: "capture.tool.eraser" },
 ];
-
-const iconProps: SVGProps<SVGSVGElement> = {
-  width: 20,
-  height: 20,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-};
-
-function ToolIcon({ tool }: { tool: CaptureTool }) {
-  if (tool === "pen") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M4 20l4.5-1 10-10-3.5-3.5-10 10z" />
-        <path d="M13.5 7l3.5 3.5" />
-      </svg>
-    );
-  }
-  if (tool === "highlighter") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M5 19h14" />
-        <path d="M9 15l7.5-9.5 2.5 2L11.5 17z" />
-        <path d="M9 15l2.5 2" />
-      </svg>
-    );
-  }
-  if (tool === "line") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M5 19L19 5" />
-      </svg>
-    );
-  }
-  if (tool === "arrow") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M5 19L19 5" />
-        <path d="M11 5h8v8" />
-      </svg>
-    );
-  }
-  if (tool === "rect") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <rect x="4" y="6" width="16" height="12" rx="1.5" />
-      </svg>
-    );
-  }
-  if (tool === "ellipse") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <ellipse cx="12" cy="12" rx="8" ry="6" />
-      </svg>
-    );
-  }
-  if (tool === "text") {
-    return (
-      <svg {...iconProps} aria-hidden="true">
-        <path d="M5 6h14" />
-        <path d="M12 6v13" />
-        <path d="M9 19h6" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...iconProps} aria-hidden="true">
-      <path d="M4 16l9-10 6 5-8 9H7z" />
-      <path d="M11 20h9" />
-    </svg>
-  );
-}
 
 export function EditorToolbar({
   tool,
@@ -149,7 +73,7 @@ export function EditorToolbar({
               button?.click();
             }}
           >
-            <ToolIcon tool={item.id} />
+            <Icon name={item.id} />
           </button>
         ))}
       </div>
@@ -218,10 +142,7 @@ export function EditorToolbar({
           disabled={disabled || !canUndo}
           onClick={onUndo}
         >
-          <svg {...iconProps} aria-hidden="true">
-            <path d="M9 5L4 10l5 5" />
-            <path d="M4 10h9a5 5 0 010 10h-3" />
-          </svg>
+          <Icon name="undo" />
         </button>
         <button
           type="button"
@@ -232,10 +153,7 @@ export function EditorToolbar({
           disabled={disabled || !canRedo}
           onClick={onRedo}
         >
-          <svg {...iconProps} aria-hidden="true">
-            <path d="M15 5l5 5-5 5" />
-            <path d="M20 10h-9a5 5 0 000 10h3" />
-          </svg>
+          <Icon name="redo" />
         </button>
         <button
           type="button"
