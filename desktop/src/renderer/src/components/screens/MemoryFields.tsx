@@ -2,6 +2,8 @@ import type { LocalModelStatus, MemoryModelsStatus } from "../../api/models";
 import { DEFAULT_EMBEDDING_MODEL, DEFAULT_RERANKER_MODEL } from "../../api/models";
 import { useI18n } from "../../i18n";
 import { Icon } from "../Icon";
+import { SwitchRow } from "../../screens/settings/SwitchRow";
+import { Advanced } from "./Advanced";
 import { Segmented } from "./Segmented";
 import { ModelStatusChip } from "./VoiceFields";
 import {
@@ -47,7 +49,6 @@ export function MemoryFields({
   const invalid = validateMemoryDraft(draft);
   const embedderStatus = statusForModel(models?.embedder, DEFAULT_EMBEDDING_MODEL);
   const rerankerStatus = statusForModel(models?.reranker, DEFAULT_RERANKER_MODEL);
-  const rerankerMode = !draft.rerankerEnabled ? "off" : draft.rerankerProvider;
 
   function renderKeyControls(kind: "embedder" | "reranker", hasKey: boolean, clearKey: boolean) {
     const id =
@@ -143,6 +144,17 @@ export function MemoryFields({
           {t("settings.memoryEmbedding")}
         </span>
         <span className="field-hint">{t("settings.memoryEmbeddingHint")}</span>
+        {draft.embedderProvider === "local" ? (
+            <ModelStatusChip
+              status={embedderStatus}
+              onRetry={
+                onPrepare
+                  ? () => onPrepare({ embedderModel: DEFAULT_EMBEDDING_MODEL })
+                  : undefined
+              }
+            />
+        ) : null}
+        <Advanced label={t("settings.memoryAdvanced")} open={draft.embedderProvider !== "local"}>
         <Segmented
           name={`${idPrefix}-memory-embedder-provider`}
           label={t("settings.memoryProvider")}
@@ -157,17 +169,7 @@ export function MemoryFields({
           }
         />
         {draft.embedderProvider === "local" ? (
-          <>
-            <ModelStatusChip
-              status={embedderStatus}
-              onRetry={
-                onPrepare
-                  ? () => onPrepare({ embedderModel: DEFAULT_EMBEDDING_MODEL })
-                  : undefined
-              }
-            />
-            {localModelField("embedder")}
-          </>
+          localModelField("embedder")
         ) : (
           <>
             <span className="field-hint">{t("settings.memoryHttpEmbedderHint")}</span>
@@ -204,39 +206,21 @@ export function MemoryFields({
             </div>
           </>
         )}
+        </Advanced>
       </div>
 
       <div className="voice-section">
-        <span className="field-label field-label-icon voice-heading">
-          <Icon name="rank" size={14} />
-          {t("settings.memoryReranker")}
-        </span>
-        <span className="field-hint">{t("settings.memoryRerankerHint")}</span>
-        <Segmented
-          name={`${idPrefix}-memory-reranker-provider`}
-          label={t("settings.memoryProvider")}
-          value={rerankerMode}
+        <SwitchRow
+          id={`${idPrefix}-memory-reranker`}
+          label={t("settings.memoryReranker")}
+          hint={t("settings.memoryRerankerHint", { size: RERANKER_SIZE_LABEL })}
+          checked={draft.rerankerEnabled}
           disabled={disabled}
-          options={[
-            { value: "local", label: t("settings.memoryProviderLocal") },
-            { value: "http", label: t("settings.memoryProviderHttp") },
-            { value: "off", label: t("settings.memoryProviderOff") },
-          ]}
-          onChange={(value) =>
-            onChange(
-              value === "off"
-                ? { rerankerEnabled: false }
-                : {
-                    rerankerEnabled: true,
-                    rerankerProvider: value === "http" ? "http" : "local",
-                  },
-            )
-          }
+          onChange={(rerankerEnabled) => onChange({ rerankerEnabled })}
         />
-        {!draft.rerankerEnabled ? (
-          <span className="field-hint">{t("settings.memoryRerankerOffHint")}</span>
-        ) : draft.rerankerProvider === "local" ? (
+        {draft.rerankerEnabled ? (
           <>
+            {draft.rerankerProvider === "local" ? (
             <ModelStatusChip
               status={rerankerStatus}
               onRetry={
@@ -245,8 +229,21 @@ export function MemoryFields({
                   : undefined
               }
             />
-            {localModelField("reranker")}
-          </>
+            ) : null}
+            <Advanced label={t("settings.memoryRerankerAdvanced")} open={draft.rerankerProvider !== "local"}>
+        <Segmented
+          name={`${idPrefix}-memory-reranker-provider`}
+          label={t("settings.memoryProvider")}
+          value={draft.rerankerProvider}
+          disabled={disabled}
+          options={[
+            { value: "local", label: t("settings.memoryProviderLocal") },
+            { value: "http", label: t("settings.memoryProviderHttp") },
+          ]}
+          onChange={(value) => onChange({ rerankerProvider: value === "http" ? "http" : "local" })}
+        />
+        {draft.rerankerProvider === "local" ? (
+          localModelField("reranker")
         ) : (
           <>
             <span className="field-hint">{t("settings.memoryHttpRerankerHint")}</span>
@@ -283,6 +280,9 @@ export function MemoryFields({
             </div>
           </>
         )}
+            </Advanced>
+          </>
+        ) : null}
       </div>
 
       {invalid ? (

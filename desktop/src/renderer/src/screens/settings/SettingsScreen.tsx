@@ -1,5 +1,4 @@
 import { flushSync } from "react-dom";
-import { KouAvatar } from "../../components/KouAvatar";
 import { Icon } from "../../components/Icon";
 import { SettingsSearch } from "../../components/screens/SettingsSearch";
 import { useSettingsScreen } from "./useSettingsScreen";
@@ -18,7 +17,8 @@ export function SettingsScreen() {
   }
   return (
     <div ref={screenRef} className="screen settings-screen">
-      <div className="screen-header">
+      <aside className="settings-side">
+        <div className="settings-side-top">
         <button
           type="button"
           className="icon-btn"
@@ -26,37 +26,15 @@ export function SettingsScreen() {
           disabled={savingVoice || savingEngine || savingAgent || savingMemory}
           onClick={() => pending ? leaveRef.current?.showModal() : closeSettings()}
         >
-          <Icon name="arrowLeft" size={20} />
+          <Icon name="arrowLeft" />
         </button>
-        <h1 className="screen-title">{t("settings.title")}</h1>
+        <h1>{t("settings.title")}</h1>
+        </div>
         <SettingsSearch onReveal={revealSection} />
-        <dialog className="settings-leave" ref={leaveRef} aria-labelledby="leave-settings-title">
-          <h2 className="dialog-title" id="leave-settings-title">{t("settings.unsaved")}</h2>
-          <p>{[changedAgent && t("settings.sectionAgent"), changedVoice && t("settings.sectionVoice"), changedMemory && t("settings.sectionMemory"), changedEngine && t("settings.voiceEngineAdd")].filter(Boolean).join(" · ")}</p>
-          <div className="dialog-actions">
-            <button type="button" className="btn btn-soft" onClick={() => leaveRef.current?.close()}>
-              {t("settings.stay")}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => closeSettings()}>
-              {t("settings.leave")}
-            </button>
-          </div>
-        </dialog>
-      </div>
-
-      <div className="settings-body">
         <nav className="settings-nav" aria-label={t("settings.nav")}>
           {navGroups.map((group) => (
             <div className="settings-nav-group" key={group.key}>
-              <span className="settings-nav-heading">
-                {group.context && <KouAvatar identity={group.context} size={24} />}
-                <span className="settings-nav-heading-label">{group.label}</span>
-                {group.context ? (
-                  <span className="settings-nav-context" title={group.context}>
-                    {group.context}
-                  </span>
-                ) : null}
-              </span>
+              <span className="settings-nav-heading">{group.label}</span>
               {group.items.map((item) => {
                 const active = activeSection === item.id;
                 return (
@@ -81,6 +59,19 @@ export function SettingsScreen() {
             </div>
           ))}
         </nav>
+      </aside>
+        <dialog className="settings-leave" ref={leaveRef} aria-labelledby="leave-settings-title">
+          <h2 className="dialog-title" id="leave-settings-title">{t("settings.unsaved")}</h2>
+          <p>{[changedAgent && t("settings.sectionAgent"), changedVoice && t("settings.sectionVoice"), changedMemory && t("settings.sectionMemory"), changedEngine && t("settings.voiceEngineAdd")].filter(Boolean).join(" · ")}</p>
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-soft" onClick={() => leaveRef.current?.close()}>
+              {t("settings.stay")}
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => closeSettings()}>
+              {t("settings.leave")}
+            </button>
+          </div>
+        </dialog>
 
         <div className="settings-content">
           <SettingsPreferencesSections state={state} />
@@ -88,7 +79,6 @@ export function SettingsScreen() {
           <SettingsVoiceMemorySections state={state} />
           <SettingsRemoteSections state={state} />
         </div>
-      </div>
     </div>
   );
 }

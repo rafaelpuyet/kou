@@ -250,15 +250,14 @@ test.describe("visual review", () => {
       await resize(app, 1440, 900);
       await openSettings(page);
       await capture(page, "visual-settings-light-1440");
-      await page.locator(".settings-nav-item", { hasText: "This computer" }).click();
+      await page.locator(".settings-nav-item", { hasText: "Server and version" }).click();
       await expect(page.locator(".server-state")).toHaveText("Running", { timeout: 30_000 });
       for (const [label, name] of [
-        ["Appearance", "appearance"],
-        ["Desktop", "desktop"],
+        ["General", "appearance"],
         ["Models", "agent"],
         ["Voice", "voice"],
-        ["Remote", "remote"],
-        ["This computer", "server"],
+        ["Devices", "remote"],
+        ["Server and version", "server"],
       ] as const) {
         await page.locator(".settings-nav-item", { hasText: label }).click();
         await page.waitForTimeout(450);

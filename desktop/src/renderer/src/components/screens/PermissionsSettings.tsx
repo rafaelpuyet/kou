@@ -3,6 +3,7 @@ import type { PermissionRuleState } from "../../api/models";
 import { getBridge } from "../../lib/bridge";
 import { toolDisplayName } from "../../lib/tools";
 import { Icon } from "../Icon";
+import { Advanced } from "./Advanced";
 import { RuleControl } from "./permissions/RuleControl";
 import { ruleLabelKey } from "./permissions/helpers";
 import { usePermissionsSettings } from "./permissions/usePermissionsSettings";
@@ -57,7 +58,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
   return (
     <section id="settings-permissions" className="card settings-card" hidden={hidden}>
       <h2 className="settings-section-title">{t("settings.sectionPermissions")}</h2>
-      <p className="section-hint">{t("settings.permissionsInstant")}</p>
+      <p className="section-hint">{t("settings.permissionsIntro")}</p>
       {loading ? (
         <div className="settings-loading" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
@@ -115,7 +116,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                     >
                       <span className="settings-switch-label">{visualName}</span>
                       <span className="permission-summary">{summary}</span>
-                      <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />
+                      <Icon name={open ? "chevronDown" : "chevronRight"} size={16} />
                     </button>
                     {open ? (
                       <div className="permission-card-body" id={bodyId}>
@@ -142,73 +143,6 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                   </div>
                 );
               })}
-            </div>
-          </div>
-
-          <div className="settings-subsection permission-subsection">
-            <span className="field-label voice-heading">{t("settings.shellPatterns")}</span>
-            <p className="field-hint">{t("settings.shellPatternsHint")}</p>
-            <div className="permission-patterns">
-              {(["ask", "deny"] as const).map((kind) => (
-                <div className="shell-pattern-group" key={kind}>
-                  <span className="settings-readonly-label">
-                    {t(kind === "ask" ? "settings.shellAsk" : "settings.shellDeny")}
-                  </span>
-                  {snapshot.exec[kind].length === 0 ? (
-                    <p className="field-hint">{t("settings.shellNoPatterns")}</p>
-                  ) : (
-                    <ul className="shell-pattern-list">
-                      {snapshot.exec[kind].map((pattern) => (
-                        <li className="shell-pattern-chip" key={pattern}>
-                          <code>{pattern}</code>
-                          <button
-                            type="button"
-                            className="shell-pattern-remove"
-                            aria-label={t("settings.shellRemove", { pattern })}
-                            disabled={execBusy !== null}
-                            onClick={() =>
-                              void changeExec(
-                                kind,
-                                snapshot.exec[kind].filter((item) => item !== pattern),
-                              )
-                            }
-                          >
-                            <Icon name="x" size={13} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div className="input-row shell-pattern-add">
-                    <input
-                      className="input"
-                      aria-label={t(kind === "ask" ? "settings.shellAsk" : "settings.shellDeny")}
-                      placeholder={t("settings.shellPatternPlaceholder")}
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={drafts[kind]}
-                      disabled={execBusy !== null}
-                      onChange={(event) =>
-                        setDrafts((current) => ({ ...current, [kind]: event.target.value }))
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          addPattern(kind);
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-soft btn-sm"
-                      disabled={execBusy !== null || drafts[kind].trim() === ""}
-                      onClick={() => addPattern(kind)}
-                    >
-                      {t("settings.shellPatternAdd")}
-                    </button>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
 
@@ -309,6 +243,72 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
               </div>
             )}
           </div>
+
+          <Advanced label={t("settings.shellPatterns")}>
+            <p className="field-hint">{t("settings.shellPatternsHint")}</p>
+            <div className="permission-patterns">
+              {(["ask", "deny"] as const).map((kind) => (
+                <div className="shell-pattern-group" key={kind}>
+                  <span className="settings-readonly-label">
+                    {t(kind === "ask" ? "settings.shellAsk" : "settings.shellDeny")}
+                  </span>
+                  {snapshot.exec[kind].length === 0 ? (
+                    <p className="field-hint">{t("settings.shellNoPatterns")}</p>
+                  ) : (
+                    <ul className="shell-pattern-list">
+                      {snapshot.exec[kind].map((pattern) => (
+                        <li className="shell-pattern-chip" key={pattern}>
+                          <code>{pattern}</code>
+                          <button
+                            type="button"
+                            className="shell-pattern-remove"
+                            aria-label={t("settings.shellRemove", { pattern })}
+                            disabled={execBusy !== null}
+                            onClick={() =>
+                              void changeExec(
+                                kind,
+                                snapshot.exec[kind].filter((item) => item !== pattern),
+                              )
+                            }
+                          >
+                            <Icon name="x" size={13} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="input-row shell-pattern-add">
+                    <input
+                      className="input"
+                      aria-label={t(kind === "ask" ? "settings.shellAsk" : "settings.shellDeny")}
+                      placeholder={t("settings.shellPatternPlaceholder")}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={drafts[kind]}
+                      disabled={execBusy !== null}
+                      onChange={(event) =>
+                        setDrafts((current) => ({ ...current, [kind]: event.target.value }))
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          addPattern(kind);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      disabled={execBusy !== null || drafts[kind].trim() === ""}
+                      onClick={() => addPattern(kind)}
+                    >
+                      {t("settings.shellPatternAdd")}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Advanced>
         </>
       )}
     </section>

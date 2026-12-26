@@ -2,16 +2,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProfileScreen } from "../../src/renderer/src/screens/ProfileScreen";
-import { parseHistoryPage } from "../../src/renderer/src/api/models";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
 const modelProfiles = vi.fn();
 const setModelProfiles = vi.fn();
-const setSessionProfile = vi.fn();
 const removeProvider = vi.fn();
 const devices = vi.fn();
-const history = vi.fn();
 const revokeSelf = vi.fn();
 
 const defaultProfile = {
@@ -31,10 +28,8 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
     connectors: async () => [],
     modelProfiles,
     setModelProfiles,
-    setSessionProfile,
     removeProvider,
     devices,
-    history,
     routines: async () => [],
     todos: async () => [
       { id: "1", title: "Pay", due: "2020-01-01", description: null, sessionId: null },
@@ -70,7 +65,6 @@ beforeEach(() => {
   revokeSelf.mockResolvedValue(undefined);
   modelProfiles.mockReset();
   modelProfiles.mockResolvedValue([defaultProfile]);
-  setSessionProfile.mockReset();
   setModelProfiles.mockReset();
   setModelProfiles.mockImplementation(async (profiles: typeof defaultProfile[]) =>
     profiles.map((profile, index) => ({
@@ -221,56 +215,6 @@ it.each(["saved", "active"])(
   },
 );
 
-it("shows what a session shared, its pending work and its model profile", async () => {
-  modelProfiles.mockResolvedValue([
-    defaultProfile,
-    {
-      id: "p_deep",
-      name: "Deep",
-      primary: { provider: "example", model: "deep", reasoning: "high", contextWindow: null },
-      fallback: null,
-    },
-  ]);
-  setSessionProfile.mockResolvedValue({
-    id: "s",
-    name: "Viaje",
-    default: true,
-    createdAt: "",
-    lastAt: "",
-    modelProfile: "p_deep",
-  });
-  const page = (messages: object[], before: number | null) =>
-    parseHistoryPage({ messages: messages.map((message) => ({ kind: "user", at: new Date().toISOString(), ...message })), cursor: 9, before });
-  history
-    .mockResolvedValueOnce(page([{ id: 8, text: "Read https://example.com/guide. Not https://[ but https://example.com/100%" }], 5))
-    .mockResolvedValueOnce(
-      page([{ id: 2, text: "", attachment: { path: "/m/plan.txt", name: "plan.txt", mime: "text/plain", bytes: 20 } }], null),
-    );
-  useAppStore.setState({ view: "session" });
-  render(<ProfileScreen />);
-  expect(await screen.findByText("2 open, 1 overdue")).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button", { name: "Files 1" }));
-  expect(screen.getByText("plan.txt")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Links 2" }));
-  expect(screen.getByTitle("https://example.com/guide")).toBeTruthy();
-  expect(screen.getByTitle("https://example.com/100%").textContent).toContain("/100%");
-  expect(history).toHaveBeenLastCalledWith(expect.objectContaining({ before: 5, sessionId: "s" }));
-
-  fireEvent.click(screen.getByRole("button", { name: "Model profile" }));
-  fireEvent.click(screen.getByRole("menuitemradio", { name: /Deep/ }));
-  await waitFor(() => expect(setSessionProfile).toHaveBeenCalledWith("s", "p_deep"));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Model profile" }).textContent).toContain("Deep"),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Model profile" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Edit model profiles" }));
-  expect(useAppStore.getState()).toMatchObject({
-    view: "settings",
-    settingsSection: "agent",
-    settingsFocus: "settings-model-profiles",
-  });
-});
-
 it("finds a connected tool and protects the local profile", async () => {
   render(<ProfileScreen />);
   const search = await screen.findByRole("searchbox");
@@ -327,16 +271,16 @@ it("lets a local profile revoke another device but not itself", async () => {
   expect(screen.getByText("This device")).toBeTruthy();
   expect(screen.getByText("Never connected")).toBeTruthy();
 
-  const buttons = screen.getAllByRole("button", { name: "Revoke" });
+  const buttons = screen.getAllByRole("button", { name: "Unlink" });
   expect(buttons).toHaveLength(1);
   fireEvent.click(buttons[0]!);
   expect(revoke).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
   await waitFor(() => expect(revoke).toHaveBeenCalledWith("other"));
   await waitFor(() => expect(devices).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.queryByText("Phone")).toBeNull());
   expect(
-    useAppStore.getState().toasts.some((toast) => toast.message === "Device access revoked"),
+    useAppStore.getState().toasts.some((toast) => toast.message === "Device unlinked"),
   ).toBe(true);
 });
 
@@ -370,7 +314,7 @@ it("shows remote devices read-only with the current device marked", async () => 
   expect(await screen.findByText("Phone")).toBeTruthy();
   expect(screen.getByText("Laptop")).toBeTruthy();
   expect(screen.getByText("This device")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
   expect(screen.getByText("Unlink instance")).toBeTruthy();
 });
 

@@ -1,5 +1,6 @@
 import type { VaultStatus } from "../../../api/models";
 import { formatCountdown } from "../../../lib/format";
+import { Icon } from "../../Icon";
 import { PinInput } from "./PinInput";
 import type { useVaultSettings } from "./useVaultSettings";
 
@@ -97,7 +98,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                 />
               </div>
               <div className="settings-save">
-                <button type="submit" className="btn btn-primary btn-sm" disabled={disabled}>
+                <button type="submit" className="btn btn-primary" disabled={disabled}>
                   {t("settings.vaultCreatePin")}
                 </button>
               </div>
@@ -123,7 +124,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                 onChange={setUnlockPin}
               />
               <div className="settings-save">
-                <button type="submit" className="btn btn-primary btn-sm" disabled={disabled}>
+                <button type="submit" className="btn btn-primary" disabled={disabled}>
                   {t("settings.vaultUnlock")}
                 </button>
               </div>
@@ -132,84 +133,26 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
         </>
       ) : (
         <>
-          <div className="vault-actions">
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              disabled={disabled}
-              onClick={() => void lock()}
-            >
-              {t("settings.vaultLock")}
-            </button>
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              disabled={disabled}
-              aria-expanded={changeOpen}
-              onClick={() => {
-                setChangeOpen((value) => !value);
-                setError(null);
-              }}
-            >
-              {t("settings.vaultChangePin")}
-            </button>
-          </div>
-          {changeOpen ? (
-            <form
-              className="vault-form vault-panel"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void changePin();
-              }}
-            >
-              <PinInput
-                id="vault-current-pin"
-                label={t("settings.vaultCurrentPin")}
-                value={currentPin}
-                disabled={disabled}
-                onChange={setCurrentPin}
-              />
-              <div className="vault-pin-row">
-                <PinInput
-                  id="vault-new-pin"
-                  label={t("settings.vaultNewPin")}
-                  value={newPin}
-                  disabled={disabled}
-                  onChange={setNewPin}
-                />
-                <PinInput
-                  id="vault-new-pin-confirm"
-                  label={t("settings.vaultNewPinConfirm")}
-                  value={newPinConfirm}
-                  disabled={disabled}
-                  onChange={setNewPinConfirm}
-                />
-              </div>
-              <div className="settings-save">
-                <button type="submit" className="btn btn-primary btn-sm" disabled={disabled}>
-                  {t("settings.vaultChangePin")}
-                </button>
-              </div>
-            </form>
-          ) : null}
-
           <div className="settings-subsection vault-credentials">
-            <span className="field-label">{t("settings.vaultCredentials")}</span>
+            <h3 className="settings-heading">{t("settings.vaultCredentials")}</h3>
             {credentials.length === 0 ? (
               <p className="empty-note">{t("settings.vaultNoCredentials")}</p>
             ) : (
               <ul className="vault-list">
                 {credentials.map((credential) => (
                   <li key={credential.id} className="vault-row">
-                    <span className="vault-row-title">{credential.title}</span>
-                    <span className="vault-row-type">
+                    <Icon name={credential.type === "card" ? "card" : "globe"} size={20} />
+                    <span className="settings-switch-text">
+                      <span className="settings-switch-label">{credential.title}</span>
+                      <span className="settings-switch-hint">
                       {credential.type === "card"
                         ? t("settings.vaultTypeCard")
                         : t("settings.vaultTypeLogin")}
                     </span>
+                    </span>
                     <button
                       type="button"
-                      className="btn btn-soft btn-sm"
+                      className="btn btn-ghost"
                       disabled={disabled}
                       onClick={() => void removeCredential(credential.id)}
                     >
@@ -222,7 +165,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
             <div className="vault-actions">
               <button
                 type="button"
-                className={`btn btn-soft btn-sm${credMode === "login" ? " is-active" : ""}`}
+                className={`btn btn-soft${credMode === "login" ? " is-active" : ""}`}
                 aria-pressed={credMode === "login"}
                 disabled={disabled}
                 onClick={() => {
@@ -234,7 +177,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
               </button>
               <button
                 type="button"
-                className={`btn btn-soft btn-sm${credMode === "card" ? " is-active" : ""}`}
+                className={`btn btn-soft${credMode === "card" ? " is-active" : ""}`}
                 aria-pressed={credMode === "card"}
                 disabled={disabled}
                 onClick={() => {
@@ -371,7 +314,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                 <div className="settings-save">
                   <button
                     type="button"
-                    className="btn btn-soft btn-sm"
+                    className="btn btn-soft"
                     disabled={disabled}
                     onClick={() => {
                       setCredMode(null);
@@ -380,13 +323,74 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                   >
                     {t("common.cancel")}
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={disabled}>
+                  <button type="submit" className="btn btn-primary" disabled={disabled}>
                     {t("common.save")}
                   </button>
                 </div>
               </form>
             ) : null}
           </div>
+          <h3 className="settings-heading">PIN</h3>
+          <div className="vault-actions">
+            <button
+              type="button"
+              className="btn btn-soft"
+              disabled={disabled}
+              onClick={() => void lock()}
+            >
+              {t("settings.vaultLock")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-soft"
+              disabled={disabled}
+              aria-expanded={changeOpen}
+              onClick={() => {
+                setChangeOpen((value) => !value);
+                setError(null);
+              }}
+            >
+              {t("settings.vaultChangePin")}
+            </button>
+          </div>
+          {changeOpen ? (
+            <form
+              className="vault-form vault-panel"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void changePin();
+              }}
+            >
+              <PinInput
+                id="vault-current-pin"
+                label={t("settings.vaultCurrentPin")}
+                value={currentPin}
+                disabled={disabled}
+                onChange={setCurrentPin}
+              />
+              <div className="vault-pin-row">
+                <PinInput
+                  id="vault-new-pin"
+                  label={t("settings.vaultNewPin")}
+                  value={newPin}
+                  disabled={disabled}
+                  onChange={setNewPin}
+                />
+                <PinInput
+                  id="vault-new-pin-confirm"
+                  label={t("settings.vaultNewPinConfirm")}
+                  value={newPinConfirm}
+                  disabled={disabled}
+                  onChange={setNewPinConfirm}
+                />
+              </div>
+              <div className="settings-save">
+                <button type="submit" className="btn btn-primary" disabled={disabled}>
+                  {t("settings.vaultChangePin")}
+                </button>
+              </div>
+            </form>
+          ) : null}
         </>
       )}
     </div>

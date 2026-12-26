@@ -1,18 +1,31 @@
 import { ProviderManager } from "../OnboardingScreen";
+import { Advanced } from "../../components/screens/Advanced";
 import { DecisionModelManager } from "../../components/screens/DecisionModelManager";
 import { ModelProfilesManager } from "../../components/screens/ModelProfilesManager";
 import { PermissionsSettings } from "../../components/screens/PermissionsSettings";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsAgentSections({ state }: { state: SettingsState }) {
-  const { activeId, activeInstance, activeSection, agentDirty, agentError, agentLoading, agentUnavailable, profileScope, providerRevision, saveAgent, savedThreshold, savingAgent, setAgentError, setDecisionDirty, setProfilesDirty, setProviderRevision, setThreshold, settings, t, threshold } = state;
+  const { activeId, activeInstance, activeSection, agentDirty, agentError, agentLoading, agentUnavailable, providerRevision, saveAgent, savedThreshold, savingAgent, setAgentError, setDecisionDirty, setProfilesDirty, setProviderRevision, setThreshold, settings, t, threshold } = state;
   return (
     <>
           <section id="settings-agent" className="card settings-card" hidden={activeSection !== "agent"}>
             <h2 className="settings-section-title">{t("settings.sectionAgent")}</h2>
-            {profileScope}
+            <p className="section-hint">{t("settings.agentIntro")}</p>
             {activeInstance?.mode === "remote" ? (
               <p className="section-hint">{t("settings.agentReadOnly")}</p>
+            ) : null}
+            {settings && activeInstance?.mode === "local" ? (
+              <div className="settings-subsection model-profile-provider-row">
+                <span className="field-label voice-heading">
+                  {t("settings.manageProviders")}
+                </span>
+                <ProviderManager
+                  key={activeInstance.id}
+                  id={activeInstance.id}
+                  refresh={() => setProviderRevision((n) => n + 1)}
+                />
+              </div>
             ) : null}
             {activeId ? (
               <ModelProfilesManager
@@ -37,22 +50,7 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
               <p className="empty-note">{t("settings.agentUnavailable")}</p>
             ) : (
               <>
-                {activeInstance?.mode === "local" ? (
-                  <div className="settings-subsection model-profile-provider-row">
-                    <span className="field-label voice-heading">
-                      {t("settings.manageProviders")}
-                    </span>
-                    <ProviderManager
-                      key={activeInstance.id}
-                      id={activeInstance.id}
-                      refresh={() => setProviderRevision((n) => n + 1)}
-                    />
-                  </div>
-                ) : null}
-                <div className="settings-subsection">
-                  <span className="field-label voice-heading">
-                    {t("settings.tuning")}
-                  </span>
+                <Advanced label={t("settings.advanced")} open={agentDirty}>
                   <div className="field">
                     <label className="field-label" htmlFor="settings-compaction">
                       {t("settings.compactionThreshold")}
@@ -77,7 +75,7 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
                       })}
                     </span>
                   </div>
-                </div>
+                </Advanced>
                 {agentError ? (
                   <p className="error-text" role="alert">
                     {agentError}

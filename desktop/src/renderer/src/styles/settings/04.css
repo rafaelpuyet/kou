@@ -97,14 +97,9 @@
 }
 
 .model-profile-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 11%, var(--paper-canvas));
-  color: var(--accent);
-  font-size: var(--text-meta);
-  font-weight: 500;
-  line-height: 1.35;
-  white-space: nowrap;
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 13px;
 }
 
 .model-profile-summary-meta {

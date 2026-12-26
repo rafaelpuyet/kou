@@ -119,19 +119,17 @@ it("leaves a previously disabled local server off until requested and never offe
   });
 
   render(<SettingsScreen />);
-  fireEvent.click(screen.getByRole("button", { name: "This computer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Server and version" }));
   const enable = await screen.findByRole("button", { name: "Enable local server" });
   expect(set).not.toHaveBeenCalled();
   fireEvent.click(enable);
   await waitFor(() => expect(screen.getByText("Running")).toBeTruthy());
   expect(set).toHaveBeenCalledWith({ hostEnabled: true });
   const server = document.querySelector("#settings-server") as HTMLElement;
-  expect(within(server).getByText("Kou updates")).toBeTruthy();
+  expect(server.querySelector(".settings-updates")).toBeTruthy();
   expect(within(server).getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([
     "Check for updates",
   ]);
-  fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
-  expect(document.querySelector("#settings-desktop .settings-updates")).toBeNull();
   expect(set).toHaveBeenCalledTimes(1);
 });
 
@@ -262,7 +260,7 @@ it("switches tabs by click, store request and search while hiding other sections
     expect((document.querySelector("#settings-server") as HTMLElement).hidden).toBe(false);
     expect(memory.hidden).toBe(true);
   });
-  expect(screen.getByRole("button", { name: "This computer" }).getAttribute("aria-current")).toBe("true");
+  expect(screen.getByRole("button", { name: "Server and version" }).getAttribute("aria-current")).toBe("true");
 
   await waitFor(() => expect(document.querySelector("#settings-compaction")).toBeTruthy());
   const search = screen.getByLabelText("Search settings");
@@ -333,14 +331,11 @@ it("saves semantic search settings and never offers to disable embeddings", asyn
   render(<SettingsScreen />);
   await waitFor(() => expect(document.querySelector("#settings-memory")).toBeTruthy());
   const section = document.querySelector("#settings-memory") as HTMLElement;
-  const groups = within(section).getAllByRole("group");
+  const groups = section.querySelectorAll("fieldset");
   expect(
     Array.from(groups[0]!.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((input) => input.value),
   ).toEqual(["local", "http"]);
-  expect(
-    Array.from(groups[1]!.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((input) => input.value),
-  ).toEqual(["local", "http", "off"]);
-  fireEvent.click(groups[1]!.querySelector("input[value=off]")!);
+  fireEvent.click(within(section).getByRole("switch", { name: "Reorder the results" }));
   const save = within(section).getByRole("button", { name: "Save" }) as HTMLButtonElement;
   await waitFor(() => expect(save.disabled).toBe(false));
   fireEvent.click(save);

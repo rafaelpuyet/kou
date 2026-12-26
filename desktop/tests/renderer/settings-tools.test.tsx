@@ -170,7 +170,7 @@ it("changes a per-action permission immediately and sends only that tool rule", 
     ).toBe(true),
   );
   const read = screen.getByRole("radiogroup", { name: "Permission for read" });
-  fireEvent.click(within(read).getByRole("radio", { name: "Ask for approval" }));
+  fireEvent.click(within(read).getByRole("radio", { name: "Ask" }));
   await waitFor(() =>
     expect(api.setPermissions).toHaveBeenCalledWith({ tools: { read: "ask" } }),
   );
@@ -178,7 +178,7 @@ it("changes a per-action permission immediately and sends only that tool rule", 
     expect(
       (
         within(screen.getByRole("radiogroup", { name: "Permission for read" })).getByRole("radio", {
-          name: "Ask for approval",
+          name: "Ask",
         }) as HTMLInputElement
       ).checked,
     ).toBe(true),
@@ -222,7 +222,7 @@ it("shows Widget with its permission actions and keeps unrelated skill view acti
   expect(within(section).getByText("Reset")).toBeTruthy();
   expect(section.textContent).not.toContain("Widget.rules");
   expect(section.textContent).not.toContain("skill.view");
-  fireEvent.click(within(groups[0]!).getByRole("radio", { name: "Ask for approval" }));
+  fireEvent.click(within(groups[0]!).getByRole("radio", { name: "Ask" }));
   await waitFor(() =>
     expect(api.setPermissions).toHaveBeenCalledWith({ tools: { widget: { show: "ask" } } }),
   );
@@ -288,12 +288,12 @@ it("adds, saves and removes model profiles from the unified models section", asy
     if (!node) throw new Error("missing agent section");
     return node as HTMLElement;
   })) as HTMLElement;
-  await within(section).findByRole("button", { name: "Add profile" });
+  await within(section).findByRole("button", { name: "Create profile" });
   const defaultRow = section.querySelector(".model-profile-row") as HTMLElement;
   expect(defaultRow.querySelector(".model-profile-badge")?.textContent).toBe("Default");
   expect(within(defaultRow).getByRole("button", { name: /OpenCode Go \/ main\/model/ })).toBeTruthy();
   expect(within(section).queryByRole("button", { name: "Remove Default" })).toBeNull();
-  fireEvent.click(within(section).getByRole("button", { name: "Add profile" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Create profile" }));
   const added = section.querySelectorAll(".model-profile-row")[1] as HTMLElement;
   fireEvent.change(within(added).getByLabelText("Name"), { target: { value: "deep" } });
   fireEvent.click(within(added).getByRole("button", { name: "Primary" }));

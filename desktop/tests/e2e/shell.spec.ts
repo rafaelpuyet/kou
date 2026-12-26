@@ -113,7 +113,7 @@ test("profile navigation survives a cold offline start and window resizing", asy
     for (const width of [760, 1080]) {
       await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setSize(w, 600), width);
       await settle(page);
-      for (const id of ["memory", "desktop", "server", "appearance"]) {
+      for (const id of ["memory", "server", "appearance"]) {
         const item = page.locator(`[aria-controls="settings-${id}"]`);
         await item.click();
         await expect(item).toHaveAttribute("aria-current", "true");

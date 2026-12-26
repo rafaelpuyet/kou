@@ -81,13 +81,10 @@ test.describe("real harness", () => {
       // Local server status stays visible without exposing shutdown actions.
       await page.getByRole("button", { name: "Settings" }).click();
       await page.locator(".settings-screen").waitFor({ state: "visible" });
-      await page.locator(".settings-nav-item", { hasText: "This computer" }).click();
-      await expect(page.locator("#settings-server .settings-updates")).toContainText("Kou updates");
+      await page.locator(".settings-nav-item", { hasText: "Server and version" }).click();
       await expect(page.locator("#settings-server .settings-updates")).toContainText("Version");
       await expect(page.locator("#settings-server [role=switch]")).toHaveCount(0);
       await expect(page.locator(".server-state")).toHaveText("Running", { timeout: 30_000 });
-      await page.locator(".settings-nav-item", { hasText: "Desktop" }).click();
-      await expect(page.locator("#settings-desktop .settings-updates")).toHaveCount(0);
 
       await page.locator(".settings-nav-item", { hasText: "Models" }).click();
       const manage = page.getByRole("button", { name: "Change or add" });
@@ -119,6 +116,7 @@ test.describe("real harness", () => {
 
       // Selecting OpenAI-compatible focuses the API key field without scrolling the document and blanking the app.
       await page.locator(".settings-nav-item", { hasText: "Voice" }).click();
+      await page.getByText("Advanced: model and external service").click();
       await page.locator('input[name="settings-stt-provider"][value="openai"]').check({ force: true });
       const screenTop = await page.locator(".settings-screen").evaluate((el) => el.getBoundingClientRect().top);
       await page.locator("#settings-stt-key").focus();

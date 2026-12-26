@@ -3,7 +3,7 @@
 Electron + React + TypeScript app for Windows. It talks to the kou harness over HTTP/WS, either
 running it locally as a sidecar or connecting to a remote instance with an address and pairing
 code. Code and comments are in English; the UI ships in English and Spanish (`System`, `English`,
-`Español` in Settings → Appearance → Language).
+`Español` in Settings → General → Language).
 
 ## First run from the repository root
 
@@ -67,7 +67,7 @@ so `kou.config.json` and `data/` stay in the same place as in earlier Windows in
   (`/S`) skip the splash. The installer extracts with the bundled multi-threaded `7za.exe` instead of
   electron-builder's single-threaded NSIS plugin, so installing takes seconds rather than about
   a minute.
-- **Tray**: Open Kou / Server (opens Settings → This computer) / Quit. The icon lives at
+- **Tray**: Open Kou / Server (opens Settings → Server and version) / Quit. The icon lives at
   `resources/tray.ico` when packaged and `desktop/resources/tray.ico` in development. The taskbar
   icon shows a red circle badge with the numeric count (`unread-*.ico`, `unread-many.ico` above
   9) of unread notifications or pending actions, whichever is greater, never an exclamation
@@ -75,7 +75,7 @@ so `kou.config.json` and `data/` stay in the same place as in earlier Windows in
   stays readable; `working` only drives the indeterminate progress bar, and the tray tooltip says
   «Requiere tu atención» / «Action needed».
 - **Close to tray** (default on): closing the window hides it and keeps the app and local server
-  running. Disable in Settings → Notifications to make closing quit.
+  running. Disable in Settings → General to make closing quit.
 - **Autostart** (default on, packaged only): registers the `Kou` value under
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `--tray`, so login starts hidden in
   the tray. Development runs never touch the registry entry.
@@ -98,7 +98,7 @@ The harness exposes the gateway on its configured port (default `8788`). To conn
 app to a harness running on another machine or container:
 
 1. Make the gateway reachable (published port on the LAN, or the OpenTunnel URL shown in
-   Settings → Remote; `GET/POST /tunnel` toggles it at runtime and `POST /tunnel/code` issues a
+   Settings → Devices; `GET/POST /tunnel` toggles it at runtime and `POST /tunnel/code` issues a
    fresh code).
 2. Run `kou pair` on the server (`docker compose exec kou kou pair` in Docker) to print the
    current pairing code, URL and QR; the server also prints the code at startup.
@@ -108,7 +108,7 @@ app to a harness running on another machine or container:
 For a local Docker check, publish the port and open `http://127.0.0.1:8788/health`; the remote
 pairing flow is the same as a phone's.
 
-Settings → Remote shows the server's update status (`GET /update`) and, when the instance supports
+Settings → Devices shows the server's update status (`GET /update`) and, when the instance supports
 it, applies an update in place (`POST /update`), polling until the server restarts on the new
 version; an instance that cannot update itself (for example after an image or dependency change)
 asks to be updated on the host instead.

@@ -6,16 +6,19 @@ import { QrCode } from "../../components/screens/QrCode";
 import { hostErrorText, pairTargetUrl, serverStateKey } from "../../components/screens/helpers";
 import { formatCountdown } from "../../lib/format";
 import { updateErrorText } from "../../lib/serverText";
+import { useSessionsStore } from "../../store/sessions";
+import { ProfileDevices } from "../profile/ProfileDevices";
 import { SwitchRow } from "./SwitchRow";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsRemoteSections({ state }: { state: SettingsState }) {
-  const { activeId, activeInstance, activeSection, applyUpdate, checkUpdates, copy, enableLocalHost, hostBusy, hostError, hostStatus, info, now, pairingVisible, profileScope, refreshTunnel, serverRef, setPairingVisible, setSettings, settings, t, toggleTunnel, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm } = state;
+  const { activeId, activeInstance, activeSection, applyUpdate, checkUpdates, copy, enableLocalHost, hostBusy, hostError, hostStatus, info, now, pairingVisible, refreshTunnel, serverRef, setPairingVisible, setSettings, settings, t, toggleTunnel, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm } = state;
+  const status = useSessionsStore((sessions) => (activeId ? sessions.byInstance[activeId]?.status : undefined));
+  const offline = status === "offline" || status === "unpaired";
   return (
     <>
           <section id="settings-usage" className="card settings-card" hidden={activeSection !== "usage"}>
             <h2 className="settings-section-title">{t("settings.sectionUsage")}</h2>
-            {profileScope}
             <UsageSettings
               activeId={activeId}
               telemetryEnabled={settings ? settings.telemetry.enabled : null}
@@ -25,13 +28,12 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
 
           <section id="settings-vault" className="card settings-card" hidden={activeSection !== "vault"}>
             <h2 className="settings-section-title">{t("settings.sectionVault")}</h2>
-            {profileScope}
             <VaultSettings />
           </section>
 
           <section id="settings-remote" className="card settings-card" hidden={activeSection !== "remote"}>
             <h2 className="settings-section-title">{t("settings.sectionRemote")}</h2>
-            {profileScope}
+            <p className="section-hint">{t("settings.remoteIntro")}</p>
             {tunnelLoading && tunnel === undefined ? (
               <div className="settings-loading" role="status" aria-live="polite">
                 <span className="spinner" aria-hidden="true" />
@@ -67,19 +69,28 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                 {!tunnel.available ? <p className="empty-note">{t("settings.remoteUnavailable")}</p> : null}
                 {tunnel.available && tunnel.enabled ? (
                   <>
-                    <div className="settings-reveal">
-                      <button
-                        type="button"
-                        className="btn btn-soft btn-sm"
-                        aria-expanded={pairingVisible}
-                        onClick={() => setPairingVisible((value) => !value)}
-                      >
-                        <Icon name={pairingVisible ? "x" : "qr"} size={15} />
-                        <span>
-                          {pairingVisible ? t("settings.remoteHide") : t("settings.remoteShow")}
-                        </span>
-                      </button>
-                    </div>
+                    {tunnel.url ? (
+                      <div className="settings-pair">
+                        <QrCode text={pairTargetUrl(tunnel.url, tunnel.code) ?? tunnel.url} label={t("settings.remoteQr")} />
+                        <div>
+                          <h3>{t("settings.remotePhone")}</h3>
+                          <p className="section-hint">{t("settings.remotePhoneHint")}</p>
+                          {tunnel.code && tunnel.expiresAt ? (
+                            <p className="section-hint">
+                              {t("settings.remoteCodeExpires", { time: formatCountdown(tunnel.expiresAt - now) })}
+                            </p>
+                          ) : null}
+                          <button type="button" className="link-btn" aria-expanded={pairingVisible} onClick={() => setPairingVisible((value) => !value)}>
+                            {t(pairingVisible ? "settings.remoteHide" : "settings.remoteShow")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="settings-remote-waiting" role="status" aria-live="polite">
+                        <span className="spinner" aria-hidden="true" />
+                        <span>{t("settings.remoteWaiting")}</span>
+                      </div>
+                    )}
                     {pairingVisible ? (
                       <div className="settings-panel">
                         {tunnel.url ? (
@@ -99,20 +110,6 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                             </div>
                           </div>
                         ) : null}
-                        {tunnel.url ? (
-                          <div className="settings-qr">
-                            <QrCode
-                              text={pairTargetUrl(tunnel.url, tunnel.code) ?? tunnel.url}
-                              label={t("settings.remoteQr")}
-                            />
-                            <span className="section-hint">{t("settings.remoteQr")}</span>
-                          </div>
-                        ) : (
-                          <div className="settings-remote-waiting" role="status" aria-live="polite">
-                            <span className="spinner" aria-hidden="true" />
-                            <span>{t("settings.remoteWaiting")}</span>
-                          </div>
-                        )}
                         <div className="field">
                           <span className="field-label">{t("settings.remoteCode")}</span>
                           {tunnel.code ? (
@@ -131,13 +128,6 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                           ) : (
                             <span className="section-hint">{t("settings.serverPairCodeNone")}</span>
                           )}
-                          {tunnel.code && tunnel.expiresAt ? (
-                            <span className="section-hint">
-                              {t("settings.remoteCodeExpires", {
-                                time: formatCountdown(tunnel.expiresAt - now),
-                              })}
-                            </span>
-                          ) : null}
                         </div>
                       </div>
                     ) : null}
@@ -149,6 +139,9 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                   </p>
                 ) : null}
               </>
+            ) : null}
+            {activeInstance && activeSection === "remote" ? (
+              <ProfileDevices activeId={activeInstance.id} local={activeInstance.mode === "local"} offline={offline} />
             ) : null}
             {activeId && activeInstance?.mode === "remote" ? (
               <div className="settings-subsection">
@@ -207,8 +200,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
             )}
             <div className="settings-updates">
               <div className="settings-switch-text">
-                <span className="settings-switch-label">{t("settings.updates")}</span>
-                <span className="section-hint">
+                <span className="settings-switch-label">
                   {t("settings.version", {
                     version: updateStatus?.current ?? info?.version ?? "",
                   })}

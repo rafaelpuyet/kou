@@ -139,7 +139,7 @@ test.describe("packaged Windows build", () => {
         // Version is visible in Settings.
         await page.getByRole("button", { name: "Settings" }).click();
         await page.locator(".settings-screen").waitFor({ state: "visible" });
-        await page.locator(".settings-nav-item", { hasText: "This computer" }).click();
+        await page.locator(".settings-nav-item", { hasText: "Server and version" }).click();
         await expect(page.getByText(`Version ${version}`)).toHaveCount(1);
         await settle(page);
         await capture(page, "packaged-settings");

@@ -1,4 +1,4 @@
-import { Icon } from "../../components/Icon";
+import { Advanced } from "../../components/screens/Advanced";
 import { MemoryFields } from "../../components/screens/MemoryFields";
 import { Segmented } from "../../components/screens/Segmented";
 import { VoiceFields } from "../../components/screens/VoiceFields";
@@ -8,12 +8,11 @@ import { apiFor } from "../../session/manager";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsVoiceMemorySections({ state }: { state: SettingsState }) {
-  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, profileScope, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setEngineError, setEngineOpen, setMemoryDraft, setMemoryError, setVoiceDraft, setVoiceError, settings, t, voiceDraft, voiceError } = state;
+  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setVoiceDraft, setVoiceError, settings, t, voiceDraft, voiceError } = state;
   return (
     <>
           <section id="settings-voice" className="card settings-card" hidden={activeSection !== "voice"}>
             <h2 className="settings-section-title">{t("settings.sectionVoice")}</h2>
-            {profileScope}
             {agentLoading ? (
               <div className="settings-loading" role="status" aria-live="polite">
                 <span className="spinner" aria-hidden="true" />
@@ -58,22 +57,7 @@ export function SettingsVoiceMemorySections({ state }: { state: SettingsState })
                   }}
                 />
                 </div>
-                <div className="settings-reveal">
-                  <button
-                    type="button"
-                    className="btn btn-soft btn-sm"
-                    aria-expanded={engineOpen}
-                    disabled={savingEngine}
-                    onClick={() => {
-                      setEngineOpen((value) => !value);
-                      setEngineError(null);
-                    }}
-                  >
-                    <Icon name={engineOpen ? "x" : "plus"} size={15} />
-                    <span>{t("settings.voiceEngineAdd")}</span>
-                  </button>
-                </div>
-                {engineOpen ? (
+                <Advanced label={t("settings.voiceEngineAdd")} open={engineOpen}>
                   <div className="settings-panel voice-engine-form">
                     <div className="field">
                       <label className="field-label" htmlFor="settings-engine-name">
@@ -163,7 +147,7 @@ export function SettingsVoiceMemorySections({ state }: { state: SettingsState })
                       </button>
                     </div>
                   </div>
-                ) : null}
+                </Advanced>
                 {voiceError ? (
                   <p className="error-text" role="alert">
                     {voiceError}
@@ -202,7 +186,6 @@ export function SettingsVoiceMemorySections({ state }: { state: SettingsState })
 
           <section id="settings-memory" className="card settings-card" hidden={activeSection !== "memory"}>
             <h2 className="settings-section-title">{t("settings.sectionMemory")}</h2>
-            {profileScope}
             {agentLoading ? (
               <div className="settings-loading" role="status" aria-live="polite">
                 <span className="spinner" aria-hidden="true" />

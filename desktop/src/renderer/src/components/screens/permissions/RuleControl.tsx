@@ -17,9 +17,9 @@ export function RuleControl({
   const { t } = useI18n();
   const name = useId();
   return (
-    <div className="rule-control" role="radiogroup" aria-label={label}>
+    <div className="segmented" role="radiogroup" aria-label={label}>
       {RULE_OPTIONS.map((rule) => (
-        <label key={rule} className={`rule-option${rule === value ? " is-selected" : ""}`}>
+        <label key={rule} className={`segmented-option${rule === value ? " is-selected" : ""}`}>
           <input
             type="radio"
             className="sr-only"

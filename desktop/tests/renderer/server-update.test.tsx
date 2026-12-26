@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   modelProfiles: vi.fn(),
   usage: vi.fn(),
   tunnel: vi.fn(),
+  devices: vi.fn(async () => ({ devices: [], selfId: null })),
   serverUpdate: vi.fn(),
   applyServerUpdate: vi.fn(),
   vaultStatus: vi.fn(),

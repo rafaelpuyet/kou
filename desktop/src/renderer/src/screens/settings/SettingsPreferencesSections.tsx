@@ -1,4 +1,3 @@
-import { KouAvatar } from "../../components/KouAvatar";
 import type { LanguagePref, ThemePref } from "../../../../shared/types";
 import { Segmented } from "../../components/screens/Segmented";
 import { ShortcutRecorder } from "../../components/screens/ShortcutRecorder";
@@ -7,12 +6,12 @@ import { SwitchRow } from "./SwitchRow";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsPreferencesSections({ state }: { state: SettingsState }) {
-  const {activeSection, captureShortcutError, changeCaptureShortcut, changeDictationShortcut, dictationShortcutError, prefs, setPrefs, systemTheme, t} = state;
+  const {activeSection, captureShortcutError, changeCaptureShortcut, changeDictationShortcut, dictationShortcutError, prefs, setPrefs, t} = state;
   return (
     <>
           <section id="settings-appearance" className="card settings-card" hidden={activeSection !== "appearance"}>
             <h2 className="settings-section-title">{t("settings.sectionAppearance")}</h2>
-            <p className="section-hint">{t("settings.autoApply")}</p>
+            <h3 className="settings-heading">{t("settings.look")}</h3>
             <Segmented
               name="settings-theme"
               label={t("settings.theme")}
@@ -21,23 +20,14 @@ export function SettingsPreferencesSections({ state }: { state: SettingsState })
                 {
                   value: "system",
                   label: t("theme.system"),
-                  preview: <span className="theme-preview" data-theme={systemTheme} aria-hidden="true">
-                    <KouAvatar identity="kou" size={20} />
-                  </span>,
                 },
                 {
                   value: "light",
                   label: t("theme.light"),
-                  preview: <span className="theme-preview" data-theme="light" aria-hidden="true">
-                    <KouAvatar identity="kou" size={20} />
-                  </span>,
                 },
                 {
                   value: "dark",
                   label: t("theme.dark"),
-                  preview: <span className="theme-preview" data-theme="dark" aria-hidden="true">
-                    <KouAvatar identity="kou" size={20} />
-                  </span>,
                 },
               ]}
               onChange={(value) => void setPrefs({ theme: value as ThemePref })}
@@ -53,11 +43,7 @@ export function SettingsPreferencesSections({ state }: { state: SettingsState })
               ]}
               onChange={(value) => void setPrefs({ language: value as LanguagePref })}
             />
-          </section>
-
-          <section id="settings-desktop" className="card settings-card" hidden={activeSection !== "desktop"}>
-            <h2 className="settings-section-title">{t("settings.sectionDesktop")}</h2>
-            <p className="section-hint">{t("settings.localScope")}</p>
+            <h3 className="settings-heading">{t("settings.alerts")}</h3>
             <SwitchRow
               id="settings-notifications"
               label={t("settings.notifications")}
@@ -65,6 +51,21 @@ export function SettingsPreferencesSections({ state }: { state: SettingsState })
               checked={prefs.notifications}
               onChange={(value) => void setPrefs({ notifications: value })}
             />
+            <h3 className="settings-heading">{t("settings.thisComputer")}</h3>
+            <SwitchRow
+              id="settings-start-login"
+              label={t("settings.startAtLogin")}
+              checked={prefs.startAtLogin}
+              onChange={(value) => void setPrefs({ startAtLogin: value })}
+            />
+            <SwitchRow
+              id="settings-close-tray"
+              label={t("settings.closeToTray")}
+              hint={t("settings.closeToTrayHint")}
+              checked={prefs.closeToTray}
+              onChange={(value) => void setPrefs({ closeToTray: value })}
+            />
+            <h3 className="settings-heading">{t("settings.shortcuts")}</h3>
             <div className="settings-switch-row">
               <div className="settings-switch-text">
                 <span className="settings-switch-label">{t("settings.captureShortcut")}</span>
@@ -120,20 +121,6 @@ export function SettingsPreferencesSections({ state }: { state: SettingsState })
                 {t("settings.dictationShortcutFailed")}
               </p>
             ) : null}
-            <SwitchRow
-              id="settings-close-tray"
-              label={t("settings.closeToTray")}
-              hint={t("settings.closeToTrayHint")}
-              checked={prefs.closeToTray}
-              onChange={(value) => void setPrefs({ closeToTray: value })}
-            />
-            <SwitchRow
-              id="settings-start-login"
-              label={t("settings.startAtLogin")}
-              hint={t("settings.startAtLoginHint")}
-              checked={prefs.startAtLogin}
-              onChange={(value) => void setPrefs({ startAtLogin: value })}
-            />
           </section>
     </>
   );

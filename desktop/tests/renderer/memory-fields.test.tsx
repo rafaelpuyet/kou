@@ -25,7 +25,7 @@ function setup(
 describe("MemoryFields", () => {
   it("keeps embeddings always on and lets the reranker be disabled", () => {
     const onChange = setup();
-    const groups = screen.getAllByRole("group");
+    const groups = document.querySelectorAll("fieldset");
     expect(groups).toHaveLength(2);
     const embedderOptions = Array.from(
       groups[0]!.querySelectorAll<HTMLInputElement>("input[type=radio]"),
@@ -34,9 +34,9 @@ describe("MemoryFields", () => {
     const rerankerOptions = Array.from(
       groups[1]!.querySelectorAll<HTMLInputElement>("input[type=radio]"),
     ).map((input) => input.value);
-    expect(rerankerOptions).toEqual(["local", "http", "off"]);
+    expect(rerankerOptions).toEqual(["local", "http"]);
 
-    fireEvent.click(groups[1]!.querySelector("input[value=off]")!);
+    fireEvent.click(screen.getByRole("switch", { name: "Reorder the results" }));
     expect(onChange).toHaveBeenCalledWith({ rerankerEnabled: false });
     fireEvent.click(groups[0]!.querySelector("input[value=http]")!);
     expect(onChange).toHaveBeenCalledWith({ embedderProvider: "http" });
@@ -54,7 +54,7 @@ describe("MemoryFields", () => {
     expect(screen.getByText("Downloading 40%")).toBeTruthy();
     expect(screen.getByText("Ready")).toBeTruthy();
     expect(screen.getByText(/596 MB/)).toBeTruthy();
-    expect(screen.getByText(/1.2 GB/)).toBeTruthy();
+    expect(screen.getByText(/uses 1.2 GB/)).toBeTruthy();
   });
 
   it("retries a failed local download with the matching model", () => {

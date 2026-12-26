@@ -68,6 +68,9 @@ export function useSettingsCore() {
     format: "wav",
   });
 
+  const [activeSection, setActiveSection] = useState<SectionId>(() =>
+    isSectionId(settingsSection) ? settingsSection : "appearance",
+  );
   const [tunnel, setTunnel] = useState<TunnelStatus | null | undefined>(undefined);
   const [tunnelLoading, setTunnelLoading] = useState(false);
   const [tunnelLoadFailed, setTunnelLoadFailed] = useState(false);
@@ -81,9 +84,6 @@ export function useSettingsCore() {
   const [hostError, setHostError] = useState<string | null>(null);
   const [captureShortcutError, setCaptureShortcutError] = useState(false);
   const [dictationShortcutError, setDictationShortcutError] = useState(false);
-  const [activeSection, setActiveSection] = useState<SectionId>(() =>
-    isSectionId(settingsSection) ? settingsSection : "appearance",
-  );
   const leaveRef = useRef<HTMLDialogElement>(null);
   const screenRef = useRef<HTMLDivElement | null>(null);
   const serverRef = useRef<HTMLElement | null>(null);
@@ -174,7 +174,7 @@ export function useSettingsCore() {
     activeId !== null &&
     tunnel?.enabled === true &&
     tunnel.available &&
-    (!tunnel.url || pairingVisible);
+    (!tunnel.url || activeSection === "remote");
   useEffect(() => {
     if (!needsTunnelPoll || !activeId) return;
     let cancelled = false;

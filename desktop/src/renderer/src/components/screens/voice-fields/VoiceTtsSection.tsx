@@ -1,4 +1,5 @@
 import { Icon } from "../../Icon";
+import { Advanced } from "../Advanced";
 import { Segmented } from "../Segmented";
 import { ModelStatusChip } from "./chip";
 import {
@@ -19,28 +20,6 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
           <Icon name="waveform" size={14} />
           {t("settings.voiceOutput")}
         </span>
-        <div className="field">
-          <label className="field-label" htmlFor={`${idPrefix}-voice-engine`}>
-            {t("settings.voiceEngine")}
-          </label>
-          <select
-            id={`${idPrefix}-voice-engine`}
-            className="select"
-            value={draft.engine}
-            disabled={disabled}
-            onChange={(event) => onChange({ engine: event.target.value })}
-          >
-            {draft.engines.map((engine) => (
-              <option key={engine} value={engine}>
-                {engine === "phonon"
-                  ? t("settings.voiceEnginePhonon")
-                  : engine === OPENAI_TTS_PROVIDER
-                    ? t("settings.voiceEngineOpenai")
-                    : engine}
-              </option>
-            ))}
-          </select>
-        </div>
         {isPhonon ? (
           <>
             <ModelStatusChip
@@ -103,7 +82,57 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
               </div>
             </div>
           </>
-        ) : isOpenAiTts ? (
+        ) : null}
+        {ttsInvalid ? (
+          <span className="field-hint voice-validation" role="alert">
+            {t(ttsInvalid)}
+          </span>
+        ) : null}
+        {testVoice ? (
+            <div className="voice-test-row">
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                onClick={() => void runVoiceTest()}
+                disabled={disabled || ttsTesting}
+              >
+                {ttsTesting ? <span className="spinner" aria-hidden="true" /> : <Icon name="play" size={14} />}
+                {ttsTesting ? t("settings.voiceTesting") : t("settings.voiceTest")}
+              </button>
+              {ttsResult ? (
+                <span
+                  className={`test-result ${ttsResult.ok ? "is-ok" : "is-fail"}`}
+                  role={ttsResult.ok ? "status" : "alert"}
+                >
+                  {ttsResult.text}
+                </span>
+              ) : null}
+            </div>
+        ) : null}
+        <Advanced label={t("settings.voiceAdvanced")} open={!isPhonon}>
+        <div className="field">
+          <label className="field-label" htmlFor={`${idPrefix}-voice-engine`}>
+            {t("settings.voiceEngine")}
+          </label>
+          <select
+            id={`${idPrefix}-voice-engine`}
+            className="select"
+            value={draft.engine}
+            disabled={disabled}
+            onChange={(event) => onChange({ engine: event.target.value })}
+          >
+            {draft.engines.map((engine) => (
+              <option key={engine} value={engine}>
+                {engine === "phonon"
+                  ? t("settings.voiceEnginePhonon")
+                  : engine === OPENAI_TTS_PROVIDER
+                    ? t("settings.voiceEngineOpenai")
+                    : engine}
+              </option>
+            ))}
+          </select>
+        </div>
+        {isOpenAiTts ? (
           <>
             <span className="field-hint">{t("settings.voiceOpenAiHint")}</span>
             <div className="field">
@@ -176,16 +205,10 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
               }
             />
           </>
-        ) : (
+        ) : !isPhonon ? (
           <span className="field-hint">{t("settings.voiceExternalHint")}</span>
-        )}
-        {ttsInvalid ? (
-          <span className="field-hint voice-validation" role="alert">
-            {t(ttsInvalid)}
-          </span>
         ) : null}
         {testVoice ? (
-          <>
             <div className="field">
               <label className="field-label" htmlFor={`${idPrefix}-voice-test-text`}>
                 {t("settings.voiceTestCustomLabel")}
@@ -201,27 +224,8 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
                 onChange={(event) => setTestText(event.target.value)}
               />
             </div>
-            <div className="voice-test-row">
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                onClick={() => void runVoiceTest()}
-                disabled={disabled || ttsTesting}
-              >
-                {ttsTesting ? <span className="spinner" aria-hidden="true" /> : <Icon name="play" size={14} />}
-                {ttsTesting ? t("settings.voiceTesting") : t("settings.voiceTest")}
-              </button>
-              {ttsResult ? (
-                <span
-                  className={`test-result ${ttsResult.ok ? "is-ok" : "is-fail"}`}
-                  role={ttsResult.ok ? "status" : "alert"}
-                >
-                  {ttsResult.text}
-                </span>
-              ) : null}
-            </div>
-          </>
         ) : null}
+        </Advanced>
       </div>
   );
 }

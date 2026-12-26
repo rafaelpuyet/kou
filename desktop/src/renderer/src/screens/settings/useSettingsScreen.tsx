@@ -247,13 +247,9 @@ export function useSettingsScreen() {
   const changedEngine = !!(engineDraft.name || engineDraft.command || engineDraft.args || engineDraft.format !== "wav");
   const pending = changedVoice || changedMemory || changedAgent || changedEngine;
 
-  const profileScope = activeInstance ? (
-    <p className="section-hint">{t("settings.profileScope", { name: activeInstance.name })}</p>
-  ) : null;
   const navGroups: {
     key: string;
     label: string;
-    context?: string | null;
     items: { id: SectionId; label: string; icon: IconName }[];
   }[] = [
     {
@@ -261,21 +257,19 @@ export function useSettingsScreen() {
       label: t("settings.groupPreferences"),
       items: [
         { id: "appearance", label: t("settings.sectionAppearance"), icon: "sliders" },
-        { id: "desktop", label: t("settings.sectionDesktop"), icon: "bell" },
       ],
     },
     {
       key: "instance",
-      label: t("settings.groupInstance"),
-      context: activeInstance?.name ?? null,
+      label: activeInstance ? t("settings.groupInstance", { name: activeInstance.name }) : "Kou",
       items: [
         { id: "agent", label: t("settings.sectionAgent"), icon: "cpu" },
-        { id: "permissions", label: t("settings.sectionPermissions"), icon: "permission" },
         { id: "voice", label: t("settings.sectionVoice"), icon: "waveform" },
+        { id: "permissions", label: t("settings.sectionPermissions"), icon: "permission" },
         { id: "memory", label: t("settings.sectionMemory"), icon: "layers" },
-        { id: "usage", label: t("settings.sectionUsage"), icon: "gauge" },
         { id: "vault", label: t("settings.sectionVault"), icon: "key" },
         { id: "remote", label: t("settings.sectionRemote"), icon: "devices" },
+        { id: "usage", label: t("settings.sectionUsage"), icon: "gauge" },
       ],
     },
     {
@@ -285,7 +279,7 @@ export function useSettingsScreen() {
     },
   ];
 
-  return { ...core, addEngine, agentDirty, changeCaptureShortcut, changeDictationShortcut, changeMemoryDraft, changeVoiceDraft, changedAgent, changedEngine, changedMemory, changedVoice, copy, enableLocalHost, goToSection, navGroups, pending, prepareMemory, prepareVoice, profileScope, refreshLocalModels, saveAgent, saveMemory, saveVoice, toggleTunnel };
+  return { ...core, addEngine, agentDirty, changeCaptureShortcut, changeDictationShortcut, changeMemoryDraft, changeVoiceDraft, changedAgent, changedEngine, changedMemory, changedVoice, copy, enableLocalHost, goToSection, navGroups, pending, prepareMemory, prepareVoice, refreshLocalModels, saveAgent, saveMemory, saveVoice, toggleTunnel };
 }
 
 export type SettingsState = ReturnType<typeof useSettingsScreen>;

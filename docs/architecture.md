@@ -259,7 +259,7 @@ and aborted attempts. Sessions resolve their name from the session store and fal
 when the session no longer exists. The desktop Settings screen has a Usage section with the
 period selector, totals, daily token bars, breakdowns and the telemetry toggle (its UI copy
 describes anonymous information sent to help improve Kou; the payload detail stays in this
-document). The Permissions tab groups multi-action tools and MCP servers into collapsed rows
+document). The Permissions section groups multi-action tools and MCP servers into collapsed rows
 showing a rule summary, with clean action names and Allow / Ask / Block controls inside.
 
 ### Anonymous telemetry
@@ -1426,7 +1426,7 @@ it is approved later.
   they can reach, and the reviewer gets a read-only subset. MCP tool
   calls gate under `mcp`, so `permissions.tools.mcp: deny` blocks every external call and
   `mcp: ask` (or an action rule resolved for the call) asks on every call;
-  `permissions.tools.codemode` governs the tool itself. The Settings Permissions tab lists each
+  `permissions.tools.codemode` governs the tool itself. The Settings Permissions section lists each
   MCP server's tools and edits their allow/ask/block exceptions through the MCP access API. A failed
   server is isolated and retried once, and keeps answering with a readable error until it returns.
   Every handshake request carries `CONNECT_TIMEOUT_MS` (10 s) instead of the SDK's 60 s default,
@@ -1538,9 +1538,9 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   global model/provider/reasoning/window fields, plus the chat's per-session model-profile
   selector; a Permissions section with per-tool and per-action Allow/Ask/Block controls, shell
   pattern editors and MCP tool permissions, voice, memory, vault, remote tunnel + QR, local server
-  controls, notifications, version), with settings organized as tabs that show one section at a
-  time; settings search switches to the tab containing the match and focuses the control, and
-  unsaved drafts persist across tabs. The Permissions and Models edits go through
+  controls, notifications, version), with settings organized as a list of sections beside the one
+  that is open; what few people change sits under Advanced; settings search switches to the section containing the match and focuses the control, and
+  unsaved drafts persist across sections. The Permissions and Models edits go through
   `GET/POST /permissions`, `GET/POST /model-profiles` and `GET/POST /decision-model`, and the
   session selector through `POST /sessions/profile`; all apply without restarting. Rows disable while saving and errors
   revert the optimistic state with a toast.

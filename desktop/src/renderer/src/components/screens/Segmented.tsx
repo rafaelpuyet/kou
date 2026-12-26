@@ -9,7 +9,7 @@ export function Segmented({
   name: string;
   label: string;
   value: string;
-  options: { value: string; label: string; preview?: React.ReactNode }[];
+  options: { value: string; label: string }[];
   disabled?: boolean;
   onChange: (value: string) => void;
 }) {
@@ -31,7 +31,6 @@ export function Segmented({
               disabled={disabled}
               onChange={() => onChange(option.value)}
             />
-            {option.preview}
             {option.label}
           </label>
         ))}
