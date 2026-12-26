@@ -26,7 +26,7 @@ export interface Catalog {
   providers: Array<{
     name: string;
     baseURL: string;
-    models: Array<{ id: string; context?: number; images?: boolean; reasoning?: boolean }>;
+    models: Array<{ id: string; context?: number; images?: boolean; reasoning?: boolean; reasoningLevels?: string[] }>;
     decisionModels?: string[];
   }>;
   levels: string[];
@@ -158,8 +158,9 @@ export interface PushOptions {
     extract: (connector: string, source: string) => Promise<ConnectorCredential>;
     test?: (credential: ConnectorCredential) => Promise<CredentialTest>;
   };
-  /** Installed provider entries that can be removed (`DELETE /providers`). */
+  /** Linked providers: remove an entry (`DELETE /providers`) or ask one of its models for a real answer. */
   providers?: {
+    test?: (model: string) => Promise<CredentialTest>;
     remove: (name: string) => void | Promise<void>;
   };
   /** Update feed status and trigger; absent when updates are not wired on this instance. */

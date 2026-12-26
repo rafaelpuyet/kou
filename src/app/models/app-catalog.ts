@@ -11,7 +11,7 @@ import {
   removeProviderEntry,
   removeProviderSource,
 } from "../../llm/connectors/index.js";
-import { testCredential } from "../../llm/connectors/probe.js";
+import { testCredential, testModel } from "../../llm/connectors/probe.js";
 import { forgetProvider, registerCredential } from "../../llm/credentials.js";
 import { fetchCatalog, fetchDecisionModels, installedProviders, loadProvidersCatalog, splitModelId } from "../../llm/provider.js";
 import type { AppBase } from "../app-bootstrap.js";
@@ -107,6 +107,7 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     },
   };
   const providers: CatalogHandlers["providers"] = {
+    test: (model) => testModel(model, () => models.createProviderFor(model).model),
     remove: (name: string) => {
       const provider = name.trim();
       if (provider === "") throw new Error("provider name is required");

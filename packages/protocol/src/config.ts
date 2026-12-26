@@ -219,7 +219,9 @@ export const ProviderModelsResponseSchema = z.looseObject({
 });
 export type ProviderModelsResponse = z.infer<typeof ProviderModelsResponseSchema>;
 
+/** With `provider`, tests a model of a linked provider with its saved credential; otherwise a custom address. */
 export const ProviderProbeRequestSchema = z.strictObject({
+  provider: z.string().optional(),
   baseURL: z.string().optional(),
   apiKey: z.string().optional(),
   model: z.string().optional(),

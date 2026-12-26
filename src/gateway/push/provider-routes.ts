@@ -5,9 +5,10 @@ import {
   ProviderRemoveRequestSchema,
 } from "@kou/protocol";
 import { testAddress } from "../../llm/connectors/probe.js";
+import { modelRefFor } from "../../llm/model-profiles.js";
 import { fetchCatalogModels } from "../../llm/provider.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readBody, readRequest } from "./http.js";
+import { json, readBody, readRequest, unavailable } from "./http.js";
 
 export async function handleProviderRoutes(
   ctx: PushChannelContext,
@@ -67,13 +68,21 @@ export async function handleProviderRoutes(
     json(res, 200, { models });
     return true;
   }
-  // Probing a custom address before saving it: a saved model that does not answer is a
-  // chat that fails on the first message, and that is better discovered here.
+  // Asking the model before saving it: a saved model that does not answer is a chat that fails on
+  // the first message, and that is better discovered here.
   if (method === "POST" && url.pathname === "/providers/probe") {
     const body = await readRequest(req, res, ProviderProbeRequestSchema);
     if (!body) return true;
     const { apiKey = "", api = "openai-completions" } = body;
     const model = body.model?.trim() ?? "";
+    const provider = body.provider?.trim() ?? "";
+    if (provider !== "" && model !== "") {
+      const test = ctx.opts.providers?.test;
+      if (test === undefined) return unavailable(res);
+      res.setHeader("cache-control", "no-store");
+      json(res, 200, await test(modelRefFor({ provider, model })));
+      return true;
+    }
     const address = parseProviderAddress(body.baseURL?.trim() ?? "");
     if (address === null) {
       json(res, 400, { ok: false, model, ms: 0, error: "the address is not valid" });

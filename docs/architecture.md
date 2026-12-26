@@ -1134,6 +1134,10 @@ or the service supervisor, never from chat.
   it to `providers.json.invalid.bak`; the settings files in `DATA_DIR` do the same. Model profiles pair a provider name with a model id:
   the provider entry (or a manual endpoint via `PROVIDER`/`BASE_URL`/`API_KEY`) supplies the
   endpoint and credential.
+- **Model test**: `POST /providers/probe` asks one model for a real, minimal answer and returns
+  `{ ok, model, ms, error? }`, with the provider's own short reason when it fails.
+  `{ provider, model }` tests a linked provider with the credential the server already has;
+  `{ baseURL, apiKey, model, api? }` tests a custom address before saving it. Nothing is stored.
 - **Decision model**: `decisionModel` in `kou.config.json` is the one global `{ provider, model }`
   pair used only by codemode `classify`; both fields empty disables it, and it never appears as a
   chat model or profile. `GET /decision-model` returns it and `POST /decision-model` validates a

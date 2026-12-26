@@ -72,7 +72,6 @@ export async function testAddress(opts: {
   model: string;
   api?: string;
 }): Promise<CredentialTest> {
-  const started = Date.now();
   const catalog: ProviderCatalog = {
     custom: {
       api: opts.api ?? "openai-completions",
@@ -81,21 +80,24 @@ export async function testAddress(opts: {
     },
   };
   const env = { KOU_CUSTOM_KEY: opts.apiKey };
-  try {
-    const { model } = createProvider(
-      { model: `custom/${opts.model}` },
-      { env, catalog, useRegistry: false },
-    );
-    const answer = await streamOnce(model);
-    return answer.ok
-      ? { ok: true, model: opts.model, ms: Date.now() - started }
-      : { ok: false, model: opts.model, ms: Date.now() - started, error: answer.error };
-  } catch (err) {
-    return { ok: false, model: opts.model, ms: Date.now() - started, error: providerText(err) };
-  }
+  return testModel(opts.model, () =>
+    createProvider({ model: `custom/${opts.model}` }, { env, catalog, useRegistry: false }).model);
 }
 
-/** A minimal model response: text, or the reason as given by the provider. */
+/** Asks one model for a real answer; a model that cannot even be built is a failed test, not a crash. */
+export async function testModel(name: string, build: () => Parameters<typeof streamOnce>[0]): Promise<CredentialTest> {
+  const started = Date.now();
+  let answer: Awaited<ReturnType<typeof streamOnce>>;
+  try {
+    answer = await streamOnce(build());
+  } catch (err) {
+    answer = { ok: false, error: providerText(err) };
+  }
+  return { ...answer, model: name, ms: Date.now() - started };
+}
+
+/** A minimal model response: text, or the reason as given by the provider. A model that spends the
+ *  whole allowance thinking did answer. */
 export async function streamOnce(model: Parameters<typeof streamText>[0]["model"], signal?: AbortSignal): Promise<{ ok: boolean; error?: string }> {
   let failure: unknown;
   const result = streamText({
@@ -110,7 +112,7 @@ export async function streamOnce(model: Parameters<typeof streamText>[0]["model"
   });
   let text = "";
   for await (const delta of result.textStream) text += delta;
-  if (text.trim() === "") {
+  if (text.trim() === "" && (failure !== undefined || (await result.finishReason) !== "length")) {
     return { ok: false, error: failure === undefined ? "the provider replied empty" : providerText(failure) };
   }
   return { ok: true };
