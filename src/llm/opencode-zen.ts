@@ -28,9 +28,11 @@ export function isFreeModel(baseURL: string, model: Record<string, unknown>): bo
 }
 
 /** The rows of a published model list that can be used from here: Zen lists every kind of model
- *  together, and only chat ones answer a conversation. */
+ *  together, and only chat ones answer a conversation; other services mark the ones they hide. */
 export function servedModels(baseURL: string, rows: unknown[]): unknown[] {
-  if (opencodeService(baseURL) !== "zen") return rows;
+  if (opencodeService(baseURL) !== "zen") {
+    return rows.filter((row) => (row as { visibility?: string } | null)?.visibility !== "hide");
+  }
   return rows.filter((row) => [undefined, "chat"].includes((row as { type?: string } | null)?.type));
 }
 

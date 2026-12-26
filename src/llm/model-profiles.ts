@@ -18,7 +18,11 @@ export const REASONING_LEVELS: Record<string, string> = {
   "provider-default": "provider-default",
   minimal: "minimal",
   xhigh: "xhigh",
+  max: "max",
 };
+
+/** Levels a model can publish, from less to more. */
+export const MODEL_REASONING_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 export interface ModelTarget {
   provider: string;

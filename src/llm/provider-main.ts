@@ -4,16 +4,15 @@ import type { LanguageModel } from "ai";
 import { processEnv } from "../env.js";
 import { resolveCredential, type ResolvedCredential } from "./credentials.js";
 import {
-  credentialsFor,
   loadProvidersCatalog,
-  MODELS_TIMEOUT_MS,
+  publishedModelRows,
   urlWithinBase,
-  withEnvHeaders,
   type ProviderContext,
   type ProviderOptions,
   type ProviderResult,
 } from "./provider-catalog.js";
-import { isFreeModel, opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
+import { MODEL_REASONING_LEVELS } from "./model-profiles.js";
+import { isFreeModel, servedModels } from "./opencode-zen.js";
 import {
   boundFetch,
   opencodeFetch,
@@ -89,6 +88,8 @@ export interface CatalogModel {
   documents?: boolean;
   /** Accepts a reasoning level. */
   reasoning?: boolean;
+  /** Reasoning levels the provider publishes for this model, from less to more. */
+  reasoningLevels?: string[];
   /** The provider publishes it at no price. */
   free?: boolean;
 }
@@ -180,6 +181,9 @@ export async function resolveModelCapabilities(
               ? effectiveKeyEnv
               : "",
           ...(headers !== undefined ? { headers } : {}),
+          ...(catalog[plan.provider]?.modelsQuery !== undefined
+            ? { modelsQuery: catalog[plan.provider]!.modelsQuery }
+            : {}),
         },
       },
     };
@@ -216,81 +220,71 @@ async function requestCatalog(
   if (entry.models !== undefined && entry.models.length > 0) {
     return entry.models.map((id) => ({ id }));
   }
-  const base = entry.baseURL.trim().replace(/\/+$/, "");
-  if (base === "") return [];
-  let credentials: { env: Record<string, string | undefined>; resolved?: ResolvedCredential };
-  try {
-    credentials = await credentialsFor(name, ctx);
-  } catch {
-    return undefined;
-  }
-  const env = credentials.env;
-  const resolved = credentials.resolved;
-  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) {
-    return undefined;
-  }
-  const noRedirect = resolved !== undefined || ctx.redirectError === true;
-  const key = resolved !== undefined ? resolved.apiKey : entry.apiKeyEnv ? (env[entry.apiKeyEnv] ?? "") : "";
-  try {
-    const res = await fetch(`${base}/models`, {
-      headers: {
-        ...(opencodeService(base) === "zen" ? { "user-agent": ZEN_USER_AGENT } : {}),
-        ...(key !== "" ? { authorization: `Bearer ${key}` } : {}),
-        ...(withEnvHeaders(entry.headers, env) ?? {}),
-      },
-      ...(noRedirect ? { redirect: "error" as const } : {}),
-      signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
+  if (entry.baseURL.trim() === "") return [];
+  const published = await publishedModelRows(name, ctx);
+  if (published === undefined) return undefined;
+  const { base, rows } = published;
+  const out: CatalogModel[] = [];
+  for (const raw of servedModels(base, rows)) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const m = raw as Record<string, unknown>;
+    const id = m["id"] ?? m["slug"];
+    if (typeof id !== "string" || id.trim() === "") continue;
+    // Providers publish modalities in two ways: OpenRouter uses
+    // `architecture.input_modalities` with names (`image`, `audio`, `video`) and opencode zen uses
+    // `modalities.input` with MIME types (`image/png`, `video/mp4`, `audio/wav`). Both are read.
+    const arch = m["architecture"] as Record<string, unknown> | undefined;
+    const modern = m["modalities"] as Record<string, unknown> | undefined;
+    const legacyList = Array.isArray(arch?.["input_modalities"])
+      ? (arch["input_modalities"] as unknown[])
+      : undefined;
+    const modernList = Array.isArray(modern?.["input"])
+      ? (modern["input"] as unknown[])
+      : undefined;
+    const declared = [...(legacyList ?? []), ...(modernList ?? [])]
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => v.trim().toLowerCase());
+    const accepts = (kind: string) => declared.some((v) => v === kind || v.startsWith(`${kind}/`));
+    const acceptsDocuments = accepts("file") || accepts("document") || accepts("application/pdf");
+    const hasModalities = legacyList !== undefined || modernList !== undefined;
+    const params = Array.isArray(m["supported_parameters"])
+      ? (m["supported_parameters"] as unknown[])
+      : [];
+    const limit = m["limit"] as Record<string, unknown> | undefined;
+    const context = [m["context_length"], m["context_window"], limit?.["context"]].find(
+      (value): value is number => typeof value === "number",
+    );
+    const levels = publishedReasoningLevels(m);
+    out.push({
+      id,
+      ...(context !== undefined ? { context } : {}),
+      ...(hasModalities
+        ? {
+            images: accepts("image"),
+            audio: accepts("audio"),
+            video: accepts("video"),
+            documents: acceptsDocuments,
+          }
+        : {}),
+      ...(params.includes("reasoning") || levels.length > 0 ? { reasoning: true } : {}),
+      ...(levels.length > 0 ? { reasoningLevels: levels } : {}),
+      ...(isFreeModel(base, m) ? { free: true } : {}),
     });
-    if (!res.ok) return undefined;
-    const body = (await res.json()) as { data?: unknown };
-    if (!Array.isArray(body.data)) return undefined;
-    const out: CatalogModel[] = [];
-    for (const raw of servedModels(base, body.data)) {
-      if (typeof raw !== "object" || raw === null) continue;
-      const m = raw as Record<string, unknown>;
-      const id = m["id"];
-      if (typeof id !== "string" || id.trim() === "") continue;
-      // Providers publish modalities in two ways: OpenRouter uses
-      // `architecture.input_modalities` with names (`image`, `audio`, `video`) and opencode zen uses
-      // `modalities.input` with MIME types (`image/png`, `video/mp4`, `audio/wav`). Both are read.
-      const arch = m["architecture"] as Record<string, unknown> | undefined;
-      const modern = m["modalities"] as Record<string, unknown> | undefined;
-      const legacyList = Array.isArray(arch?.["input_modalities"])
-        ? (arch["input_modalities"] as unknown[])
-        : undefined;
-      const modernList = Array.isArray(modern?.["input"])
-        ? (modern["input"] as unknown[])
-        : undefined;
-      const declared = [...(legacyList ?? []), ...(modernList ?? [])]
-        .filter((v): v is string => typeof v === "string")
-        .map((v) => v.trim().toLowerCase());
-      const accepts = (kind: string) => declared.some((v) => v === kind || v.startsWith(`${kind}/`));
-      const acceptsDocuments = accepts("file") || accepts("document") || accepts("application/pdf");
-      const hasModalities = legacyList !== undefined || modernList !== undefined;
-      const params = Array.isArray(m["supported_parameters"])
-        ? (m["supported_parameters"] as unknown[])
-        : [];
-      const limit = m["limit"] as Record<string, unknown> | undefined;
-      const context = [m["context_length"], m["context_window"], limit?.["context"]].find(
-        (value): value is number => typeof value === "number",
-      );
-      out.push({
-        id,
-        ...(context !== undefined ? { context } : {}),
-        ...(hasModalities
-          ? {
-              images: accepts("image"),
-              audio: accepts("audio"),
-              video: accepts("video"),
-              documents: acceptsDocuments,
-            }
-          : {}),
-        ...(params.includes("reasoning") ? { reasoning: true } : {}),
-        ...(isFreeModel(base, m) ? { free: true } : {}),
-      });
-    }
-    return out;
-  } catch {
-    return undefined;
   }
+  return out;
+}
+
+/** The levels a published row declares; ones the product cannot request are left out. */
+function publishedReasoningLevels(row: Record<string, unknown>): string[] {
+  const reasoning = row["reasoning"] as { supported_efforts?: unknown } | undefined;
+  const capabilities = row["capabilities"] as { reasoning?: { effort?: unknown } } | undefined;
+  const declared = [
+    reasoning?.supported_efforts,
+    capabilities?.reasoning?.effort,
+    row["supported_reasoning_levels"],
+  ].find(Array.isArray) as unknown[] | undefined;
+  const names = (declared ?? []).map((level) =>
+    typeof level === "object" && level !== null ? (level as { effort?: unknown }).effort : level,
+  );
+  return MODEL_REASONING_LEVELS.filter((level) => names.includes(level));
 }

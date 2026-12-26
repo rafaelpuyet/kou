@@ -90,6 +90,8 @@ export const CatalogModelSchema = z.looseObject({
   context: z.number().optional(),
   images: z.boolean().optional(),
   reasoning: z.boolean().optional(),
+  /** Published by the provider, from less to more; absent when it does not say. */
+  reasoningLevels: z.array(z.string()).optional(),
   free: z.boolean().optional(),
 });
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;

@@ -210,7 +210,7 @@ export function loadProvidersCatalog(cwd = process.cwd()): ProviderCatalog {
 }
 
 /** Rows published on `/models`, shared by the chat and decision model lists. */
-async function publishedModelRows(
+export async function publishedModelRows(
   name: string,
   ctx: ProviderContext,
 ): Promise<{ rows: unknown[]; base: string } | undefined> {
@@ -256,8 +256,8 @@ async function publishedModelRows(
       ? body.data
       : Array.isArray(body.models)
         ? body.models
-        : [];
-    return { rows, base };
+        : undefined;
+    return rows === undefined ? undefined : { rows, base };
   } catch {
     return undefined;
   }

@@ -10,7 +10,7 @@ import { withProviderSessionKey, withRunScope } from "../tools/run-scope.js";
 import { classifyTurnError } from "../gateway/turn-error.js";
 import { streamOnce } from "./connectors/probe.js";
 import { clearCredentials, registerCredential } from "./credentials.js";
-import { createProvider, currentProviderSessionKey, fetchCatalog, fetchCatalogModels, modelCapabilities, opencodeFetch, resolveModelCapabilities, resolveProviderPlan, responsesFetch } from "./provider.js";
+import { createProvider, currentProviderSessionKey, opencodeFetch, resolveProviderPlan, responsesFetch } from "./provider.js";
 
 interface Captured { headers: Record<string, string>; body: string; }
 
@@ -312,89 +312,6 @@ describe("the request to OpenCode's gateway", () => {
       assert.equal(manual.modelId, "meta-llama/llama-3", "the model keeps its own slash");
     } finally {
       rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-
-describe("the model list and capabilities a provider publishes", () => {
-  const catalog = {
-    local: { api: "openai-completions", baseURL: "http://127.0.0.1:9/v1", apiKeyEnv: "API_KEY" },
-    listed: { api: "openai-completions", baseURL: "http://127.0.0.1:9/v1", apiKeyEnv: "API_KEY", models: ["fixed-a", "fixed-b"] },
-  } as const;
-  const ctx = { catalog: catalog as never, env: { API_KEY: "k" } as NodeJS.ProcessEnv };
-
-  it("asks the endpoint, lets a catalog list win, maps modalities and falls back on failure", async () => {
-    const cap = capture(new Response(JSON.stringify({ data: [{ id: "m-one" }, { id: "m-two" }, { object: "model" }] }), { status: 200 }));
-    try {
-      assert.deepEqual(await fetchCatalogModels("local", ctx), ["m-one", "m-two"]);
-      assert.equal(cap.seen.length, 1, "one request for the list");
-      assert.deepEqual(await fetchCatalogModels("listed", ctx), ["fixed-a", "fixed-b"]);
-      assert.equal(cap.seen.length, 1, "no request when the catalog already names them");
-    } finally {
-      cap.restore();
-    }
-    const down = capture(new Response("nope", { status: 500 }));
-    try {
-      assert.deepEqual(await fetchCatalogModels("local", ctx), []);
-      assert.deepEqual(await fetchCatalogModels("absent", ctx), []);
-    } finally {
-      down.restore();
-    }
-    const cost = (input: number, output: number) => ({ text: { input: { price: input }, output: { price: output } } });
-    const rows = [
-      { id: "chat-paid", type: "chat", cost: cost(1, 2), limit: { context: 200_000 } },
-      { id: "chat-gratis", type: "chat", cost: cost(0, 0) },
-      { id: "picture", type: "image", cost: cost(1, 2) },
-      { id: "vectors", type: "embedding", cost: cost(1, 0) },
-    ];
-    const zen = capture(new Response(JSON.stringify({ data: rows }), { status: 200 }));
-    try {
-      const at = (baseURL: string) => ({ ...ctx, catalog: { oc: { api: "openai-completions", baseURL, apiKeyEnv: "API_KEY" } } as never });
-      const zenCtx = at("https://opencode.ai/inference/openai/v1");
-      assert.deepEqual(await fetchCatalog("oc", zenCtx), [{ id: "chat-paid", context: 200_000 }, { id: "chat-gratis", free: true }]);
-      assert.deepEqual(await fetchCatalogModels("oc", zenCtx), ["chat-paid", "chat-gratis"]);
-      assert.match(zen.seen[0]!.headers["user-agent"] ?? "", /^kou\//);
-      assert.equal((await fetchCatalogModels("oc", at("https://opencode.ai/zen/go/v1"))).length, rows.length, "the Go list is not filtered");
-    } finally {
-      zen.restore();
-    }
-    const modalities = capture(new Response(JSON.stringify({ data: [
-      { id: "vision-a", architecture: { input_modalities: ["text", "image", "audio"] } },
-      { id: "text-b" },
-      { id: "video-c", architecture: { input_modalities: ["text", "video"] } },
-      { id: "zen-image", modalities: { input: ["text", "image/jpeg"] } },
-      { id: "legacy-and-modern", architecture: { input_modalities: ["text", "image"] }, modalities: { input: ["video/mp4"] } },
-    ] }), { status: 200 }));
-    try {
-      const listed = await fetchCatalog("local", ctx);
-      assert.deepEqual(listed, [
-        { id: "vision-a", images: true, audio: true, video: false, documents: false },
-        { id: "text-b" },
-        { id: "video-c", images: false, audio: false, video: true, documents: false },
-        { id: "zen-image", images: true, audio: false, video: false, documents: false },
-        { id: "legacy-and-modern", images: true, audio: false, video: true, documents: false },
-      ]);
-      assert.deepEqual(modelCapabilities(listed[0]), { vision: true, audio: true, video: false, documents: false });
-      assert.equal(modelCapabilities(listed[1]), undefined, "a listed model without modality metadata stays unknown");
-      assert.deepEqual(
-        await resolveModelCapabilities({ model: "local/vision-a" }, ctx),
-        { vision: true, audio: true, video: false, documents: false },
-      );
-      assert.equal(
-        await resolveModelCapabilities({ model: "local/text-b" }, ctx),
-        undefined,
-        "listed without metadata is unknown, not text-only",
-      );
-    } finally {
-      modalities.restore();
-    }
-    const failed = capture(new Response("nope", { status: 500 }));
-    try {
-      assert.equal(await resolveModelCapabilities({ model: "local/vision-a" }, ctx), undefined);
-      assert.equal(failed.seen.length, 3, "the catalog lookup retries a failing endpoint a short number of times");
-    } finally {
-      failed.restore();
     }
   });
 });

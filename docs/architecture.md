@@ -1227,7 +1227,9 @@ or the service supervisor, never from chat.
   id. Each profile is `{ name, primary: { provider, model, reasoning, contextWindow }, fallback:
   target | null }`: `provider` names the provider entry (catalog or manual endpoint) and `model`
   its model id; `reasoning` applies per target (`provider-default` by default; also `minimal`,
-  `low`, `medium`, `high`, `xhigh`, `none`); `contextWindow` is an optional positive integer
+  `low`, `medium`, `high`, `xhigh`, `max`, `none`), and `GET /models` lists in `reasoningLevels` the
+  ones the provider publishes for each model, from less to more, or omits it when the provider does
+  not say; `contextWindow` is an optional positive integer
   override or `null` to use the catalog/config. `fallback` may name a different provider and
   model; `null` means none, and a fallback equal to the primary in provider+model is ignored. The
   `default` profile (id `default`) always exists, its name is editable and it cannot be deleted;
