@@ -87,6 +87,7 @@ const bridge: KouBridge = {
     setActive: (active) => invoke("computer:setActive", active),
   },
   capture: {
+    open: (target: CaptureTarget) => invoke("capture:open", target),
     current: () => invoke("capture:current"),
     retake: () => invoke("capture:retake"),
     close: () => invoke("capture:close"),

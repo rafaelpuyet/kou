@@ -210,6 +210,17 @@ export async function startRuntime(shell: RuntimeShell, handover: RuntimeHandove
       updater,
       deviceKey: new DeviceKey(userDataDir),
       capture: {
+        open: async (target) => {
+          writeJsonFile(captureTargetPath, target);
+          const window = windows.current();
+          window?.setOpacity(0);
+          try {
+            await new Promise((done) => setTimeout(done, 180));
+            await openCaptureEditor();
+          } finally {
+            if (window && !window.isDestroyed()) window.setOpacity(1);
+          }
+        },
         current: () => captureWindow.current(),
         retake: () => captureWindow.retake(),
         close: () => captureWindow.close(),

@@ -14,6 +14,7 @@ import type { PrefsStore } from "../prefs";
 import type { DesktopUpdater } from "../updater";
 
 export interface CaptureIpc {
+  open(target: CaptureTarget): Promise<void>;
   current(): CaptureShot | null;
   retake(): Promise<CaptureShot>;
   close(): void;

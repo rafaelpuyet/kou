@@ -40,6 +40,10 @@ export function registerMediaHandlers(ctx: IpcContext): void {
     return true;
   });
 
+  handle("capture:open", async (_event, raw: unknown) => {
+    const target = sanitizeTarget(raw);
+    if (target) await deps.capture.open(target);
+  });
   handle("capture:current", () => {
     try {
       return deps.capture.current();

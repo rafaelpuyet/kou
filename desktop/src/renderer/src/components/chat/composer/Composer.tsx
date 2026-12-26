@@ -1,4 +1,5 @@
 import { VoiceBars } from "../../VoiceBars";
+import { getBridge } from "../../../lib/bridge";
 import { formatBytes, formatDuration } from "../../../lib/format";
 import { Icon } from "../../Icon";
 import { KouGlass } from "../../KouGlass";
@@ -7,6 +8,8 @@ import { type ComposerProps, useComposer } from "./useComposer";
 
 export function Composer(props: ComposerProps) {
   const {
+    activeId,
+    sessionId,
     pendingUpload,
     pendingTask,
     replyTo,
@@ -193,6 +196,18 @@ export function Composer(props: ComposerProps) {
                   >
                     <Icon name="image" />
                     <span>{t("chat.attachImage")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void getBridge()?.capture.open({ instanceId: activeId, sessionId });
+                    }}
+                  >
+                    <Icon name="camera" />
+                    <span>{t("chat.attachScreen")}</span>
                   </button>
                   <button
                     type="button"

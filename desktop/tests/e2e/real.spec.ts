@@ -204,10 +204,8 @@ test.describe("real harness", () => {
         "Segunda",
       );
 
-      await launched.app.evaluate(() => {
-        const open = (globalThis as { __kouOpenCapture?: () => Promise<void> }).__kouOpenCapture;
-        return open?.();
-      });
+      await page.locator(".composer-attach").click();
+      await page.getByRole("menuitem", { name: "Capture the screen" }).click();
       const capturePage = await waitForCapturePage(launched.app);
       await capturePage.locator(".capture-app").waitFor({ state: "visible" });
       // First drag over the screen to pick the region, then the annotation layer appears.

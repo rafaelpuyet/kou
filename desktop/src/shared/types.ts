@@ -196,6 +196,8 @@ export interface KouBridge {
     setActive(active: boolean): Promise<void>;
   };
   capture: {
+    /** Takes the screen without this window; the capture goes to `target`. */
+    open(target: CaptureTarget): Promise<void>;
     current(): Promise<CaptureShot | null>;
     retake(): Promise<CaptureShot>;
     close(): Promise<void>;
