@@ -99,7 +99,7 @@ function baseMocks() {
       {
         name: "oc-go",
         baseURL: "https://example.test/v1",
-        models: [{ id: "main/model", context: 128000, images: false, reasoning: true }],
+        models: [{ id: "main/model", context: 128000, images: false, reasoning: true, reasoningLevels: ["low", "max"] }],
       },
     ],
     levels: ["low", "medium", "high"],
@@ -293,6 +293,9 @@ it("adds, saves and removes model profiles from the unified models section", asy
   expect(defaultRow.querySelector(".model-profile-badge")?.textContent).toBe("Default");
   expect(within(defaultRow).getByRole("button", { name: /OpenCode Go \/ main\/model/ })).toBeTruthy();
   expect(within(section).queryByRole("button", { name: "Remove Default" })).toBeNull();
+  // The levels are the ones the provider publishes for the model.
+  const levels = within(defaultRow).getByLabelText("Reasoning");
+  expect(within(levels).getAllByRole("option").map((option) => option.textContent)).toEqual(["Default", "Low", "Maximum"]);
   fireEvent.click(within(section).getByRole("button", { name: "Create profile" }));
   const added = section.querySelectorAll(".model-profile-row")[1] as HTMLElement;
   fireEvent.change(within(added).getByLabelText("Name"), { target: { value: "deep" } });

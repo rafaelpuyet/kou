@@ -5,6 +5,8 @@ export interface CatalogModel {
   context: number | null;
   images: boolean;
   reasoning: boolean | null;
+  /** Published by the provider, from less to more; absent when it does not say. */
+  reasoningLevels?: string[];
   free?: boolean;
 }
 
@@ -103,12 +105,14 @@ export interface Inventory {
 }
 export function parseCatalogModel(raw: unknown): CatalogModel {
   const json = asObject(raw);
+  const levels = list(json.reasoningLevels).filter((level): level is string => typeof level === "string" && level !== "");
   return {
     id: str(json.id),
     context: typeof json.context === "number" ? json.context : null,
     images: json.images === true,
     reasoning: typeof json.reasoning === "boolean" ? json.reasoning : null,
     free: json.free === true,
+    ...(levels.length > 0 ? { reasoningLevels: levels } : {}),
   };
 }
 

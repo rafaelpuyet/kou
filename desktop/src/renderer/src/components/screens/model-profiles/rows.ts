@@ -7,7 +7,7 @@ import type {
 import type { MessageKey } from "../../../i18n";
 import { modelRef } from "../../../lib/modelProfiles";
 import { parseContextOverride } from "../tuning";
-import { levelLabel, providerName, type Translate } from "../helpers";
+import { levelLabel, modelLevels, providerName, type Translate } from "../helpers";
 
 export const REASONING_LEVELS = [
   "provider-default",
@@ -16,6 +16,7 @@ export const REASONING_LEVELS = [
   "medium",
   "high",
   "xhigh",
+  "max",
   "none",
 ] as const;
 
@@ -178,6 +179,12 @@ export function signature(rows: ProfileRow[]): string {
       },
     })),
   );
+}
+
+export function targetLevels(target: TargetRow, catalog: ModelCatalog | null): string[] {
+  const published = modelLevels(catalog, catalogModelValue(target, catalog));
+  const levels: string[] = published ? ["provider-default", ...published] : [...REASONING_LEVELS];
+  return levels.includes(target.reasoning) ? levels : [...levels, target.reasoning];
 }
 
 export function reasoningLabel(level: string, t: Translate): string {

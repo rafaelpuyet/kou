@@ -2,6 +2,7 @@ import { useI18n } from "../../i18n";
 import { Icon } from "../Icon";
 import { ModelPicker } from "./model-fields/picker";
 import { ReasoningField } from "./model-fields/reasoning";
+import { modelLevels } from "./helpers";
 import type { ModelFieldsProps } from "./model-fields/types";
 
 export function ModelFields({
@@ -29,7 +30,7 @@ export function ModelFields({
 
   return (
     <>
-      <div className="field">
+      {onModel && <div className="field">
         <span className="field-label field-label-icon" id={modelLabelId}>
           <Icon name="cpu" size={14} />
           {t("settings.model")}
@@ -44,7 +45,7 @@ export function ModelFields({
             placeholder={t("settings.modelPlaceholder")}
             disabled={disabled}
             onChange={(next) => {
-              onModel(next);
+              onModel?.(next);
               if (fallback === next) onFallback("");
             }}
           />
@@ -62,19 +63,19 @@ export function ModelFields({
               spellCheck={false}
               onChange={(event) => {
                 const next = event.target.value;
-                onModel(next);
+                onModel?.(next);
                 if (fallback === next) onFallback("");
               }}
             />
           </div>
         )}
-      </div>
+      </div>}
 
       <ReasoningField
         id={reasoningId}
         labelId={reasoningLabelId}
         label={t("settings.reasoning")}
-        levels={levels}
+        levels={modelLevels(catalog, model) ?? levels}
         value={reasoning}
         placeholder={t("settings.reasoningPlaceholder")}
         disabled={disabled}
@@ -125,7 +126,7 @@ export function ModelFields({
           id={`${idPrefix}-fallback-reasoning`}
           labelId={`${idPrefix}-fallback-reasoning-label`}
           label={t("settings.fallbackReasoning")}
-          levels={levels}
+          levels={modelLevels(catalog, fallback) ?? levels}
           value={fallbackReasoning}
           placeholder={t("settings.reasoningPlaceholder")}
           disabled={disabled}

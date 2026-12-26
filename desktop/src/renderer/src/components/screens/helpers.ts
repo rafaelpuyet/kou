@@ -1,4 +1,4 @@
-import type { ConnectorReport, Routine } from "../../api/models";
+import type { ConnectorReport, ModelCatalog, Routine } from "../../api/models";
 import type { MessageKey } from "../../i18n/en";
 import type { HostState } from "../../../../shared/types";
 import { formatClock } from "../../lib/format";
@@ -62,6 +62,11 @@ export function providerLabel(provider: { provider: string; name?: string }): st
   return provider.name?.trim() || providerName(provider.provider);
 }
 
+/** The levels the provider publishes for a model, if it does. */
+export function modelLevels(catalog: ModelCatalog | null, id: string): string[] | undefined {
+  return catalog?.providers.flatMap((provider) => provider.models).find((model) => model.id === id)?.reasoningLevels;
+}
+
 export function levelLabel(level: string, t: Translate): string {
   switch (level) {
     case "minimal":
@@ -74,6 +79,8 @@ export function levelLabel(level: string, t: Translate): string {
       return t("reasoning.high");
     case "xhigh":
       return t("reasoning.xhigh");
+    case "max":
+      return t("reasoning.max");
     case "none":
       return t("reasoning.none");
     default:

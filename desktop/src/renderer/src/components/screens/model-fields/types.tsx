@@ -8,7 +8,8 @@ export interface ModelFieldsProps {
   reasoning: string;
   fallback: string;
   fallbackReasoning?: string;
-  onModel: (value: string) => void;
+  /** Without it the model is chosen elsewhere. */
+  onModel?: (value: string) => void;
   onReasoning: (value: string) => void;
   onFallback: (value: string) => void;
   onFallbackReasoning?: (value: string) => void;

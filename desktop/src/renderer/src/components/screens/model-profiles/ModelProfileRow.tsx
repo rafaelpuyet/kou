@@ -6,10 +6,10 @@ import { Icon } from "../../Icon";
 import { ProviderLogo } from "../../ProviderLogo";
 import { ModelPicker } from "../model-fields/picker";
 import {
-  REASONING_LEVELS,
   catalogModelValue,
   reasoningLabel,
   splitCatalogChoice,
+  targetLevels,
   targetSummary,
   type ProfileRow,
   type TargetRow,
@@ -168,7 +168,7 @@ function TargetFields({
             disabled={saving}
             onChange={(event) => onTargetChange(side, { reasoning: event.target.value })}
           >
-            {REASONING_LEVELS.map((level) => (
+            {targetLevels(target, catalog).map((level) => (
               <option key={level} value={level}>
                 {reasoningLabel(level, t)}
               </option>
