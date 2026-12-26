@@ -127,6 +127,33 @@ describe("session list refresh from push events", () => {
     }
   });
 
+  it("opens a new session even when the server announces it before its list arrives", async () => {
+    const kou = { id: "s1", name: "Kou", default: true, createdAt: 1, lastAt: 1 };
+    const created = { id: "s2", name: "Trips", default: false, createdAt: 2, lastAt: 2 };
+    const answers: Array<() => void> = [];
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (init?.method === "POST") return Promise.resolve(jsonResponse({ session: created }, 201));
+      if (new URL(input).pathname !== "/sessions") {
+        return Promise.resolve(jsonResponse({ messages: [], cursor: 0, epoch: "e1" }));
+      }
+      return new Promise<Response>((resolve) => {
+        answers.push(() => resolve(jsonResponse({ sessions: [kou, created] })));
+      });
+    });
+    const manager = await import("../../src/renderer/src/session/manager");
+    useSessionsStore.getState().setSessions(INSTANCE, [{ ...kou, createdAt: "", lastAt: "" }]);
+
+    const creating = manager.createSession(INSTANCE, "Trips");
+    await until(() => answers.length === 1);
+    const announced = manager.refreshSessions(INSTANCE);
+    await until(() => answers.length === 2);
+    answers[0]?.();
+    await creating;
+    answers[1]?.();
+    await announced;
+    expect(useSessionsStore.getState().byInstance[INSTANCE]?.activeId).toBe("s2");
+  });
+
   it("does not create a runtime when stopped during an in-flight start", async () => {
     let releaseToken: ((token: string) => void) | undefined;
     const token = vi.fn(

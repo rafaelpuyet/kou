@@ -137,6 +137,10 @@ export async function createSession(instanceId: string, name: string): Promise<S
   const created = await api.createSession(name);
   const list = await refreshSessions(instanceId);
   const session = list.find((item) => item.id === created.id) ?? created;
+  // The server also announces the new session, and that newer request can still be on its way.
+  if (!sessionsOf(instanceId).some((item) => item.id === session.id)) {
+    useSessionsStore.getState().setSessions(instanceId, list, session.id);
+  }
   selectSession(instanceId, session.id);
   return session;
 }
