@@ -162,6 +162,10 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, name: "persisted model media capabilities", up: (db) => {
     db.exec(MODEL_CAPABILITIES_SCHEMA);
   } },
+  { version: 10, name: "first run state", up: (db) => {
+    db.exec(`CREATE TABLE setup(finished_at TEXT NOT NULL);
+      INSERT INTO setup SELECT max(created_at) FROM sessions HAVING count(*) > 0`);
+  } },
 ];
 
 function schemaVersion(db: DatabaseSync): number {

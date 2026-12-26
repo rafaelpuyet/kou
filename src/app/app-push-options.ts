@@ -19,6 +19,7 @@ import { readSettings, applySettings } from "./settings/settings.js";
 import { configFilePath } from "../config/index.js";
 import { createCatalogHandlers } from "./models/app-catalog.js";
 import { createDictationHandlers } from "./app-dictation.js";
+import { createSetupHandlers } from "./app-setup.js";
 import type { AppBase } from "./app-bootstrap.js";
 import type { ModelsSubsystem } from "./models/app-models.js";
 import type { VoiceSubsystem } from "./app-voice.js";
@@ -160,5 +161,6 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
     },
     connectors: catalogHandlers.connectors,
     providers: catalogHandlers.providers,
+    setup: createSetupHandlers({ base, models, voice, memory }),
   };
 }

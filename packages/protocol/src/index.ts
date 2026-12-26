@@ -4,6 +4,7 @@ export * from "./events.js";
 export * from "./messages.js";
 export * from "./call.js";
 export * from "./config.js";
+export * from "./setup.js";
 export * from "./tunnel.js";
 export * from "./update.js";
 export * from "./voice.js";

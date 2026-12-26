@@ -1,4 +1,5 @@
-import type { RoutineTitleCode, UpdateStatus } from "@kou/protocol";
+import type { RoutineTitleCode, SetupSession, SetupState, UpdateStatus } from "@kou/protocol";
+import type { SessionInfo } from "../../session/sessions.js";
 import type { ConnectorCredential, ConnectorReport } from "../../llm/connectors/index.js";
 import type { CredentialTest } from "../../llm/connectors/probe.js";
 import type { GoogleService } from "../../integrations/google.js";
@@ -184,6 +185,11 @@ export interface PushOptions {
   modelProfiles?: LiveModelProfilesOptions;
   /** Global decision model used only by codemode `classify`. */
   decisionModel?: LiveDecisionModelOptions;
+  /** The first run, owned by the server so any app can go on with it (`/setup`). */
+  setup?: {
+    state: () => Promise<SetupState>;
+    finish: (sessions: readonly SetupSession[]) => Promise<SessionInfo[]>;
+  };
   /** Aggregated local token usage; `days` is 7, 30 or 0 for all time. */
   usage?: (days: number) => unknown | Promise<unknown>;
 }

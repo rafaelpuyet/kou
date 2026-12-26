@@ -39,6 +39,7 @@ export async function rig(
     permissions?: PushOptions["permissions"];
     modelProfiles?: PushOptions["modelProfiles"];
     providers?: PushOptions["providers"];
+    setup?: PushOptions["setup"];
     decisionModel?: PushOptions["decisionModel"];
     usage?: PushOptions["usage"];
     resolveSession?: PushOptions["resolveSession"];
@@ -64,6 +65,7 @@ export async function rig(
     ...(opts.permissions !== undefined ? { permissions: opts.permissions } : {}),
     ...(opts.modelProfiles !== undefined ? { modelProfiles: opts.modelProfiles } : {}),
     ...(opts.providers !== undefined ? { providers: opts.providers } : {}),
+    ...(opts.setup !== undefined ? { setup: opts.setup } : {}),
     ...(opts.decisionModel !== undefined ? { decisionModel: opts.decisionModel } : {}),
     ...(opts.usage !== undefined ? { usage: opts.usage } : {}),
     ...(opts.resolveSession !== undefined ? { resolveSession: opts.resolveSession } : {}),

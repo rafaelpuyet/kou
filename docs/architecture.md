@@ -63,7 +63,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `memory/` | knowledge notes (markdown with wikilinks) |
 | `memory/journal/default/` | daily journal (`DD-MM-YYYY.md`, `## <session name>` sections with `### HH:MM` blocks; empty sessions carry an explicit marker) |
 | `profiles/default/activity/` | dated working reports for Journal, outside the memory search index |
-| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`) |
+| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`), `setup` (one row once the first run is finished) |
 | `.cache/memory-search/default/index.sqlite` | derived search index (deletable; rebuilds from the markdown) |
 | `models/` | in-process ONNX models (embeddings, reranker, speech-to-text), downloaded on first use |
 | `push/queue.sqlite` | permanent client events, including tool progress, confirmations, reactions and pending interaction references |
@@ -697,6 +697,14 @@ schemas, not just message text.
   session it does not know and after a reconnection or queue reset, retrying from the poll loop until it
   succeeds; what it kept about a session that is gone (drafts, outbox, unread, notifications) is dropped, and
   if it was open the default one takes its place.
+- **First run** — the server owns it, so an app paired later goes on where another left it.
+  `GET /setup` returns `{ step, model, downloads }`: `step` is `model` while the default profile has no usable
+  model, `sessions` until the person decides which chats to start with, then `done`; `downloads` lists `tts`, `stt`,
+  `embedder` and `reranker` with `{ id, state, progress, error? }`. `POST /setup/finish` takes
+  `{ sessions?: [{ name, context? }] }` (up to 8; none keeps the initial session), renames the initial session to
+  the first one, creates the rest, stores each context in its session as a product note and returns
+  `{ state, sessions }`; repeating it adds nothing. An upgraded installation and one where the person already wrote in a
+  chat are `done` (`src/setup/setup.ts`).
 - **Read state** is shared by every client. `POST /sessions/read` (`id`, `through`: the last event id
   shown) moves the session's mark forward only, returns `{ unread }` and, when there was something new,
   pushes `{kind: "read", sessionId, through}` so the others clear their count. The mark is that event;

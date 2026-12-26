@@ -17,6 +17,7 @@ import { handleProviderRoutes } from "./provider-routes.js";
 import { handleQuestionRoutes } from "./question-routes.js";
 import { handleRoutineRoutes } from "./routine-routes.js";
 import { handleSessionRoutes } from "./session-routes.js";
+import { handleSetupRoutes } from "./setup-routes.js";
 import { handleVoiceRoutes } from "./voice-routes.js";
 import {
   handleGoogleAuthed,
@@ -57,6 +58,7 @@ export async function route(
   if (await handleQuestionRoutes(ctx, req, res, url, method)) return;
   if (await handleHistory(ctx, req, res, url, method)) return;
   if (await handleSessionRoutes(ctx, req, res, url, method)) return;
+  if (await handleSetupRoutes(ctx, req, res, url, method)) return;
   if (await handleRoutineRoutes(ctx, req, res, url, method)) return;
   if (await handleConnectorRoutes(ctx, req, res, url, method)) return;
   if (await handleProviderRoutes(ctx, req, res, url, method)) return;
