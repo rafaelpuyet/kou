@@ -20,6 +20,8 @@ extraResources:
     to: icon.ico
   - from: resources/tray
     to: tray
+  - from: resources/icons/LICENSE.txt
+    to: licenses/icons.txt
 win:
   icon: resources/icon.ico
   target:
