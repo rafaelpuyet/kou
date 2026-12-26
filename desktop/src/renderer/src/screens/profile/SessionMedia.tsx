@@ -12,6 +12,14 @@ const TABS: MediaTab[] = ["photos", "files", "audios", "links"];
 const STEP = 30;
 const WEEK_MS = 7 * 86_400_000;
 
+function readablePath(pathname: string): string {
+  try {
+    return decodeURI(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 export function SessionMedia({ instanceId, sessionId, offline }: { instanceId: string; sessionId: string; offline: boolean }) {
   const { t, locale } = useI18n();
   const { entries, hasMore, loading, failed, load } = useSessionMedia(instanceId, sessionId, offline);
@@ -47,7 +55,7 @@ export function SessionMedia({ instanceId, sessionId, offline }: { instanceId: s
           <Icon name="globe" size={20} />
           <span>
             <strong>{host}</strong>
-            {pathname !== "/" && <small>{decodeURI(pathname)}</small>}
+            {pathname !== "/" && <small>{readablePath(pathname)}</small>}
           </span>
           <small>{when(entry.at)}</small>
           <Icon name="chevronRight" size={16} />

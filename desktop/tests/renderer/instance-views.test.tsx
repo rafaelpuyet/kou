@@ -242,7 +242,7 @@ it("shows what a session shared, its pending work and its model profile", async 
   const page = (messages: object[], before: number | null) =>
     parseHistoryPage({ messages: messages.map((message) => ({ kind: "user", at: new Date().toISOString(), ...message })), cursor: 9, before });
   history
-    .mockResolvedValueOnce(page([{ id: 8, text: "Read https://example.com/guide." }], 5))
+    .mockResolvedValueOnce(page([{ id: 8, text: "Read https://example.com/guide. Not https://[ but https://example.com/100%" }], 5))
     .mockResolvedValueOnce(
       page([{ id: 2, text: "", attachment: { path: "/m/plan.txt", name: "plan.txt", mime: "text/plain", bytes: 20 } }], null),
     );
@@ -251,8 +251,9 @@ it("shows what a session shared, its pending work and its model profile", async 
   expect(await screen.findByText("2 open, 1 overdue")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Files 1" }));
   expect(screen.getByText("plan.txt")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Links 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Links 2" }));
   expect(screen.getByTitle("https://example.com/guide")).toBeTruthy();
+  expect(screen.getByTitle("https://example.com/100%").textContent).toContain("/100%");
   expect(history).toHaveBeenLastCalledWith(expect.objectContaining({ before: 5, sessionId: "s" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Model profile" }));

@@ -56,7 +56,7 @@ export function useSessionMedia(instanceId: string, sessionId: string, offline: 
           }
           for (const [link] of messageDisplayText(item.text).matchAll(LINK)) {
             const url = link.replace(/[.,;:!?*_]+$/, "");
-            found.push({ ...base, key: url, tab: "links", url });
+            if (URL.canParse(url)) found.push({ ...base, key: url, tab: "links", url });
           }
         }
         position.current = { before: page.before ?? undefined, epoch: page.epoch ?? undefined };
