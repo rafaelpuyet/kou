@@ -253,7 +253,8 @@ resolved provider plan.
 
 `GET /usage?days=N` is authenticated with the device token like `/settings`. `days` is `7`, `30`
 or `0`/omitted for all time (anything else is a `400`). The response is `{ from, to, totals,
-byDay, byProviderModel, byRoutine, bySession, byOrigin }` with local dates and totals `{ requests,
+byDay, byProviderModel, byRoutine, bySession, bySessionModel, byOrigin }` (`bySessionModel` crosses each session
+with the provider and model it used) with local dates and totals `{ requests,
 ok, failed, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }`; failed counts errors
 and aborted attempts. Sessions resolve their name from the session store and fall back to the id
 when the session no longer exists. The desktop Settings screen has a Usage section with the

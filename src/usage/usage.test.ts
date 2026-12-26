@@ -104,6 +104,9 @@ describe("local usage ledger", () => {
         ["s1", "Work", 1],
       ]);
       assert.deepEqual(week.byOrigin.map((row) => [row.origin, row.requests]), [["chat", 2], ["routine", 1]]);
+      const mixed = [["s1", "m1"], ["s1", "m2"], ["s2", "m1"], ["s1", "m1"], [undefined, "m1"]] as const;
+      const crossed = summarizeUsage(dir, 0, { now, entries: mixed.map(([sessionId, model]) => entry({ sessionId, model })) });
+      assert.deepEqual(crossed.bySessionModel.map((row) => [row.name, row.model, row.requests]), [["s1", "m1", 2], ["s1", "m2", 1], ["s2", "m1", 1]]);
       assert.equal(summarizeUsage(dir, 30, { now }).totals.requests, 4);
       assert.equal(summarizeUsage(dir, 0, { now }).from, null);
 

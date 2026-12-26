@@ -39,6 +39,8 @@ export interface UsageSummary {
   byProviderModel: Array<{ provider: string; model: string } & UsageTotals>;
   byRoutine: Array<{ name: string } & UsageTotals>;
   bySession: Array<{ sessionId: string; name: string } & UsageTotals>;
+  /** Which model each session used; work without a session is only in the other tables. */
+  bySessionModel: Array<{ sessionId: string; name: string; provider: string; model: string } & UsageTotals>;
   byOrigin: Array<{ origin: UsageOrigin } & UsageTotals>;
 }
 
@@ -213,6 +215,7 @@ export function summarizeUsage(
   const byProviderModel = new Map<string, { provider: string; model: string } & UsageTotals>();
   const byRoutine = new Map<string, { name: string } & UsageTotals>();
   const bySession = new Map<string, { sessionId: string } & UsageTotals>();
+  const bySessionModel = new Map<string, UsageSummary["bySessionModel"][number]>();
   const byOrigin = new Map<UsageOrigin, UsageTotals>();
 
   for (const entry of entries) {
@@ -243,6 +246,16 @@ export function summarizeUsage(
       };
       addEntry(session, entry);
       bySession.set(entry.sessionId, session);
+      const crossKey = `${entry.sessionId}\u0000${pairKey}`;
+      const cross = bySessionModel.get(crossKey) ?? {
+        sessionId: entry.sessionId,
+        name: opts.sessionNames?.get(entry.sessionId) ?? entry.sessionId,
+        provider: entry.provider,
+        model: entry.model,
+        ...emptyTotals(),
+      };
+      addEntry(cross, entry);
+      bySessionModel.set(crossKey, cross);
     }
     const origin = byOrigin.get(entry.origin) ?? emptyTotals();
     addEntry(origin, entry);
@@ -273,6 +286,10 @@ export function summarizeUsage(
         cacheWriteTokens: session.cacheWriteTokens,
       }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.sessionId.localeCompare(b.sessionId)),
+    bySessionModel: [...bySessionModel.values()].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.sessionId.localeCompare(b.sessionId)
+        || a.provider.localeCompare(b.provider) || a.model.localeCompare(b.model),
+    ),
     byOrigin: ORIGINS.flatMap((origin) => {
       const aggregate = byOrigin.get(origin);
       return aggregate === undefined ? [] : [{ origin, ...aggregate }];
