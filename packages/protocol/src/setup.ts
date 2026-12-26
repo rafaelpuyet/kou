@@ -19,11 +19,36 @@ export const SetupDownloadSchema = z.looseObject({
 });
 export type SetupDownload = z.infer<typeof SetupDownloadSchema>;
 
+export const SetupMessageSchema = z.looseObject({
+  role: z.enum(["user", "assistant"]),
+  text: z.string(),
+  at: z.string(),
+});
+export type SetupMessage = z.infer<typeof SetupMessageSchema>;
+
+export const SetupProposalSchema = z.looseObject({
+  /** Why it starts this way, in the person's language. */
+  reason: z.string(),
+  sessions: z.array(SetupSessionSchema),
+});
+export type SetupProposal = z.infer<typeof SetupProposalSchema>;
+
+export const SetupMessageRequestSchema = z.strictObject({
+  text: z.string().trim().min(1).max(4000),
+});
+export type SetupMessageRequest = z.infer<typeof SetupMessageRequestSchema>;
+
 export const SetupStateSchema = z.looseObject({
   /** What is left: choose a model, decide the sessions, or nothing. */
   step: z.enum(["model", "sessions", "done"]),
   model: z.looseObject({ provider: z.string(), model: z.string() }).nullable(),
   downloads: z.array(SetupDownloadSchema),
+  /** The conversation that decides the sessions; empty once the first run is finished. */
+  messages: z.array(SetupMessageSchema),
+  /** The latest proposal, not created until `POST /setup/finish` accepts it. */
+  proposal: SetupProposalSchema.nullable(),
+  /** A reply is being written, maybe for another device. */
+  busy: z.boolean(),
 });
 export type SetupState = z.infer<typeof SetupStateSchema>;
 

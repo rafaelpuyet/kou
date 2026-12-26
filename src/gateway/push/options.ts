@@ -188,6 +188,8 @@ export interface PushOptions {
   /** The first run, owned by the server so any app can go on with it (`/setup`). */
   setup?: {
     state: () => Promise<SetupState>;
+    /** False while another reply is being written. */
+    message: (text: string) => Promise<boolean>;
     finish: (sessions: readonly SetupSession[]) => Promise<SessionInfo[]>;
   };
   /** Aggregated local token usage; `days` is 7, 30 or 0 for all time. */

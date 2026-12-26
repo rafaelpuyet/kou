@@ -698,9 +698,14 @@ schemas, not just message text.
   succeeds; what it kept about a session that is gone (drafts, outbox, unread, notifications) is dropped, and
   if it was open the default one takes its place.
 - **First run** — the server owns it, so an app paired later goes on where another left it.
-  `GET /setup` returns `{ step, model, downloads }`: `step` is `model` while the default profile has no usable
+  `GET /setup` returns `{ step, model, downloads, messages, proposal, busy }`: `step` is `model` while the default profile has no usable
   model, `sessions` until the person decides which chats to start with, then `done`; `downloads` lists `tts`, `stt`,
-  `embedder` and `reranker` with `{ id, state, progress, queued?, error? }`, in the order they download. `POST /setup/finish` takes
+  `embedder` and `reranker` with `{ id, state, progress, queued?, error? }`, in the order they download. During `sessions`,
+  `POST /setup/message` (`{ text }`) talks with the chosen model, which proposes chats and creates none, and returns the
+  new state: `messages` is the conversation, `proposal` the latest `{ reason, sessions: [{ name, context }] }` or null, and
+  `busy` tells that a reply is being written. It answers `409 not_ready` outside that step, `409 busy` during another reply
+  and `502 { error, code, retryable, actions }` when the model fails, storing nothing, so the same text can be sent
+  again. The transcript stays in `messages` under the agent `setup` (`src/setup/setup-agent.ts`). `POST /setup/finish` takes
   `{ sessions?: [{ name, context? }] }` (up to 8; none keeps the initial session), renames the initial session to
   the first one, creates the rest, stores each context in its session as a product note and returns
   `{ state, sessions }`; repeating it adds nothing. An upgraded installation and one where the person already wrote in a
