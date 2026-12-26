@@ -222,10 +222,40 @@
   color: var(--risk);
 }
 
-.usage-name {
+.usage-name,
+.usage-model {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.usage-model {
+  margin: 0;
+  font-size: var(--text-bar);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.usage-model small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.usage-open {
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.usage-open:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.usage-back {
+  justify-self: start;
 }
 
 @container (max-width: 640px) {

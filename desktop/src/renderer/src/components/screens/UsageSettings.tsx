@@ -5,7 +5,8 @@ import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
 import { Segmented } from "./Segmented";
 import { UsageDays, UsageSplit } from "./usage/UsageBars";
-import { UsageTable } from "./usage/UsageTable";
+import { UsageModelDetail } from "./usage/UsageModelDetail";
+import { type UsageModel, UsageTable } from "./usage/UsageTable";
 import { compactNumber, totalTokens } from "./usage/usage";
 
 type Period = "7" | "30" | "all";
@@ -23,6 +24,7 @@ export function UsageSettings({
   const toast = useAppStore((state) => state.toast);
   const [period, setPeriod] = useState<Period>("7");
   const [snapshot, setSnapshot] = useState<UsageSnapshot | null | undefined>(undefined);
+  const [model, setModel] = useState<Pick<UsageModel, "provider" | "model"> | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -82,6 +84,7 @@ export function UsageSettings({
     }
   }
 
+  const opened = model && snapshot?.byProviderModel.find((row) => row.provider === model.provider && row.model === model.model);
   const requests = snapshot?.totals.requests ?? 0;
   const failures = snapshot?.totals.failed ?? 0;
   const telemetryDisabled = activeId === null || telemetryEnabled === null || savingTelemetry;
@@ -127,6 +130,8 @@ export function UsageSettings({
         <div className="usage-panel">
           {requests === 0 ? (
             <p className="section-hint usage-empty">{t("settings.usageEmpty")}</p>
+          ) : opened ? (
+            <UsageModelDetail snapshot={snapshot} model={opened} onBack={() => setModel(null)} />
           ) : (
             <>
               <p className="usage-total">
@@ -135,7 +140,7 @@ export function UsageSettings({
               </p>
               <UsageSplit totals={snapshot.totals} />
               <UsageDays days={snapshot.byDay} />
-              <UsageTable snapshot={snapshot} />
+              <UsageTable snapshot={snapshot} onModel={setModel} />
             </>
           )}
         </div>

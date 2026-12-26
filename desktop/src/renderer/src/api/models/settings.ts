@@ -38,6 +38,8 @@ export interface UsageSnapshot {
   byProviderModel: Array<{ provider: string; model: string } & UsageTotals>;
   byRoutine: Array<{ name: string } & UsageTotals>;
   bySession: Array<{ sessionId: string; name: string } & UsageTotals>;
+  /** Absent on a server that does not cross sessions and models. */
+  bySessionModel?: Array<{ sessionId: string; name: string; provider: string; model: string } & UsageTotals>;
   byOrigin: Array<{ origin: string } & UsageTotals>;
 }
 
@@ -152,6 +154,20 @@ export function parseUsageSnapshot(raw: unknown): UsageSnapshot | null {
         ...parseUsageTotals(row),
       };
     }),
+    ...(Array.isArray(json.bySessionModel)
+      ? {
+          bySessionModel: json.bySessionModel.map((item) => {
+            const row = asObject(item);
+            return {
+              sessionId: str(row.sessionId),
+              name: str(row.name) || str(row.sessionId),
+              provider: str(row.provider),
+              model: str(row.model),
+              ...parseUsageTotals(row),
+            };
+          }),
+        }
+      : {}),
     byOrigin: list(json.byOrigin).map((item) => {
       const row = asObject(item);
       return { origin: str(row.origin), ...parseUsageTotals(row) };

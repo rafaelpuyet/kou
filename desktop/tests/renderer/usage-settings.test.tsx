@@ -114,6 +114,26 @@ describe("usage settings panel", () => {
     await waitFor(() => expect(api.usage).toHaveBeenCalledWith(0));
   });
 
+  it("opens a model with the sessions that used it, unless the server does not cross them", async () => {
+    const base = usageSnapshot();
+    const session = { sessionId: "s1", name: "Work", provider: "acme", model: "m1" };
+    api.usage.mockResolvedValueOnce(usageSnapshot({
+      bySessionModel: [{ ...base.totals, ...session }, { ...base.totals, ...session, name: "Trips", sessionId: "s2", model: "m2" }],
+    }));
+    const { unmount } = render(<Harness />);
+    fireEvent.click(await screen.findByRole("button", { name: "m1" }));
+    expect(screen.getByRole("row", { name: /Work/ })).toBeTruthy();
+    expect(screen.queryByRole("row", { name: /Trips/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All usage" }));
+    expect(screen.getByRole("button", { name: "m1" })).toBeTruthy();
+    unmount();
+
+    api.usage.mockResolvedValueOnce(base);
+    render(<Harness />);
+    await screen.findByText("m1");
+    expect(screen.queryByRole("button", { name: "m1" })).toBeNull();
+  });
+
   it("shows the empty state and an error with retry", async () => {
     api.usage.mockResolvedValueOnce(
       usageSnapshot({
