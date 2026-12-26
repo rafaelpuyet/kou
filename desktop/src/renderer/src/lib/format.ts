@@ -49,6 +49,15 @@ export function formatDayLabel(
   }
 }
 
+/** Short time for a list: the hour today, then yesterday, the weekday and the date. */
+export function formatListTime(atMs: number, locale: "en" | "es", yesterday: string, now = Date.now()): string {
+  if (isSameDay(atMs, now)) return formatClock(atMs, locale);
+  if (isSameDay(atMs, now - 86_400_000)) return yesterday;
+  const recent = now - atMs < 6 * 86_400_000;
+  const text = new Intl.DateTimeFormat(intlLocale(locale), recent ? { weekday: "long" } : { day: "numeric", month: "short" }).format(atMs);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function formatRelative(atMs: number, locale: "en" | "es", now = Date.now()): string {
   if (!atMs) return "";
   const diff = atMs - now;

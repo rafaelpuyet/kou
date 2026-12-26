@@ -46,13 +46,13 @@
 }
 
 .switch[aria-checked="true"] {
-  background: var(--action);
+  background: var(--accent);
   border-color: transparent;
 }
 
 .switch[aria-checked="true"]::after {
   transform: translateX(16px);
-  background: var(--action-ink);
+  background: var(--paper-canvas);
 }
 
 /* Cards */
@@ -90,9 +90,9 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--action);
-  color: var(--action-ink);
-  font-size: 10.5px;
+  background: var(--accent);
+  color: var(--paper-canvas);
+  font-size: 11.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -103,7 +103,7 @@
   z-index: 60;
   min-width: 200px;
   padding: 6px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-menu);
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--pop-shadow);
@@ -125,11 +125,13 @@
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   width: 100%;
-  padding: 9px 10px;
-  border-radius: var(--radius-md);
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
   font-size: var(--text-ui);
+  font-weight: 500;
   color: var(--text);
   text-align: left;
 }
@@ -139,7 +141,13 @@
   background: var(--touch);
 }
 
-.menu-item.danger {
+.menu-item > svg:not([data-emblem]) {
+  flex: none;
+  color: var(--text-2);
+}
+
+.menu-item.danger,
+.menu-item.danger > svg {
   color: var(--risk);
 }
 
@@ -185,7 +193,7 @@
   overflow: auto;
   padding: var(--air-xl);
   border-radius: var(--radius-xl);
-  background: var(--surface);
+  background: var(--paper-canvas);
   border: 1px solid var(--border);
   box-shadow: var(--dialog-shadow);
   animation: kou-pop-in var(--motion-panel) var(--motion-settle);
@@ -217,6 +225,9 @@
   gap: var(--air-sm);
   margin-top: var(--air-lg);
 }
+
+.emblem-field { border: 0; margin: 0; padding: 0; }
+.emblem-field legend { padding: 0 0 6px; }
 
 .session-dialog .field {
   margin-top: var(--air-md);

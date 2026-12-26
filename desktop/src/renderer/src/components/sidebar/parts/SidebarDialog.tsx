@@ -1,9 +1,10 @@
 
 
+import { SessionEmblem, marks } from "../../SessionEmblem";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
-  const { confirmDelete, deleted, dialog, dialogBusy, dialogError, nameInput, nameRef, setDialog, setDialogError, setNameInput, sessionsOf, submitName, t } = props;
+  const { confirmDelete, deleted, dialog, dialogBusy, dialogError, filtered, nameInput, nameRef, newEmblem, setNewEmblem, setDialog, setDialogError, setNameInput, sessionsOf, submitName, t } = props;
 
   const onlySession = dialog?.kind === "delete" && sessionsOf(dialog.instanceId).length <= 1;
 
@@ -66,11 +67,12 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
           <>
             <h2 id="session-dialog-title" className="dialog-title">
               {dialog.kind === "create"
-                ? t("sessions.createTitle")
+                ? t("sessions.createTitle", { name: filtered.find((item) => item.id === dialog.instanceId)?.name ?? "" })
                 : dialog.kind === "rename"
                   ? t("sessions.renameTitle")
                   : t("identity.rename")}
             </h2>
+            {dialog.kind === "create" && <p className="dialog-body">{t("sessions.createHint")}</p>}
             <div className="field">
               <label className="field-label" htmlFor="session-dialog-name">
                 {dialog.kind === "instance" ? t("profile.name") : t("sessions.nameLabel")}
@@ -98,6 +100,24 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
                 }}
               />
             </div>
+            {dialog.kind === "create" && (
+              <fieldset className="field emblem-field">
+                <legend className="field-label">{t("sessions.emblemLabel")}</legend>
+                <div className="emblem-grid">
+                  {marks.filter((mark) => mark !== "perseus").map((mark) => (
+                    <button
+                      type="button"
+                      key={mark}
+                      aria-label={t(`emblem.${mark}`)}
+                      aria-pressed={newEmblem === mark}
+                      onClick={() => setNewEmblem(newEmblem === mark ? undefined : mark)}
+                    >
+                      <SessionEmblem mark={mark} size={34} />
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {dialogError ? (
               <p className="error-text" role="alert">
                 {t(dialogError)}

@@ -2,7 +2,7 @@
 import { Icon } from "../../Icon";
 import { KouAvatar } from "../../KouAvatar";
 import { SessionEmblem } from "../../SessionEmblem";
-import { formatRelative } from "../../../lib/format";
+import { formatListTime } from "../../../lib/format";
 import { pendingActionCount } from "../../../lib/attention";
 import { matchesQuery } from "../../chat/helpers";
 import { UpdateBanner } from "../../UpdateBanner";
@@ -224,7 +224,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                           aria-current={selected ? "true" : undefined}
                           onClick={() => pickSession(instance.id, session.id)}
                         >
-                          <span className="session-glyph"><SessionEmblem mark={emblems(key)} size={21} /></span>
+                          <span className="session-glyph"><SessionEmblem mark={emblems(key)} size={28} /></span>
                           <span className="sidebar-session-top">
                             <span className="sidebar-session-name">{session.name}</span>
                             {working && (
@@ -241,6 +241,9 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                                 </span>
                               </span>
                             )}
+                            <span className="sidebar-session-time">
+                              {lastAt ? formatListTime(lastAt, locale, t("chat.yesterday")) : ""}
+                            </span>
                           </span>
                           <span className="sidebar-session-bottom">
                             {preview && (
@@ -249,9 +252,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                                 {draft || <MessagePreview text={preview} />}
                               </span>
                             )}
-                            <span className="sidebar-session-time">
-                              {lastAt ? formatRelative(lastAt, locale) : ""}
-                            </span>
                             {badgeCount > 0 && (
                               <span
                                 className="badge sidebar-unread"

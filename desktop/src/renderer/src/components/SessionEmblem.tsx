@@ -32,7 +32,7 @@ const paths = {
 const medusaSnake =
   "M30 13C26 1 12 0 7 9L3 9L1 17L9 16L12 12Q18 6 23 13C21 20 11 17 6 24C-2 35 12 37 10 44Q8 48 3 43C3 56 19 54 16 43C14 36 8 35 12 28L14 26Q26 23 30 13ZM16 53Q22 54 18 62Q28 61 26 55L20 49Z";
 export type Mark = keyof typeof paths;
-const marks = Object.keys(paths) as Mark[];
+export const marks = Object.keys(paths) as Mark[];
 
 const colors: Record<Exclude<Mark, "perseus">, string> = {
   athena: "light-dark(#436d65, #92c6b8)",
@@ -99,6 +99,13 @@ export function useEmblems() {
   return (key: string) => choices[key] ?? automatic[key];
 }
 
+export function setEmblem(key: string, mark?: Mark): void {
+  const choices = { ...useChoices.getState().choices };
+  if (mark) choices[key] = mark;
+  else delete choices[key];
+  useChoices.setState({ choices });
+}
+
 export function useEmblem(key: string) {
   return useChoices((s) => s.choices[key] ?? s.automatic[key]);
 }
@@ -143,10 +150,7 @@ export function EmblemPicker({
     dialog.current?.showModal();
   }, []);
   function choose(mark?: Mark) {
-    const choices = { ...useChoices.getState().choices };
-    if (mark) choices[sessionKey] = mark;
-    else delete choices[sessionKey];
-    useChoices.setState({ choices });
+    setEmblem(sessionKey, mark);
     close();
   }
   return (

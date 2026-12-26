@@ -1,14 +1,10 @@
 .session-glyph {
   position: absolute;
-  left: 12px;
+  left: 10px;
   top: 50%;
   translate: 0 -50%;
   display: flex;
   color: var(--text-2);
-}
-
-.sidebar-session.is-active .session-glyph {
-  color: var(--accent);
 }
 
 .sidebar-session-top {
@@ -19,8 +15,8 @@
 }
 
 .sidebar-session-name {
-  font-size: 13.5px;
-  font-weight: 560;
+  font-size: var(--text-ui);
+  font-weight: 600;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -87,19 +83,28 @@
 
 .sidebar-session-time {
   flex: none;
-  font-size: var(--text-numeric);
+  margin-left: auto;
+  font-size: var(--text-meta);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
 .sidebar-session-more {
-  flex-shrink: 0;
-  opacity: 0.65;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  height: 26px;
+  opacity: 0;
 }
 
 .sidebar-session:hover .sidebar-session-more,
-.sidebar-session:focus-within .sidebar-session-more {
+.sidebar-session-more:focus-visible {
   opacity: 1;
+}
+
+.sidebar-session:hover .sidebar-session-time,
+.sidebar-session:has(.sidebar-session-more:focus-visible) .sidebar-session-time {
+  visibility: hidden;
 }
 
 .sidebar-list {
@@ -109,8 +114,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: 0 -16px;
-  padding: 4px 14px 20px;
+  margin: 0 -12px;
+  padding: 0 12px 16px;
 }
 
 .sidebar-empty {
@@ -126,8 +131,8 @@
   gap: 10px;
   min-width: 0;
   flex: 1;
-  min-height: 44px;
-  padding: 6px 2px 6px 10px;
+  min-height: 40px;
+  padding: 0 0 0 10px;
   border-radius: inherit;
 }
 
@@ -149,11 +154,16 @@
   display: flex;
   flex: none;
   color: var(--text-3);
+  opacity: 0;
+}
+
+.sidebar-row:is(:hover, :focus-visible, [aria-expanded="false"]) .sidebar-row-chevron {
+  opacity: 1;
 }
 
 .sidebar-row-name {
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
   white-space: nowrap;
@@ -357,10 +367,12 @@
 .emblem-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
 @media (max-width: 445px) { .emblem-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-.sidebar-session.has-unread .sidebar-session-name { font-weight: 700; }
 .sidebar-session.has-unread .sidebar-session-preview { color: var(--text); }
 .sidebar-session.is-working .sidebar-session-working {
   color: var(--accent);
 }
 .sidebar-tools button:disabled { opacity: 1; background: none; color: var(--accent); }
-.sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
+.sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text); font-weight: 600; }
+.sidebar-tools button[aria-current="page"] svg { color: var(--accent); }
+.session-dialog .emblem-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
+.session-dialog .emblem-grid button { padding: 10px 0; background: none; }

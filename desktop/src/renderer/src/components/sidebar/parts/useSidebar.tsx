@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { matchesQuery } from "../../chat/helpers";
-import { useEmblems } from "../../SessionEmblem";
+import { type Mark, setEmblem, useEmblems } from "../../SessionEmblem";
 import { useI18n, type MessageKey } from "../../../i18n";
 import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../../../lib/sessions";
 import {
@@ -59,6 +59,7 @@ export function useSidebar({
   const searchRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
 
+  const [newEmblem, setNewEmblem] = useState<Mark | undefined>();
   const emblems = useEmblems();
   const [picker, setPicker] = useState<{key:string; name:string} | null>(null);
   const menuProfile = instances.find((item) => item.id === menu?.instanceId);
@@ -167,6 +168,7 @@ export function useSidebar({
     setNameInput("");
     setDialogError(null);
     setDialogBusy(false);
+    setNewEmblem(undefined);
     setDialog({ kind: "create", instanceId });
   };
 
@@ -230,6 +232,7 @@ export function useSidebar({
     try {
       if (dialog.kind === "create") {
         const created = await createSession(dialog.instanceId, name);
+        if (newEmblem) setEmblem(chatKey(dialog.instanceId, created.id), newEmblem);
         if (dialog.instanceId !== activeId) await openSessionById(dialog.instanceId, created.id);
         setDialog(null);
         setView("chat");
@@ -281,6 +284,8 @@ export function useSidebar({
     menu,
     menuProfile,
     nameInput,
+    newEmblem,
+    setNewEmblem,
     nameRef,
     onCompact,
     openCreate,
