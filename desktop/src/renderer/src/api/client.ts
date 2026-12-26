@@ -1,4 +1,4 @@
-import { KouApiVault } from "./client/vault";
+import { KouApiSetup } from "./client/setup";
 
 export {
   ApiError,
@@ -14,4 +14,4 @@ export type {
   VoiceTestResponse,
 } from "./client/codecs";
 
-export class KouApi extends KouApiVault {}
+export class KouApi extends KouApiSetup {}

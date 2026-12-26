@@ -4,10 +4,11 @@ import { ProviderLogo } from "../../components/ProviderLogo";
 import { connectorStateText, normalizeHttpUrl } from "../../components/screens/helpers";
 import { useEffect } from "react";
 import type { OnboardingState } from "./useOnboardingState";
+import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 
-export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
-  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, startLocal, step, t, toggleReport } = ctx;
+export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
+  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, firstRun, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, startLocal, step, t, testError, toggleReport } = ctx;
   function goBack() {
     if (busy) return;
     setError(null);
@@ -28,6 +29,10 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
         setStep(manualFrom);
         break;
       case "session":
+        if (firstRun?.step === "sessions") {
+          setStep(testError === null ? "talk" : "test");
+          break;
+        }
         setExpanded(sessionFrom === "manual" && !keyOptional);
         setStep(sessionFrom);
         break;
@@ -36,10 +41,10 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
     }
   }
 
-  const remote = step === "remote" || (step === "session" && pendingRef.current?.mode === "remote");
+  const remote = step === "remote" || pendingRef.current?.mode === "remote";
   const stages = remote
-    ? (["pair", "session"] as const)
-    : (["provider", "model", "session"] as const);
+    ? (["pair", "sessions"] as const)
+    : (["provider", "model", "test", "sessions"] as const);
   const stage = {
     local: 0,
     remote: 0,
@@ -47,7 +52,9 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingActionsA) {
     sync: 0,
     manual: 0,
     models: 1,
-    session: remote ? 1 : 2,
+    test: remote ? 1 : 2,
+    talk: remote ? 1 : 3,
+    session: remote ? 1 : 3,
   }[step];
   const stepLabel = t("onboarding.step", { current: stage + 1, total: stages.length });
 

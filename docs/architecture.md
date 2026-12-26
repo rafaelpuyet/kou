@@ -1545,9 +1545,11 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
   private half stays in the main process (`device-key.json`); instance tokens and provider
   configuration are encrypted with `safeStorage` (`secrets.json`, `host-config.json`). The
   renderer receives tokens in memory over IPC.
-- **Screens**: onboarding (provider, model and first session on this computer; it goes on from
-  the session when a model was already saved) and a dialog to link another Kou (address + code +
-  names), chat
+- **Screens**: onboarding (provider, model, a real test of that model and a conversation, typed or
+  spoken, that proposes the first sessions; it follows `GET /setup`, so it goes on where it was left,
+  and without a working model, or on a server without that route, it names a single session instead),
+  where Kou says its lines aloud once its local voice is ready unless muted, and a dialog to link
+  another Kou (address + code + names), chat
 (timeline with virtualized rendering, markdown with section hierarchy, tasks, proportional tables, callouts, copyable code blocks and remote images that load only when tapped, attachments — including an inline PDF preview
 for received and pending attachments rendered page by page in the app, with a full-screen viewer
 to zoom, pan and move between pages, audio and video players — voice

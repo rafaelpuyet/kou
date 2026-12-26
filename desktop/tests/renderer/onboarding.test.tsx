@@ -181,7 +181,7 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   render(<OnboardingScreen />);
   await screen.findByRole("checkbox", { name: /OpenCode.*Go and Zen \(pay per use\)/ });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  await screen.findByText("Advanced");
   fireEvent.click(document.querySelector<HTMLButtonElement>("button.picker-trigger")!);
   const options = () => screen.getAllByRole("option").map((option) => option.textContent);
   expect(await screen.findByText("OpenCode")).toBeTruthy();

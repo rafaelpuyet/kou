@@ -286,28 +286,6 @@
   font-size: 13px;
 }
 
-.welcome-downloads {
-  z-index: 1;
-  flex: none;
-  width: min(556px, calc(100% - 40px));
-  margin: 0 auto;
-  padding: 12px 0 18px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.welcome-downloads summary {
-  cursor: pointer;
-}
-
-.welcome-downloads > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--air-md);
-  padding-top: 8px;
-}
-
 .welcome-model {
   background: var(--surface);
   border: 1px solid var(--border);

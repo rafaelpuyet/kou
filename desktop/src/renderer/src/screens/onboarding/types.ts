@@ -15,7 +15,7 @@ export const HOSTED_BASE_URLS: Record<string, string> = {
   [PAY_PER_USE_PROVIDER]: "https://opencode.ai/inference/openai/v1",
 };
 
-export type Step = "remote" | "local" | "providers" | "sync" | "models" | "manual" | "session";
+export type Step = "remote" | "local" | "providers" | "sync" | "models" | "manual" | "test" | "talk" | "session";
 export type LocalPhase = "starting" | "waitingCode" | "pairing";
 export type ManualFrom = "providers" | "models" | "sync";
 

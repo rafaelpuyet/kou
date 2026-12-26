@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import type { KouApi } from "../../api/client";
-import type { LocalModelStatus } from "../../api/models";
+import type { SetupDownload } from "../../api/models";
+import { Icon } from "../../components/Icon";
 import { ModelStatusChip } from "../../components/screens/VoiceFields";
 import { useI18n } from "../../i18n";
 
@@ -44,40 +43,32 @@ export function OnboardingStars({ labels, current, label }: { labels: string[]; 
   );
 }
 
+const DOWNLOADS = {
+  tts: ["settings.voiceOutput", "welcome.downloadingVoice"],
+  stt: ["settings.voiceStt", "welcome.downloadingHearing"],
+  embedder: ["settings.memoryEmbedding", "welcome.downloadingMemory"],
+  reranker: ["settings.memoryReranker", "welcome.downloadingMemory"],
+} as const;
+
 /** Local models still on their way; setup does not wait for them. */
-export function OnboardingDownloads({ api, onRetry }: { api: KouApi; onRetry: () => void }) {
+export function OnboardingDownloads({ downloads, onRetry }: { downloads: SetupDownload[]; onRetry: () => void }) {
   const { t } = useI18n();
-  const [models, setModels] = useState<Array<{ name: string; status: LocalModelStatus }>>([]);
-  useEffect(() => {
-    let stopped = false;
-    const load = async () => {
-      const settings = await api.settings().catch(() => null);
-      if (stopped || !settings) return;
-      const { voice, memory } = settings;
-      setModels(
-        [
-          { name: t("settings.voiceOutput"), status: voice.models.tts },
-          { name: t("settings.voiceStt"), status: voice.models.stt },
-          { name: t("settings.memoryEmbedding"), status: memory.models.embedder },
-          { name: t("settings.memoryReranker"), status: memory.models.reranker },
-        ].filter(({ status }) => status.state === "downloading" || status.state === "error"),
-      );
-    };
-    void load();
-    const timer = setInterval(() => void load(), 1500);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [api, t]);
-  if (models.length === 0) return null;
+  const known = downloads.filter((item) => item.state !== "idle" && Object.hasOwn(DOWNLOADS, item.id));
+  const pending = known.filter((item) => item.state !== "ready");
+  const current = pending.find((item) => item.state === "downloading" && !item.queued) ?? pending[0];
+  if (!current) return null;
+  const names = (item: SetupDownload) => DOWNLOADS[item.id as keyof typeof DOWNLOADS];
   return (
     <details className="welcome-downloads">
-      <summary>{t("welcome.downloading", { count: models.length })}</summary>
-      {models.map(({ name, status }) => (
-        <div key={name}>
-          <span>{name}</span>
-          <ModelStatusChip status={status} onRetry={onRetry} />
+      <summary>
+        <progress value={current.progress ?? 0} max={1} aria-hidden="true" />
+        {t(current.state === "error" ? "welcome.downloadFailed" : names(current)[1])}
+        <Icon name="chevronDown" size={14} />
+      </summary>
+      {known.map((item) => (
+        <div key={item.id}>
+          <span>{t(names(item)[0])}</span>
+          {item.queued ? <span>{t("welcome.queued")}</span> : <ModelStatusChip status={item} onRetry={onRetry} />}
         </div>
       ))}
     </details>

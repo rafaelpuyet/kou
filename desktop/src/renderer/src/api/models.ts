@@ -156,3 +156,5 @@ export type {
   DecisionModel,
   TunnelStatus
 } from "./models/misc";
+export { parseSetupState } from "./models/setup";
+export type { SetupDownload, SetupSession, SetupState } from "./models/setup";

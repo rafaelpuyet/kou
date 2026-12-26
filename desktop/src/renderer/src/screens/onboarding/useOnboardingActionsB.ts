@@ -1,4 +1,5 @@
 import type { OnboardingState } from "./useOnboardingState";
+import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 import type { ProviderSummary, HostConfig } from "../../../../shared/types";
 import { ApiError } from "../../api/client";
@@ -7,8 +8,8 @@ import { getBridge } from "../../lib/bridge";
 import { updateDefaultModelProfile } from "../../lib/modelProfiles";
 import { DEFAULT_HOST_CONFIG, HOSTED_BASE_URLS, type SyncResult, type ManualFrom } from "./types";
 
-export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA) {
-  const { busy, fallbackReasoning, localRef, lookingModels, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setExpanded, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
+export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
+  const { busy, fallbackReasoning, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setExpanded, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
   async function runSync() {
     const context = localRef.current;
     if (!context || busy) return;
@@ -84,6 +85,13 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
     } finally {
       setBusy(false);
     }
+  }
+
+  function changeModel() {
+    if (sessionFrom === "manual") {
+      setExpanded(true);
+      setStep("manual");
+    } else void loadCatalog();
   }
 
   function openManual(optionalKey: boolean, from: ManualFrom) {
@@ -264,7 +272,7 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingActionsA)
   }
 
 
-  return { activate, changeManualProvider, fetchManualModels, loadCatalog, openManual, pasteApiKey, probeManualModel, removeProvider, runSync };
+  return { activate, changeManualProvider, changeModel, fetchManualModels, loadCatalog, openManual, pasteApiKey, probeManualModel, removeProvider, runSync };
 }
 
 export type OnboardingActionsB = ReturnType<typeof useOnboardingActionsB>;

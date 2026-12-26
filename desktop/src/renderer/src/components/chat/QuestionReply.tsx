@@ -13,7 +13,9 @@ export function QuestionReply({
   placeholder,
   disabled,
   sending,
+  voice: spoken = true,
   onChange,
+  onRecord,
   onSend,
   onAudio,
 }: {
@@ -22,7 +24,9 @@ export function QuestionReply({
   placeholder: string;
   disabled: boolean;
   sending: boolean;
+  voice?: boolean;
   onChange: (value: string) => void;
+  onRecord?: () => void;
   onSend?: () => void;
   onAudio: (audio: Uint8Array) => Promise<void>;
 }) {
@@ -36,6 +40,7 @@ export function QuestionReply({
   }, [disabled, voice.recording, voice.cancel]);
 
   const startVoice = async () => {
+    onRecord?.();
     if (!(await voice.start())) toast(t("call.micDenied"), "error");
   };
 
@@ -104,9 +109,9 @@ export function QuestionReply({
         aria-label={placeholder}
         disabled={disabled}
       />
-      {onSend && value.trim() ? (
+      {onSend && (value.trim() || !spoken) ? (
         <button type="submit" className="icon-btn icon-btn-sm question-send" aria-label={t("chat.questionSend")}
-          title={t("chat.questionSend")} disabled={disabled}>
+          title={t("chat.questionSend")} disabled={disabled || !value.trim()}>
           {sending ? <span className="spinner" /> : <Icon name="arrowUp" size={18} />}
         </button>
       ) : (

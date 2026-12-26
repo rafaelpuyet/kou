@@ -1,0 +1,169 @@
+.welcome-stars svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.welcome-voice {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 16px;
+}
+
+.is-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+
+.welcome-mine {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  align-self: flex-end;
+  max-width: 82%;
+  margin: 0;
+  padding: 10px 15px;
+  border-radius: 18px 18px 6px;
+  background: var(--soft-action);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.welcome-mine .welcome-change {
+  padding: 0;
+}
+
+.onboarding-card > .welcome-change {
+  align-self: flex-start;
+  padding-block: 4px;
+}
+
+.welcome-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.welcome-note.is-centered {
+  align-self: center;
+}
+
+.welcome-ways button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.welcome-proposal {
+  display: grid;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.welcome-proposal li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.welcome-proposal li + li {
+  border-top: 1px solid var(--hair);
+}
+
+.welcome-proposal li > div {
+  min-width: 0;
+}
+
+.welcome-proposal strong {
+  font-weight: 600;
+}
+
+.welcome-proposal small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.welcome-composer,
+.welcome-downloads {
+  z-index: 1;
+  flex: none;
+  width: min(556px, calc(100% - 40px));
+  margin: 0 auto;
+}
+
+.welcome-composer {
+  padding: 8px 0 14px;
+}
+
+.welcome-composer .question-reply {
+  min-height: 48px;
+  padding: 0 8px 0 18px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--lift-shadow);
+}
+
+.welcome-downloads {
+  padding: 8px 0 18px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.welcome-downloads summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.welcome-downloads summary svg {
+  margin-left: auto;
+}
+
+.welcome-downloads summary progress {
+  width: 60px;
+  height: 4px;
+  accent-color: var(--accent);
+}
+
+.welcome-downloads > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--air-md);
+  padding-top: 8px;
+}
+
+@media (width < 700px) {
+  .welcome-voice span {
+    display: none;
+  }
+
+  .welcome-stars {
+    padding-inline: 12px 60px;
+  }
+}
+
+.welcome-say > * > :is(p, ul, ol):first-child {
+  margin-top: 0;
+}
+
+.welcome-say > * > :is(p, ul, ol):last-child {
+  margin-bottom: 0;
+}
+
+.is-welcome .onboarding-center {
+  mask-image: linear-gradient(transparent, currentColor 18px);
+}

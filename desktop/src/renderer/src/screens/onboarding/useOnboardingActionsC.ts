@@ -44,7 +44,7 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
             : {}),
         });
       }
-      openLocalSession(from);
+      await openLocalSession(from);
       return true;
     } catch (caught) {
       setError(
@@ -68,7 +68,9 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     }
     setBusy(true);
     setError(null);
-    const provider = modelValue ? providerOfModel(modelValue, "oc-go") : connectorOf(sources[0]!, "");
+    // A provider set up by hand before a restart keeps its address and key.
+    const saved = !setup && sources.length === 0 ? await getBridge()?.host.config() : null;
+    const provider = modelValue ? providerOfModel(modelValue, saved?.provider || "oc-go") : connectorOf(sources[0]!, "");
     const primarySource = sources.find((source) => connectorOf(source, "") === provider) ?? sources[0] ?? "";
     const config: HostConfig = {
       provider,
@@ -77,6 +79,7 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
       fallback: fallback.trim(),
       sources,
       apiKey: "",
+      ...(saved && saved.provider === provider ? { ...saved, model: modelValue, fallback: fallback.trim() } : {}),
       ...(primarySource
         ? { connector: connectorOf(primarySource, provider), source: primarySource }
         : {}),

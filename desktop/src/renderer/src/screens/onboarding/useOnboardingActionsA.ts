@@ -1,4 +1,5 @@
 import type { OnboardingState } from "./useOnboardingState";
+import type { OnboardingTalk } from "./useOnboardingTalk";
 import { useEffect } from "react";
 import { ApiError, KouApi, TimeoutError } from "../../api/client";
 import type { ConnectorTest, PairResult } from "../../api/models";
@@ -9,8 +10,8 @@ import { getBridge } from "../../lib/bridge";
 import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../../lib/sessions";
 import { DEFAULT_HOST_CONFIG, waitForHostRunning } from "./types";
 
-export function useOnboardingActionsA(ctx: OnboardingState) {
-  const { page, addInstance, address, busy, codeInput, localRef, onboardingTarget, pendingRef, profileName, sessionName, setBusy, setCodeInput, setError, setExpanded, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setStep, setup, startedRef, t } = ctx;
+export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
+  const { page, addInstance, address, busy, codeInput, enterSessions, firstRun, localRef, onboardingTarget, pendingRef, profileName, refreshSetup, sessionName, setBusy, setCodeInput, setError, setExpanded, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setSources, setStep, setup, startedRef, t } = ctx;
   /** Local voice and memory models download on the server while setup goes on. */
   async function prepareLocalModels(api: KouApi) {
     try {
@@ -25,7 +26,7 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
     }
   }
 
-  function openLocalSession(from: "providers" | "models" | "manual") {
+  async function openLocalSession(from: "providers" | "models" | "manual") {
     const context = localRef.current;
     if (!context || !("token" in context)) return;
     pendingRef.current = {
@@ -39,8 +40,7 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
     setProfileName(context.instanceName);
     setSessionFrom(from);
     setExpanded(false);
-    setBusy(false);
-    setStep("session");
+    await enterSessions(from === "providers");
   }
 
   function pairErrorText(caught: unknown): string {
@@ -113,9 +113,11 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
       setError(null);
       void loadConnectors(authed);
       if (configured) {
-        openLocalSession("providers");
+        setSources(saved?.sources ?? (saved?.source ? [saved.source] : []));
+        await openLocalSession("providers");
         return;
       }
+      void refreshSetup();
       setBusy(false);
       setStep("providers");
     } catch {
@@ -196,9 +198,8 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
         mode: "remote",
       };
       setProfileName(instanceName);
-      setBusy(false);
       setError(null);
-      setStep("session");
+      await enterSessions(true);
     } catch (caught) {
       setError(pairErrorText(caught));
       setBusy(false);
@@ -256,10 +257,14 @@ export function useOnboardingActionsA(ctx: OnboardingState) {
       pending.instanceName = instanceName;
     }
     try {
-      const sessions = await pending.api.listSessions();
-      const current = sessions.find((session) => session.default) ?? sessions[0];
-      if (current && current.name !== normalized) {
-        await pending.api.renameSession(current.id, normalized);
+      if (firstRun && firstRun.step !== "done") {
+        await pending.api.setupFinish([{ name: normalized }]);
+      } else {
+        const sessions = await pending.api.listSessions();
+        const current = sessions.find((session) => session.default) ?? sessions[0];
+        if (current && current.name !== normalized) {
+          await pending.api.renameSession(current.id, normalized);
+        }
       }
       await addInstance({
         name: instanceName,
