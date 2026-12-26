@@ -47,7 +47,7 @@ export function FailureGroup({ items }: { items: (AssistantMessageItem | ErrorIt
             </div>
           ))}
           <button type="button" className="error-action" onClick={() => openSettings("agent")}>
-            <Icon name="sliders" size={14} />
+            <Icon name="cpu" size={14} />
             <span>{t("chat.errorChangeModel")}</span>
           </button>
         </div>

@@ -16,7 +16,7 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
   return (
       <div className="voice-section">
         <span className="field-label field-label-icon voice-heading">
-          <Icon name="volume" size={14} />
+          <Icon name="waveform" size={14} />
           {t("settings.voiceOutput")}
         </span>
         <div className="field">

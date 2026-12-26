@@ -68,7 +68,7 @@ export function SettingsScreen() {
                     aria-current={active ? "true" : undefined}
                     onClick={() => goToSection(item.id)}
                   >
-                    <Icon name={item.icon} size={17} />
+                    <Icon name={item.icon} size={20} filled={active} />
                     <span>{item.label}</span>
                     {((item.id === "agent" && changedAgent) || (item.id === "voice" && (changedVoice || changedEngine)) || (item.id === "memory" && changedMemory)) && (
                       <span className="settings-pending" title={t("settings.unsaved")}>

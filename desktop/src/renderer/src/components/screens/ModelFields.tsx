@@ -83,7 +83,7 @@ export function ModelFields({
 
       <div className="field">
         <span className="field-label field-label-icon" id={fallbackLabelId}>
-          <Icon name="layers" size={14} />
+          <Icon name="sliders" size={14} />
           {t("settings.fallback")}
         </span>
         {hasProviders && catalog ? (
@@ -101,7 +101,7 @@ export function ModelFields({
           />
         ) : (
           <div className="input-with-icon">
-            <Icon name="layers" size={16} />
+            <Icon name="sliders" size={16} />
             <input
               id={fallbackId}
               className="input"

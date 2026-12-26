@@ -286,7 +286,7 @@ function Agenda({ activeId }: { activeId: string | null }) {
                         onClick={() => toggle(routine.name)}
                       >
                         <span className="agenda-dial" aria-hidden="true">
-                          {eventMs && !routine.paused ? <Icon name="bell" size={20} /> : <ScheduleDial time={nextMs} paused={routine.paused} />}
+                          {eventMs && !routine.paused ? <Icon name="pulse" size={20} /> : <ScheduleDial time={nextMs} paused={routine.paused} />}
                         </span>
                         <span className="routine-main">
                           {isFeatured && (

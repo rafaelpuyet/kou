@@ -27,7 +27,7 @@ export function OnboardingVoiceStep({ state }: { state: OnboardingController }) 
               {!expanded && voiceValid ? (
                 <div className="welcome-speech">
                   <div className="welcome-method">
-                    <Icon name="volume" size={20} />
+                    <Icon name="waveform" size={20} />
                     <div>
                       <strong>{t("settings.voiceOutput")}</strong>
                       <span>

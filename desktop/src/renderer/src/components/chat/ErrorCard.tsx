@@ -91,7 +91,7 @@ export function ErrorCard({
               className="error-action"
               onClick={() => openSettings("agent")}
             >
-              <Icon name="sliders" size={14} />
+              <Icon name="cpu" size={14} />
               <span>{t("chat.errorChangeModel")}</span>
             </button>
           ) : null}

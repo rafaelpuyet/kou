@@ -86,7 +86,7 @@ export function SearchBar({
             title={t("chat.matches")}
             onClick={() => setExpanded(!expanded)}
           >
-            <Icon name="layers" size={16} />
+            <Icon name="menu" size={16} />
           </button>
         )}
         <button

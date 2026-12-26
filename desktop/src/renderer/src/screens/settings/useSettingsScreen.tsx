@@ -260,7 +260,7 @@ export function useSettingsScreen() {
       key: "preferences",
       label: t("settings.groupPreferences"),
       items: [
-        { id: "appearance", label: t("settings.sectionAppearance"), icon: "sun" },
+        { id: "appearance", label: t("settings.sectionAppearance"), icon: "sliders" },
         { id: "desktop", label: t("settings.sectionDesktop"), icon: "bell" },
       ],
     },
@@ -269,13 +269,13 @@ export function useSettingsScreen() {
       label: t("settings.groupInstance"),
       context: activeInstance?.name ?? null,
       items: [
-        { id: "agent", label: t("settings.sectionAgent"), icon: "sliders" },
-        { id: "permissions", label: t("settings.sectionPermissions"), icon: "settings" },
-        { id: "voice", label: t("settings.sectionVoice"), icon: "volume" },
+        { id: "agent", label: t("settings.sectionAgent"), icon: "cpu" },
+        { id: "permissions", label: t("settings.sectionPermissions"), icon: "permission" },
+        { id: "voice", label: t("settings.sectionVoice"), icon: "waveform" },
         { id: "memory", label: t("settings.sectionMemory"), icon: "layers" },
         { id: "usage", label: t("settings.sectionUsage"), icon: "gauge" },
         { id: "vault", label: t("settings.sectionVault"), icon: "key" },
-        { id: "remote", label: t("settings.sectionRemote"), icon: "link" },
+        { id: "remote", label: t("settings.sectionRemote"), icon: "devices" },
       ],
     },
     {

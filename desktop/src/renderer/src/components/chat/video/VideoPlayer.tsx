@@ -1,11 +1,5 @@
 import { formatDuration } from "../../../lib/format";
 import { Icon } from "../../Icon";
-import {
-  FullscreenExitIcon,
-  FullscreenIcon,
-  PipIcon,
-  VolumeOffIcon,
-} from "./icons";
 import { SpeedControl } from "./SpeedControl";
 import { useVideoPlayer } from "./useVideoPlayer";
 
@@ -221,7 +215,7 @@ export function VideoPlayer({ src, name, poster }: VideoPlayerProps) {
               aria-pressed={muted}
               onClick={toggleMute}
             >
-              {muted || volume === 0 ? <VolumeOffIcon /> : <Icon name="volume" size={18} />}
+              {muted || volume === 0 ? <Icon name="mute" size={18} /> : <Icon name="volume" size={18} />}
             </button>
             <input
               type="range"
@@ -250,7 +244,7 @@ export function VideoPlayer({ src, name, poster }: VideoPlayerProps) {
                 aria-pressed={pipActive}
                 onClick={togglePip}
               >
-                <PipIcon />
+                <Icon name="pip" size={18} />
               </button>
             )}
             {canFullscreen && (
@@ -262,7 +256,7 @@ export function VideoPlayer({ src, name, poster }: VideoPlayerProps) {
                 aria-pressed={fullscreen}
                 onClick={toggleFullscreen}
               >
-                {fullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+                <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={18} />
               </button>
             )}
           </div>

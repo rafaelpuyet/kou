@@ -29,7 +29,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
             onCompact?.(!compact);
           }}
         >
-          <Icon name="panel" size={19} />
+          <Icon name="panel" size={20} />
         </button>
         <button
           type="button"
@@ -178,7 +178,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                 aria-label={t("sessions.new")}
                 onClick={() => openCreate(instance.id)}
               >
-                <Icon name="plus" size={17} />
+                <Icon name="plus" size={16} />
               </button>
               <button
                 type="button"
@@ -190,7 +190,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                   setMenu({ instanceId: instance.id, x: rect.right - 200, y: rect.bottom });
                 }}
               >
-                <Icon name="more" size={16} />
+                <Icon name="more" size={20} />
               </button>
             </div>
             {(open || visibleSessions.length > 0) && (
@@ -281,7 +281,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                             });
                           }}
                         >
-                          <Icon name="more" size={16} />
+                          <Icon name="more" size={20} />
                         </button>
                       </div>
                     );
@@ -301,23 +301,23 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
           <button type="button" title={t("chat.tabRoutines")} aria-label={t("chat.tabRoutines")}
             aria-current={view === "routines" ? "page" : undefined}
             onClick={() => setView(view === "routines" ? "chat" : "routines")}>
-            <Icon name="clock" size={19} /><span>{t("chat.tabRoutines")}</span>
+            <Icon name="clock" size={20} filled={view === "routines"} /><span>{t("chat.tabRoutines")}</span>
           </button>
           <button type="button" title={t("chat.tasks")} aria-label={t("chat.tasks")}
             aria-current={view === "tasks" ? "page" : undefined}
             onClick={() => setView(view === "tasks" ? "chat" : "tasks")}>
-            <Icon name="task" size={19} /><span>{t("chat.tasks")}</span>
+            <Icon name="task" size={20} filled={view === "tasks"} /><span>{t("chat.tasks")}</span>
           </button>
           <button type="button" title={t("integrations.title")} aria-label={t("integrations.title")}
             aria-current={view === "integrations" ? "page" : undefined}
             onClick={() => setView(view === "integrations" ? "chat" : "integrations")}>
-            <Icon name="integrations" size={19} /><span>{t("integrations.title")}</span>
+            <Icon name="integrations" size={20} filled={view === "integrations"} /><span>{t("integrations.title")}</span>
           </button>
         </>
       )}
       <button type="button" title={t("sidebar.settings")} aria-label={t("sidebar.settings")}
         onClick={() => { setSidebarOpen(false); openSettings(); }}>
-        <Icon name="settings" size={19} /><span>{t("sidebar.settings")}</span>
+        <Icon name="settings" size={20} /><span>{t("sidebar.settings")}</span>
       </button>
     </div>
   </aside>
