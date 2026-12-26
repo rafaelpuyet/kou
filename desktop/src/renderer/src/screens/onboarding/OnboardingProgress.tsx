@@ -65,12 +65,14 @@ export function OnboardingDownloads({ downloads, onRetry }: { downloads: SetupDo
         {t(current.state === "error" ? "welcome.downloadFailed" : names(current)[1])}
         <Icon name="chevronDown" size={14} />
       </summary>
-      {known.map((item) => (
-        <div key={item.id}>
-          <span>{t(names(item)[0])}</span>
-          {item.queued ? <span>{t("welcome.queued")}</span> : <ModelStatusChip status={item} onRetry={onRetry} />}
-        </div>
-      ))}
+      <div>
+        {known.map((item) => (
+          <div key={item.id}>
+            <span>{t(names(item)[0])}</span>
+            {item.queued ? <span>{t("welcome.queued")}</span> : <ModelStatusChip status={item} onRetry={onRetry} />}
+          </div>
+        ))}
+      </div>
     </details>
   );
 }

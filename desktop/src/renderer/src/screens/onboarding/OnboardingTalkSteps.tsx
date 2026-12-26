@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { marks, SessionEmblem } from "../../components/SessionEmblem";
 import { QuestionReply } from "../../components/chat/QuestionReply";
@@ -64,15 +64,43 @@ export function OnboardingTalkSteps({ state }: { state: OnboardingController }) 
   );
 }
 
+/** Keeps the end in view while the thread or its room changes, unless the person scrolled up to read. */
+function useThreadEnd(card: RefObject<HTMLElement | null>, sentText: string | undefined) {
+  const atEnd = useRef(true);
+  useEffect(() => {
+    const content = card.current;
+    const thread = content?.parentElement;
+    if (!content || !thread || typeof ResizeObserver === "undefined") return;
+    let last = thread.scrollTop;
+    // Only going up leaves the end: content that grew before the event is not the person scrolling.
+    const track = () => {
+      if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40) atEnd.current = true;
+      else if (thread.scrollTop < last) atEnd.current = false;
+      last = thread.scrollTop;
+    };
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) thread.scrollTop = thread.scrollHeight;
+      last = thread.scrollTop;
+    });
+    thread.addEventListener("scroll", track);
+    observer.observe(thread);
+    observer.observe(content);
+    return () => {
+      thread.removeEventListener("scroll", track);
+      observer.disconnect();
+    };
+  }, [card]);
+  useEffect(() => {
+    if (sentText !== undefined) atEnd.current = true;
+  }, [sentText]);
+}
+
 function Conversation({ state }: { state: OnboardingController }) {
-  const { busy, changeModel, error, firstRun, join, notice, remote, say, sent, setStep, t } = state;
-  const end = useRef<HTMLDivElement>(null);
+  const { busy, changeModel, error, firstRun, join, notice, page, remote, say, sent, setStep, t } = state;
   const messages = firstRun?.messages ?? [];
   const proposal = firstRun?.proposal ?? null;
   const writing = sent ? sent.error === null : firstRun?.busy === true;
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "end" });
-  }, [messages.length, sent, writing, error]);
+  useThreadEnd(page, sent?.text);
   return (
     <>
       <p className="welcome-note">
@@ -137,7 +165,6 @@ function Conversation({ state }: { state: OnboardingController }) {
           {t("welcome.skipTalk")}
         </button>
       )}
-      <div ref={end} />
     </>
   );
 }

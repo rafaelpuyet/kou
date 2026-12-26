@@ -139,6 +139,11 @@
 }
 
 .welcome-downloads > div {
+  max-height: min(132px, 16vh);
+  overflow: auto;
+}
+
+.welcome-downloads > div > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -165,5 +170,6 @@
 }
 
 .is-welcome .onboarding-center {
+  padding-bottom: 20px;
   mask-image: linear-gradient(transparent, currentColor 18px);
 }
