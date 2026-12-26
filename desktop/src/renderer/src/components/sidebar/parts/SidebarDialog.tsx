@@ -1,14 +1,15 @@
 
 
-import { SessionEmblem, marks } from "../../SessionEmblem";
+import { createPortal } from "react-dom";
+import { EmblemGrid } from "../../SessionEmblem";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
-  const { confirmDelete, deleted, dialog, dialogBusy, dialogError, filtered, nameInput, nameRef, newEmblem, setNewEmblem, setDialog, setDialogError, setNameInput, sessionsOf, submitName, t } = props;
+  const { confirmDelete, deleted, dialog, dialogBusy, dialogError, filtered, nameInput, nameRef, emblem, setEmblemInput, setDialog, setDialogError, setNameInput, sessionsOf, submitName, t } = props;
 
   const onlySession = dialog?.kind === "delete" && sessionsOf(dialog.instanceId).length <= 1;
 
-  return (
+  return createPortal(
     <>
   {dialog ? (
     <div className="scrim">
@@ -100,22 +101,10 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
                 }}
               />
             </div>
-            {dialog.kind === "create" && (
+            {dialog.kind !== "instance" && (
               <fieldset className="field emblem-field">
                 <legend className="field-label">{t("sessions.emblemLabel")}</legend>
-                <div className="emblem-grid">
-                  {marks.filter((mark) => mark !== "perseus").map((mark) => (
-                    <button
-                      type="button"
-                      key={mark}
-                      aria-label={t(`emblem.${mark}`)}
-                      aria-pressed={newEmblem === mark}
-                      onClick={() => setNewEmblem(newEmblem === mark ? undefined : mark)}
-                    >
-                      <SessionEmblem mark={mark} size={34} />
-                    </button>
-                  ))}
-                </div>
+                <EmblemGrid value={emblem} onChange={setEmblemInput} />
               </fieldset>
             )}
             {dialogError ? (
@@ -147,6 +136,7 @@ export function SidebarDialog(props: ReturnType<typeof useSidebar>) {
       </div>
     </div>
   ) : null}
-    </>
+    </>,
+    document.body,
   );
 }

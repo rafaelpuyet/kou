@@ -46,8 +46,8 @@ export function ChatHeader({
 
   return (
     <header className="chat-header">
-      <button type="button" className="chat-header-identity" title={t("profile.title")} onClick={onOpenProfile}>
-        {sessionKey && <span className="header-emblem"><SessionEmblem mark={emblem} size={34} /></span>}
+      <button type="button" className="chat-header-identity" title={t("profile.session")} onClick={onOpenProfile}>
+        {sessionKey && <span className="header-emblem"><SessionEmblem mark={emblem} size={30} /></span>}
         <span className="chat-header-text">
           <span className="chat-header-name">{sessionName || instanceName}</span>
           {(sessionName || statusText) && (

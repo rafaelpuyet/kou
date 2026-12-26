@@ -6,7 +6,7 @@ import { defaultPrefs, getBridge, subscribeMainEvents } from "../lib/bridge";
 import { clearVoiceDrafts } from "../session/voice-drafts";
 
 export type AppScreen = "boot" | "onboarding" | "app";
-export type AppView = "chat" | "tasks" | "routines" | "integrations" | "settings" | "profile";
+export type AppView = "chat" | "tasks" | "routines" | "integrations" | "settings" | "profile" | "session";
 export type OnboardingTarget = "local" | "remote";
 export type ToastKind = "info" | "error" | "success";
 
@@ -29,6 +29,7 @@ interface AppState {
   settingsSectionRequest: number;
   settingsFocus: string | null;
   sidebarOpen: boolean;
+  chatSearch: boolean;
   unread: Record<string, number>;
   toasts: Toast[];
   init: () => Promise<void>;
@@ -48,6 +49,7 @@ interface AppState {
   closeSettings: () => void;
   openProfile: () => void;
   setView: (view: AppView) => void;
+  openChatSearch: () => void;
   setSidebarOpen: (open: boolean) => void;
   markUnread: (id: string) => void;
   clearUnread: (id: string) => void;
@@ -73,6 +75,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   settingsSectionRequest: 0,
   settingsFocus: null,
   sidebarOpen: false,
+  chatSearch: false,
   unread: {},
   toasts: [],
 
@@ -246,7 +249,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setView(view) {
-    set({ view, settingsSection: null, settingsFocus: null, sidebarOpen: false });
+    set({ view, settingsSection: null, settingsFocus: null, sidebarOpen: false, chatSearch: false });
+  },
+
+  openChatSearch() {
+    set({ view: "chat", chatSearch: true });
   },
 
   setSidebarOpen(open) {

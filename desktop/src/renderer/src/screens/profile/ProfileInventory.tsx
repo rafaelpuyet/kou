@@ -75,7 +75,7 @@ export function ProfileInventory({ activeId }: { activeId: string }) {
   const mcp = inventory && group(inventory.mcp);
   return (
     <section className="profile-section identity-accounts">
-      <h3 className="section-title">
+      <h2 className="section-title">
         {t("inventory.title")}
         <button
           type="button"
@@ -87,7 +87,7 @@ export function ProfileInventory({ activeId }: { activeId: string }) {
         >
           <Icon name="refresh" size={16} />
         </button>
-      </h3>
+      </h2>
       {failed && <p className="notice-error" role="alert">{t("inventory.error")}</p>}
       {inventory === null && !failed && <p className="section-hint">{t("inventory.unavailable")}</p>}
       {inventory && (

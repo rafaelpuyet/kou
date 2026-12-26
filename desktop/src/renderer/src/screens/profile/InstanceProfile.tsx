@@ -1,12 +1,9 @@
-import { SessionEmblem, useEmblem } from "../../components/SessionEmblem";
-import { chatKey } from "../../store/chat";
 import { useInstanceProfile } from "./useInstanceProfile";
 import { ProviderManager } from "../OnboardingScreen";
 import { Icon } from "../../components/Icon";
 import { KouAvatar } from "../../components/KouAvatar";
 import { ProviderLogo } from "../../components/ProviderLogo";
 import { providerLabel } from "../../components/screens/helpers";
-import { ProfileSelect } from "../../components/screens/model-profiles/ProfileSelect";
 import { ProfileDevices } from "./ProfileDevices";
 import { ProfileInventory } from "./ProfileInventory";
 
@@ -14,31 +11,25 @@ export function InstanceProfile() {
   const {
     activeId,
     activeInstance,
-    activeSession,
     cancelButton,
     cancelRename,
-    changeModelProfile,
     confirmUnlink,
     defaultProfile,
-    editModelProfiles,
     editing,
     loadError,
     loading,
     nameDraft,
     nameInput,
     offline,
-    profiles,
     providerName,
     renameError,
     renaming,
     saveName,
-    savingProfile,
     setEditing,
     setNameDraft,
     setReloadKey,
     setRenameError,
     setUnlinkId,
-    setView,
     status,
     t,
     unlink,
@@ -46,32 +37,18 @@ export function InstanceProfile() {
     unlinking,
   } = useInstanceProfile();
 
-  const emblem = useEmblem(activeInstance && activeSession ? chatKey(activeInstance.id, activeSession.id) : "");
   return (
     <div className="screen profile-screen">
-      <div className="screen-header routines-header" inert={confirmUnlink}>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm routines-back"
-          aria-label={t("common.back")}
-          onClick={() => setView("chat")}
-        >
-          <Icon name="arrowLeft" size={16} />
-          <span>{t("chat.tabChat")}</span>
-        </button>
-        <h1 className="screen-title agenda-instance">{t("profile.title")}</h1>
-      </div>
-
       <div className="screen-body profile-body" inert={confirmUnlink}>
         {!activeInstance ? (
           <p className="empty-note">{t("profile.noInstance")}</p>
         ) : (
           <>
             <section className="profile-identity">
-              <KouAvatar identity={activeInstance.name || activeInstance.id} size={76} />
+              <KouAvatar identity={activeInstance.name || activeInstance.id} size={96} />
               <div className="profile-identity-main">
                 <div className="profile-row">
-                  <h2 className="profile-name">{activeInstance.name}</h2>
+                  <h1 className="profile-name">{activeInstance.name}</h1>
                   <button
                     type="button"
                     className="icon-btn icon-btn-sm"
@@ -173,45 +150,10 @@ export function InstanceProfile() {
               </div>
             ) : (
               <>
-                <section className="profile-section identity-model-profile">
-                  {activeSession && <div className="session-identity"><SessionEmblem mark={emblem} size={30} />{activeSession.name}</div>}
-                  <h3 className="section-title">{t("chat.modelProfile")}</h3>
-                  <p className="section-hint">{t("profile.modelProfileHint")}</p>
-                  <div className="profile-model-card">
-                    {!activeSession ? (
-                      <p className="empty-note">{t("profile.noSession")}</p>
-                    ) : profiles && profiles.length > 0 ? (
-                      <ProfileSelect
-                        profiles={profiles}
-                        value={activeSession.modelProfile || "default"}
-                        disabled={savingProfile || offline}
-                        onChange={(profile) => void changeModelProfile(profile)}
-                      />
-                    ) : (
-                      <p className="empty-note">
-                        {loadError
-                          ? t("settings.modelProfilesLoadError")
-                          : profiles === null
-                            ? t("settings.modelProfilesUnavailable")
-                            : t("settings.modelProfilesEmpty")}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-soft btn-sm"
-                      onClick={editModelProfiles}
-                    >
-                      {t("profile.editModelProfiles")}
-                    </button>
-                  </div>
-                </section>
-
-                <div className="identity-columns">
+                <>
                   {defaultProfile && (defaultProfile.primary.provider || activeInstance.mode === "local") ? (
                     <section className="profile-section identity-agent">
-                      <h3 className="section-title">
-                        {t("settings.sectionAgent")}
-                      </h3>
+                      <h2 className="section-title">{t("profile.provider")}</h2>
                         <div className="identity-provider">
                           <ProviderLogo
                             provider={defaultProfile.primary.provider}
@@ -219,7 +161,6 @@ export function InstanceProfile() {
                             className="provider-mark"
                           />
                           <div>
-                            <span>{t("profile.provider")}</span>
                             <strong>{providerLabel({ provider: defaultProfile.primary.provider, name: providerName ?? "" })}</strong>
                           </div>
                           {activeInstance.mode === "local" && (
@@ -230,7 +171,7 @@ export function InstanceProfile() {
                   ) : null}
 
                   <ProfileInventory activeId={activeInstance.id} />
-                </div>
+                </>
                 <ProfileDevices
                   activeId={activeInstance.id}
                   local={activeInstance.mode === "local"}

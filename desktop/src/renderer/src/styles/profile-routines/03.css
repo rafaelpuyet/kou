@@ -1,0 +1,239 @@
+/* Session and instance profiles */
+.session-profile {
+  background: var(--paper-canvas);
+}
+
+.profile-body {
+  gap: 0;
+  margin: 0 auto;
+}
+
+.session-profile-head,
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 18px;
+}
+
+.profile-identity {
+  gap: 28px;
+}
+
+.session-profile-head h1,
+.profile-identity .profile-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 16px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.profile-identity .profile-name {
+  flex: 0 1 auto;
+  margin: 0;
+}
+
+.session-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 44px;
+}
+
+.session-shortcut {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 9px;
+  min-height: 52px;
+  text-align: left;
+}
+
+.session-shortcut svg {
+  color: var(--accent);
+}
+
+.session-shortcut strong {
+  font-weight: 600;
+}
+
+.session-shortcut > span {
+  grid-column: 2;
+  min-height: 1.4em;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.session-shortcut:hover strong {
+  color: var(--accent);
+}
+
+.pop-menu {
+  position: relative;
+}
+
+.pop-menu > .menu {
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: 320px;
+}
+
+.menu-item-text {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-item-text small {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+
+.session-media {
+  min-width: 0;
+}
+
+.session-media-group h2 {
+  margin: 0;
+  padding: 18px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.session-media ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-media > :is(.btn, .profile-loading, .section-hint, .notice-error) {
+  margin-top: 20px;
+}
+
+.session-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.session-photos li {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--soft-action);
+}
+
+.session-photos :is(.attachment-image-btn, .attachment-image, .attachment-missing) {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+
+.session-photos .attachment-missing {
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+}
+
+:is(.session-files, .session-audios, .session-links) li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.session-media li small {
+  flex: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.session-files .attachment-file-wrap {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.session-files .attachment-file {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  gap: 14px;
+  padding: 10px 0;
+  background: none;
+  font-size: var(--text-ui);
+  font-weight: 500;
+}
+
+.session-files .attachment-file:hover .attachment-file-name,
+.session-link:hover strong {
+  color: var(--accent);
+}
+
+.session-audio-who {
+  flex: 0 0 150px;
+}
+
+.session-audio-who small {
+  display: block;
+}
+
+.session-media li strong {
+  font-weight: 500;
+}
+
+.session-audios .voice-bubble {
+  flex: 1;
+  width: auto;
+  max-width: none;
+}
+
+.session-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+  text-align: left;
+}
+
+.session-link > svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+.session-link > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-link > span small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-section {
+  gap: 4px;
+  min-width: 0;
+  padding: 26px 0 0;
+}
+
+.identity-edit {
+  padding: 0 0 8px;
+}
+
+.profile-danger-row {
+  padding-top: 24px;
+}

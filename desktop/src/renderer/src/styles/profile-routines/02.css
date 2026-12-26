@@ -18,7 +18,6 @@
   overflow-wrap: anywhere;
 }
 
-
 .inventory-item small {
   color: var(--text-3);
 }
@@ -55,11 +54,6 @@
   line-height: 1.9;
 }
 
-.profile-danger-row {
-  border-top: 1px solid var(--border);
-  padding-top: var(--air-md);
-}
-
 .profile-danger-row .btn {
   color: var(--risk);
 }
@@ -70,17 +64,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .identity-edit,
-  .identity-columns,
   .routines-list {
     animation: view-enter var(--motion-routines) var(--motion-settle);
   }
 }
 
 @container (max-width: 660px) {
-  .identity-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .routine-card .routine-head,
   .routine-card.is-featured .routine-head {
     gap: var(--air-sm);
@@ -143,15 +132,6 @@
     flex-basis: 100%;
   }
 
-  .profile-model-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .profile-model-card .btn {
-    width: 100%;
-  }
-
   .profile-identity .kou-avatar {
     width: 52px;
   }
@@ -171,7 +151,7 @@
 }
 
 .routine-group { margin-block: var(--air-xl); min-width: 0; }
-.routine-group h2, .session-identity {
+.routine-group h2 {
   display: flex;
   align-items: center;
   gap: var(--air-md);
@@ -182,17 +162,3 @@
   overflow-wrap: anywhere;
 }
 .routine-group h2 > span:last-child { color: var(--text-3); font-size: var(--text-meta); }
-.profile-body .profile-identity {
-  padding: clamp(16px, 4cqi, 32px);
-  background: linear-gradient(120deg, var(--ambient-warm), var(--surface));
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-}
-.profile-body .profile-section {
-  background: var(--surface);
-  padding: clamp(16px, 3cqi, 28px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  min-width: 0;
-}
-.session-identity { border-bottom: 1px solid var(--hair); padding-bottom: var(--air-md); }

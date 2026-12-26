@@ -1,13 +1,11 @@
 
 import { Icon } from "../../Icon";
-import { EmblemPicker, SessionEmblem } from "../../SessionEmblem";
-import { chatKey } from "../../../store/chat";
 import { reloadHistory } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import type { useSidebar } from "./useSidebar";
 
 export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
-  const { confirmRef, dialogBusy, disconnect, emblems, menu, menuProfile, openDelete, openInstanceRename, openProfile, openRename, picker, removeInstance, sessionMenu, sessionsByInstance, sessionsOf, setActive, setDialogBusy, setDisconnect, setMenu, setPicker, setSessionMenu, setSidebarOpen, t } = props;
+  const { confirmRef, dialogBusy, disconnect, menu, menuProfile, openDelete, openInstanceRename, openProfile, openRename, removeInstance, sessionMenu, sessionsByInstance, sessionsOf, setActive, setDialogBusy, setDisconnect, setMenu, setSidebarOpen, t } = props;
 
   return (
     <>
@@ -122,7 +120,6 @@ export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
     </div>
   </dialog>
 
-  {picker && <EmblemPicker sessionKey={picker.key} name={picker.name} close={() => setPicker(null)} />}
   {sessionMenu && (
     <div
       className="menu sidebar-context-menu"
@@ -140,16 +137,6 @@ export function SidebarMenus(props: ReturnType<typeof useSidebar>) {
         const lastOne = sessions.length <= 1;
         return (
           <>
-            <button type="button" role="menuitem" className="menu-item" onClick={() => {
-              setPicker({key:chatKey(sessionMenu.instanceId, session.id), name: session.name});
-              setSessionMenu(null);
-            }}>
-              <SessionEmblem
-                mark={emblems(chatKey(sessionMenu.instanceId, session.id))}
-                size={16}
-              />
-              <span>{t("sessions.emblem")}</span>
-            </button>
             <button
               type="button"
               role="menuitem"

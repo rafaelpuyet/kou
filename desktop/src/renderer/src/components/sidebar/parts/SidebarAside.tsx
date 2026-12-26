@@ -204,7 +204,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     </div>
                   )}
                   {visibleSessions.map(({ session, message, lastAt }) => {
-                    const selected = active && view === "chat" && session.id === activeSessionId;
+                    const selected = active && (view === "chat" || view === "session") && session.id === activeSessionId;
                     const key = chatKey(instance.id, session.id);
                     const draft = chats[key]?.draftText.trim();
                     const preview = draft || message?.text.trim();

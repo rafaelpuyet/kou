@@ -14,14 +14,11 @@ export function useInstanceProfile() {
   const updateInstance = useAppStore((state) => state.updateInstance);
   const removeInstance = useAppStore((state) => state.removeInstance);
   const setView = useAppStore((state) => state.setView);
-  const openSettings = useAppStore((state) => state.openSettings);
   const toast = useAppStore((state) => state.toast);
   const activeId = activeInstance?.id ?? null;
 
   const [defaultProfile, setDefaultProfile] = useState<ModelProfile | null | undefined>(undefined);
-  const [profiles, setProfiles] = useState<ModelProfile[] | null>(null);
   const [providerName, setProviderName] = useState<string | null>(null);
-  const [savingProfile, setSavingProfile] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -31,7 +28,6 @@ export function useInstanceProfile() {
   const [renameError, setRenameError] = useState<string | null>(null);
 
   const sessions = useSessionsStore((state) => (activeId ? state.byInstance[activeId] : undefined));
-  const activeSession = sessions?.list.find((session) => session.id === sessions.activeId) ?? null;
   const status = sessions?.status;
   const [editing, setEditing] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -53,7 +49,6 @@ export function useInstanceProfile() {
     let cancelled = false;
     if (!activeId) {
       setDefaultProfile(null);
-      setProfiles(null);
       setProviderName(null);
       setLoading(false);
       return;
@@ -61,7 +56,6 @@ export function useInstanceProfile() {
     setLoading(true);
     setLoadError(false);
     setDefaultProfile(undefined);
-    setProfiles(null);
     setProviderName(null);
     void (async () => {
       try {
@@ -79,7 +73,6 @@ export function useInstanceProfile() {
         const nextProfiles = profilesResult.status === "fulfilled" ? profilesResult.value : null;
         const hostConfig = hostConfigResult.status === "fulfilled" ? hostConfigResult.value : null;
         const profile = nextProfiles?.find((item) => item.id === "default") ?? nextProfiles?.[0] ?? null;
-        setProfiles(nextProfiles ?? null);
         setDefaultProfile(profile);
         setProviderName(
           hostConfig && profile && hostConfig.provider === profile.primary.provider
@@ -90,7 +83,6 @@ export function useInstanceProfile() {
       } catch {
         if (cancelled) return;
         setDefaultProfile(null);
-        setProfiles(null);
         setProviderName(null);
         setLoadError(true);
       } finally {
@@ -159,52 +151,28 @@ export function useInstanceProfile() {
     setEditing(false);
   }
 
-  async function changeModelProfile(profileId: string) {
-    if (!activeId || !activeSession || savingProfile) return;
-    setSavingProfile(true);
-    try {
-      const api = await apiFor(activeId);
-      const updated = await api.setSessionProfile(activeSession.id, profileId);
-      useSessionsStore.getState().updateSession(activeId, updated);
-    } catch {
-      toast(t("chat.modelProfileFailed"), "error");
-    } finally {
-      setSavingProfile(false);
-    }
-  }
-
-  function editModelProfiles() {
-    openSettings("agent", "settings-model-profiles");
-  }
-
   return {
     activeId,
     activeInstance,
-    activeSession,
     cancelButton,
     cancelRename,
-    changeModelProfile,
     confirmUnlink,
     defaultProfile,
-    editModelProfiles,
     editing,
     loadError,
     loading,
     nameDraft,
     nameInput,
     offline,
-    profiles,
     providerName,
     renameError,
     renaming,
     saveName,
-    savingProfile,
     setEditing,
     setNameDraft,
     setReloadKey,
     setRenameError,
     setUnlinkId,
-    setView,
     status,
     t,
     unlink,

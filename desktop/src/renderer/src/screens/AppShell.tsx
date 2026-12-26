@@ -42,7 +42,7 @@ export function AppShell() {
         {(view === "chat" || view === "tasks") && <ChatScreen />}
         {view === "routines" && <RoutinesScreen />}
         {view === "integrations" && <IntegrationsScreen />}
-        {view === "profile" && <ProfileScreen />}
+        {(view === "profile" || view === "session") && <ProfileScreen />}
       </main>
     </div>
   );

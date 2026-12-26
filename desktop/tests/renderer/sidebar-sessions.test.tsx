@@ -113,7 +113,7 @@ describe("sidebar sessions", () => {
     }
   });
 
-  it("keeps each session emblem, shows the current mark and supports auto", () => {
+  it("keeps each session emblem, shows the current mark and supports auto", async () => {
     setup([session("a", "Agenda", true), session("b", "Work")]);
     const restore = openModal();
     try {
@@ -126,13 +126,14 @@ describe("sidebar sessions", () => {
       const other = marks()[1];
       const current = marks()[0];
       fireEvent.click(screen.getByRole("button", { name: "Actions for Agenda" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Change emblem" }));
-      const grid = container.querySelector(".emblem-grid");
+      fireEvent.click(screen.getByRole("menuitem", { name: "Edit session" }));
+      const grid = document.querySelector(".emblem-grid");
       expect(grid?.querySelectorAll("button")).toHaveLength(12);
       const auto = screen.getByRole("button", { name: "Assign automatically" });
       expect(auto.getAttribute("aria-pressed")).toBe("true");
       fireEvent.click(screen.getByRole("button", { name: "Artemis" }));
-      expect(marks()).toEqual(["artemis", other]);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(marks()).toEqual(["artemis", other]));
       act(() =>
         useSessionsStore
           .getState()
@@ -142,10 +143,11 @@ describe("sidebar sessions", () => {
       expect(localStorage.getItem("kou.session-emblems.v1")).toContain("artemis");
 
       fireEvent.click(screen.getByRole("button", { name: "Actions for Calendar" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Change emblem" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Edit session" }));
       expect(screen.getByRole("button", { name: "Artemis" }).getAttribute("aria-pressed")).toBe("true");
       fireEvent.click(screen.getByRole("button", { name: "Assign automatically" }));
-      expect(marks()[0]).toBe(current);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(marks()[0]).toBe(current));
     } finally {
       restore();
     }

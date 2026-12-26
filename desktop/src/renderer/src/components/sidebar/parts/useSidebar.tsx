@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { matchesQuery } from "../../chat/helpers";
-import { type Mark, setEmblem, useEmblems } from "../../SessionEmblem";
+import { type Mark, chosenEmblem, setEmblem, useEmblems } from "../../SessionEmblem";
 import { useI18n, type MessageKey } from "../../../i18n";
 import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../../../lib/sessions";
 import {
@@ -13,7 +13,8 @@ import {
 } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import { chatKey, useChatStore } from "../../../store/chat";
-import { type ContextMenuState, type SessionDialog, type SessionMenuState } from "./helpers";
+import type { ContextMenuState, SessionMenuState } from "./helpers";
+import { openSessionDialog as setDialog, useSessionDialog } from "./session-dialog";
 import { useSessionsStore } from "../../../store/sessions";
 import type { InstanceRecord } from "../../../../../shared/types";
 import type { DeletedSession, Session } from "../../../api/models";
@@ -51,7 +52,7 @@ export function useSidebar({
   const confirmRef = useRef<HTMLDialogElement>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [sessionMenu, setSessionMenu] = useState<SessionMenuState | null>(null);
-  const [dialog, setDialog] = useState<SessionDialog | null>(null);
+  const dialog = useSessionDialog((state) => state.dialog);
   const [nameInput, setNameInput] = useState("");
   const [dialogError, setDialogError] = useState<MessageKey | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
@@ -59,9 +60,8 @@ export function useSidebar({
   const searchRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
 
-  const [newEmblem, setNewEmblem] = useState<Mark | undefined>();
+  const [emblem, setEmblemInput] = useState<Mark | undefined>();
   const emblems = useEmblems();
-  const [picker, setPicker] = useState<{key:string; name:string} | null>(null);
   const menuProfile = instances.find((item) => item.id === menu?.instanceId);
   const searching = Boolean(query.trim());
   const filtered = useMemo(() => {
@@ -124,7 +124,13 @@ export function useSidebar({
   }, [dialog, dialogBusy]);
 
   useEffect(() => {
-    if (dialog && dialog.kind !== "delete" && dialog.kind !== "purge") nameRef.current?.focus();
+    setDialogError(null);
+    setDialogBusy(false);
+    if (!dialog || dialog.kind === "delete" || dialog.kind === "purge") return;
+    const session = dialog.kind === "rename" ? dialog.session : null;
+    setNameInput(session?.name ?? (dialog.kind === "instance" ? dialog.instance.name : ""));
+    setEmblemInput(session && dialog.kind === "rename" ? chosenEmblem(chatKey(dialog.instanceId, session.id)) : undefined);
+    nameRef.current?.focus();
   }, [dialog]);
 
   const select = (id: string) => {
@@ -165,39 +171,25 @@ export function useSidebar({
 
   const openCreate = (instanceId: string) => {
     setSessionMenu(null);
-    setNameInput("");
-    setDialogError(null);
-    setDialogBusy(false);
-    setNewEmblem(undefined);
     setDialog({ kind: "create", instanceId });
   };
 
   const openRename = (instanceId: string, session: Session) => {
     setSessionMenu(null);
-    setNameInput(session.name);
-    setDialogError(null);
-    setDialogBusy(false);
     setDialog({ kind: "rename", instanceId, session });
   };
 
   const openDelete = (instanceId: string, session: Session) => {
     setSessionMenu(null);
-    setDialogError(null);
-    setDialogBusy(false);
     setDialog({ kind: "delete", instanceId, session });
   };
 
   const openPurge = (instanceId: string, session: DeletedSession) => {
-    setDialogError(null);
-    setDialogBusy(false);
     setDialog({ kind: "purge", instanceId, session });
   };
 
   const openInstanceRename = (instance: InstanceRecord) => {
     setMenu(null);
-    setNameInput(instance.name);
-    setDialogError(null);
-    setDialogBusy(false);
     setDialog({ kind: "instance", instance });
   };
 
@@ -232,13 +224,14 @@ export function useSidebar({
     try {
       if (dialog.kind === "create") {
         const created = await createSession(dialog.instanceId, name);
-        if (newEmblem) setEmblem(chatKey(dialog.instanceId, created.id), newEmblem);
+        if (emblem) setEmblem(chatKey(dialog.instanceId, created.id), emblem);
         if (dialog.instanceId !== activeId) await openSessionById(dialog.instanceId, created.id);
         setDialog(null);
         setView("chat");
         setSidebarOpen(false);
       } else {
-        await renameSession(dialog.instanceId, dialog.session.id, name);
+        if (name !== dialog.session.name) await renameSession(dialog.instanceId, dialog.session.id, name);
+        setEmblem(chatKey(dialog.instanceId, dialog.session.id), emblem);
         setDialog(null);
       }
     } catch (error) {
@@ -284,8 +277,8 @@ export function useSidebar({
     menu,
     menuProfile,
     nameInput,
-    newEmblem,
-    setNewEmblem,
+    emblem,
+    setEmblemInput,
     nameRef,
     onCompact,
     openCreate,
@@ -298,7 +291,6 @@ export function useSidebar({
     openRename,
     openSettings,
     pickSession,
-    picker,
     query,
     removeInstance,
     searchRef,
@@ -318,7 +310,6 @@ export function useSidebar({
     setDisconnect,
     setMenu,
     setNameInput,
-    setPicker,
     setQuery,
     setSessionMenu,
     setSidebarOpen,

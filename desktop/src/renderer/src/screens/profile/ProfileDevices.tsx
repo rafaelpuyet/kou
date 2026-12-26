@@ -71,7 +71,7 @@ export function ProfileDevices({
 
   return (
     <section className="profile-section identity-devices">
-      <h3 className="section-title">
+      <h2 className="section-title">
         {t("profile.devices")}
         <button
           type="button"
@@ -83,7 +83,7 @@ export function ProfileDevices({
         >
           <Icon name="refresh" size={16} />
         </button>
-      </h3>
+      </h2>
       {loading ? (
         <div className="profile-loading" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />

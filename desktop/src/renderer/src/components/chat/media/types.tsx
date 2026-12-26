@@ -9,7 +9,7 @@ export interface OpenImage extends Photo {
 }
 
 export function photoFromThread(button: HTMLButtonElement, photo: Photo): OpenImage {
-  const thread = button.closest(".chat-timeline");
+  const thread = button.closest(".chat-timeline, .session-media");
   if (!thread) return photo;
   const images = Array.from(thread.querySelectorAll<HTMLImageElement>(".attachment-image-btn img"));
   const index = images.findIndex((image) => button.contains(image));

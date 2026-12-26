@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useI18n } from "../i18n";
@@ -106,6 +106,10 @@ export function setEmblem(key: string, mark?: Mark): void {
   useChoices.setState({ choices });
 }
 
+export function chosenEmblem(key: string): Mark | undefined {
+  return useChoices.getState().choices[key];
+}
+
 export function useEmblem(key: string) {
   return useChoices((s) => s.choices[key] ?? s.automatic[key]);
 }
@@ -133,88 +137,54 @@ export function SessionEmblem({ mark = "athena", size = 24 }: { mark?: Mark; siz
   );
 }
 
-export function EmblemPicker({
-  sessionKey,
-  name,
-  close,
-}: {
-  sessionKey: string;
-  name: string;
-  close: () => void;
-}) {
+export function EmblemGrid({ value, onChange }: { value?: Mark; onChange: (mark?: Mark) => void }) {
   const { t } = useI18n();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const selected = useEmblem(sessionKey);
-  const manualChoice = useChoices((s) => s.choices[sessionKey]);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  function choose(mark?: Mark) {
-    setEmblem(sessionKey, mark);
-    close();
-  }
   return (
-    <dialog
-      className="emblem-picker"
-      ref={dialog}
-      onClose={close}
-      aria-label={t("sessions.emblem")}
-    >
-      <header>
-        <div className="emblem-picker-heading">
-          <span className="emblem-current">
-            <SessionEmblem mark={selected} size={32} />
-          </span>
-          <div>
-            <h2>{t("sessions.emblem")}</h2>
-            <p>{name}</p>
-          </div>
-        </div>
-        <button type="button" className="icon-btn" aria-label={t("common.close")} onClick={close}>
-          <Icon name="x" size={18} />
-        </button>
-      </header>
-      <div className="emblem-grid">
-        {marks.map((mark) => (
-          <button
-            type="button"
-            key={mark}
-            aria-pressed={manualChoice === mark}
-            onClick={() => choose(mark)}
-          >
-            <SessionEmblem mark={mark} size={34} />
-            {t(`emblem.${mark}`)}
-          </button>
-        ))}
+    <div className="emblem-grid">
+      {marks.map((mark) => (
         <button
           type="button"
-          className="emblem-auto"
-          aria-pressed={!manualChoice}
-          aria-label={t("sessions.autoEmblem")}
-          title={t("sessions.autoEmblem")}
-          onClick={() => choose()}
+          key={mark}
+          aria-label={t(`emblem.${mark}`)}
+          title={t(`emblem.${mark}`)}
+          aria-pressed={value === mark}
+          onClick={() => onChange(mark)}
         >
-          <svg
-            className="emblem-auto-icon"
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 7h4c3.5 0 5 10 8.5 10H21" />
-            <path d="M18 14l3 3-3 3" />
-            <path d="M3 17h4c1.3 0 2.3-.7 3.2-1.8" />
-            <path d="M15.2 8.8C16.1 7.7 17.1 7 18.4 7H21" />
-            <path d="M18 4l3 3-3 3" />
-          </svg>
-          <span>{t("emblem.auto")}</span>
+          <SessionEmblem mark={mark} size={34} />
         </button>
-      </div>
-    </dialog>
+      ))}
+      <button
+        type="button"
+        aria-label={t("sessions.autoEmblem")}
+        title={t("sessions.autoEmblem")}
+        aria-pressed={!value}
+        onClick={() => onChange()}
+      >
+        <Icon name="shuffle" size={26} />
+      </button>
+    </div>
+  );
+}
+
+function sealPath(): string {
+  const points = Array.from({ length: 120 }, (_, index) => {
+    const angle = (index / 120) * Math.PI * 2;
+    const r = 46 * (1 + 0.033 * Math.sin(angle * 7) + 0.0135 * Math.sin(angle * 3) + 0.009 * Math.sin(angle * 5));
+    return `${(50 + Math.cos(angle) * r).toFixed(1)} ${(50 + Math.sin(angle) * r).toFixed(1)}`;
+  });
+  return `M${points.join("L")}Z`;
+}
+
+const SEAL = sealPath();
+
+/** The session's emblem on the same seal it has in calls. */
+export function SessionSeal({ mark, size }: { mark?: Mark; size: number }) {
+  return (
+    <span className="session-seal" style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 100 100" aria-hidden="true" fill={emblemColor(mark)}>
+        <path d={SEAL} />
+      </svg>
+      <SessionEmblem mark={mark} size={size * 0.5} />
+    </span>
   );
 }

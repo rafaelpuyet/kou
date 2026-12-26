@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProfileScreen } from "../../src/renderer/src/screens/ProfileScreen";
+import { parseHistoryPage } from "../../src/renderer/src/api/models";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
@@ -10,6 +11,7 @@ const setModelProfiles = vi.fn();
 const setSessionProfile = vi.fn();
 const removeProvider = vi.fn();
 const devices = vi.fn();
+const history = vi.fn();
 const revokeSelf = vi.fn();
 
 const defaultProfile = {
@@ -32,6 +34,13 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
     setSessionProfile,
     removeProvider,
     devices,
+    history,
+    routines: async () => [],
+    todos: async () => [
+      { id: "1", title: "Pay", due: "2020-01-01", description: null, sessionId: null },
+      { id: "2", title: "Call", due: null, description: null, sessionId: "s" },
+      { id: "3", title: "Other", due: null, description: null, sessionId: "other" },
+    ],
     revokeSelf,
     inventory: async () => ({
       mcp: [
@@ -46,6 +55,7 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
 beforeEach(() => {
   useAppStore.setState({
     activeId: "desk",
+    view: "profile",
     instances: [
       { id: "desk", name: "Home", mode: "local", baseUrl: "http://localhost", createdAt: 1 },
     ],
@@ -211,7 +221,7 @@ it.each(["saved", "active"])(
   },
 );
 
-it("chooses the session model profile, edits profiles and protects the local profile", async () => {
+it("shows what a session shared, its pending work and its model profile", async () => {
   modelProfiles.mockResolvedValue([
     defaultProfile,
     {
@@ -229,25 +239,39 @@ it("chooses the session model profile, edits profiles and protects the local pro
     lastAt: "",
     modelProfile: "p_deep",
   });
+  const page = (messages: object[], before: number | null) =>
+    parseHistoryPage({ messages: messages.map((message) => ({ kind: "user", at: new Date().toISOString(), ...message })), cursor: 9, before });
+  history
+    .mockResolvedValueOnce(page([{ id: 8, text: "Read https://example.com/guide." }], 5))
+    .mockResolvedValueOnce(
+      page([{ id: 2, text: "", attachment: { path: "/m/plan.txt", name: "plan.txt", mime: "text/plain", bytes: 20 } }], null),
+    );
+  useAppStore.setState({ view: "session" });
   render(<ProfileScreen />);
-  const select = (await screen.findByLabelText("Model profile")) as HTMLSelectElement;
-  expect(select.value).toBe("default");
-  fireEvent.change(select, { target: { value: "p_deep" } });
+  expect(await screen.findByText("2 open, 1 overdue")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Files 1" }));
+  expect(screen.getByText("plan.txt")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Links 1" }));
+  expect(screen.getByTitle("https://example.com/guide")).toBeTruthy();
+  expect(history).toHaveBeenLastCalledWith(expect.objectContaining({ before: 5, sessionId: "s" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Model profile" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /Deep/ }));
   await waitFor(() => expect(setSessionProfile).toHaveBeenCalledWith("s", "p_deep"));
   await waitFor(() =>
-    expect(
-      useSessionsStore.getState().byInstance.desk?.list.find((session) => session.id === "s")
-        ?.modelProfile,
-    ).toBe("p_deep"),
+    expect(screen.getByRole("button", { name: "Model profile" }).textContent).toContain("Deep"),
   );
-  expect((screen.getByLabelText("Model profile") as HTMLSelectElement).value).toBe("p_deep");
-  fireEvent.click(screen.getByRole("button", { name: "Edit model profiles" }));
+  fireEvent.click(screen.getByRole("button", { name: "Model profile" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit model profiles" }));
   expect(useAppStore.getState()).toMatchObject({
     view: "settings",
     settingsSection: "agent",
     settingsFocus: "settings-model-profiles",
   });
+});
 
+it("finds a connected tool and protects the local profile", async () => {
+  render(<ProfileScreen />);
   const search = await screen.findByRole("searchbox");
   fireEvent.change(search, { target: { value: "find_note" } });
   expect(screen.getByText("find_note").closest("details")?.open).toBe(true);
@@ -265,7 +289,7 @@ it("confirms the selected remote profile before unlinking", async () => {
     ],
   });
   render(<ProfileScreen />);
-  await screen.findByLabelText("Model profile");
+  await screen.findByText("Unlink instance");
   expect(screen.queryByText("Change or add")).toBeNull();
   fireEvent.click(screen.getByText("Unlink instance"));
   expect(screen.getByRole("dialog", { name: "Unlink Home?" })).toBeTruthy();

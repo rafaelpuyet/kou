@@ -58,6 +58,14 @@ export function formatListTime(atMs: number, locale: "en" | "es", yesterday: str
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** When something happens next: today or tomorrow by name, later by date. */
+export function formatUpcoming(atMs: number, locale: "en" | "es", now = Date.now()): string {
+  const days = [0, 1].find((ahead) => isSameDay(atMs, now + ahead * 86_400_000));
+  if (days === undefined) return formatNextRun(new Date(atMs).toISOString(), locale);
+  const day = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" }).format(days, "day");
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatClock(atMs, locale)}`;
+}
+
 export function formatRelative(atMs: number, locale: "en" | "es", now = Date.now()): string {
   if (!atMs) return "";
   const diff = atMs - now;

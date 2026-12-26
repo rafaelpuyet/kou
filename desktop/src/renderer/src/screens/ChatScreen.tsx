@@ -40,7 +40,6 @@ export function ChatScreen() {
   const activeId = useAppStore((state) => state.activeId);
   const instances = useAppStore((state) => state.instances);
   const setView = useAppStore((state) => state.setView);
-  const openProfile = useAppStore((state) => state.openProfile);
   const toast = useAppStore((state) => state.toast);
   const sessions = useSessionsStore((state) => activeId ? state.byInstance[activeId] : undefined);
   const sessionId = sessions?.activeId;
@@ -62,7 +61,8 @@ export function ChatScreen() {
     void ensureSessionLoaded(activeId, sessionId);
   }, [activeId, sessionId]);
 
-  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpen = useAppStore((state) => state.chatSearch);
+  const setSearchOpen = (chatSearch: boolean) => useAppStore.setState({ chatSearch });
   const [query, setQuery] = useState("");
   const [matchIndex, setMatchIndex] = useState(0);
   const [selectMode, setSelectMode] = useState(false);
@@ -76,7 +76,10 @@ export function ChatScreen() {
   const timelineRef = useRef<ChatTimelineHandle | null>(null);
   const dragDepthRef = useRef(0);
 
+  const shownKey = useRef(activeKey);
   useEffect(() => {
+    if (shownKey.current === activeKey) return;
+    shownKey.current = activeKey;
     setSearchOpen(false);
     setQuery("");
     setMatchIndex(0);
@@ -276,7 +279,7 @@ export function ChatScreen() {
         status={chat.status}
         working={chat.working}
         attention={attention}
-        onOpenProfile={openProfile}
+        onOpenProfile={() => setView("session")}
         onStartCall={openCall}
         searchOpen={searchOpen}
         onOpenSearch={() => searchOpen ? closeSearch() : setSearchOpen(true)}
