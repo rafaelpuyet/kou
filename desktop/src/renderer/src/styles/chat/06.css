@@ -98,7 +98,7 @@
   align-items: baseline;
   gap: 3px;
   margin-left: 4px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.9);
   white-space: nowrap;
@@ -283,15 +283,14 @@ button.attachment-file:hover {
 }
 
 .voice-play {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  background: var(--action);
-  color: var(--action-ink);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--action) 20%, transparent);
+  background: var(--accent);
+  color: var(--paper-canvas);
   transition:
     transform var(--motion-fast) ease,
     opacity var(--motion-fast) ease;
@@ -325,17 +324,3 @@ button.attachment-file:hover {
   background: none;
   cursor: pointer;
 }
-
-.voice-bar {
-  flex: 1 1 0;
-  min-width: 2px;
-  max-width: 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-3) 32%, transparent);
-  transition: background var(--motion-fast) ease;
-}
-
-.voice-bar.is-played {
-  background: var(--accent);
-}
-

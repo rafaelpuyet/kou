@@ -44,6 +44,18 @@ it("tracks the latest voice levels and keeps short peaks in sent notes", () => {
   expect(strokes[0]?.getAttribute("d")).toContain("v20");
 });
 
+it("tells how long a voice note is before playing it, and offers the speed only once it plays", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event("play"));
+  });
+  render(<VoicePlayer url="blob:recording" durationSeconds={75} />);
+  expect(screen.getByText("1:15")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Playback speed/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Play voice note" }));
+  expect(await screen.findByRole("button", { name: /Playback speed/ })).toBeTruthy();
+  expect(screen.queryByText("1:15")).toBeNull();
+});
+
 it("keeps voice text folded until the sender requests it", () => {
   render(
     <MessageBubble

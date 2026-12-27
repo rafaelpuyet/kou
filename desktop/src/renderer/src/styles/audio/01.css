@@ -32,7 +32,7 @@
 
 .record-at {
   margin-left: auto;
-  font-size: var(--text-numeric);
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
@@ -71,7 +71,7 @@
   max-width: 44%;
 }
 
-.bubble.is-audio:not(:has(.voice-transcription:not([open]))) .bubble-meta,
+.bubble.is-audio:has(.voice-transcription[open], .error-text, .is-loading) .bubble-meta,
 .bubble.is-audio:is(.is-pending, .is-failed) .bubble-meta {
   margin-top: 0;
   max-width: none;
@@ -106,15 +106,9 @@
   flex-wrap: wrap;
 }
 
-.voice-bubble .voice-play {
-  width: 36px;
-  height: 36px;
-  box-shadow: none;
-}
-
 .voice-play .spinner {
-  border-color: var(--text-3);
-  border-top-color: var(--action-ink);
+  border-color: color-mix(in srgb, var(--paper-canvas) 45%, transparent);
+  border-top-color: var(--paper-canvas);
 }
 
 .voice-bubble .error-text {
@@ -136,18 +130,35 @@
 .voice-wave svg {
   width: 100%;
   height: 100%;
-  stroke: color-mix(in srgb, var(--accent) 48%, transparent);
+  stroke: var(--text-4);
+  stroke-width: 2px;
   stroke-linecap: round;
+}
+
+.voice-wave path {
+  vector-effect: non-scaling-stroke;
 }
 
 .voice-wave .is-played {
   stroke: var(--accent);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .voice-wave svg:not(.is-resting) {
+    animation: voice-wave-in var(--motion-base) var(--motion-settle);
+  }
+}
+
+@keyframes voice-wave-in {
+  from {
+    transform: scaleY(0.45);
+  }
+}
+
 .audio-seek {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: 0 -5px;
+  width: calc(100% + 10px);
   height: 100%;
   margin: 0;
   appearance: none;
@@ -157,41 +168,29 @@
 
 .audio-seek::-webkit-slider-thumb {
   appearance: none;
-  height: 100%;
-  width: 3px;
+  height: 10px;
+  width: 10px;
   background: var(--accent);
-  border-radius: 3px;
+  border-radius: 50%;
   opacity: 0;
   transition: opacity var(--motion-fast);
 }
 
-.is-playing .audio-seek::-webkit-slider-thumb,
+.is-active .audio-seek::-webkit-slider-thumb,
 .audio-seek:hover::-webkit-slider-thumb,
 .audio-seek:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
 
 .audio-rate {
-  min-width: 34px;
-  min-height: 28px;
-  text-align: right;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-meta);
-  font-weight: 600;
+  margin: -5px 0;
+  padding: 5px 6px;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .audio-rate:hover {
   color: var(--accent);
-}
-
-.voice-body :is(.voice-time, .voice-duration) {
-  font-size: var(--text-numeric);
-}
-
-.bubble .voice-transcription {
-  display: block;
-  margin-top: 0;
 }
 
 .voice-transcription summary {

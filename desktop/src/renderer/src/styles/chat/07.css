@@ -1,54 +1,11 @@
-.voice-wave:hover .voice-bar {
-  background: color-mix(in srgb, var(--text-2) 46%, transparent);
-}
-
-.voice-wave:hover .voice-bar.is-played {
-  background: var(--accent);
-}
-
 .voice-meta {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 2px;
+  min-height: 18px;
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
-}
-
-.voice-time {
-  font-size: var(--text-clock);
-  font-weight: 600;
   color: var(--text-2);
-}
-
-.voice-duration {
-  font-size: var(--text-clock);
-  color: var(--text-3);
-}
-
-.voice-transcription {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: 6px;
-}
-
-.voice-transcription-label {
-  font-size: var(--text-label);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .voice-play,
-  .voice-bar {
-    transition: none;
-  }
-
-  .voice-play:hover {
-    transform: none;
-  }
 }
 
 /* New messages pill */
@@ -251,7 +208,7 @@
 }
 
 .composer-reply-label {
-  font-size: 11.5px;
+  font-size: var(--text-meta);
   font-weight: 600;
   color: var(--text-3);
 }

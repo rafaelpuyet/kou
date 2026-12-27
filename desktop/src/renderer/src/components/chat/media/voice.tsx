@@ -13,6 +13,9 @@ export interface VoicePlayerProps {
   peaks?: number[];
 }
 
+/** What stands in for the wave until the recording can be read. */
+const RESTING_WAVE = Array.from({ length: 48 }, (_, index) => 0.45 + 0.2 * Math.sin(index * 0.9) * Math.sin(index * 0.23));
+
 export const speeds = [1, 1.25, 1.5, 2, 0.75];
 
 export function VoicePlayer({
@@ -26,6 +29,7 @@ export function VoicePlayer({
   const player = useAudioPlayer(url);
   const [decoded, setDecoded] = useState<number[] | null>(null);
   const total = player.duration || durationSeconds || 0;
+  const active = player.playing || player.elapsed > 0;
   const source = player.source;
 
   useEffect(() => {
@@ -57,9 +61,10 @@ export function VoicePlayer({
     );
   }
 
-  const samples = peaks?.length ? peaks : decoded;
+  const known = peaks?.length ? peaks : decoded;
+  const samples = known?.length ? known : RESTING_WAVE;
   // Pair adjacent peaks on compact players while keeping the full timeline seekable.
-  const bars = samples && samples.length > 48
+  const bars = samples.length > 48
     ? Array.from({ length: Math.ceil(samples.length / 2) }, (_, i) =>
         Math.max(samples[i * 2] ?? 0, samples[i * 2 + 1] ?? 0))
     : samples;
@@ -72,7 +77,7 @@ export function VoicePlayer({
   const speed = t("chat.videoSpeed");
 
   return (
-    <div className={`voice-bubble${player.playing ? " is-playing" : ""}`}>
+    <div className={`voice-bubble${active ? " is-active" : ""}`}>
       <button
         type="button"
         className="voice-play"
@@ -89,35 +94,26 @@ export function VoicePlayer({
       </button>
       <div className="voice-body">
         <div className="voice-wave" title={player.duration ? seekLabel : label}>
-          <svg aria-hidden="true" viewBox="0 0 208 32" preserveAspectRatio="none">
-            {bars?.length ? (
-              bars.map((peak, index) => {
-                const width = 208 / bars.length;
-                const x = (index + 0.5) * width;
-                const height = (barHeight(peak ** 2) - 2) / 2;
-                return (
-                  <path
-                    key={x}
-                    d={`M${x} ${16 - height}v${height * 2}`}
-                    strokeWidth={width * 0.55}
-                    className={
-                      (index + 0.5) * total < player.elapsed * bars.length ? "is-played" : undefined
-                    }
-                  />
-                );
-              })
-            ) : (
-              <g strokeDasharray="0.3 5">
-                <path d="M1 16h206" strokeWidth="3" />
-                {total > 0 && (
-                  <path
-                    className="is-played"
-                    d={`M1 16h${(206 * player.elapsed) / total}`}
-                    strokeWidth="3"
-                  />
-                )}
-              </g>
-            )}
+          <svg
+            key={known?.length ? "known" : "resting"}
+            className={known?.length ? undefined : "is-resting"}
+            aria-hidden="true"
+            viewBox="0 0 208 32"
+            preserveAspectRatio="none"
+          >
+            {bars.map((peak, index) => {
+              const x = ((index + 0.5) * 208) / bars.length;
+              const height = (barHeight(peak ** 2) - 2) / 2;
+              return (
+                <path
+                  key={x}
+                  d={`M${x} ${16 - height}v${height * 2}`}
+                  className={
+                    (index + 0.5) * total < player.elapsed * bars.length ? "is-played" : undefined
+                  }
+                />
+              );
+            })}
           </svg>
           {player.duration > 0 && (
             <input
@@ -145,21 +141,22 @@ export function VoicePlayer({
           )}
         </div>
         <div className="voice-meta">
-          <span className="voice-time">{formatDuration(player.elapsed)}</span>
-          <span className="voice-duration">{formatDuration(total)}</span>
+          <span>{active || total > 0 ? formatDuration(active ? player.elapsed : total) : ""}</span>
+          {active && (
+            <button
+              type="button"
+              className="audio-rate"
+              title={speed}
+              aria-label={`${speed} ${player.speed}×`}
+              onClick={() =>
+                player.setSpeed(speeds[(speeds.indexOf(player.speed) + 1) % speeds.length] ?? 1)
+              }
+            >
+              {player.speed}×
+            </button>
+          )}
         </div>
       </div>
-      <button
-        type="button"
-        className="audio-rate"
-        title={speed}
-        aria-label={`${speed} ${player.speed}×`}
-        onClick={() =>
-          player.setSpeed(speeds[(speeds.indexOf(player.speed) + 1) % speeds.length] ?? 1)
-        }
-      >
-        {player.speed}×
-      </button>
       {player.failed && (
         <span className="error-text" role="alert">
           {t("audio.error")}
