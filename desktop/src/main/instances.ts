@@ -37,15 +37,13 @@ export class InstanceStore {
   }
 
   add(input: AddInstanceInput): InstanceRecord {
-    const record: InstanceRecord = {
-      id: crypto.randomUUID(),
-      name: input.name.trim() || "Kou",
-      baseUrl: input.baseUrl.replace(/\/+$/, ""),
-      mode: input.mode,
-      createdAt: Date.now(),
-      lastUsedAt: Date.now(),
-    };
-    this.state.instances.push(record);
+    const baseUrl = input.baseUrl.replace(/\/+$/, "");
+    const name = input.name.trim() || "Kou";
+    const linked = this.state.instances.find((item) => item.baseUrl === baseUrl && item.mode === input.mode);
+    const record = linked ?? { id: crypto.randomUUID(), name, baseUrl, mode: input.mode, createdAt: Date.now() };
+    record.name = name;
+    record.lastUsedAt = Date.now();
+    if (!linked) this.state.instances.push(record);
     this.state.activeId = record.id;
     this.persistState();
     this.setToken(record.id, input.token);

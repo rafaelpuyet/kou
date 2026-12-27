@@ -711,7 +711,8 @@ schemas, not just message text.
   the same token file and local endpoint for local revokes; the token never reaches the renderer.
   Android and a remote desktop see the full list and have no revoke button for other devices; their
   unlink/self-revoke calls `POST /devices/revoke` with their own token (the desktop forgets the
-  instance locally as well, best-effort). The bundled desktop local profile sees the full list and
+  instance locally as well, best-effort). A desktop whose token is rejected offers to link again; an
+  address it already has renews the token of that instance instead of adding another. The bundled desktop local profile sees the full list and
   revokes other devices only, never its own local client. The host CLI can revoke any device.
 - **Chat sessions** — the installation has one or more named sessions (`sessions` table: `id`, `name`,
   `is_default`, `created_at`, `last_at`, `model_profile`). Names are unique per installation
@@ -737,7 +738,8 @@ schemas, not just message text.
   each event to its session by `sessionId`. The desktop reloads the list on that event, on an event of a
   session it does not know and after a reconnection or queue reset, retrying from the poll loop until it
   succeeds; what it kept about a session that is gone (drafts, outbox, unread, notifications) is dropped, and
-  if it was open the default one takes its place.
+  if it was open the default one takes its place. The same loop reconnects and loads the open chat on its own;
+  the desktop shows the lost connection only when the first new try fails too.
 - **First run** — the server owns it, so an app paired later goes on where another left it.
   `GET /setup` returns `{ step, model, downloads, messages, proposal, busy }`: `step` is `model` while the default profile has no usable
   model, `sessions` until the person decides which chats to start with, then `done`; `downloads` lists `tts`, `stt`,

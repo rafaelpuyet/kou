@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { InstanceStore } from "../../src/main/instances";
 import { revokeLocalDevice } from "../../src/main/ipc";
 
 vi.mock("electron", () => ({
@@ -83,6 +84,16 @@ describe("devices ipc helper", () => {
     expect(seen.token).toBe("a1b2c3d4");
     expect(seen.contentType).toContain("application/json");
     expect(JSON.parse(seen.body ?? "{}")).toEqual({ id: "dev-2" });
+  });
+
+  it("links the same address again in place instead of adding a second instance", () => {
+    const store = new InstanceStore(tempDirWithToken(null));
+    const link = (baseUrl: string, token: string) => store.add({ name: "Casa", baseUrl, mode: "remote", token });
+    const first = link("http://192.0.2.5:8788", "old");
+    const other = link("http://192.0.2.6:8788", "other");
+    expect(link("http://192.0.2.5:8788/", "new").id).toBe(first.id);
+    expect(store.list().instances.map((item) => item.id)).toEqual([first.id, other.id]);
+    expect([store.getToken(first.id), store.getToken(other.id)]).toEqual(["new", "other"]);
   });
 
   it("reports the server message and rejects missing data or token", async () => {

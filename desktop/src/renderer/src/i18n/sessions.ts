@@ -28,7 +28,7 @@ export const sessionsEn = {
   "emblem.ares": "Ares",
   "emblem.perseus": "Perseus",
   "emblem.medusa": "Medusa",
-  "sidebar.contextReconnect": "Reconnect",
+  "sidebar.contextReconnect": "Link again",
   "sessions.title": "Sessions",
   "sessions.new": "New session",
   "sessions.empty": "No sessions yet",

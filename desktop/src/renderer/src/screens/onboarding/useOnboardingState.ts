@@ -23,7 +23,7 @@ export function useOnboardingState({ setup }: { setup?: ProviderSetup } = {}) {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
   const [localPhase, setLocalPhase] = useState<LocalPhase>("starting");
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(() => useAppStore.getState().linkAddress);
   const [codeInput, setCodeInput] = useState("");
 
   const [looking, setLooking] = useState(false);

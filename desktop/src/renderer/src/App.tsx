@@ -28,7 +28,6 @@ export function App() {
   const ready = useAppStore((state) => state.ready);
   const screen = useAppStore((state) => state.screen);
   const view = useAppStore((state) => state.view);
-  const onboardingTarget = useAppStore((state) => state.onboardingTarget);
   const activeId = useAppStore((state) => state.activeId);
   const instances = useAppStore((state) => state.instances);
   const activeSessionId = useSessionsStore((state) =>
@@ -136,7 +135,7 @@ export function App() {
     return () => sync.stop();
   }, [ready, screen, activeId, activeIsLocal]);
 
-  const linking = screen === "onboarding" && onboardingTarget === "remote" && instances.length > 0;
+  const linking = screen === "onboarding" && instances.length > 0;
   const previewShell = typeof window !== "undefined" && window.location.hash === "#shell";
   const content = previewShell
     ? <ShellScreen />

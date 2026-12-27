@@ -170,12 +170,16 @@ export async function ensureSessionLoaded(instanceId: string, sessionId: string)
   const runtime = runtimes.get(instanceId);
   if (!runtime || !sessionId) return;
   const key = keyOf(instanceId, sessionId);
-  if (runtime.loaded.has(key)) return;
+  if (runtime.loaded.has(key)) {
+    const status = useSessionsStore.getState().byInstance[instanceId]?.status;
+    if (status === "offline" || status === "unpaired") updateChat(instanceId, sessionId, (chat) => ({ ...chat, status }));
+    return;
+  }
   const inflight = runtime.loading.get(key);
   if (inflight) return inflight;
   updateChat(instanceId, sessionId, (chat) => ({
     ...chat,
-    status: chat.status === "unpaired" ? "unpaired" : "loading",
+    status: chat.status === "unpaired" || chat.status === "offline" ? chat.status : "loading",
     error: null,
   }));
   const work = (async () => {

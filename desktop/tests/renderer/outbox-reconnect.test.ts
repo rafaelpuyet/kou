@@ -83,8 +83,8 @@ describe("outbox after reconnect", () => {
       if (url.pathname === "/pending") {
         polls += 1;
         waits.push(url.searchParams.get("wait"));
-        if (polls === 1) throw new TypeError("Network error");
-        if (polls === 2) return jsonResponse({ cursor: 0, epoch: "e1", events: [] });
+        if (polls <= 2) throw new TypeError("Network error");
+        if (polls === 3) return jsonResponse({ cursor: 0, epoch: "e1", events: [] });
         return new Promise<Response>((_, reject) => {
           init?.signal?.addEventListener(
             "abort",
@@ -114,13 +114,13 @@ describe("outbox after reconnect", () => {
     expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).outbox).toHaveLength(0);
     expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).status).toBe("ready");
     // The first answer after an outage never waits for news, so "offline" clears at once.
-    expect(waits[1] ?? "0").toBe("0");
+    expect(waits[2] ?? "0").toBe("0");
     manager.stopSession(INSTANCE);
   });
 
   /** Two sessions; polls answer at once while there are unseen events, and fail while offline. */
   function fakeServer(history: Record<string, unknown[]> = {}) {
-    const server = { offline: false, sent: [] as string[] };
+    const server = { offline: false, polls: 0, failedHistories: 0, sent: [] as string[] };
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       if (server.offline) throw new TypeError("Network error");
       const url = new URL(input);
@@ -130,8 +130,13 @@ describe("outbox after reconnect", () => {
             sessions: ["s1", "s2"].map((id) => ({ id, name: id, default: id === "s1", createdAt: 1, lastAt: 1 })),
           });
         case "/history":
+          if (server.failedHistories > 0) {
+            server.failedHistories -= 1;
+            return jsonResponse({}, 500);
+          }
           return jsonResponse({ messages: history[url.searchParams.get("sessionId") ?? ""] ?? [], cursor: 9, epoch: "e1" });
         case "/pending":
+          server.polls += 1;
           await new Promise((resolve) => setTimeout(resolve, 20));
           if (server.offline) throw new TypeError("Network error");
           return jsonResponse({ cursor: 9, epoch: "e1", events: [] });
@@ -174,6 +179,36 @@ describe("outbox after reconnect", () => {
     }
   });
 
+  it("hides a brief cut and loads on its own a chat first opened without connection", async () => {
+    const server = fakeServer({ s2: [{ id: 1, kind: "user", role: "user", text: "hello" }] });
+    const manager = await import("../../src/renderer/src/session/manager");
+    const seen: string[] = [];
+    const stopWatching = useChatStore.subscribe(() => seen.push(chat("s1").status));
+    try {
+      await manager.startSession(INSTANCE);
+      await until(() => server.polls > 0);
+      server.offline = true;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      server.offline = false;
+      const before = server.polls;
+      await until(() => server.polls > before);
+      expect(seen).not.toContain("offline");
+
+      server.offline = true;
+      await until(() => chat("s1").status === "offline");
+      manager.selectSession(INSTANCE, "s2");
+      await until(() => chat("s2").status === "offline");
+      server.failedHistories = 1;
+      server.offline = false;
+      await until(() => chat("s2").status === "ready", 8000);
+      expect(chat("s2").items).toHaveLength(1);
+      expect(chat("s1").status).toBe("ready");
+    } finally {
+      stopWatching();
+      manager.stopSession(INSTANCE);
+    }
+  }, 15_000);
+
   it("keeps a rejected message after a restart and shows a received one only once", async () => {
     fakeServer({ s1: [{ id: 1, kind: "user", role: "user", text: "received", uploadId: "c".repeat(32) }] });
     window.localStorage.setItem(
@@ -188,6 +223,42 @@ describe("outbox after reconnect", () => {
       manager.stopSession(INSTANCE);
       await manager.startSession(INSTANCE);
       expect(bubbles()).toEqual([["received", undefined], ["rejected", "failed"]]);
+    } finally {
+      manager.stopSession(INSTANCE);
+    }
+  });
+
+  it("returns to the same chat after linking again a device the server no longer accepted", async () => {
+    let token = "revoked";
+    const authorized = (init?: RequestInit) => new Headers(init?.headers).get("authorization") === "Bearer renewed";
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (!authorized(init)) return jsonResponse({ error: "unauthorized" }, 401);
+      const { pathname } = new URL(input);
+      if (pathname === "/sessions") return jsonResponse({ sessions: [{ id: "s1", name: "Kou", default: true, createdAt: 1, lastAt: 1 }] });
+      if (pathname === "/history") return jsonResponse({ messages: [], cursor: 0, epoch: "e1" });
+      if (pathname !== "/pending") return jsonResponse({}, 404);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return jsonResponse({ cursor: 0, epoch: "e1", events: [] });
+    });
+    const { instances } = useAppStore.getState();
+    const [record] = instances;
+    Object.assign(window.kou.instances, {
+      token: async () => token,
+      add: async () => {
+        token = "renewed";
+        return record;
+      },
+      list: async () => ({ instances, activeId: INSTANCE }),
+    });
+    const status = () => useSessionsStore.getState().byInstance[INSTANCE]?.status;
+    const manager = await import("../../src/renderer/src/session/manager");
+    try {
+      await manager.startSession(INSTANCE);
+      expect(status()).toBe("unpaired");
+      await useAppStore.getState().addInstance({ name: "Local", baseUrl: "http://127.0.0.1:8788", mode: "local", token: "renewed" });
+      await manager.startSession(INSTANCE);
+      expect(status()).toBe("ready");
+      expect(useChatStore.getState().getChat(chatKey(INSTANCE, "s1")).status).toBe("ready");
     } finally {
       manager.stopSession(INSTANCE);
     }

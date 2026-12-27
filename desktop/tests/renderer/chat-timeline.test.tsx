@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatTimeline } from "../../src/renderer/src/components/chat/ChatTimeline";
+import { useAppStore } from "../../src/renderer/src/store/app";
 import { emptyChat, type InstanceChat } from "../../src/renderer/src/store/chat";
 
 const loadEarlier = vi.hoisted(() => vi.fn());
@@ -9,7 +10,6 @@ const loadEarlier = vi.hoisted(() => vi.fn());
 vi.mock("../../src/renderer/src/session/manager", () => ({
   isSessionRunning: () => true,
   loadEarlier,
-  reloadHistory: vi.fn(),
 }));
 
 let timelineHeight = 1200;
@@ -197,4 +197,22 @@ it("keeps confirmed changes visible outside collapsed tool steps", () => {
   ]) {
     expect(getByText(label).closest(".tool-group")).toBeNull();
   }
+});
+
+it("reconnects without a button and offers to link again when the device is no longer allowed", () => {
+  useAppStore.setState({
+    instances: [{ id: "i1", name: "Casa", baseUrl: "http://192.0.2.5:8788", mode: "remote", createdAt: 1 }],
+  });
+  const chat = chatWith("s1", 1);
+  const { container, rerender, getByRole } = render(<ChatTimeline {...handlers} activeId="i1" sessionId="s1" chat={{ ...chat, status: "offline" }} />);
+  expect(container.querySelector(".chat-banner")?.textContent).toBe("Connection lost. Retrying…");
+  expect(container.querySelector(".chat-banner button")).toBeNull();
+
+  rerender(<ChatTimeline {...handlers} activeId="i1" sessionId="s1" chat={{ ...chat, status: "unpaired" }} />);
+  fireEvent.click(getByRole("button", { name: "Link again" }));
+  expect(useAppStore.getState()).toMatchObject({
+    screen: "onboarding",
+    onboardingTarget: "remote",
+    linkAddress: "http://192.0.2.5:8788",
+  });
 });

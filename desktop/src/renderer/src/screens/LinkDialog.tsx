@@ -7,6 +7,7 @@ import { OnboardingScreen } from "./onboarding/OnboardingScreen";
 export function LinkDialog() {
   const { t } = useI18n();
   const finish = useAppStore((state) => state.finishOnboarding);
+  const linkAddress = useAppStore((state) => state.linkAddress);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -15,7 +16,7 @@ export function LinkDialog() {
     <dialog
       className="provider-dialog link-dialog"
       ref={dialog}
-      aria-label={t("onboarding.remoteTitlePage")}
+      aria-label={t(linkAddress ? "sidebar.contextReconnect" : "onboarding.remoteTitlePage")}
       onCancel={(event) => {
         if (dialog.current?.querySelector(".provider-close:disabled")) event.preventDefault();
       }}

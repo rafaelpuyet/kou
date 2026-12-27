@@ -1,4 +1,4 @@
-import { ApiError, KouApi, TimeoutError } from "../api/client";
+import { ApiError, KouApi } from "../api/client";
 import { translateNow } from "../i18n";
 import { getBridge } from "../lib/bridge";
 import { useAppStore } from "../store/app";
@@ -16,6 +16,10 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
   const signal = controller.signal;
   let backoff = 1000;
   let lost = false;
+  const missingHistory = () => {
+    const active = activeSessionId(instanceId);
+    return active !== null && !runtime.loaded.has(keyOf(instanceId, active));
+  };
   while (!signal.aborted) {
     if (runtime.unpaired) break;
     if (sessionsOf(instanceId).length === 0 || !runtime.restored || !runtime.synced) {
@@ -41,7 +45,7 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
     try {
       const pending = await api.pending(runtime.cursor, {
         // Right after an outage the answer must come at once: a long wait would keep showing it as offline.
-        wait: lost || runtime.staleList ? 0 : 25,
+        wait: lost || runtime.staleList || missingHistory() ? 0 : 25,
         epoch: runtime.epoch ?? undefined,
         signal,
       });
@@ -67,13 +71,11 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
       markReachable(runtime);
       lost = false;
       const active = activeSessionId(instanceId);
-      if (active && !runtime.loaded.has(keyOf(instanceId, active))) {
-        void ensureSessionLoaded(instanceId, active);
-      }
+      if (active && missingHistory()) void ensureSessionLoaded(instanceId, active);
       // A successful poll means the server is reachable again: drain anything that was
       // queued while offline, even when no new event arrived to trigger it.
       flushAll(instanceId);
-      if (runtime.staleList) {
+      if (runtime.staleList || missingHistory()) {
         await sleep(backoff, signal);
         backoff = Math.min(backoff * 2, 10_000);
       } else backoff = 1000;
@@ -85,14 +87,12 @@ export async function pendingLoop(runtime: Runtime): Promise<void> {
         markActiveUnpaired(instanceId, error.message);
         break;
       }
-      const message =
-        error instanceof TimeoutError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : translateNow("error.network");
-      useSessionsStore.getState().setStatus(instanceId, "offline", message);
-      markActiveOffline(instanceId, message);
+      // A cut that the next try already solves is not shown.
+      if (lost) {
+        const message = error instanceof Error ? error.message : translateNow("error.network");
+        useSessionsStore.getState().setStatus(instanceId, "offline", message);
+        markActiveOffline(instanceId, message);
+      }
       lost = true;
       await sleep(backoff, signal);
       backoff = Math.min(backoff * 2, 10_000);

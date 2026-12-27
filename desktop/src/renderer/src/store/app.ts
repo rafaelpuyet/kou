@@ -25,6 +25,7 @@ interface AppState {
   screen: AppScreen;
   view: AppView;
   onboardingTarget: OnboardingTarget;
+  linkAddress: string;
   settingsSection: string | null;
   settingsSectionRequest: number;
   settingsFocus: string | null;
@@ -53,7 +54,7 @@ interface AppState {
   setSidebarOpen: (open: boolean) => void;
   markUnread: (id: string) => void;
   clearUnread: (id: string) => void;
-  goToOnboarding: (target?: OnboardingTarget) => void;
+  goToOnboarding: (target?: OnboardingTarget, address?: string) => void;
   finishOnboarding: () => void;
   toast: (message: string, kind?: ToastKind) => void;
   dismissToast: (id: number) => void;
@@ -71,6 +72,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   screen: "boot",
   view: "chat",
   onboardingTarget: "local",
+  linkAddress: "",
   settingsSection: null,
   settingsSectionRequest: 0,
   settingsFocus: null,
@@ -161,6 +163,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!kou) throw new Error(translateNow("error.bridgeUnavailable"));
     const record = await kou.instances.add(input);
     const state = await kou.instances.list();
+    if (get().instances.some((item) => item.id === record.id)) {
+      // Linked again: the running session still holds the token the server rejected.
+      const { stopSession } = await import("../session/manager");
+      stopSession(record.id);
+    }
     set({
       instances: state.instances,
       activeId: record.id,
@@ -271,8 +278,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ unread });
   },
 
-  goToOnboarding(target: OnboardingTarget = "local") {
-    set({ screen: "onboarding", onboardingTarget: target });
+  goToOnboarding(target: OnboardingTarget = "local", address = "") {
+    set({ screen: "onboarding", onboardingTarget: target, linkAddress: address });
   },
 
   finishOnboarding() {

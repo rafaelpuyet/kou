@@ -10,7 +10,8 @@ import {
 } from "react";
 import { useI18n } from "../../../i18n";
 import { pendingActionKinds } from "../../../lib/attention";
-import { isSessionRunning, loadEarlier, reloadHistory } from "../../../session/manager";
+import { isSessionRunning, loadEarlier } from "../../../session/manager";
+import { useAppStore } from "../../../store/app";
 import { chatKey } from "../../../store/chat";
 import { useEmblem } from "../../SessionEmblem";
 import { buildTimelineRows } from "../helpers";
@@ -34,7 +35,8 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const isEmpty = chat.items.length === 0 && chat.approvals.length === 0;
-  const loadingEmpty = isEmpty && (chat.status === "loading" || chat.status === "idle");
+  const neverLoaded = chat.status === "offline" && chat.epoch === null;
+  const loadingEmpty = isEmpty && (chat.status === "loading" || chat.status === "idle" || neverLoaded);
 
   useEffect(
     () => () => {
@@ -222,17 +224,22 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
   );
   const waitingForPerson = pendingActionKinds(chat).length > 0;
 
+  const linkAgain = () => {
+    const { goToOnboarding, instances } = useAppStore.getState();
+    const instance = instances.find((item) => item.id === activeId);
+    if (instance?.mode === "local") goToOnboarding("local");
+    else goToOnboarding("remote", instance?.baseUrl);
+  };
+
   const banner =
     chat.status === "offline" || chat.status === "unpaired" ? (
       <div className="chat-banner" role="status">
         <span>{chat.status === "unpaired" ? t("error.401") : t("chat.reconnecting")}</span>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => void reloadHistory(activeId, sessionId)}
-        >
-          {t("common.retry")}
-        </button>
+        {chat.status === "unpaired" && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={linkAgain}>
+            {t("sidebar.contextReconnect")}
+          </button>
+        )}
       </div>
     ) : null;
 

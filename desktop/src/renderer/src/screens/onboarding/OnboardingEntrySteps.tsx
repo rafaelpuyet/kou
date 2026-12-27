@@ -1,10 +1,12 @@
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
 import { normalizeHttpUrl, providerLabel, providerName, providerService } from "../../components/screens/helpers";
+import { useAppStore } from "../../store/app";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingEntrySteps({ state }: { state: OnboardingController }) {
   const { activate, address, busy, codeInput, confirmRemove, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, providerRow, ready, removeProvider, runSync, selected, setAddress, setCodeInput, setConfirmRemove, setError, setStep, setup, startLocal, step, t, unavailable } = state;
+  const linkAddress = useAppStore((app) => app.linkAddress);
   return (
     <>
           {step === "remote" ? (
@@ -22,7 +24,7 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
               )}
               <div>
                 <h1 className="onboarding-title" tabIndex={-1}>
-                  {t("onboarding.remoteTitlePage")}
+                  {t(linkAddress ? "sidebar.contextReconnect" : "onboarding.remoteTitlePage")}
                 </h1>
                 <p className="onboarding-subtitle">{t("welcome.remoteHelp")}</p>
               </div>
