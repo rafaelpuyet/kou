@@ -31,8 +31,9 @@ describe("the induction", () => {
 
     assert.match(chat, /## Talking to them[\s\S]+never appears in a message unless they ask where something is stored/);
     assert.match(chat, /never more than four[\s\S]*twenty to thirty characters/);
-    assert.match(chat, /## Delivering[\s\S]*'message' is the normal one[\s\S]*Answering their latest message never needs a reply[\s\S]*A 'react' puts an emoji[\s\S]*like an ok or an acknowledgement/);
-    assert.match(chat, /Em dashes \(—\), en dashes \(–\), guillemets \(«»\)[\s\S]*checkmarks, sparkles and arrows/);
+    assert.match(chat, /## Delivering[\s\S]*Use 'message' for almost everything, including answering what they just wrote[\s\S]*When in doubt, it is 'message'[\s\S]*Use 'reply' only when they are talking about an older message[\s\S]*Use 'react' instead of a message when an emoji says it all/);
+    assert.match(chat, /Talk to them informally by default[\s\S]*saves words and letters/);
+    assert.match(chat, /Em dashes \(—\), en dashes \(–\), guillemets \(«»\), semicolons \(;\)[\s\S]*checkmarks, sparkles and arrows[\s\S]*Never a semicolon in a message/);
     assert.match(chat, /## Audio[\s\S]*fifteen to thirty seconds[\s\S]*A minute is the most/);
     assert.match(chat, /## Widgets[\s\S]*easier to see than to explain[\s\S]*short labels and sentences, never paragraphs/);
     assert.match(chat, /## Calls[\s\S]*played aloud automatically[\s\S]*one short message per turn/);
