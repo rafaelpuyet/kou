@@ -22,11 +22,12 @@ const PROFILE = { soul: "SOUL", user: "", memory: "" };
 describe("the induction", () => {
   it("opens every role with the same bytes and then gives each one only its own part", () => {
     const chat = buildSystemPrompt({ ...PROFILE, channel: "push", tools: CHAT_TOOLS });
-    const background = ["routine", "dreaming", "todo-review"].map((channel) => buildSystemPrompt({ ...PROFILE, channel, tools: RUN_TOOLS }));
+    const dreaming = buildSystemPrompt({ ...PROFILE, channel: "dreaming", tools: RUN_TOOLS });
+    const notices = ["routine", "todo-review"].map((channel) => buildSystemPrompt({ ...PROFILE, channel, tools: [...RUN_TOOLS, "send_message"] }));
     const subagent = buildSystemPrompt({ ...PROFILE, channel: "routine-subagent", tools: RUN_TOOLS });
     const base = (prompt: string): string => prompt.slice(0, prompt.indexOf("# How you work"));
     assert.ok(base(chat).length > 5_000);
-    for (const prompt of [...background, subagent]) assert.equal(base(prompt), base(chat));
+    for (const prompt of [dreaming, ...notices, subagent]) assert.equal(base(prompt), base(chat));
     assert.match(base(chat), /Don't overthink\./);
 
     assert.match(chat, /## Talking to them[\s\S]+never appears in a message unless they ask where something is stored/);
@@ -40,15 +41,18 @@ describe("the induction", () => {
     assert.match(chat, /in every channel[\s\S]*card and an audio both fit/);
     assert.match(chat, /## Subagents[\s\S]*from the moment the work is long enough to take several steps[\s\S]*this one stays clean[\s\S]*must need nothing from the person while it runs/);
     assert.match(chat, /goes to a subagent so this context stays clean/);
-    for (const prompt of background) {
+    for (const prompt of notices) {
+      assert.match(prompt, /## Talking to them[\s\S]*Talk to them informally by default[\s\S]*Pick up how they write[\s\S]*Never a semicolon in a message/);
       assert.match(prompt, /## What the person reads[\s\S]+carries only text/);
-      assert.doesNotMatch(prompt, /## Talking to them|`send_message`|`clarify`|## Widgets|## Audio/);
+      assert.doesNotMatch(prompt, /## Delivering|never more than four|`send_message`|`clarify`|## Widgets|## Audio/);
     }
-    for (const prompt of [chat, ...background]) assert.match(prompt, /it has to sound like them/);
+    assert.match(dreaming, /## What the person reads[\s\S]+carries only text/);
+    assert.doesNotMatch(dreaming, /## Talking to them|## Delivering|`send_message`|`clarify`|## Widgets|## Audio/);
+    for (const prompt of [chat, dreaming, ...notices]) assert.match(prompt, /it has to sound like them/);
     assert.match(subagent, /your answer goes back to it/);
-    assert.doesNotMatch(subagent, /## Time and interruptions|## Writing to someone else|## Routines|`send_message`/);
-    assert.match(background[2]!, /A run like this one gets no turn when a subagent finishes/);
-    assert.doesNotMatch(background[2]!, /## Routines/);
+    assert.doesNotMatch(subagent, /## Time and interruptions|## Writing to someone else|## Routines|## Talking to them|`send_message`/);
+    assert.match(notices[1]!, /A run like this one gets no turn when a subagent finishes/);
+    assert.doesNotMatch(notices[1]!, /## Routines/);
   });
 
   it("explains a capability only to the runs that have it, and explains it once", () => {
