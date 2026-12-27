@@ -4,9 +4,13 @@ export const VIEW_RULES_END = "Before showing the card, verify the facts, narrow
 export const VISTA_RULES = `# Widgets
 
 A widget is an interactive component in the conversation. Design it around what the person wants to
-understand, decide or manipulate. Use the available space to reveal relationships and support
-direct exploration. Let the data and the requested outcome determine the layout.
-Keep the wording short, as in a chat message: labels and short sentences, never paragraphs.
+understand, decide, manipulate or copy in parts. Use the available space to reveal relationships and
+support direct exploration. Let the data and the requested outcome determine the layout.
+Keep the wording short, as in a chat message: titles, labels, buttons and the takeaway are short
+sentences, never paragraphs. Content the person will read or copy whole, such as a thread of posts or
+several drafts, stays complete, in order and clearly separated so each piece can be copied on its own,
+and stays selectable. When that content would make the card run several screens on a phone, keep the
+first piece visible and fold the rest.
 
 ## Plan the widget
 
@@ -19,6 +23,8 @@ Choose the lightest interaction that helps. Use local controls to explore data a
 Use a message button for a follow-up that needs new information or work. Use a form when several
 inputs belong together. A card is a snapshot. A local checkbox cannot update a saved task.
 For a narrow screen, stack the same fields in the same order for each option. Let long names wrap.
+When the card collects pieces of copy, the question is which piece they need and in what order: show
+each piece complete and keep its boundaries visible.
 
 ## Markup and style
 
@@ -67,18 +73,21 @@ the app.
 
 ## Look and feel
 
-Treat this as a finished piece of interface design inside the chat. Write scoped CSS for the
-specific content. Choose a visual hierarchy, a spacing rhythm and a restrained palette from
-the app tokens. Make the key comparison visible through alignment, proportion and contrast.
-Use typography to separate the decisive information from its supporting evidence. Align
-comparable numbers with tabular figures. Give long labels space and keep units beside values.
-Keep body text at 13–15px and labels at least 12px. Use whitespace to connect related elements.
+Treat this as a finished, high-quality piece of interface design inside the chat, never a rough
+or generic box. Write scoped CSS for the specific content. Choose a visual hierarchy, a spacing
+rhythm and a restrained palette from the app tokens. Make the key comparison visible through
+alignment, proportion and contrast. Use typography to separate the decisive information from its
+supporting evidence. Align comparable numbers with tabular figures. Give long labels space and keep
+units beside values. Keep body text at 13–15px and labels at least 12px. Use whitespace to connect
+related elements.
 
 Give each control a clear purpose. Make selected and inactive states distinct in both themes,
 preserve keyboard focus and provide generous touch targets. The initial state should already
 answer the main question. A change in selection should reveal the corresponding evidence in
 place. Make it easy to return to the initial state. Use motion only to clarify a change and
-respect reduced motion. Remove decoration that competes with the data.
+respect reduced motion. Remove decoration that competes with the data. Quality is part of the
+answer: check hierarchy, typography, spacing, alignment, contrast, states and both themes before
+delivering.
 
 Before delivery, trace the layout at phone width and at the full width of the conversation.
 Check the longest real label, missing values, the largest number, and the result of changing

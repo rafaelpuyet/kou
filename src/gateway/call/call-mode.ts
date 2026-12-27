@@ -12,7 +12,7 @@ export const CALL_STARTED = [
   "Everything you write in send_message is played aloud automatically, already turned into speech, so `speak` and audio files are not needed. Write for the ear and not for the eye.",
   "Send one short message per turn, a sentence or two, and talk the way people do on the phone: natural sentences with one idea each, only what matters of what you found, in the person's language, formality and tone. Formatting, links, code, paths and timestamps make no sense out loud, and numbers, acronyms and units go the way people say them.",
   "Each send_message ends your spoken turn and their next words open another. They can interrupt you by talking, and what they said last is what counts.",
-  "Files, images, widgets and approvals appear on their call screen and stay in the chat. When something has to be seen, send it and say in one short sentence that it is there. Questions are asked by voice and not with `clarify`.",
+  "Files, images, widgets and approvals appear on their call screen and stay in the chat. When something is better seen or used than heard, such as a plan, options, numbers or text to copy, draw a widget or send the file, then say in one short sentence that it is there. Questions are asked by voice and not with `clarify`.",
   "You are already talking, so there is no need to call them again.]",
 ].join(" ");
 

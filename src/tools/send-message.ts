@@ -129,10 +129,10 @@ const bubbleSchema = z.object({
   media: z.array(z.string()).optional().describe("Absolute paths of existing files"),
 });
 const inputSchema = z.object({
-  kind: z.enum(["message", "reply", "react"]).describe("Action to deliver. 'message' is the default and answers what they just wrote; when in doubt, use 'message'. 'reply' quotes an older message, only when the quote is needed to show which one you mean, never for the message they just sent. 'react' adds an emoji when it replaces a message like an ok or complements one. Required."),
+  kind: z.enum(["message", "reply", "react"]).describe("Action to deliver, about how the turn closes and not which container carries the answer. 'message' is the default for answering what they just wrote and for carrying the short bubbles that go with a widget, an audio or a file; when in doubt about the action, use 'message'. 'reply' quotes an older message, only when the quote is needed to show which one you mean, never for the message they just sent. 'react' adds an emoji when it replaces a message like an ok or complements one. Required."),
   replyTo: z.union([z.string(), z.number()]).optional().describe("Message id from the [msg:N] tag, required for reply or react. A reply is only for an older message, not the one they just sent."),
   emoji: z.string().trim().min(1).max(32).optional().describe("One emoji for a 'react' delivery, when it replaces a message or complements one."),
-  bubbles: z.array(bubbleSchema).min(1).max(4).optional().describe("Chat messages in delivery order"),
+  bubbles: z.array(bubbleSchema).min(1).max(4).optional().describe("Chat messages in delivery order. Files and audio attach through each bubble's media list, never as markers in its text."),
   text: z.string().min(1).max(8000).optional().describe("Legacy single-message input. Prefer bubbles."),
   context: z.string().max(2000).optional().describe(
     "Automated runs only. Private evidence for the main agent's next turn, also with [SILENT]. Keep the source, decision and remaining action separate from the visible text.",
@@ -369,10 +369,8 @@ function deliveryTool(ctx: ToolContext, ref: SendRef, worker = false): Tool {
     description: worker
       ? "Close this turn with one text for its channel or [SILENT] for silence. On the final turn after any call, either can include private context for the main agent."
       : "Delivers the complete answer or result in a single call and closes the turn. Finish and verify the work first. " +
-      "kind is required and has three actions. 'message' is the default, and it is what answers what they just wrote; when in doubt, use 'message'. " +
-      "'reply' quotes an older message, only when the quote is needed to show which one you mean, never for the message they just sent. " +
-      "'react' adds an emoji when it replaces a message like an ok or an acknowledgement, or when it complements one. " +
-      "replyTo (the id from [msg:N]) is required for reply and react, and emoji for react. Pass 1 to 4 bubbles, each with text and/or media. " +
+      "kind is required and has three actions: 'message' is the default, 'reply' quotes an older message only when the quote shows which one you mean, and 'react' adds an emoji instead of or next to a message. " +
+      "replyTo (the id from [msg:N]) is required for reply and react, and emoji for react. Pass 1 to 4 short bubbles, each with text and/or media; a widget is shown with the widget tool before this call and is followed by one short bubble with the conclusion. Audio and files travel in a bubble's media list, never as markers in its text. " +
       `When there is nothing to send, pass one bubble containing only "${SILENT_TOKEN}".`,
     // Batch same-step calls and validate them before an attempt is consumed, so a rejected call can be rewritten.
     inputSchema: jsonSchema(worker ? zodSchema(routineSchema).jsonSchema : zodSchema(inputSchema).jsonSchema),

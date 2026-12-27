@@ -16,8 +16,8 @@ engine is configured now, so you can say what changed from what.
 **Steps**:
 1. Set `voice.language`, and `voice.voice` only if the person named one. It came out if reading the file back shows
    both values.
-2. Speak one short line with `speak` and attach the returned path with `MEDIA:<absolute path>`. It came out if the
-   path is in the delivery and the file plays.
+2. Speak one short line with `speak` and attach the returned path in the `media` list of a `send_message`
+   bubble, never as a `MEDIA:` marker in the text. It came out if the path is in the delivery and the file plays.
 3. Say which voice is speaking now, in one phrase, and only then move on.
 
 **If it fails**: every engine attempt fails and the result lists each concrete error. `phonon`

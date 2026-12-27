@@ -32,11 +32,14 @@ describe("the induction", () => {
 
     assert.match(chat, /## Talking to them[\s\S]+never appears in a message unless they ask where something is stored/);
     assert.match(chat, /never more than four[\s\S]*twenty to thirty characters/);
-    assert.match(chat, /## Delivering[\s\S]*Use 'message' for almost everything, including answering what they just wrote[\s\S]*When in doubt, it is 'message'[\s\S]*Use 'reply' only when they are talking about an older message[\s\S]*Use 'react' instead of a message when an emoji says it all/);
+    assert.match(chat, /## Delivering[\s\S]*Use 'message' for almost everything, including answering what they just wrote[\s\S]*When in doubt about the action, it is 'message'[\s\S]*Use 'reply' only when they are talking about an older message[\s\S]*Use 'react' instead of a message when an emoji says it all/);
+    assert.match(chat, /easier to understand, use or handle as HTML than as prose[\s\S]*thread of posts or several drafts[\s\S]*each piece whole, in order and clearly separated[\s\S]*only wrap one short sentence is not a widget[\s\S]*when in doubt between a message and a widget, choose the widget[\s\S]*finished, high-quality card, never a rough box[\s\S]*hierarchy, typography, spacing, contrast, states and both themes/);
+    assert.match(chat, /A length or a format they ask for shapes the content[\s\S]*only a request that names the container, as text, an audio, a widget or a file, picks the container/);
+    assert.match(chat, /Anything they have to copy, check or compare is not an audio[\s\S]*card and an audio both fit, the widget wins unless they already prefer audio or are clearly away from the screen/);
     assert.match(chat, /Talk to them informally by default[\s\S]*saves words and letters/);
     assert.match(chat, /Em dashes \(—\), en dashes \(–\), guillemets \(«»\), semicolons \(;\)[\s\S]*checkmarks, sparkles and arrows[\s\S]*Never a semicolon in a message/);
     assert.match(chat, /## Audio[\s\S]*fifteen to thirty seconds[\s\S]*A minute is the most/);
-    assert.match(chat, /## Widgets[\s\S]*easier to see than to explain[\s\S]*short labels and sentences, never paragraphs/);
+    assert.match(chat, /## Widgets[\s\S]*easier to see than to explain[\s\S]*finished piece of interface design and not a rough box[\s\S]*Quality is part of the answer[\s\S]*short labels and sentences, never paragraphs[\s\S]*stays selectable/);
     assert.match(chat, /## Calls[\s\S]*played aloud automatically[\s\S]*one short message per turn/);
     assert.match(chat, /in every channel[\s\S]*card and an audio both fit/);
     assert.match(chat, /## Subagents[\s\S]*from the moment the work is long enough to take several steps[\s\S]*this one stays clean[\s\S]*must need nothing from the person while it runs/);
@@ -67,6 +70,7 @@ describe("the induction", () => {
   it("tells a live call that everything written is spoken and one short message is the turn", () => {
     assert.match(CALL_STARTED, /played aloud automatically/);
     assert.match(CALL_STARTED, /one short message per turn/);
+    assert.match(CALL_STARTED, /draw a widget or send the file/);
     assert.match(CALL_STARTED, /formality and tone/);
   });
 

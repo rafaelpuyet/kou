@@ -114,7 +114,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    pieces combine, how to think and what is reserved for the person. The role's own work follows
    (`src/agent/guidance.ts`), then one section per capability, included only when the run has its
    tools (`src/agent/tool-guidance.ts`). A section stands on its own and explains when the
-   capability is the right thing, how it behaves and how it ends. Every role that can message the person shares the voice guidance: informal and direct by default, the person's own style carried across channels, and prose without em dashes, semicolons, guillemets, headings, numbered lists or decorative icons. Chat delivery adds short bubbles (usually two or three, never more than four, one or two lines around 20–30 characters as the high range), audio for what cannot be shortened (usually 15–30 seconds, a minute at most) and widgets for what is easier to see than to explain, with 'message' as the default send_message action, replies quoting only an older message when the quote clarifies it and reactions replacing or complementing a message when an emoji says it better. Routine and task-review notices that use send_message write one short text with the same voice and no attachments. Arguments live in the tool
+   capability is the right thing, how it behaves and how it ends. Every role that can message the person shares the voice guidance: informal and direct by default, the person's own style carried across channels, and prose without em dashes, semicolons, guillemets, headings, numbered lists or decorative icons. Chat delivery adds short bubbles (usually two or three, never more than four, one or two lines around 20–30 characters as the high range), widgets for anything easier to understand, use or handle as HTML than as prose (visual, structured, comparable, interactive or several pieces to copy such as a thread of posts), always as finished, high-quality cards, audio for what only needs understanding and has no shape to see, compare or copy (usually 15–30 seconds, a minute at most) and files for what is kept, edited, printed or shared whole; a length or format they ask for shapes the content rather than the container, and when a card and an audio both fit the widget wins unless they prefer audio or are clearly away from the screen, with 'message' as the default send_message action, replies quoting only an older message when the quote clarifies it and reactions replacing or complementing a message when an emoji says it better. Routine and task-review notices that use send_message write one short text with the same voice and no attachments. Arguments live in the tool
    descriptions, and formats and procedures in the `kou-ops` skill, so each fact is written once.
    Routine runs, task reviews and Dreaming end with the text of their role.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
@@ -817,8 +817,11 @@ schemas, not just message text.
   `POST /retry` re-runs the selected or latest user event as a fresh turn, skipping retired
   `[draft approved]` events; asking explicitly for one returns `409`. New messages quoting that marker remain ordinary text on delivery and retry.
   See [reactions](reactions.md) for the live event and the history field.
-  The `widget` tool draws an inline widget in the chat when a visual layout helps, or ordinary text
-  when prose is enough. The widget is interactive, responsive HTML with CSS, JavaScript and
+  The `widget` tool draws an inline widget in the chat for anything easier to understand, use or
+  handle as HTML than as prose: visual, structured, comparable, interactive content or several
+  pieces to copy such as a thread of posts, while a short fact, explanation, recommendation, conclusion
+  or single short copy block stays as text. Every widget is expected to be a finished, high-quality card,
+  not a rough box, with hierarchy, typography, spacing, contrast, states and both themes. The widget is interactive, responsive HTML with CSS, JavaScript and
   optional SVG; when its data comes from many source items, `codemode` prepares and checks the data
   before composition. Drawing with `widget` action `show` requires the complete current rules,
   including their closing check line, in a prior `widget` tool result of the same context; a missing
@@ -827,8 +830,9 @@ schemas, not just message text.
   snapshot and cannot stand in for an approval. Server validation enforces a non-empty title/code,
   a 200,000-character cap and rejects `file://` references; isolation lives in the client sandbox:
   desktop serves each document from its own `kou-widget://` origin with `sandbox="allow-scripts"`
-  (no `allow-same-origin`) and a strict CSP, while Android uses an isolated WebView origin with a
-  validated message listener and no JavaScript interface. The CSP allows inline and external
+  (no `allow-same-origin`) and a strict CSP, while Android renders it inline in an isolated WebView
+  origin with a validated message listener, no JavaScript interface, a capped height and inner
+  scrolling. The CSP allows inline and external
   `https` scripts, styles, images and fonts, blocks all data-network APIs (`connect-src 'none'`),
   frames, workers, objects and local files, and never exposes the parent renderer. A prepared
   one-shot routine uses its `widget` field; legacy persisted `view` jobs still load, and the wire
@@ -953,7 +957,7 @@ background. `openai` posts `{model, input, voice, response_format}` to
 `<baseUrl>/audio/speech` with an optional bearer key; live calls request `wav` directly instead
 of converting with ffmpeg. External command engines keep `{text}`/`{output}` arguments. Audio
 lands in `<dataDir>/voice/` so the gateway delivers it the same way; call and voice-test audio is
-deleted once read. The `speak` guidance and tool description give soft length targets (usually 15–30 seconds, a minute at most, written to be heard); the only hard limit is 5000 characters per call. Failures aggregate the
+deleted once read. The `speak` guidance and tool description attach audio through a bubble's `media` list, reserve it for what has no shape to see and is better heard, and give soft length targets (usually 15–30 seconds, a minute at most, written to be heard); the only hard limit is 5000 characters per call. Failures aggregate the
 concrete error of every attempt; the removed `edge` provider receives an explanation instead of
 a silent fallback.
 

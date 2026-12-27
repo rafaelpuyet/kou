@@ -37,12 +37,17 @@ describe("widget tool", () => {
         for (const pattern of [
           /# Widgets/,
           /A widget is an interactive component in the conversation/,
+          /understand, decide, manipulate or copy in parts/,
           /Use local controls to explore data already present\./,
           /A card is a snapshot\./,
           /<form data-prompt=/,
           /fetch, XMLHttpRequest, WebSocket/,
           /Local files and file:\/\/ URLs are not available/,
           /Keep the wording short, as in a chat message/,
+          /stays complete, in order and clearly separated so each piece can be copied on its own/,
+          /keep the\s+first piece visible and fold the rest/,
+          /finished, high-quality piece of interface design inside the chat, never a rough/,
+          /Quality is part of the\s+answer: check hierarchy, typography, spacing, alignment, contrast, states and both themes/,
         ]) {
           assert.match(rulesText, pattern);
         }
