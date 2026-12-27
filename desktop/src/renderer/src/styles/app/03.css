@@ -213,7 +213,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: var(--text-meta);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -344,7 +344,28 @@
 }
 
 .sidebar-deleted summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
   cursor: pointer;
+}
+
+.sidebar-deleted[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.sidebar-deleted summary:hover {
+  color: var(--text);
+}
+
+.sidebar-deleted ul {
+  margin: 0;
+  padding: 0 0 0 19px;
+}
+
+.sidebar-deleted li .btn {
+  margin-left: calc(-1 * var(--air-md));
 }
 
 .sidebar-deleted li {

@@ -1,4 +1,5 @@
 import type { useSidebar } from "./useSidebar";
+import { Icon } from "../../Icon";
 import { useNow } from "../../screens/useNow";
 
 const DAY_MS = 86_400_000;
@@ -10,7 +11,10 @@ export function DeletedSessions({ instanceId, ...props }: ReturnType<typeof useS
   if (!deleted?.length) return null;
   return (
     <details className="sidebar-deleted">
-      <summary>{t("sessions.deletedTitle", { count: deleted.length })}</summary>
+      <summary>
+        <Icon name="chevronRight" size={14} />
+        {t("sessions.deletedTitle", { count: deleted.length })}
+      </summary>
       <ul>
         {deleted.map((session) => {
           const days = Math.max(1, Math.ceil((session.purgeAt - now) / DAY_MS));

@@ -189,7 +189,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
             {(open || visibleSessions.length > 0) && (
               <section className="sidebar-sessions" aria-label={t("sessions.title")}>
                 <nav className="sidebar-session-list" aria-label={t("sessions.title")}>
-                  {visibleSessions.length === 0 && (
+                  {visibleSessions.length === 0 && !offline && (
                     <div className="sidebar-empty" aria-busy={!status || status === "loading"}>
                       {!status || status === "loading"
                         ? t("common.loading")

@@ -85,14 +85,13 @@
   margin-left: auto;
   font-size: var(--text-meta);
   color: var(--text-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-session-more {
   position: absolute;
-  top: 4px;
+  bottom: 4px;
   right: 4px;
-  height: 26px;
+  height: 24px;
   opacity: 0;
 }
 
@@ -101,9 +100,13 @@
   opacity: 1;
 }
 
-.sidebar-session:hover .sidebar-session-time,
-.sidebar-session:has(.sidebar-session-more:focus-visible) .sidebar-session-time {
+.sidebar-session:hover .sidebar-unread,
+.sidebar-session:has(.sidebar-session-more:focus-visible) .sidebar-unread {
   visibility: hidden;
+}
+
+.sidebar-session-preview:last-child {
+  margin-right: 24px;
 }
 
 .sidebar-list {
