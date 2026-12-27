@@ -34,13 +34,24 @@ export const PAY_PER_USE_PROVIDER = "opencode-zen";
 
 const OPENCODE_SERVICES: Record<string, string> = { "oc-go": "Go", opencode: "Go", [PAY_PER_USE_PROVIDER]: "Zen" };
 
+const PROVIDER_NAMES: Record<string, string> = {
+  anthropic: "Anthropic",
+  deepseek: "DeepSeek",
+  google: "Google",
+  nvidia: "NVIDIA",
+  openai: "OpenAI",
+  openrouter: "OpenRouter",
+  qwen: "Qwen",
+  xai: "xAI",
+};
+
 /** OpenCode is several providers inside and one for the person: this is the mark that tells them apart. */
 export function providerService(provider: string): string {
   return OPENCODE_SERVICES[provider] ?? "";
 }
 
 export function providerGroup(provider: string): string {
-  return providerService(provider) ? "OpenCode" : provider;
+  return providerService(provider) ? "OpenCode" : (PROVIDER_NAMES[provider] ?? provider);
 }
 
 export function providerName(provider: string): string {
@@ -165,6 +176,10 @@ export function normalizeSearch(value: string): string {
 
 const CRON = /^[\d*?][\w*/?,#-]*(?:\s+[\w*/?,#-]+){4,5}$/;
 const DAILY = /^(\d{1,2}) (\d{1,2}) \* \* \*$/;
+const HOURS = /^0 \*\/(\d{1,2}) \* \* \*$/;
+const HOURLY = /^(\d{1,2}) \* \* \* \*$/;
+const WEEKLY = /^(\d{1,2}) (\d{1,2}) \* \* ([0-7](?:[,-][0-7])*)$/;
+const MONTHLY = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) \* \*$/;
 const INTERVAL = /^\*\/(\d{1,2}) \* \* \* \*$/;
 
 export function routineCron(schedule: string): string | null {
@@ -180,7 +195,7 @@ function describeServerText(text: string): ScheduleDescription {
   if (clock) {
     const at = { hour: Number(clock[2]), minute: Number(clock[3]) };
     const day = WEEKDAYS.indexOf(clock[1] ?? "");
-    if (day >= 0) return { kind: "weekly", day, ...at };
+    if (day >= 0) return { kind: "weekly", days: [day], ...at };
     if (clock[1] === "every day") return { kind: "daily", ...at };
   }
   const every = /^every (\d+) (h|min)$/.exec(text);
@@ -198,7 +213,8 @@ type ScheduleDescription =
   | { kind: "interval"; minutes: number }
   | { kind: "hours"; hours: number }
   | { kind: "hourly"; minute: number }
-  | { kind: "weekly"; day: number; hour: number; minute: number }
+  | { kind: "weekly"; days: number[]; hour: number; minute: number }
+  | { kind: "monthly"; day: number; hour: number; minute: number }
   | { kind: "event" }
   | { kind: "once" }
   | { kind: "custom" }
@@ -212,7 +228,24 @@ function describeSchedule(schedule: string): ScheduleDescription {
   if (daily) return { kind: "daily", minute: Number(daily[1]), hour: Number(daily[2]) };
   const interval = INTERVAL.exec(cron);
   if (interval) return { kind: "interval", minutes: Number(interval[1]) };
+  const hours = HOURS.exec(cron);
+  if (hours) return { kind: "hours", hours: Number(hours[1]) };
+  const hourly = HOURLY.exec(cron);
+  if (hourly) return { kind: "hourly", minute: Number(hourly[1]) };
+  const monthly = MONTHLY.exec(cron);
+  if (monthly) return { kind: "monthly", minute: Number(monthly[1]), hour: Number(monthly[2]), day: Number(monthly[3]) };
+  const weekly = WEEKLY.exec(cron);
+  if (weekly) return { kind: "weekly", minute: Number(weekly[1]), hour: Number(weekly[2]), days: weekdays(weekly[3] ?? "") };
   return { kind: "custom" };
+}
+
+/** `1-5` or `1,3` as the days it names, starting on Monday; Sunday is both 0 and 7. */
+function weekdays(field: string): number[] {
+  const named = field.split(",").flatMap((part) => {
+    const [first = 0, last = first] = part.split("-").map(Number);
+    return Array.from({ length: Math.max(0, last - first) + 1 }, (_, index) => first + index);
+  });
+  return [1, 2, 3, 4, 5, 6, 0].filter((day) => named.includes(day) || (day === 0 && named.includes(7)));
 }
 
 export function scheduleText({ schedule, eventIntervalMs }: Routine, t: Translate, locale: "en" | "es"): string {
@@ -234,13 +267,14 @@ export function scheduleText({ schedule, eventIntervalMs }: Routine, t: Translat
       return t("routines.scheduleHours", { hours: description.hours });
     case "hourly":
       return t("routines.scheduleHourly", { minute: String(description.minute).padStart(2, "0") });
-    case "weekly": {
-      const at = new Date(2023, 0, 1 + description.day, description.hour, description.minute);
-      const day = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(at);
-      return t("routines.scheduleWeekly", {
-        day: day.charAt(0).toUpperCase() + day.slice(1),
-        time: formatClock(at.getTime(), locale),
-      });
+    case "weekly":
+    case "monthly": {
+      const time = formatClock(new Date(2000, 0, 1, description.hour, description.minute).getTime(), locale);
+      if (description.kind === "monthly") return t("routines.scheduleMonthly", { day: description.day, time });
+      if (description.days.join() === "1,2,3,4,5") return t("routines.scheduleWorkdays", { time });
+      const name = new Intl.DateTimeFormat(locale, { weekday: "long" });
+      const day = new Intl.ListFormat(locale).format(description.days.map((index) => name.format(new Date(2023, 0, 1 + index))));
+      return t("routines.scheduleWeekly", { day: day.charAt(0).toUpperCase() + day.slice(1), time });
     }
     case "event":
       return t("routines.event");

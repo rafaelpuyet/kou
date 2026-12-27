@@ -53,6 +53,8 @@ export function RoutineRow({
 }) {
   const { t, locale } = useI18n();
   const eventMs = routine.eventIntervalMs;
+  const pattern = scheduleText(routine, t, locale);
+  const cron = pattern === t("routines.scheduleCustom") ? routineCron(routine.schedule) : null;
   const nextMs = routine.paused ? null : routineNextMs(routine.next, now);
   const when = routine.paused
     ? t("routines.paused")
@@ -68,7 +70,7 @@ export function RoutineRow({
         <span className="routine-main">
           {featured && <span className="agenda-featured">{t("routines.featured")}</span>}
           <span className="routine-title">{routineTitleFor(routine, t("routines.untitled"))}</span>
-          <span className="routine-pattern">{eventMs ? t("routines.detect") : scheduleText(routine, t, locale)}</span>
+          <span className="routine-pattern">{eventMs ? t("routines.detect") : pattern}</span>
         </span>
         <span className="routine-time">{when}</span>
         <span className="routine-chevron" aria-hidden="true">
@@ -96,12 +98,12 @@ export function RoutineRow({
             <span className="routine-meta-label">
               {t("routines.detailSchedule")}
             </span>
-            <span className={`routine-meta-value${routineCron(routine.schedule) ? " routine-code" : ""}`}>
+            <span className={`routine-meta-value${cron ? " routine-code" : ""}`}>
               {eventMs ? t("routines.poll", {
                 interval: new Intl.NumberFormat(locale, {
                   style: "unit", unit: eventMs % 60000 === 0 ? "minute" : "second",
                 }).format(eventMs / (eventMs % 60000 === 0 ? 60000 : 1000)),
-              }) : routineCron(routine.schedule) ?? scheduleText(routine, t, locale)}
+              }) : cron ?? pattern}
             </span>
           </div>
           {routine.id && routine.modelProfile !== undefined && profiles.length > 0 ? (

@@ -103,4 +103,9 @@ it("shows the schedules worded by the server in the app language", () => {
   expect(spanish("every day 08:30")).toMatch(/^Todos los días a las 0?8:30/);
   expect(spanish("monday 09:00")).toMatch(/^Lunes a las 0?9:00/);
   expect(spanish("once, 31/10 13:00")).toBe("Una vez");
+  expect(spanish("0 8 * * 1-5")).toMatch(/^De lunes a viernes a las 0?8:00/);
+  expect(spanish("30 17 * * 0,3")).toMatch(/^Miércoles y domingo a las 17:30/);
+  expect(spanish("0 9 1 * *")).toMatch(/^El día 1 de cada mes a las 0?9:00/);
+  expect(spanish("0 */4 * * *")).toBe("Cada 4 h");
+  expect(spanish("0 8 1 1 *")).toBe("Horario personalizado");
 });
