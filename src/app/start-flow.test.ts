@@ -8,7 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { PRODUCT_VERSION } from "../version.js";
-import { withDir } from "../testing/tmp.js";
+import { withCatalog, withDir } from "../testing/tmp.js";
 import { until, withEnv } from "../testing/toolkit.js";
 import { loadConfig } from "../config/index.js";
 import { journalDirFor, memoryDirFor, profileDir } from "../memory/loader.js";
@@ -58,52 +58,55 @@ describe("start flow: the daemon boots", () => {
       const queue = new EventQueue(join(dataDir, "push", "queue.json"));
       const phone = new PushChannel({ queue, port: 0, host: "127.0.0.1", printPairing: false });
       let gateway: Gateway | undefined;
-      await withEnv(
-        { DATA_DIR: dataDir, MEMORY_DIR: undefined, PROFILE: undefined, MODEL: "", PROVIDER: "", BASE_URL: "", API_KEY: "", KOU_TELEMETRY_URL: "off" },
-        async () => {
-          const at = new Date().toISOString();
-          const outcome = { id: "from-last-boot", ok: true, goal: "inspect", result: "inspection complete" };
-          const result = subagentResultMessage(outcome, at);
-          await recordPendingSubagentResult(dataDir, CHAT_SESSION_ID, { id: outcome.id, ok: true, at }, result);
-          const dev = createChatSession(dataDir, "Kou Dev");
-          const devOutcome = { id: "from-last-boot-dev", ok: true, goal: "inspect dev", result: "dev inspection" };
-          await recordPendingSubagentResult(dataDir, dev.id, { id: devOutcome.id, ok: true, at }, subagentResultMessage(devOutcome, at));
-          const app = await composeApp({ channels: [sink, phone], onReady: (runtime) => { gateway = runtime.gateway; } });
-          try {
-            assert.ok(gateway);
-            assert.equal(app.getModel(), "", "no model configured");
-            assert.ok(gateway.channelNames().includes("push"), "the phone channel is up");
-            await until(() =>
-              [CHAT_SESSION_ID, dev.id].every((sessionId) =>
-                queue.since(0).some((event) =>
-                  event.kind === "turn-status" && event.state === "failed" && event.sessionId === sessionId,
+      // Boot from a clean working directory: a local kou.config.json in the repo must not leak a model in.
+      await withCatalog({}, () =>
+        withEnv(
+          { DATA_DIR: dataDir, MEMORY_DIR: undefined, PROFILE: undefined, MODEL: "", PROVIDER: "", BASE_URL: "", API_KEY: "", KOU_TELEMETRY_URL: "off" },
+          async () => {
+            const at = new Date().toISOString();
+            const outcome = { id: "from-last-boot", ok: true, goal: "inspect", result: "inspection complete" };
+            const result = subagentResultMessage(outcome, at);
+            await recordPendingSubagentResult(dataDir, CHAT_SESSION_ID, { id: outcome.id, ok: true, at }, result);
+            const dev = createChatSession(dataDir, "Kou Dev");
+            const devOutcome = { id: "from-last-boot-dev", ok: true, goal: "inspect dev", result: "dev inspection" };
+            await recordPendingSubagentResult(dataDir, dev.id, { id: devOutcome.id, ok: true, at }, subagentResultMessage(devOutcome, at));
+            const app = await composeApp({ channels: [sink, phone], onReady: (runtime) => { gateway = runtime.gateway; } });
+            try {
+              assert.ok(gateway);
+              assert.equal(app.getModel(), "", "no model configured");
+              assert.ok(gateway.channelNames().includes("push"), "the phone channel is up");
+              await until(() =>
+                [CHAT_SESSION_ID, dev.id].every((sessionId) =>
+                  queue.since(0).some((event) =>
+                    event.kind === "turn-status" && event.state === "failed" && event.sessionId === sessionId,
+                  ),
                 ),
-              ),
-            );
-            assert.deepEqual((await listPendingSubagentResults(dataDir, CHAT_SESSION_ID)).map((notice) => notice.id), [outcome.id]);
-            assert.deepEqual((await listPendingSubagentResults(dataDir, dev.id)).map((notice) => notice.id), [devOutcome.id]);
-            const cursor = queue.cursor();
-            await assert.rejects(gateway.incoming({ id: "b1", user: "me", channel: "push", text: "hola" }), /No model configured/);
-            const events = queue.since(cursor);
-            const statuses = events.filter((event) => event.kind === "turn-status");
-            assert.deepEqual(statuses.map((event) => event.state), ["started", "failed"]);
-            assert.equal(statuses[0]?.turnId, statuses[1]?.turnId);
-            assert.equal(statuses[1]?.state === "failed" && statuses[1].reason, NO_MODEL_CONFIGURED);
-            const failure = events.find((event) => event.kind === "error");
-            assert.deepEqual(
-              failure?.kind === "error" ? [failure.code, failure.actions] : undefined,
-              ["model", ["model"]],
-              "the failure travels as its card, not as raw text",
-            );
-            assert.equal(events.some((event) => event.kind === "notice"), false, "no failure bubble");
-            assert.ok(events.every((event) => event.kind !== "message"), "there is no invented reply");
-            assert.deepEqual((await loadTranscript(dataDir, CHAT_SESSION_ID)).map((message) => message.content), [result.content, "hola"]);
-          } finally {
-            const closing = app.stop();
-            assert.equal(app.stop(), closing);
-            await closing;
-          }
-        },
+              );
+              assert.deepEqual((await listPendingSubagentResults(dataDir, CHAT_SESSION_ID)).map((notice) => notice.id), [outcome.id]);
+              assert.deepEqual((await listPendingSubagentResults(dataDir, dev.id)).map((notice) => notice.id), [devOutcome.id]);
+              const cursor = queue.cursor();
+              await assert.rejects(gateway.incoming({ id: "b1", user: "me", channel: "push", text: "hola" }), /No model configured/);
+              const events = queue.since(cursor);
+              const statuses = events.filter((event) => event.kind === "turn-status");
+              assert.deepEqual(statuses.map((event) => event.state), ["started", "failed"]);
+              assert.equal(statuses[0]?.turnId, statuses[1]?.turnId);
+              assert.equal(statuses[1]?.state === "failed" && statuses[1].reason, NO_MODEL_CONFIGURED);
+              const failure = events.find((event) => event.kind === "error");
+              assert.deepEqual(
+                failure?.kind === "error" ? [failure.code, failure.actions] : undefined,
+                ["model", ["model"]],
+                "the failure travels as its card, not as raw text",
+              );
+              assert.equal(events.some((event) => event.kind === "notice"), false, "no failure bubble");
+              assert.ok(events.every((event) => event.kind !== "message"), "there is no invented reply");
+              assert.deepEqual((await loadTranscript(dataDir, CHAT_SESSION_ID)).map((message) => message.content), [result.content, "hola"]);
+            } finally {
+              const closing = app.stop();
+              assert.equal(app.stop(), closing);
+              await closing;
+            }
+          },
+        ),
       );
     }));
 
