@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { classifyTurnError, markProfileFailure, type TurnErrorCode } from "../../gateway/turn-error.js";
 import { log } from "../../logger.js";
+import { defaultSessionId, getSession } from "../../session/index.js";
 import { withDb } from "../../session/store.js";
 import { saveRoutineSession, type RoutineSession } from "../../routine/sessions.js";
 
@@ -59,7 +60,8 @@ export class ProfileHealth {
     if (!this.notify || this.sending.has(profile)) return;
     this.sending.add(profile);
     try {
-      if (await this.notify(profile, session, reason)) {
+      const chat = getSession(this.dataDir, session) === undefined ? defaultSessionId(this.dataDir) : session;
+      if (await this.notify(profile, chat, reason)) {
         withDb(this.dataDir, db => db.prepare("UPDATE model_outages SET notice=NULL WHERE profile=? AND notice=?").run(profile, session));
       }
     } catch (error) {

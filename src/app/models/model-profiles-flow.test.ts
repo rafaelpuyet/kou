@@ -5,9 +5,10 @@ import { describe, it } from "node:test";
 import { createModelsSubsystem } from "./app-models.js";
 import type { AppBase } from "../app-bootstrap.js";
 import { loadConfig } from "../../config/index.js";
-import { createSession, setSessionProfile } from "../../session/index.js";
+import { createSession, defaultSessionId, setSessionProfile } from "../../session/index.js";
 import { withDir } from "../../testing/tmp.js";
 import { withEnv } from "../../testing/toolkit.js";
+import { withWorkerScope } from "../../tools/run-scope.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -59,6 +60,15 @@ describe("model profile resolution", () => {
       const answered = () => models.answerModel() as { modelId?: string } | undefined;
       const resumed: string[] = [];
       models.health.recovered = (id) => resumed.push(id);
+      const told: string[] = [];
+      models.health.notify = async (_profile, chat) => { told.push(chat); return true; };
+      const down = async (): Promise<never> => { throw new Error("503 provider unavailable"); };
+      const worker = models.resolveModel({ sessionId: "session-worker" });
+      await assert.rejects(withWorkerScope(async () => worker.observe!(down, undefined, "session-worker"), { chatSessionId: session.id }));
+      models.health.forget("default");
+      await assert.rejects(models.health.run("default", down, "deleted-chat"));
+      models.health.forget("default");
+      assert.deepEqual(told, [session.id, defaultSessionId(dir)], "an outage in a subagent is told in the chat that launched it, and without that chat in the default one");
       const outage = () => models.health.run("default", async () => { throw new Error("503 provider unavailable"); });
       await assert.rejects(outage());
       const base = models.modelProfiles["default"]!;

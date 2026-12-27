@@ -562,7 +562,8 @@ schemas, not just message text.
   of a turn. The same snapshot supplies instructions and execution. Approval recovery resolves the
   current tool and validates its input again.
 - When a provider chain fails, each affected session records the error. Only the first failure
-  per profile alerts devices. After one idle hour an unavailable profile gets a minimal check.
+  per profile alerts devices, in the chat the run works for (the one that launched a subagent) or in the
+  default chat when that one is gone. After one idle hour an unavailable profile gets a minimal check.
   Success from a real request or a probe clears the outage. A routine retries twice at five-minute
   intervals, preserving the attempt and its deadline across restarts; each attempt reads the profile
   again, so a model changed meanwhile is the one used. Pointing a profile at other models clears its

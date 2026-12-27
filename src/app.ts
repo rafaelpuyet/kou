@@ -191,7 +191,7 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
   const profileName = (id: string) => models.modelProfiles[id]?.name ?? id;
   models.health.notify = async (id, sessionId, reason) => {
     return await pushChannel?.send({
-      channel: "push", user: "owner", sessionId: sessionId || defaultSessionId(dataDir), notice: true,
+      channel: "push", user: "owner", sessionId, notice: true,
       noticeCode: "model.unavailable", noticeParams: { profile: profileName(id), ...(reason !== undefined ? { reason } : {}) },
       text: "The model profile is unavailable.",
     }) === "queued";

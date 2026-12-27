@@ -40,6 +40,7 @@ import {
 } from "../../llm/model-profiles.js";
 import { normalizeWindow, resolveContextWindow } from "../../session/context-window.js";
 import { getSession } from "../../session/index.js";
+import { currentRunScope } from "../../tools/run-scope.js";
 import { log } from "../../logger.js";
 import { NO_MODEL_CONFIGURED } from "../config.js";
 import type { AppBase } from "../app-bootstrap.js";
@@ -305,7 +306,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     const fallbackRef = fallbackRefRaw !== "" && fallbackRefRaw !== primaryRef ? fallbackRefRaw : "";
     return {
       profile: profile.id,
-      observe: (execute, signal, session) => health.run(profile.id, execute, session ?? ctx.sessionId, signal),
+      observe: (execute, signal, session) => health.run(profile.id, execute, currentRunScope()?.chatSessionId ?? session ?? ctx.sessionId, signal),
       profileName: profile.name,
       model: primaryRef,
       fallback: fallbackRef,
