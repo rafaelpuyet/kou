@@ -3,7 +3,7 @@ import { withFallback } from "../llm/fallback.js";
 import { CALL_NOTE_NAME } from "../llm/messages.js";
 import { fork } from "./forks.js";
 import type { TranscriptMessage } from "./store.js";
-import { estimateTokens, estimateToolsTokens } from "./token-estimate.js";
+import { estimateModelTokens, estimateTokens, estimateToolsTokens } from "./token-estimate.js";
 
 export const SUMMARY_SECTIONS = ["# Goal", "# Constraints", "# Resolved", "# Pending", "# Key Data"] as const;
 
@@ -73,7 +73,7 @@ export function createCompactionSummarizer(deps: {
       `${buildCompactionInstruction()}\n\nSummarize only the first ${full.spanLength} conversation messages. ` +
       "Merge the previous session summary from the system prompt if present. The remaining messages will be kept separately.";
     const replay = full !== undefined && full.spanLength > 0 &&
-      estimateTokens(full.system) + estimateTokens(JSON.stringify(full.messages)) +
+      estimateTokens(full.system) + estimateModelTokens(full.messages) +
         estimateToolsTokens(full.tools) + estimateTokens(checkpoint) < full.contextWindow ? full : undefined;
     const instruction: TranscriptMessage = {
       role: "user",

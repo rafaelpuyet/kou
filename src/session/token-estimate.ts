@@ -64,6 +64,13 @@ export function estimateMessagesTokens(messages: Array<EstimableMessage>): numbe
   }
 }
 
+/** Messages as a model receives them. Encoded media is charged by the provider per item, never per character. */
+export function estimateModelTokens(messages: readonly unknown[]): number {
+  return messages.reduce<number>((total, message) => total + estimateTokens(JSON.stringify(message, (_key, value: unknown) =>
+    value instanceof Uint8Array || (typeof value === "string" && value.length > 20_000 && !/\s/.test(value.slice(0, 2_000)))
+      ? "[media]" : value)), 0);
+}
+
 /** Serializes a tool parameter schema so its tokens can be counted; one that cannot be
  * serialized contributes nothing rather than breaking the estimate. */
 function schemaText(schema: unknown): string {

@@ -323,6 +323,15 @@ and the checkpoint of a routine or turn holds the short context, so a restart re
 chat turn was summarized midway, the compaction after the turn builds the session summary from its
 last request. A failed summary never stops the run and is retried before the next model call.
 
+Requests also have a **size limit** (`src/llm/request-size.ts`), because providers refuse a body over
+their own limit whole. Every call built by `createProviderFor`, summaries included, carries at most
+40 MiB of encoded media. Crossing it replaces the oldest media with a text note, down to half the
+limit, and the most recent stay; the note gives the file path so the agent can `read` it again. The
+cut depends only on the messages before it, so the cached prefix changes when old media leave and
+not on every step. The stored transcript keeps its references. When a provider still refuses a
+request for its size, the same call is sent once more with less media, before any tool runs, and the
+smaller size holds for the rest of that run.
+
 Summaries use the same retry and fallback chain. The
 post-turn request reuses the last model, system prompt, messages and tool schemas when that prefix
 covers the middle and fits in the window. The request appends the summary instruction and disables

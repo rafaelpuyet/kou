@@ -94,6 +94,17 @@ describe("turn flow", () => {
       }
     }));
 
+  it("summarizes a conversation with images over its own cached request", async () => {
+    const model = new MockLanguageModelV3({ doStream: async () => ({ stream: textStream("# Goal\nCheck the page") }) });
+    const summarize = createCompactionSummarizer({ getModel: () => "test/model", getModelError: () => undefined, modelFor: () => model as never });
+    const image = { type: "file" as const, data: { type: "data" as const, data: new Uint8Array(400_000) }, mediaType: "image/png" };
+    await summarize([{ role: "user", content: "look" }], "", undefined, {
+      model: "test/model", system: "S", reasoning: undefined, contextWindow: 200_000, spanLength: 1,
+      messages: [{ role: "user", content: [{ type: "text", text: "look" }, image] }],
+    });
+    assert.match(JSON.stringify(model.doStreamCalls[0]?.prompt[1]), /"type":"file"/, "image bytes do not count as text");
+  });
+
   it("summarizes the middle at the threshold, saves what it must, and discards a cut summary", () =>
     withDir("kou-flow-compact-", async (dir) => {
       await appendMessages(dir, "kou", Array.from({ length: 6 }, (_, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content: `message ${i + 1}` })));

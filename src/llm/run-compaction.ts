@@ -4,7 +4,7 @@ import type { ModelMessage, PrepareStepFunction, ToolSet } from "ai";
 import { log } from "../logger.js";
 import { compactionLimit, healthyWindow } from "../session/context-window.js";
 import { buildCompactionInstruction, isTruncatedSummary } from "../session/summary.js";
-import { estimateTokens, estimateToolsTokens } from "../session/token-estimate.js";
+import { estimateModelTokens, estimateTokens, estimateToolsTokens } from "../session/token-estimate.js";
 
 const TAIL_TOKENS = 20_000;
 
@@ -17,15 +17,6 @@ const CHECKPOINT =
   "[context checkpoint] The earlier part of this run was summarized to keep it going. These are your own notes, " +
   "not a new request. Continue from the next step without repeating what is already done.";
 
-/** Encoded media is charged by the provider per item, never per character. */
-function messageTokens(message: ModelMessage): number {
-  return estimateTokens(JSON.stringify(message, (_key, value: unknown) =>
-    value instanceof Uint8Array || (typeof value === "string" && value.length > 20_000 && !/\s/.test(value.slice(0, 2_000)))
-      ? "[media]" : value));
-}
-
-const sum = (messages: readonly ModelMessage[]): number => messages.reduce((total, m) => total + messageTokens(m), 0);
-
 const lastIndex = (messages: readonly ModelMessage[], match: (m: ModelMessage) => boolean): number => {
   let i = messages.length - 1;
   while (i >= 0 && !match(messages[i]!)) i--;
@@ -37,7 +28,7 @@ function tailStart(messages: readonly ModelMessage[], budget: number): number {
   let start = messages.length;
   let used = 0;
   for (let i = messages.length - 1; i > 0; i--) {
-    used += messageTokens(messages[i]!);
+    used += estimateModelTokens([messages[i]!]);
     if (used > budget && start < messages.length) break;
     if (messages[i]!.role !== "tool") start = i;
   }
@@ -63,8 +54,8 @@ export function createRunCompactor(opts: RunCompactorOptions): { prepareStep: Pr
       const usage = steps.at(-1)?.usage;
       const lastCall = lastIndex(messages, (m) => m.role !== "tool");
       const used = usage?.inputTokens !== undefined && usage.inputTokens > 0
-        ? usage.inputTokens + (usage.outputTokens ?? 0) + sum(messages.slice(lastCall + 1))
-        : estimateTokens(opts.system) + estimateToolsTokens(opts.tools) + sum(messages);
+        ? usage.inputTokens + (usage.outputTokens ?? 0) + estimateModelTokens(messages.slice(lastCall + 1))
+        : estimateTokens(opts.system) + estimateToolsTokens(opts.tools) + estimateModelTokens(messages);
       if (used < limit) return undefined;
       let start = tailStart(messages, Math.min(TAIL_TOKENS, Math.floor(limit * 0.2)));
       // The last round alone exceeds the tail budget: keep its evidence in the notes and drop the

@@ -13,6 +13,7 @@ import {
   saveModelCapabilities,
 } from "./model-capabilities-store.js";
 import { hasCredential } from "../../llm/credentials.js";
+import { withRequestLimit } from "../../llm/request-size.js";
 import { withUsageCapture } from "../../llm/usage.js";
 import { processEnv } from "../../env.js";
 import {
@@ -97,7 +98,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     return {
       ...provider,
       model: withMediaLearning(
-        withUsageCapture(provider.model, {
+        withUsageCapture(withRequestLimit(provider.model), {
           dataDir,
           provider: provider.provider,
           modelId: provider.modelId,

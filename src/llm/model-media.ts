@@ -82,7 +82,8 @@ export interface RewrittenMedia<T> {
 /** Replaces media content parts matching `shouldReplace` with a text note the model can read. */
 export function rewriteMediaParts<T>(
   messages: readonly T[],
-  shouldReplace: (modality: MediaModality) => boolean,
+  shouldReplace: (modality: MediaModality, part: Record<string, unknown>) => boolean,
+  note: (part: Record<string, unknown>, modality: MediaModality) => string = mediaNote,
 ): RewrittenMedia<T> {
   const rewrite = (node: unknown): { value: unknown; changed: boolean } => {
     if (Array.isArray(node)) {
@@ -108,8 +109,8 @@ export function rewriteMediaParts<T>(
       return { value: node, changed: false };
     }
     const modality = mediaPartModality(rec);
-    if (modality !== undefined && shouldReplace(modality)) {
-      return { value: { type: "text", text: mediaNote(rec, modality) }, changed: true };
+    if (modality !== undefined && shouldReplace(modality, rec)) {
+      return { value: { type: "text", text: note(rec, modality) }, changed: true };
     }
     if (Array.isArray(rec["content"])) {
       const next = rewrite(rec["content"]);
@@ -177,7 +178,7 @@ const INVALID_DATA = new RegExp(
 const NON_MODALITY_FAILURE =
   /\b(?:rate\s*limit|too\s+many\s+requests|quota|overload\w*|capacity|timeout|timed\s+out|deadline|context\s+(?:length|window)|maximum\s+context|payload\s+too\s+large|request\s+too\s+large|unauthori[sz]ed|forbidden|authentication|api\s+key)\b/i;
 
-function errorStatus(error: unknown): number | undefined {
+export function errorStatus(error: unknown): number | undefined {
   const seen = new Set<unknown>();
   let current: unknown = error;
   while (current !== null && typeof current === "object" && !seen.has(current)) {
@@ -192,7 +193,7 @@ function errorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   const parts: string[] = [];
   const seen = new Set<unknown>();
   const collect = (node: unknown, depth: number): void => {

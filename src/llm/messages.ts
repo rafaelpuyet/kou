@@ -175,7 +175,7 @@ export function messageText(m: GeneratedMessage): string {
   return parts.join(" ");
 }
 
-function byteLengthOf(data: unknown): number | undefined {
+export function byteLengthOf(data: unknown): number | undefined {
   if (data instanceof Uint8Array) return data.byteLength;
   if (data instanceof ArrayBuffer) return data.byteLength;
   if (ArrayBuffer.isView(data)) return data.byteLength;
