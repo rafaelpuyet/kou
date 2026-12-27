@@ -138,8 +138,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    earlier message only when the answer points back to it or to disambiguate several open
    messages, and `react` puts an emoji when a reaction replaces or complements a message; `reply`
    and `react` require `replyTo` (message ID), and `react` takes one `emoji` with no text or
-   bubbles. A `reply` whose target is the message that opened the turn is delivered as a plain
-   message with no quote. Messages and replies accept one to four
+   bubbles. Messages and replies accept one to four
    `bubbles` (each `text` and/or `media`), validated together before any delivery; legacy `text`
    stands for a single bubble. Automated runs may pass `context`, stored privately for the bound
    session's next turn even with `[SILENT]`. Same-step calls are batched and validated together:

@@ -87,13 +87,11 @@ export async function executeTurn(
   };
   const sendBubbles = async (bubbles: readonly DeliveryBubble[], replyTo?: number) => {
     signal.throwIfAborted();
-    // Quoting the message that opened this turn adds nothing: deliver it as a plain message.
-    const quote = replyTo !== undefined && replyTo !== msg.messageId ? replyTo : undefined;
-    if (quote !== undefined && channel.supportsReplies !== true) return "failed";
+    if (replyTo !== undefined && channel.supportsReplies !== true) return "failed";
     await chain;
     signal.throwIfAborted();
     onPhase("delivering");
-    const target = { user: msg.user, channel: msg.channel, sessionId, ...(quote === undefined ? {} : { replyTo: quote }) };
+    const target = { user: msg.user, channel: msg.channel, sessionId, ...(replyTo === undefined ? {} : { replyTo }) };
     if (channel.sendBubbles !== undefined) {
       return channel.sendBubbles({ ...target, text: "", bubbles });
     }

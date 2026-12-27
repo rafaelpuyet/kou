@@ -13,20 +13,13 @@ it("persists replies through normal delivery and rejects absent or unknown targe
   withDir("kou-push-reply-", async (dir) => {
     const r = await rig(dir);
     const results: unknown[] = [];
-    let firstId = "";
     const gateway = new Gateway({
       channels: [r.channel],
       handle: async (text, ctx) => {
-        const id = text.match(/^\[msg:(\d+)\]/)?.[1] ?? "";
-        if (text.endsWith("first")) {
-          firstId = id;
-          results.push("first");
-          return "";
-        }
+        const id = text.match(/^\[msg:(\d+)\]/)?.[1];
         const send = createSendMessageTool({ dataDir: dir, policy: policyFor(dir) },
           { used: false, silent: false, bubbles: ctx.deliverBubbles });
-        const input = text.endsWith("self") ? { kind: "reply", replyTo: id, text: "Self" }
-          : text.endsWith("quote") ? { kind: "reply", replyTo: firstId, text: "Quoted" }
+        const input = text.endsWith("quote") ? { kind: "reply", replyTo: id, text: "Quoted" }
           : text.endsWith("ordinary") ? { kind: "message", replyTo: id, text: "Ordinary" }
           : text.endsWith("absent") ? { kind: "reply", text: "Never sent" }
           : { kind: "reply", replyTo: "99999", text: "Never sent" };
@@ -36,19 +29,19 @@ it("persists replies through normal delivery and rejects absent or unknown targe
     });
     try {
       r.channel.receive(async (incoming) => { await gateway.incoming(incoming); });
-      for (const [index, text] of ["first", "self", "quote", "ordinary", "absent", "unknown"].entries()) {
+      for (const [index, text] of ["quote", "ordinary", "absent", "unknown"].entries()) {
         assert.equal((await post(r.base, "/message", { text }, r.token)).status, 202);
         await until(() => results.length === index + 1);
         await gateway.drain();
       }
       const history = await fetch(`${r.base}/history`, { headers: auth(r.token) });
       const { messages } = await history.json() as { messages: Array<{ id: number; kind: string; text: string; replyTo?: number }> };
-      const source = messages.find((m) => m.text === "first");
+      const source = messages.find((m) => m.text === "quote");
       assert.ok(source);
       assert.deepEqual(messages.filter((m) => m.kind === "message").map((m) => [m.text, m.replyTo]),
-        [["Self", undefined], ["Quoted", source.id], ["Ordinary", undefined]]);
-      assert.deepEqual(results.slice(1, 4), [{ delivered: true }, { delivered: true }, { delivered: true }]);
-      assert.match(JSON.stringify(results.slice(4)), /replyTo.*rejected/);
+        [["Quoted", source.id], ["Ordinary", undefined]]);
+      assert.deepEqual(results.slice(0, 2), [{ delivered: true }, { delivered: true }]);
+      assert.match(JSON.stringify(results.slice(2)), /replyTo.*rejected/);
     } finally {
       gateway.close();
       await gateway.drain();
