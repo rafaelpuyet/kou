@@ -110,8 +110,9 @@ confirmed cursor.
 
 ## Verify the workflow before relying on it
 
-Exercise the collector with a local fixture and a test destination or read-only data. Check the cursor
-passed to the next poll, then the case state and the expected effect or silence.
+Run the collector code once with one matching event, from the source or from the fixture below, and look at the
+cursor and the event it returns. Then create the routine and tell the person. The first case arrives when something
+real comes in, so there is no state, log or folder to inspect before that.
 
 ```json
 {

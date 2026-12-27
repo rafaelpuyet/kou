@@ -20,7 +20,7 @@ import {
 } from "../../llm/model-media.js";
 import { currentRunScope, turnClosed } from "../../tools/run-scope.js";
 import type { ChosenModel, TurnContext } from "./turn-context.js";
-import { RETRY_CONTINUE_INSTRUCTION, RETRY_WORKER_INSTRUCTION, enforceContinuation, maybeWrapUp } from "./turn-continuation.js";
+import { RETRY_CONTINUE_INSTRUCTION, RETRY_WORKER_INSTRUCTION, enforceContinuation, maybeWrapUp, stepTracker } from "./turn-continuation.js";
 import type { ContinuationBudget, Report } from "./turn-continuation.js";
 import { collectStream, type ProviderFor } from "./turn-stream.js";
 
@@ -32,6 +32,8 @@ export interface AttemptState {
   attemptMessages: ModelMessage[];
   active: { model: string; system: string; contextWindow: number };
   lastRequest: Omit<CompactionContext, "spanLength"> | undefined;
+  /** The run was summarized midway: `attemptMessages` no longer starts with the chat history. */
+  compacted: boolean;
   turnOutputTokens: number;
   toolFailure: Error | undefined;
 }
@@ -110,6 +112,8 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
     await report([harnessNote(content)]);
   };
 
+  const trackSteps = () => stepTracker(state, () => { startLength = 0; });
+
   return async (m: string, isFallback = false, isRetry = false): Promise<RunStreamResult> => {
     if (outOfRounds()) throw new Error("The turn reached its round limit.");
     if (ctx.metrics !== undefined) ctx.metrics.model = m;
@@ -124,8 +128,9 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
       // Keep the work a failed primary attempt already produced, but trim the old history
       // so the backup fits its own window.
       const extra = state.attemptMessages.slice(startLength);
-      state.attemptMessages = [...backupPrompt.messages, ...extra];
-      startLength = backupPrompt.messages.length;
+      const base = state.compacted ? [] : backupPrompt.messages;
+      state.attemptMessages = [...base, ...extra];
+      startLength = base.length;
       state.active = { model: m, system: backupPrompt.system, contextWindow: window };
     }
     // Without completed work the retry repeats the same request, which is a full cache hit.
@@ -167,14 +172,14 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
       maxOutputTokens?: number,
     ): Promise<{ collected: Awaited<ReturnType<typeof collectStream>>; finishReason: string }> => {
       let saved = 0;
-      const steps: ModelMessage[] = [];
+      const track = trackSteps();
       // Every completed step reaches the transcript as it happens: a crash then loses only
       // the step in flight, and the resumed turn continues from the checkpoint.
       const saveSteps = subagent || ctx.voice?.connected || ctx.call !== true;
       const result = await streamOnce({
         model: provider.model,
         onStepMessages: async (step) => {
-          steps.push(...step);
+          track.add(step);
           if (!saveSteps) return;
           await report(step.map((msg) => toTranscriptMessage(msg as GeneratedMessage)));
           saved += step.length;
@@ -182,10 +187,9 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
         messages: state.attemptMessages,
         tools,
         stopWhen,
-        system: runSystem,
-        abortSignal: ctx.signal,
-        onPhase,
-        onModelCall: startModelRound,
+        system: runSystem, abortSignal: ctx.signal,
+        onPhase, onModelCall: startModelRound,
+        contextWindow: state.active.contextWindow, onActivity: ctx.onActivity, onCompacted: track.onCompacted,
         ...checkpointHooks,
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
         ...(onProgress ? { onProgress } : {}),
@@ -201,8 +205,7 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
         finishReason = "stop";
       }
       state.turnOutputTokens += collected.totalOutputTokens;
-      // The finished steps as sent, not as rebuilt from a cut stream, which loses the reasoning.
-      state.attemptMessages = [...state.attemptMessages, ...steps, ...collected.generated.slice(steps.length)];
+      track.commit(collected.generated);
       if (saved < collected.messages.length) await report(collected.messages.slice(saved));
       return { collected, finishReason };
     };
@@ -367,12 +370,13 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
       text = await enforceContinuation(text, runRef, continuations, outOfRounds, async () => {
         await note(CONTINUATION_NUDGE);
         let savedSteps = 0;
-        const steps: ModelMessage[] = [];
+        const track = trackSteps();
         const collected = await collect(streamOnce({
           model: provider.model, messages: state.attemptMessages, tools, stopWhen, system: runSystem, abortSignal: ctx.signal,
           onPhase, onModelCall: startModelRound,
+          contextWindow: state.active.contextWindow, onActivity: ctx.onActivity, onCompacted: track.onCompacted,
           onStepMessages: async (step) => {
-            steps.push(...step);
+            track.add(step);
             if (ctx.call === true) return;
             await report(step.map((msg) => toTranscriptMessage(msg as GeneratedMessage)));
             savedSteps += step.length;
@@ -382,7 +386,7 @@ export function createAttemptRunner(params: AttemptRunnerParams): (m: string, is
         }));
         ctx.signal.throwIfAborted();
         state.turnOutputTokens += collected.totalOutputTokens;
-        state.attemptMessages = [...state.attemptMessages, ...steps, ...collected.generated.slice(steps.length)];
+        track.commit(collected.generated);
         if (savedSteps < collected.messages.length) await report(collected.messages.slice(savedSteps));
         if (!stopWhen() && collected.error != null) throw collected.error;
         return collected.text;

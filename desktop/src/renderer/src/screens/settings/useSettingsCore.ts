@@ -40,12 +40,8 @@ export function useSettingsCore() {
   const [providerRevision, setProviderRevision] = useState(0);
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentUnavailable, setAgentUnavailable] = useState(false);
-  const [agentError, setAgentError] = useState<string | null>(null);
-  const [savingAgent, setSavingAgent] = useState(false);
   const [profilesDirty, setProfilesDirty] = useState(false);
   const [decisionDirty, setDecisionDirty] = useState(false);
-  const [threshold, setThreshold] = useState(0.8);
-  const [savedThreshold, setSavedThreshold] = useState(0.8);
 
   const [voiceDraft, setVoiceDraft] = useState<VoiceDraft>(DEFAULT_VOICE_DRAFT);
   const [savingVoice, setSavingVoice] = useState(false);
@@ -103,15 +99,12 @@ export function useSettingsCore() {
       setAgentLoading(false);
       setProfilesDirty(false);
       setDecisionDirty(false);
-      setThreshold(0.8);
-      setSavedThreshold(0.8);
       setVoiceDraft(DEFAULT_VOICE_DRAFT);
       setMemoryDraft(DEFAULT_MEMORY_DRAFT);
       return;
     }
     setAgentLoading(true);
     setAgentUnavailable(false);
-    setAgentError(null);
     setProfilesDirty(false);
     setDecisionDirty(false);
     setSettings(undefined);
@@ -126,8 +119,6 @@ export function useSettingsCore() {
         setSettings(settingsValue);
         setAgentUnavailable(settingsValue === null);
         if (settingsValue) {
-          setThreshold(settingsValue.compactionThreshold);
-          setSavedThreshold(settingsValue.compactionThreshold);
           setVoiceDraft(draftFromSettings(settingsValue));
           setMemoryDraft(draftFromMemorySettings(settingsValue));
         }
@@ -271,5 +262,5 @@ export function useSettingsCore() {
     };
   }, [activeSection, settingsSectionRequest]);
 
-  return { activeId, activeInstance, activeSection, agentError, agentLoading, agentUnavailable, applyUpdate, captureShortcutError, checkUpdates, closeSettings, decisionDirty, dictationShortcutError, engineDraft, engineError, engineOpen, hostBusy, hostError, hostStatus, info, leaveRef, localModelsDownloading, locale, memoryDraft, memoryError, needsTunnelPoll, now, pairingVisible, prefs, profilesDirty, providerRevision, refreshTunnel, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, screenRef, serverRef, selectSection, setAgentError, setAgentLoading, setAgentUnavailable, setCaptureShortcutError, setDecisionDirty, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setProfilesDirty, setProviderRevision, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setTunnelLoadFailed, setTunnelLoading, setVoiceDraft, setVoiceError, settings, settingsSection, settingsSectionRequest, systemTheme, t, threshold, toast, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm, voiceDraft, voiceError };
+  return { activeId, activeInstance, activeSection, agentLoading, agentUnavailable, applyUpdate, captureShortcutError, checkUpdates, closeSettings, decisionDirty, dictationShortcutError, engineDraft, engineError, engineOpen, hostBusy, hostError, hostStatus, info, leaveRef, localModelsDownloading, locale, memoryDraft, memoryError, needsTunnelPoll, now, pairingVisible, prefs, profilesDirty, providerRevision, refreshTunnel, savingEngine, savingMemory, savingVoice, screenRef, serverRef, selectSection, setAgentLoading, setAgentUnavailable, setCaptureShortcutError, setDecisionDirty, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setProfilesDirty, setProviderRevision, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setTunnelLoadFailed, setTunnelLoading, setVoiceDraft, setVoiceError, settings, settingsSection, settingsSectionRequest, systemTheme, t, toast, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm, voiceDraft, voiceError };
 }

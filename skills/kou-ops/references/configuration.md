@@ -79,7 +79,7 @@ into `kou.config.json` and apply immediately without a restart: a permission cha
 a model-profile change to the next resolution, and the capabilities (vision, audio, video, documents/PDF) refresh
 at once (an invalid or empty provider/model has none). A session's model profile changes from the chat's selector
 and applies from the next turn. Changes saved through the app's settings surface (`POST /settings`: `voice`, `stt`,
-`memory`, `compactionThreshold`, `telemetry`) are persisted under `dataDir` (`voice.json`, `stt.json`,
+`memory`, `telemetry`) are persisted under `dataDir` (`voice.json`, `stt.json`,
 `search.json`, `tuning.json`, …) and apply live to the next turn, `speak` call or search without a restart.
 
 ## How to change it

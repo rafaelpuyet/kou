@@ -1,12 +1,13 @@
 // The session and its compaction: the conversation is saved and read back whole,
 // the middle is summarized at the threshold and only when the summary arrived
-// whole, and the window and the ratio are the ones configured.
+// whole, and the limit is the same for every path.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { turnPreflight } from "../agent/preflight.js";
 import { DEFAULT_CONTEXT_WINDOW, SUMMARY_SECTIONS, preflightCompaction, tokenTailBudget } from "./compaction.js";
+import { compactionLimit } from "./context-window.js";
 import { appendMessages, getOrCreateMeta, loadSummaryBody, loadTranscript, loadTranscriptFrom, migrateLegacy, saveSummary } from "./store.js";
 import { withDir } from "../testing/tmp.js";
 
@@ -29,7 +30,7 @@ describe("compacting", () => {
   it("summarizes the middle with the five sections using the local template and no model", () =>
     withDir("kou-compact-", async (dir) => {
       await appendMessages(dir, "auto", manyTurns(6));
-      const outcome = await preflightCompaction({ dataDir: dir, agentId: "auto", system: "S", windowSize: 1, ratio: 0.5 });
+      const outcome = await preflightCompaction({ dataDir: dir, agentId: "auto", system: "S", windowSize: 1 });
       assert.equal(outcome.compacted, true);
       assert.equal(outcome.cursor, 4);
       assert.equal((await getOrCreateMeta(dir, "auto")).cursor, 4);
@@ -40,7 +41,7 @@ describe("compacting", () => {
       assert.match(body, /turn 0 with enough filler/, "the local summary keeps the goal");
     }));
 
-  it("respects the configured window and the configured ratio", () =>
+  it("compacts at four fifths up to a 260k window and at 260k for any larger one", () =>
     withDir("kou-window-", async (dir) => {
       for (const [opts, expected] of [[{}, DEFAULT_CONTEXT_WINDOW], [{ contextWindow: 50_000 }, 50_000]] as const) {
         const r = await turnPreflight({ dataDir: dir, agentId: "small", system: "s", newText: "x", ...opts });
@@ -51,8 +52,9 @@ describe("compacting", () => {
       const probe = await turnPreflight({ dataDir: dir, agentId: "kou", system: "system prompt", contextWindow: 10_000_000, newText: "next" });
       const window = Math.ceil(probe.tokensUsed / 0.6);
       const base = { dataDir: dir, agentId: "kou", system: "system prompt", contextWindow: window, newText: "next" };
-      assert.equal((await turnPreflight(base)).compacted, false, "the 80% default leaves it alone");
-      assert.equal((await turnPreflight({ ...base, ratio: 0.5 })).compacted, true, "the configured 50% compacts");
+      assert.equal((await turnPreflight(base)).compacted, false, "60% of the window leaves it alone");
+      assert.equal((await turnPreflight({ ...base, contextWindow: Math.ceil(probe.tokensUsed / 0.9) })).compacted, true, "90% compacts");
+      assert.deepEqual([50_000, 200_000, 250_000, 260_000, 300_000, 1_000_000].map(compactionLimit), [40_000, 160_000, 200_000, 208_000, 260_000, 260_000]);
     }));
 
   it("shrinks the tail to leave room for the system prompt and the tools", () => {

@@ -114,12 +114,15 @@ per-profile config overlay, override or env var, and model selection is handled 
    the requested format and scope rather than a fixed default. Guidance directs each need to its
    knowledge source — the live source for current facts, the manual for decisions, skills for
    methods, and memory or records for durable facts and preferences — and keeps one authoritative
-   copy, linking to an existing note or record instead of repeating it. In chat, guidance asks
-   for a short lead, section headings, markdown lists one item per line, comparisons as tables,
-   fenced code and GFM alerts so answers scan well and render as structured blocks.
+   copy, linking to an existing note or record instead of repeating it. Every role opens with the
+   same base (`src/agent/harness.ts`): what the pieces of the system do and how they combine, how
+   to think without going in circles and what to do when blocked. Role and tool guidance follow
+   (`src/agent/guidance.ts`, `src/agent/tool-guidance.ts`), and a routine run ends with its role.
+   In chat, guidance asks for short messages written the way the person writes, a widget or a file
+   for what does not fit in a few bubbles, and the file itself instead of its path.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
-   schemas against `compactionThreshold` (0.8 of the context window by default). This is the
-   fallback for a session that still needs compaction at the start of a turn.
+   schemas against the compaction limit (see [Session and compaction](#session-and-compaction)).
+   This is the fallback for a session that still needs compaction at the start of a turn.
    **Append-only requests** — what the provider already received is never rewritten, so its prefix
    cache keeps matching. A user row stores in `raw` the exact message sent (time stamp, `[msg:N]`
    tag, quoted reply) and later turns replay `raw` untouched. Retry and continuation notes are
@@ -152,7 +155,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    Push records separate message events; long text and multiple attachments can take several
    messages within the same bubble.
 8. **After the turn** — the gateway closes the turn and returns its outcome. A background check
-   uses the same compaction threshold with the newly stored messages of that session. The next
+   uses the same compaction limit with the newly stored messages of that session. The next
    turn for that session waits before recording its input and reads the updated summary and
    cursor. A message superseded by a newer one before it was recorded is stored right before it.
    Other sessions keep working concurrently.
@@ -300,11 +303,28 @@ the desktop Settings screen.
 
 The transcript is append-only per session. `meta.cursor` marks the first entry **no longer in the
 prompt** for that session; the span after it is "pending". Compaction (`src/session/compaction.ts`)
-summarizes the middle of the pending span when the payload crosses the threshold, keeps a
+summarizes the middle of the pending span when the payload crosses the limit, keeps a
 **token-sized tail** (2.5% of the window, clamped to 10k–25k tokens, never splitting a round and
 never starting on a tool result) and writes the summary plus the new cursor. Compaction is per
-session and threshold-based; it is automatic only, and the journal never compacts. The prompt bound
-is therefore the compaction policy, not a fixed entry count.
+session; it is automatic only, and the journal never compacts. The prompt bound is therefore the
+compaction policy, not a fixed entry count.
+
+There is one limit for every path, `compactionLimit` in `src/session/context-window.ts`: 260k tokens,
+or four fifths of the window when the window is 260k or smaller. It is not configurable. The
+`compactionThreshold` key is still read, stored and answered so older clients and settings files keep
+working, and it has no effect.
+
+The limit also applies **between the steps of a run** (`src/llm/run-compaction.ts`), in chat turns,
+routines, subagents and reviews, because one run can call tools for hours. Before every model call,
+after the previous request finished, it takes the input tokens the provider reported plus its output
+and the new tool results. At or over the limit, one tool-less call over the same cached prefix writes
+the run's notes, and the run continues from those notes, the latest user message word for word and
+about 20k tokens of recent whole rounds; when the last round alone exceeds that tail, its evidence
+stays in the notes and the next call keeps only the notes and latest user message. Later steps only
+append to that context, so the prefix cache keeps matching. The stored transcript keeps every step,
+and the checkpoint of a routine or turn holds the short context, so a restart resumes from it. When a
+chat turn was summarized midway, the compaction after the turn builds the session summary from its
+last request. A failed summary never stops the run and is retried before the next model call.
 
 Summaries use the same retry and fallback chain. The
 post-turn request reuses the last model, system prompt, messages and tool schemas when that prefix
@@ -1078,7 +1098,7 @@ channels state the failure without suggesting commands. The raw provider text st
 automatically. New chats are sessions created from the app (`POST /sessions`).
 
 Configuration and lifecycle actions live in the app UI and the authenticated HTTP routes:
-`GET/POST /settings` (voice, stt, memory, compactionThreshold and telemetry only),
+`GET/POST /settings` (voice, stt, memory, telemetry and the inert compactionThreshold only),
 `GET/POST /permissions`, `GET/POST /model-profiles`, `GET/POST /decision-model`,
 `POST /sessions/profile` (used by the
 per-session model-profile selector in the profile screen), vault settings (`/vault/*`), and
@@ -1561,7 +1581,7 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   a unified Models section with providers, a live model-profiles editor — name, primary
   provider/model/reasoning/optional context window and optional fallback — a global
   decision-model picker (one provider/model picked from the catalog's decision models or typed
-  manually, separate from chat models, used only by codemode `classify`), and compaction, with no
+  manually, separate from chat models, used only by codemode `classify`), with no
   global model/provider/reasoning/window fields, plus the chat's per-session model-profile
   selector; a Permissions section with per-tool and per-action Allow/Ask/Block controls, shell
   pattern editors and MCP tool permissions, voice, memory, vault, remote tunnel + QR, local server

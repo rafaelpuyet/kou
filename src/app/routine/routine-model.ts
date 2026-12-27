@@ -42,7 +42,7 @@ export async function runRoutineModel(
   const toReasoning = (level: string | undefined) => level === undefined || level === "provider-default"
     ? undefined
     : (level as "low" | "medium" | "high" | "none" | "minimal" | "xhigh");
-  const chain = <T>(attempt: (model: string, level: ReturnType<typeof toReasoning>) => Promise<T>, preferred?: string) => {
+  const chain = <T>(attempt: (model: string, level: ReturnType<typeof toReasoning>, contextWindow: number | undefined) => Promise<T>, preferred?: string) => {
     const execute = async () => {
       const chosen = choose();
       if (chosen.modelError !== undefined) throw new Error(chosen.modelError);
@@ -53,12 +53,14 @@ export async function runRoutineModel(
         primary: preferred === fallback && fallback !== "" ? fallback : model,
         ...(fallback !== "" ? { fallback } : {}),
         ...(signal !== undefined ? { signal } : {}),
-        run: (m) => attempt(m, toReasoning(m === model ? chosen.reasoning : chosen.fallbackReasoning ?? chosen.reasoning)),
+        run: (m) => m === model
+          ? attempt(m, toReasoning(chosen.reasoning), chosen.contextWindowOverride ?? undefined)
+          : attempt(m, toReasoning(chosen.fallbackReasoning ?? chosen.reasoning), chosen.fallbackContextWindowOverride ?? undefined),
       });
     };
     return deps.observe !== undefined ? deps.observe(execute, signal) : execute();
   };
-  const result = await chain(async (m, level) => {
+  const result = await chain(async (m, level, contextWindow) => {
     const session = deps.session;
     const messages = session?.messages === undefined
       ? [{ role: "user" as const, content: userMessage }]
@@ -74,6 +76,7 @@ export async function runRoutineModel(
       system,
       messages,
       tools,
+      contextWindow,
       ...(level !== undefined ? { reasoning: level } : {}),
       ...(session !== undefined && deps.dataDir !== undefined ? {
         onModelCall: (request) => {
@@ -111,12 +114,13 @@ export async function runRoutineModel(
     const logTools = Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, name === "routine"
       ? tool
       : { ...tool, execute: async () => ({ error: "Only `routine log` is available now." }) } as Tool]));
-    await chain((m, level) => run({
+    await chain((m, level, contextWindow) => run({
       stopWhen: ({ steps }) => steps.length >= 2 || report.status !== undefined,
       model: deps.createProviderFor(m).model,
       system,
       messages,
       tools: logTools,
+      contextWindow,
       ...(level !== undefined ? { reasoning: level } : {}),
       ...(deps.dataDir !== undefined ? {
         onModelCall: (request) => {

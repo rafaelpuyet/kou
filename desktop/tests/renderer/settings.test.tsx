@@ -56,7 +56,6 @@ function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings
         },
       },
     },
-    compactionThreshold: 0.8,
     telemetry: { enabled: true },
     ...overrides,
   };
@@ -194,40 +193,6 @@ it("offers fallback reasoning only when a fallback model is chosen", () => {
   expect(onFallbackReasoning).toHaveBeenCalledWith("medium");
 });
 
-it("saves the compaction threshold from the settings screen", async () => {
-  let saved = serverSettings({ compactionThreshold: 0.8 });
-  api.settings.mockResolvedValue(saved);
-  api.modelProfiles.mockResolvedValue([defaultProfile]);
-  api.setSettings.mockImplementation(async (patch: { compactionThreshold?: number }) => {
-    if (patch.compactionThreshold !== undefined) {
-      saved = serverSettings({ compactionThreshold: patch.compactionThreshold });
-    }
-    return saved;
-  });
-  useAppStore.setState({
-    activeId: "desk",
-    settingsSection: "agent",
-    instances: [
-      { id: "desk", name: "Home", mode: "local", baseUrl: "http://localhost", createdAt: 1 },
-    ],
-  });
-
-  render(<SettingsScreen />);
-  const slider = (await waitFor(() => {
-    const node = document.querySelector("#settings-compaction");
-    if (!node) throw new Error("missing compaction slider");
-    return node as HTMLInputElement;
-  })) as HTMLInputElement;
-  fireEvent.change(slider, { target: { value: "0.9" } });
-  const agent = document.querySelector("#settings-agent") as HTMLElement;
-  const save = within(agent).getByRole("button", { name: "Save" }) as HTMLButtonElement;
-  await waitFor(() => expect(save.disabled).toBe(false));
-  fireEvent.click(save);
-  await waitFor(() =>
-    expect(api.setSettings).toHaveBeenCalledWith({ compactionThreshold: 0.9 }),
-  );
-});
-
 it("switches tabs by click, store request and search while hiding other sections", async () => {
   api.settings.mockResolvedValue(serverSettings());
   api.modelProfiles.mockResolvedValue([defaultProfile]);
@@ -262,12 +227,12 @@ it("switches tabs by click, store request and search while hiding other sections
   });
   expect(screen.getByRole("button", { name: "Server and version" }).getAttribute("aria-current")).toBe("true");
 
-  await waitFor(() => expect(document.querySelector("#settings-compaction")).toBeTruthy());
+  const heading = agent.querySelector("h2") as HTMLElement;
   const search = screen.getByLabelText("Search settings");
-  fireEvent.change(search, { target: { value: "Summarize conversation" } });
+  fireEvent.change(search, { target: { value: heading.textContent } });
   fireEvent.keyDown(search, { key: "Enter" });
   await waitFor(() => expect(agent.hidden).toBe(false));
-  expect(document.activeElement).toBe(document.querySelector("#settings-compaction"));
+  expect(document.activeElement).toBe(heading);
 });
 
 it("focuses the model profiles editor when settings opens with a focus request", async () => {

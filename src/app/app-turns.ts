@@ -28,7 +28,7 @@ export function createTurnHandlers({
   gatewayRef,
   subagentHandleTurnRef,
 }: TurnHandlersDeps) {
-  const { config, dataDir, state, memoryLimits } = base;
+  const { config, dataDir, memoryLimits } = base;
   const { registry, skillsDirs, computer } = tools;
   const common = {
     config, dataDir, skillsDirs, memoryLimits,
@@ -37,7 +37,6 @@ export function createTurnHandlers({
     computer,
     summarize: (w, prev, signal, context) =>
       withUsageOrigin("system", () => journal.compactSummarize(w, prev, signal, context)),
-    compactionThreshold: () => state.compactionThreshold,
     enqueueJournal: journal.enqueueJournal,
   } satisfies Partial<Parameters<typeof createHandleTurn>[0]>;
   const handleTurn = createHandleTurn({

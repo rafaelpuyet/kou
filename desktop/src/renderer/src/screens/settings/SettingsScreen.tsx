@@ -10,7 +10,7 @@ import { SettingsRemoteSections } from "./SettingsRemoteSections";
 
 export function SettingsScreen() {
   const state = useSettingsScreen();
-  const {activeSection, changedAgent, changedEngine, changedMemory, changedVoice, closeSettings, goToSection, leaveRef, navGroups, pending, savingAgent, savingEngine, savingMemory, savingVoice, screenRef, t} = state;
+  const {activeSection, changedAgent, changedEngine, changedMemory, changedVoice, closeSettings, goToSection, leaveRef, navGroups, pending, savingEngine, savingMemory, savingVoice, screenRef, t} = state;
   function revealSection(sectionId: string) {
     if (!(SECTIONS as readonly string[]).includes(sectionId)) return;
     flushSync(() => goToSection(sectionId as SectionId));
@@ -23,7 +23,7 @@ export function SettingsScreen() {
           type="button"
           className="icon-btn"
           aria-label={t("common.back")}
-          disabled={savingVoice || savingEngine || savingAgent || savingMemory}
+          disabled={savingVoice || savingEngine || savingMemory}
           onClick={() => pending ? leaveRef.current?.showModal() : closeSettings()}
         >
           <Icon name="arrowLeft" />

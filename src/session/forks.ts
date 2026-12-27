@@ -1,5 +1,5 @@
 import { stepCountIs, streamText } from "ai";
-import { collectOnce, declaredTools, resolveLoopTimeout, watchModelResult } from "../llm/loop.js";
+import { collectOnce, declaredTools, resolveLoopTimeout, runCompactor, watchModelResult } from "../llm/loop.js";
 import { backgroundEvidence, toModelMessages as replay, toTranscriptMessage } from "../llm/messages.js";
 import type { LanguageModel, ModelMessage, Tool } from "ai";
 import type { TranscriptMessage } from "./store.js";
@@ -26,6 +26,8 @@ export interface ForkOptions {
   abortSignal?: AbortSignal;
   model?: LanguageModel;
   maxOutputTokens?: number;
+  /** Window of the model, when its profile declares one. */
+  contextWindow?: number | undefined;
   /** Tool-calling steps before stopping; default 1 (a single model call), enough for the journal
    * fork. The subagent sets a real budget so it can use its tools, see results and report. */
   maxSteps?: number;
@@ -133,6 +135,13 @@ export async function fork(
       ? { messages: replay(clone), system: "" }
       : toModelMessages(clone);
     const system = [opts.system ?? "", cloneSystem].filter((s) => s.trim() !== "").join("\n\n");
+    const compactor = opts.prefix !== undefined || maxSteps === 1 ? undefined : runCompactor({
+      model,
+      ...(system.trim() !== "" ? { system } : {}),
+      tools: opts.activeTools,
+      contextWindow: opts.contextWindow,
+      ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
+    }, abortSignal);
     const pending = streamText({
       model,
       ...(system.trim() !== "" ? { system } : {}),
@@ -148,15 +157,16 @@ export async function fork(
         }
       },
       stopWhen: stepCountIs(maxSteps),
-      ...(opts.unattended && maxSteps > 1
-        ? { prepareStep: ({ stepNumber }) => (stepNumber === maxSteps - 1 ? { toolChoice: "none" as const } : undefined) }
-        : {}),
+      prepareStep: async (step) => ({
+        ...(await compactor?.prepareStep(step)),
+        ...(opts.unattended && maxSteps > 1 && step.stepNumber === maxSteps - 1 ? { toolChoice: "none" as const } : {}),
+      }),
       // Inside the shared retry chain (fork-chain.ts): the SDK's default retries would multiply it.
       maxRetries: 0,
       ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
       abortSignal,
     });
-    const result = await collectOnce(watchModelResult(pending, watchdog, limits));
+    const result = await collectOnce(watchModelResult(pending, watchdog, { ...limits, busy: compactor?.busy }));
     return {
       text: result.text,
       finishReason: result.finishReason,

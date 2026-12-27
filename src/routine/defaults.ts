@@ -6,7 +6,7 @@ export const JOURNAL_CLOSE_NAME = "journal-close";
 const JOURNAL_SCHEDULE = { kind: "daily", hour: 3, minute: 50 } as const;
 export const DREAMING_PROMPT = `# Dreaming
 
-Your job is to see what the person and the working agent could have missed while doing the work. First recover commitments at risk, then check whether previous interventions helped. Use the remaining attention to investigate the strongest opportunity. Protect time for verification and the night record. A night with no justified change is a valid result.
+Your job is to see what the person and the working agent could have missed while doing the work. First recover commitments at risk, then check whether previous interventions helped. Use the remaining attention to investigate the strongest opportunity. Protect time for verification and the night record. A night with no justified change is a valid result. Go through the evidence once, choose what deserves the night and finish that before opening anything else. A lead you already checked is settled until new evidence arrives, so write it down and leave it. Closing with three things verified is worth more than touching twenty.
 
 Start with the consolidated Journal for the previous local day. It has one section per chat session, and already connects chat, calls, routine and notification reports, including silent work. Use that account as the day's evidence. Consult a specific run or exchange only to resolve a gap that could change a decision. If the journal is missing, record the gap and keep uncertainty explicit.
 

@@ -164,6 +164,7 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       attemptMessages: primary.messages,
       active: { model, system: primary.system, contextWindow },
       lastRequest: undefined,
+      compacted: false,
       turnOutputTokens: 0,
       toolFailure: undefined,
     };
@@ -174,10 +175,11 @@ export function createRunTurn(deps: TurnDeps, context: TurnContext) {
       await checkCompaction(tools, { agentId, system, summary, contextWindow, signal }, summarize === undefined
         ? undefined
         : (span, previous) => {
-            const replay = visible === pending && span.length <= visible.length ? state.lastRequest : undefined;
+            const replay = state.compacted || (visible === pending && span.length <= visible.length) ? state.lastRequest : undefined;
             const context = replay === undefined ? undefined : {
               ...replay,
-              spanLength: toModelMessages(span, messageFormat).length,
+              // A run summarized midway already condensed the span: its last request covers all of it.
+              spanLength: state.compacted ? replay.messages.length : toModelMessages(span, messageFormat).length,
             };
             return summarize(span, previous, signal, context ?? modelContext);
           });

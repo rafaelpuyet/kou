@@ -37,7 +37,6 @@ function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings
         reranker: { state: "idle", progress: null, model: "rerank", error: "" },
       },
     },
-    compactionThreshold: 0.8,
     telemetry: { enabled: true },
     ...overrides,
   };

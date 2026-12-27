@@ -1,12 +1,11 @@
 import { ProviderManager } from "../OnboardingScreen";
-import { Advanced } from "../../components/screens/Advanced";
 import { DecisionModelManager } from "../../components/screens/DecisionModelManager";
 import { ModelProfilesManager } from "../../components/screens/ModelProfilesManager";
 import { PermissionsSettings } from "../../components/screens/PermissionsSettings";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsAgentSections({ state }: { state: SettingsState }) {
-  const { activeId, activeInstance, activeSection, agentDirty, agentError, agentLoading, agentUnavailable, providerRevision, saveAgent, savedThreshold, savingAgent, setAgentError, setDecisionDirty, setProfilesDirty, setProviderRevision, setThreshold, settings, t, threshold } = state;
+  const { activeId, activeInstance, activeSection, agentLoading, agentUnavailable, providerRevision, setDecisionDirty, setProfilesDirty, setProviderRevision, settings, t } = state;
   return (
     <>
           <section id="settings-agent" className="card settings-card" hidden={activeSection !== "agent"}>
@@ -48,68 +47,7 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
               </div>
             ) : agentUnavailable || !settings ? (
               <p className="empty-note">{t("settings.agentUnavailable")}</p>
-            ) : (
-              <>
-                <Advanced label={t("settings.advanced")} open={agentDirty}>
-                  <div className="field">
-                    <label className="field-label" htmlFor="settings-compaction">
-                      {t("settings.compactionThreshold")}
-                    </label>
-                    <div className="range-row">
-                      <input
-                        id="settings-compaction"
-                        className="range"
-                        type="range"
-                        min={0.1}
-                        max={0.95}
-                        step={0.05}
-                        value={threshold}
-                        disabled={savingAgent}
-                        onChange={(event) => setThreshold(Number(event.target.value))}
-                      />
-                      <span className="range-value">{`${Math.round(threshold * 100)}%`}</span>
-                    </div>
-                    <span className="field-hint">
-                      {t("settings.compactionHint", {
-                        percent: Math.round(threshold * 100),
-                      })}
-                    </span>
-                  </div>
-                </Advanced>
-                {agentError ? (
-                  <p className="error-text" role="alert">
-                    {agentError}
-                  </p>
-                ) : null}
-                <div className={`settings-buttons settings-save${agentDirty ? " is-dirty" : ""}`}>
-                  {agentDirty && (
-                    <>
-                      <span role="status">{t("settings.unsaved")}</span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        disabled={savingAgent}
-                        onClick={() => {
-                          setThreshold(savedThreshold);
-                          setAgentError(null);
-                        }}
-                      >
-                        {t("settings.revert")}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void saveAgent()}
-                    disabled={savingAgent || !agentDirty}
-                  >
-                    {savingAgent ? <span className="spinner" aria-hidden="true" /> : null}
-                    {t("common.save")}
-                  </button>
-                </div>
-              </>
-            )}
+            ) : null}
           </section>
 
           {activeId ? (

@@ -9,6 +9,13 @@ already saw and what this routine already sent. Retrieve more with \`search_hist
 earlier delivery matters. Before proposing or reminding anything, look in \`todo\` for the item this situation
 belongs to and read it with \`todo get\`: do not repeat what it already records, nor what the chat already says.
 
+Then decide how you will know this run is finished, and go straight there. Nobody is watching to tell you to stop, so
+that decision is yours. When the assignment is to watch something, look first at what is new since the last run. If nothing
+is and no report is due, the run is already over: log it and close. Otherwise collect what you need, judge it once and act. When the assignment asks for a number of results
+and the sources give fewer, deliver the ones that hold and record how many were missing and why. Going back to a source
+that already answered does not make it answer more, and the next run will look again with fresh eyes. If the assignment
+itself sends every run down a long path that a script or a narrower search would settle, say so in the log so it gets fixed.
+
 Keep the regular assignment due while picking up relevant todos. Match the record named in a todo or in the chat and
 check what the main agent did about an earlier handoff. Use the item's updatedAt as expectedUpdatedAt and
 delete it only after you verify the effect at the source. An isolated notification case opens its own routine run;

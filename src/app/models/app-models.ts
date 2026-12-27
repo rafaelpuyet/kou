@@ -310,8 +310,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
       fallback: fallbackRef,
       reasoning: profile.primary.reasoning,
       fallbackReasoning: profile.fallback?.reasoning ?? profile.primary.reasoning,
-      contextWindowOverride: profile.primary.contextWindow,
-      fallbackContextWindowOverride: profile.fallback?.contextWindow ?? null,
+      contextWindowOverride: profile.primary.contextWindow ?? config.contextWindow ?? null,
+      fallbackContextWindowOverride: profile.fallback?.contextWindow ?? config.contextWindow ?? null,
       ...(modelError !== undefined ? { modelError } : {}),
       capabilities:
         modelError !== undefined

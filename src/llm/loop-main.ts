@@ -15,12 +15,13 @@ import {
   resolveMaxIterations,
 } from "./loop-bounds.js";
 import { watchModelStream } from "./loop-stream.js";
+import { createRunCompactor } from "./run-compaction.js";
 
 /** Shadows the result stream with a watched one that cuts silent calls through the abort controller. */
 export function watchModelResult<T extends { stream: unknown }>(
   result: T,
   controller: AbortController,
-  limits: { firstChunkMs: number; chunkMs: number; stepMs: number },
+  limits: Parameters<typeof watchModelStream>[1],
 ): T {
   const stream = watchModelStream(result.stream as AsyncIterable<unknown>, limits, (err) => controller.abort(err));
   Object.defineProperty(result, "stream", { value: stream, configurable: true, enumerable: false });
@@ -32,7 +33,7 @@ type GenerateOpts = Parameters<typeof streamText>[0];
 const repairToolCall: GenerateOpts["repairToolCall"] = async ({ toolCall }) =>
   toolCall.toolName === "send_message" ? { ...toolCall, input: JSON.stringify({ [INVALID_JSON]: toolCall.input }) } : null;
 
-interface LoopOptions {
+export interface LoopOptions {
   model: GenerateOpts["model"];
   messages: ModelMessage[];
   tools?: ToolSet;
@@ -50,6 +51,31 @@ interface LoopOptions {
   /** Raised when a tool call was cut. */
   maxOutputTokens?: number;
   reasoning?: GenerateOpts["reasoning"];
+  /** Window of the model, when its profile declares one. */
+  contextWindow?: number | undefined;
+  onActivity?: LoopContext["onActivity"];
+  /** The run was summarized and continues from these messages. */
+  onCompacted?: (messages: ModelMessage[]) => void;
+}
+
+/** Shared by every multi-step path. A call that cannot use tools has one step, and it is how summaries are made. */
+export function runCompactor(opts: Omit<LoopOptions, "messages">, abortSignal: AbortSignal) {
+  if (opts.tools === undefined || opts.toolChoice === "none") return undefined;
+  return createRunCompactor({
+    system: opts.system,
+    tools: opts.tools,
+    contextWindow: opts.contextWindow,
+    abortSignal,
+    onCompacted: opts.onCompacted,
+    summarize: (messages, nudge) => runContinue({
+      model: opts.model, messages, nudge, abortSignal,
+      ...(opts.system !== undefined ? { system: opts.system } : {}),
+      ...(opts.tools !== undefined ? { tools: opts.tools } : {}),
+      ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
+      onPhase: opts.onPhase,
+      onActivity: opts.onActivity,
+    }),
+  });
 }
 
 /** A finished answer collected from the stream: the only way to ask without showing it. */
@@ -78,7 +104,9 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
   const { toolMs, firstChunkMs, chunkMs, stepMs } = resolveLoopTimeout();
   const controller = new AbortController();
   const abortSignal = opts.abortSignal !== undefined ? AbortSignal.any([opts.abortSignal, controller.signal]) : controller.signal;
+  const compactor = runCompactor(opts, abortSignal);
   const result = streamText({
+    ...(compactor !== undefined ? { prepareStep: compactor.prepareStep } : {}),
     model: opts.model,
     messages: opts.messages,
     onStepFinish: async step => opts.onStepMessages?.(step.response.messages),
@@ -102,7 +130,7 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
     ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
   });
-  return collectOnce(watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs }));
+  return collectOnce(watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy }));
 }
 
 /** Drains a streamed result the way generateText would, throwing on provider error parts; shared by the rescue calls. */
@@ -197,7 +225,9 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
   const controller = new AbortController();
   const abortSignal =
     opts.abortSignal !== undefined ? AbortSignal.any([opts.abortSignal, controller.signal]) : controller.signal;
+  const compactor = runCompactor(opts, abortSignal);
   const result = streamText({
+    ...(compactor !== undefined ? { prepareStep: compactor.prepareStep } : {}),
     model: opts.model,
     messages: opts.messages,
     tools: boundTools(opts.tools, toolMs),
@@ -234,5 +264,5 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
     },
   });
   // Shadow the `stream` getter so every consumer reads through the watchdog unchanged.
-  return watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs });
+  return watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy });
 }

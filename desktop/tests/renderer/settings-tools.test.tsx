@@ -55,7 +55,6 @@ function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings
         },
       },
     },
-    compactionThreshold: 0.8,
     telemetry: { enabled: true },
     ...overrides,
   };

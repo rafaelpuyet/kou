@@ -39,6 +39,8 @@ interface WatchModelStreamLimits {
   firstChunkMs: number;
   chunkMs: number;
   stepMs: number;
+  /** The run is summarizing its context between steps: that call has its own watchdog. */
+  busy?: (() => boolean) | undefined;
 }
 
 /** Cuts the stream when the provider stops streaming tokens. Reasoning and tool-input deltas count
@@ -81,7 +83,7 @@ export async function* watchModelStream<T>(
   const armSilence = (cap: "first-chunk" | "chunk", ms: number): void => {
     clearSilence();
     if (fired !== undefined) return;
-    silence = setTimeout(() => fire(cap, ms), ms);
+    silence = setTimeout(() => limits.busy?.() ? armSilence(cap, ms) : fire(cap, ms), ms);
   };
   const armStep = (remaining = limits.stepMs): void => {
     clearStep();

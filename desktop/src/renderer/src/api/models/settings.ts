@@ -16,7 +16,6 @@ export interface ServerSettings {
   voice: VoiceSettings;
   stt: SttSettings;
   memory: MemorySettings;
-  compactionThreshold: number;
   telemetry: { enabled: boolean };
 }
 
@@ -108,7 +107,6 @@ export function parseServerSettings(raw: unknown): ServerSettings | null {
       },
       models: parseMemoryModelsStatus(memory.models),
     },
-    compactionThreshold: num(json.compactionThreshold, 0.8),
     telemetry: { enabled: bool(telemetry.enabled, true) },
   };
 }

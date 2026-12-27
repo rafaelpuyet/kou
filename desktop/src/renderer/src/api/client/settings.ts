@@ -76,14 +76,12 @@ export class KouApiSettings extends KouApiRemote {
         apiKey?: string;
       };
     };
-    compactionThreshold?: number;
     telemetry?: { enabled: boolean };
   }): Promise<ServerSettings> {
     const payload: Record<string, unknown> = {};
     if (patch.voice !== undefined) payload.voice = patch.voice;
     if (patch.stt !== undefined) payload.stt = patch.stt;
     if (patch.memory !== undefined) payload.memory = patch.memory;
-    if (patch.compactionThreshold !== undefined) payload.compactionThreshold = patch.compactionThreshold;
     if (patch.telemetry !== undefined) payload.telemetry = patch.telemetry;
     const response = await this.request("POST", "/settings", { json: payload });
     if (!response.ok) await this.fail(response);

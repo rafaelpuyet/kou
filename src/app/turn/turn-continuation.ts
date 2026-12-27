@@ -13,6 +13,28 @@ import { turnClosed } from "../../tools/run-scope.js";
 /** Persists one batch the moment it is produced: the runner owns the session. */
 export type Report = (messages: TranscriptMessage[]) => Promise<void>;
 
+/** Follows what one model call adds to the turn, also when its context is summarized between steps. */
+export function stepTracker(state: { attemptMessages: ModelMessage[]; compacted: boolean }, onReset: () => void) {
+  let steps: ModelMessage[] = [];
+  let seen = 0;
+  return {
+    add: (step: ModelMessage[]): void => {
+      steps.push(...step);
+      seen += step.length;
+    },
+    onCompacted: (messages: ModelMessage[]): void => {
+      state.attemptMessages = messages;
+      state.compacted = true;
+      steps = [];
+      onReset();
+    },
+    // The finished steps as sent, not as rebuilt from a cut stream, which loses the reasoning.
+    commit: (generated: ModelMessage[]): void => {
+      state.attemptMessages = [...state.attemptMessages, ...steps, ...generated.slice(seen)];
+    },
+  };
+}
+
 /** Iteration cap hit: one summary call that cannot act before returning control. */
 export async function maybeWrapUp(
   model: LanguageModel,

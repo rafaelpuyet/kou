@@ -1,6 +1,4 @@
-// Pure helpers for the context window and compaction threshold controls.
-export const MIN_COMPACTION = 0.1;
-export const MAX_COMPACTION = 0.95;
+// Pure helpers for the context window control.
 export const MIN_CONTEXT_WINDOW = 1000;
 export const MAX_CONTEXT_WINDOW = 10_000_000;
 
@@ -19,8 +17,4 @@ export function parseContextOverride(raw: string): OverrideParse {
     return { ok: false };
   }
   return { ok: true, value };
-}
-
-export function compactionTrigger(window: number, threshold: number): number {
-  return Math.round(window * threshold);
 }

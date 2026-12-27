@@ -123,5 +123,5 @@ target receives the case and its events; that revision is not dispatched again. 
 ## Maintenance
 
 Routine state rotates automatically. Use `routine edit` for definition changes and `routine log` for observed
-run state. Read the definition again after saving. Verify qualifying, unchanged, and failed-source cases using
-[[../cases/automation/operate]].
+run state. Look at the saved definition once after a change and test only what
+can fail in it, as described in [[../cases/automation/operate]].

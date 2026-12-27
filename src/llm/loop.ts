@@ -15,6 +15,7 @@ export { ModelCallTimeoutError, watchModelStream } from "./loop-stream.js";
 export type { ModelCallCap } from "./loop-stream.js";
 export {
   collectOnce,
+  runCompactor,
   runContinue,
   runOnce,
   runWrapUp,

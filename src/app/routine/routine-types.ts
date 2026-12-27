@@ -25,6 +25,8 @@ export interface RoutineModelChoice {
   profile?: string;
   reasoning?: string;
   fallbackReasoning?: string;
+  contextWindowOverride?: number | null;
+  fallbackContextWindowOverride?: number | null;
 }
 
 export interface RoutineDeps extends Pick<ToolContext, "memoryEmbedder" | "memoryReranker" | "capabilities" | "answerModel"> {

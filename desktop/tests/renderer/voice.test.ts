@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ServerSettings } from "../../src/renderer/src/api/models";
 import { parseServerSettings } from "../../src/renderer/src/api/models";
 import {
-  compactionTrigger,
   formatTokens,
   parseContextOverride,
 } from "../../src/renderer/src/components/screens/tuning";
@@ -70,7 +69,6 @@ function settings(partial: Partial<ServerSettings> = {}): ServerSettings {
         },
       },
     },
-    compactionThreshold: 0.75,
     telemetry: { enabled: true },
     ...partial,
   };
@@ -339,7 +337,6 @@ describe("server settings parsing", () => {
     expect(parsed?.stt.baseUrl).toBe("https://stt.example.test/v1");
     expect(JSON.stringify(parsed)).not.toContain("apiKey");
     expect(parsed).not.toHaveProperty("provider");
-    expect(parsed?.compactionThreshold).toBe(0.8);
     expect(parsed?.telemetry).toEqual({ enabled: true });
 
     const legacy = parseServerSettings({
@@ -356,7 +353,6 @@ describe("server settings parsing", () => {
     });
     expect(legacy?.voice.models.stt.state).toBe("idle");
     expect(legacy?.stt.baseUrl).toBe("");
-    expect(legacy?.compactionThreshold).toBe(0.8);
   });
 });
 
@@ -368,7 +364,6 @@ describe("context tuning", () => {
     expect(parseContextOverride("10000001")).toEqual({ ok: false });
     expect(parseContextOverride("12.5")).toEqual({ ok: false });
     expect(parseContextOverride("abc")).toEqual({ ok: false });
-    expect(compactionTrigger(128000, 0.8)).toBe(102400);
     expect(formatTokens(102400, "en")).toBe("102,400");
     expect(formatTokens(102400, "es")).toBe("102.400");
   });

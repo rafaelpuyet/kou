@@ -2,10 +2,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { splitModelId } from "../llm/provider.js";
 
-export const COMPACTION_THRESHOLD = 0.8;
-
-/** Default context window: 200k tokens (product recommendation; still configurable). */
+/** Window assumed for a model that does not declare one. */
 export const DEFAULT_CONTEXT_WINDOW = 200_000;
+
+/** Late requests grow only into this cap: every step pays for the whole context and long
+ * contexts answer worse. Windows up to the cap compact at four fifths of their own size. */
+const MAX_CONTEXT_TOKENS = 260_000;
+
+/** Tokens at which any conversation or run is summarized. */
+export function compactionLimit(windowSize: number): number {
+  return windowSize > MAX_CONTEXT_TOKENS ? MAX_CONTEXT_TOKENS : Math.floor(windowSize * 0.8);
+}
 
 export function normalizeWindow(v: unknown): number | undefined {
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
@@ -50,11 +57,6 @@ export function resolveContextWindow(opts?: WindowOptions): number {
   } catch {
     return DEFAULT_CONTEXT_WINDOW;
   }
-}
-
-export function shouldCompactTokens(tokensUsed: number, windowSize: number, ratio = COMPACTION_THRESHOLD): boolean {
-  if (!Number.isFinite(tokensUsed) || !Number.isFinite(windowSize) || windowSize <= 0) return false;
-  return tokensUsed >= windowSize * ratio;
 }
 
 export function healthyWindow(v: unknown): number {

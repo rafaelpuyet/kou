@@ -51,7 +51,6 @@ interface TurnPreflightOptions {
   summary?: string;
   /** Its schema cost is added to the estimate. */
   tools?: unknown;
-  ratio?: number;
   summarize?: Summarizer;
   onCompacted?: (span: TranscriptMessage[]) => void;
   signal?: AbortSignal;
@@ -89,7 +88,6 @@ export async function turnPreflight(
     system: summary === "" ? opts.system : `${opts.system}\n\n${summary}`,
     messages,
     windowSize,
-    ...(opts.ratio === undefined ? {} : { ratio: opts.ratio }),
     ...(opts.tools === undefined ? {} : { tools: opts.tools }),
     ...(opts.summarize === undefined ? {} : { summarize: opts.summarize }),
     ...(opts.onCompacted === undefined ? {} : { onCompacted: opts.onCompacted }),

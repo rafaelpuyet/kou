@@ -43,7 +43,6 @@ function settings(partial: Partial<ServerSettings> = {}): ServerSettings {
         reranker: { state: "downloading", progress: 0.25, model: DEFAULT_RERANKER_MODEL, error: "" },
       },
     },
-    compactionThreshold: 0.8,
     telemetry: { enabled: true },
     ...partial,
   };

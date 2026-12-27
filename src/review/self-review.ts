@@ -130,6 +130,10 @@ owner's terms when they come from the user. Keep temporary exceptions with their
 identity and leave the daily account to Journal. Open the raw note before changing it, preserve its wikilinks, and pass
 its current version to the memory tool's write action. Link to an existing note instead of duplicating a fact. When the evidence clearly supersedes a fact, replace the obsolete statement with a
 dated line (DD-MM-YYYY) that states what now applies. If scope or precedence is uncertain, leave the saved fact unchanged and report the uncertainty.
+Learn how the user writes. When the transcript shows real samples of their writing to someone else, or they corrected a text the
+assistant wrote in their name, update one style note per medium, such as email, messages or customer replies. Keep the habits seen,
+differences between contacts and two or three short real lines without private details. Link that note from USER.md. How they want
+the assistant to talk to them belongs in USER.md itself. One sample shows one occasion, so say how much evidence each habit has.
 Respect the user's latest instruction to forget a fact when reviewing an older part of the transcript.
 Keep the profile notes within their size limits, putting durable detail in a linked note when needed.
 

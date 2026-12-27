@@ -90,6 +90,7 @@ export function createRoutineSystemBuilder(deps: RoutinePromptDeps) {
       ? `\nYou are reviewing ${reviewDate}. Its journal is journal/default/${reviewDate}.md, with one section per chat session; ` +
         `this night's folder is ${draftRoot}, with log.md; its index is ${join(verifiedDreamingRoot(dataDir), "index.md")}. Read them first.`
       : "";
-    return `${rolePrompt}${reviewNote}\n\n${system}`;
+    // The role comes last: every run opens with the same base, and the assignment is the freshest thing read.
+    return `${system}\n\n${rolePrompt}${reviewNote}`;
   };
 }

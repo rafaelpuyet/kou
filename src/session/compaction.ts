@@ -1,9 +1,8 @@
 import { log } from "../logger.js";
 import {
-  COMPACTION_THRESHOLD,
   DEFAULT_CONTEXT_WINDOW,
+  compactionLimit,
   healthyWindow,
-  shouldCompactTokens,
 } from "./context-window.js";
 import { getOrCreateMeta, loadSummaryBody, loadTranscriptFrom, saveSummary } from "./store.js";
 import type { TranscriptMessage } from "./store.js";
@@ -201,7 +200,6 @@ interface PreflightDeps {
   /** Tool set sent with the request; its schema cost is added to the estimate. */
   tools?: unknown;
   windowSize?: number;
-  ratio?: number;
   summarize?: Summarizer;
   /** Called with the compacted span (best-effort). */
   onCompacted?: (span: TranscriptMessage[]) => void;
@@ -221,10 +219,9 @@ export async function preflightCompaction(deps: PreflightDeps): Promise<Prefligh
   const windowSize = healthyWindow(deps.windowSize);
   const messagesList = deps.messages ?? [];
   try {
-    const ratio = Number.isFinite(deps.ratio) ? (deps.ratio as number) : COMPACTION_THRESHOLD;
     // The estimators never throw, so there is a single decision path: usage vs. the window.
     const usage = estimateTokens(deps.system) + estimateMessagesTokens(messagesList) + estimateToolsTokens(deps.tools);
-    if (!shouldCompactTokens(usage, windowSize, ratio)) {
+    if (usage < compactionLimit(windowSize)) {
       return { compacted: false, tokensUsed: usage, windowSize };
     }
     deps.signal?.throwIfAborted();

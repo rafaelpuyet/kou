@@ -12,7 +12,7 @@ import type { SectionId } from "./types";
 
 export function useSettingsScreen() {
   const core = useSettingsCore();
-  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, decisionDirty, savedThreshold, savingAgent, savingEngine, savingMemory, savingVoice, selectSection, setAgentError, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavedThreshold, setSavingAgent, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setThreshold, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, threshold, toast, tunnelBusy, voiceDraft } = core;
+  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, decisionDirty, savingEngine, savingMemory, savingVoice, selectSection, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, toast, tunnelBusy, voiceDraft } = core;
   function goToSection(id: SectionId) {
     selectSection(id);
   }
@@ -20,24 +20,6 @@ export function useSettingsScreen() {
   function copy(value: string) {
     void copyText(value);
     toast(t("common.copied"), "success");
-  }
-
-  async function saveAgent() {
-    if (!activeId || savingAgent) return;
-    setSavingAgent(true);
-    setAgentError(null);
-    try {
-      const api = await apiFor(activeId);
-      const updated = await api.setSettings({ compactionThreshold: threshold });
-      setSettings(updated);
-      setThreshold(updated.compactionThreshold);
-      setSavedThreshold(updated.compactionThreshold);
-      toast(t("profile.saved"), "success");
-    } catch (error) {
-      setAgentError(error instanceof ApiError ? error.message : t("common.saveFailed"));
-    } finally {
-      setSavingAgent(false);
-    }
   }
 
   async function refreshLocalModels() {
@@ -240,10 +222,9 @@ export function useSettingsScreen() {
     }
   }
 
-  const agentDirty = Math.abs(threshold - savedThreshold) > 1e-9;
   const changedVoice = !!settings && voiceDirty(voiceDraft, settings);
   const changedMemory = !!settings && memoryDirty(memoryDraft, settings);
-  const changedAgent = (!!settings && agentDirty) || profilesDirty || decisionDirty;
+  const changedAgent = profilesDirty || decisionDirty;
   const changedEngine = !!(engineDraft.name || engineDraft.command || engineDraft.args || engineDraft.format !== "wav");
   const pending = changedVoice || changedMemory || changedAgent || changedEngine;
 
@@ -279,7 +260,7 @@ export function useSettingsScreen() {
     },
   ];
 
-  return { ...core, addEngine, agentDirty, changeCaptureShortcut, changeDictationShortcut, changeMemoryDraft, changeVoiceDraft, changedAgent, changedEngine, changedMemory, changedVoice, copy, enableLocalHost, goToSection, navGroups, pending, prepareMemory, prepareVoice, refreshLocalModels, saveAgent, saveMemory, saveVoice, toggleTunnel };
+  return { ...core, addEngine, changeCaptureShortcut, changeDictationShortcut, changeMemoryDraft, changeVoiceDraft, changedAgent, changedEngine, changedMemory, changedVoice, copy, enableLocalHost, goToSection, navGroups, pending, prepareMemory, prepareVoice, refreshLocalModels, saveMemory, saveVoice, toggleTunnel };
 }
 
 export type SettingsState = ReturnType<typeof useSettingsScreen>;

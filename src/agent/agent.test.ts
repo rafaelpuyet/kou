@@ -17,9 +17,10 @@ describe("the induction", () => {
     for (const text of [
       /`send_message`/, /`search_history`/, /`<untrusted>`/,
       /Finish and verify the work before calling `send_message`/, /That single delivery closes the turn/,
-      /Group up to five related questions[\s\S]+Continue independent work/,
+      /Put every open question in the same call, up to five[\s\S]+Continue independent work/,
       /Check the current item and the live result before acting or closing it/, /contradict|conflict/i,
     ]) assert.match(system, text);
+    assert.match(system, /Don't overthink\./);
     assert.doesNotMatch(system, /\[file:\/absolute\/path\]|\[audio:\/absolute\/path\]/);
     assert.doesNotMatch(system, /one message per idea|at most 4 messages|give a brief status/);
     assert.doesNotMatch(system, /Shell: |Use PowerShell syntax|Get-ChildItem|Select-String/);
@@ -48,10 +49,12 @@ describe("the induction", () => {
     const dreaming = buildSystemPrompt({ ...profile, channel: "dreaming", tools: ["read", "write", "edit", "sessions", "todo", "routine", "skill", "browser", "widget", "delegate_task", "manual", "memory"] });
     const subagent = buildSystemPrompt({ ...profile, channel: "routine-subagent", tools: ["read", "bash", "manual"] });
     const subagentSessions = buildSystemPrompt({ ...profile, channel: "routine-subagent", tools: ["read", "bash", "manual", "sessions", "routine"] });
-    for (const prompt of [chat, routine]) {
-      assert.match(prompt, /Match the requested format[\s\S]+(scope|complexity and stakes)/);
-      assert.doesNotMatch(prompt, /Two or three short lines/);
-    }
+    const base = (prompt: string): string => prompt.slice(0, prompt.indexOf("# How you work"));
+    assert.ok(base(chat).length > 5_000);
+    for (const prompt of [routine, dreaming, subagent]) assert.equal(base(prompt), base(chat), "every role opens with the same bytes");
+    assert.match(chat, /Give each idea its own bubble[\s\S]+never appears in a message unless they ask where something is stored/);
+    assert.match(routine, /A notice from a run lands on a phone[\s\S]+carries text only/);
+    for (const prompt of [chat, routine]) assert.match(prompt, /it has to sound like them[\s\S]+Sending it needs them to have said so/);
     assert.match(chat, /`widget` action `rules`[\s\S]+`show`[\s\S]+usual delivery/);
     assert.match(chat, /A local control changes the display\. A message action requests a new turn\.[\s\S]+A widget cannot grant that approval\./);
     assert.match(chat, /fixed snapshot from a fresh check/);
@@ -77,12 +80,12 @@ describe("the induction", () => {
       assert.match(prompt, /TODO list records the commitment and a schedule or an incoming event activates the work[\s\S]+A run may end in silence/);
     }
     assert.match(chat, /subagent's completion opens an internal turn[\s\S]+verify any claims that affect the result/);
-    assert.match(routine, /Use `routine` to inspect the existing jobs/);
+    assert.match(routine, /Pick the smallest size that does the job/);
     assert.match(routine, /scheduled run does not get a new turn when a subagent finishes/);
     assert.doesNotMatch(routine, /`send_message`|`clarify`|`widget`|`kou-ops`/);
     assert.match(dreaming, /TODO list records the commitment|Send ready wording|When work continues after this turn/);
     assert.match(dreaming, /create one with `create`|rename one with `rename`|Create a session only when the person explicitly asks/);
-    assert.match(dreaming, /Use `routine` to inspect the existing jobs/);
+    assert.match(dreaming, /Pick the smallest size that does the job/);
     assert.doesNotMatch(dreaming, /Put drafts in the assigned Dreaming folder|browser to search or read sources and leave forms and buttons alone|outside Dreaming's scope/);
     assert.match(subagent, /# How you work[\s\S]+# The manual[\s\S]+coverage fits/);
     assert.doesNotMatch(subagent, /Time and urgency|Two or three short lines|`send_message`|`routine`|`delegate_task start`/);

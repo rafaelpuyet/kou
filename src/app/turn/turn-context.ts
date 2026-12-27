@@ -27,8 +27,6 @@ export interface TurnDeps {
   ) => ResolvedModel & { capabilities?: ModelCapabilities };
   summarize?: (span: TranscriptMessage[], previous: string, signal?: AbortSignal, context?: SummarizerContext) => Promise<string>;
   enqueueJournal: (span: TranscriptMessage[], date?: string) => Promise<string | void>;
-  /** Live value or getter: the threshold can change from the app between turns. */
-  compactionThreshold?: number | (() => number);
   /** Called after an automatic compaction (journal + review trigger). */
   onCompacted?: (span: TranscriptMessage[], sessionId: string) => void;
   /** Skip project context (AGENTS.md) — for subagents. */
@@ -46,12 +44,8 @@ export interface TurnDeps {
 export type ChosenModel = ResolvedModel & { capabilities?: ModelCapabilities };
 
 export function createTurnContext(deps: TurnDeps) {
-  const { config, dataDir, skillsDirs, memoryLimits, systemChannel, summarize, enqueueJournal, onCompacted, compactionThreshold, skipProject } = deps;
+  const { config, dataDir, skillsDirs, memoryLimits, systemChannel, summarize, enqueueJournal, onCompacted, skipProject } = deps;
 
-  const thresholdFor = (): number =>
-    typeof compactionThreshold === "function"
-      ? compactionThreshold()
-      : (compactionThreshold ?? config.compactionThreshold);
   const resolveFor = (sessionId: string | undefined, profile?: string): ChosenModel => {
     return deps.resolveModel({
       ...(sessionId !== undefined && sessionId !== "" ? { sessionId } : {}),
@@ -89,7 +83,6 @@ export function createTurnContext(deps: TurnDeps) {
       dataDir,
       ...opts,
       tools,
-      ratio: thresholdFor(),
       summarize: summarizeWindow ?? (summarize === undefined ? undefined : (span, previous) => summarize(span, previous, opts.signal, modelContext)),
       onCompacted: (span) => {
         invalidateFrozenSystem(dataDir, opts.agentId);
@@ -112,7 +105,7 @@ export function createTurnContext(deps: TurnDeps) {
     );
   };
 
-  return { thresholdFor, resolveFor, windowFor, frozenSystem, checkCompaction, compactAfterNotice };
+  return { resolveFor, windowFor, frozenSystem, checkCompaction, compactAfterNotice };
 }
 
 export type TurnContext = ReturnType<typeof createTurnContext>;

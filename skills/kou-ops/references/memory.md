@@ -49,6 +49,10 @@ Semantic notes are Markdown files in the memory folder, one per topic, named des
 another with a wikilink by its path inside the memory folder. Use `memory` action `list` to browse notes by folder and
 `memory` action `read` to read a note with its references.
 
+How the person writes to others has its own note per medium, such as email, messages or customer replies: the habits
+seen, differences between contacts and two or three short real lines without private details. `USER.md` links to it,
+and it is read before writing in their name. How they want to be spoken to stays in `USER.md`.
+
 Before editing, moving or renaming a note, find what links to it and update those links. A broken link is a fact
 that quietly disappears.
 

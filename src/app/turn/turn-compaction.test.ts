@@ -46,7 +46,7 @@ describe("turn flow", () => {
             channels: [channel],
             session: new Session({ dataDir: dir, agentId: "kou" }),
             handle: createHandleTurn({
-              ...deps, skipProject: true, resolveModel: () => ({ ...deps.resolveModel(), contextWindowOverride: 16_000 }), compactionThreshold: 0.6,
+              ...deps, skipProject: true, resolveModel: () => ({ ...deps.resolveModel(), contextWindowOverride: 15_000 }),
               summarize: (span, previous, signal, context) => {
                 summaryKeys.push(currentProviderSessionKey());
                 return summarize(span, previous, signal, context);
@@ -99,7 +99,7 @@ describe("turn flow", () => {
       await appendMessages(dir, "kou", Array.from({ length: 6 }, (_, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content: `message ${i + 1}` })));
       const seen: number[] = [];
       const res = await preflightCompaction({
-        dataDir: dir, agentId: "kou", system: "S", windowSize: 1, ratio: 0.5,
+        dataDir: dir, agentId: "kou", system: "S", windowSize: 1,
         summarize: async (w) => { seen.push(w.length); return "# Goal\ng\n# Constraints\nc\n# Resolved\nr\n# Pending\np\n# Key Data\nd"; },
       });
       assert.equal(res.compacted, true);
@@ -109,7 +109,7 @@ describe("turn flow", () => {
       for (const section of ["# Goal", "# Constraints", "# Resolved", "# Pending", "# Key Data"]) assert.ok(body.includes(section), section);
       await appendMessages(dir, "kou", [{ role: "user", content: "late 1" }, { role: "assistant", content: "late 2" }]);
       const cut = await preflightCompaction({
-        dataDir: dir, agentId: "kou", system: "S", windowSize: 1, ratio: 0.5,
+        dataDir: dir, agentId: "kou", system: "S", windowSize: 1,
         summarize: async () => { throw new Error("summarizer output unusable (length)"); },
       });
       assert.equal(cut.compacted, false, "a cut summary does not compact");
