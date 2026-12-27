@@ -46,7 +46,7 @@ describe("turn flow", () => {
             channels: [channel],
             session: new Session({ dataDir: dir, agentId: "kou" }),
             handle: createHandleTurn({
-              ...deps, skipProject: true, resolveModel: () => ({ ...deps.resolveModel(), contextWindowOverride: 15_000 }),
+              ...deps, skipProject: true, resolveModel: () => ({ ...deps.resolveModel(), contextWindowOverride: 17_500 }),
               summarize: (span, previous, signal, context) => {
                 summaryKeys.push(currentProviderSessionKey());
                 return summarize(span, previous, signal, context);
