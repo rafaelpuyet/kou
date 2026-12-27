@@ -137,9 +137,9 @@ it.each(["manual", "saved", "rollback"])(
           { model: "example/chat", fallback: "" },
         );
       } else {
-        await screen.findByText("Custom");
+        const use = await screen.findByText("Use");
         if (mode === "rollback") setModelProfiles.mockRejectedValueOnce(new Error("invalid model"));
-        fireEvent.click(screen.getByText("Use"));
+        fireEvent.click(use);
         await waitFor(() =>
           expect(setModelProfiles).toHaveBeenCalledWith([
             {
