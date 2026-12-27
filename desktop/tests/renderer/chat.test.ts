@@ -132,7 +132,7 @@ describe("chat search and display", () => {
     expect(dayFirst).toBe(parseDueDate("2026-12-05"));
     expect(new Date(dayFirst ?? 0).getDate()).toBe(5);
     expect(parseDueDate("not a date")).toBeNull();
-    expect(formatDueDate("05-12-2026", "en")).toContain("2026");
+    expect([formatDueDate("05-12-2026", "es"), formatDueDate("05-12-2026", "en")]).toEqual(["05-12-26", "12/5/26"]);
 
     const withTask: UserMessageItem = {
       ...user("e-1", "", 1),

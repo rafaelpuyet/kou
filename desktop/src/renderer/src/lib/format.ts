@@ -15,6 +15,13 @@ export function formatClock(atMs: number, locale: "en" | "es"): string {
   }
 }
 
+/** The date at the edge of a row, the same everywhere: 21-12-26 in Spanish and 12/21/26 in English. */
+export function formatShortDate(atMs: number, locale: "en" | "es"): string {
+  if (locale === "en") return new Intl.DateTimeFormat("en-US", { dateStyle: "short" }).format(atMs);
+  const date = new Date(atMs);
+  return [date.getDate(), date.getMonth() + 1, date.getFullYear() % 100].map((part) => String(part).padStart(2, "0")).join("-");
+}
+
 export function dayKey(atMs: number): string {
   const date = new Date(atMs);
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -53,15 +60,15 @@ export function formatDayLabel(
 export function formatListTime(atMs: number, locale: "en" | "es", yesterday: string, now = Date.now()): string {
   if (isSameDay(atMs, now)) return formatClock(atMs, locale);
   if (isSameDay(atMs, now - 86_400_000)) return yesterday;
-  const recent = now - atMs < 6 * 86_400_000;
-  const text = new Intl.DateTimeFormat(intlLocale(locale), recent ? { weekday: "long" } : { day: "numeric", month: "short" }).format(atMs);
+  if (now - atMs >= 6 * 86_400_000) return formatShortDate(atMs, locale);
+  const text = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "long" }).format(atMs);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** When something happens next: today or tomorrow by name, later by date. */
 export function formatUpcoming(atMs: number, locale: "en" | "es", now = Date.now()): string {
   const days = [0, 1].find((ahead) => isSameDay(atMs, now + ahead * 86_400_000));
-  if (days === undefined) return formatNextRun(new Date(atMs).toISOString(), locale);
+  if (days === undefined) return `${formatShortDate(atMs, locale)}, ${formatClock(atMs, locale)}`;
   const day = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" }).format(days, "day");
   return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatClock(atMs, locale)}`;
 }
@@ -78,14 +85,7 @@ export function formatRelative(atMs: number, locale: "en" | "es", now = Date.now
   if (abs < hour) return formatter.format(Math.round(diff / minute), "minute");
   if (abs < day) return formatter.format(Math.round(diff / hour), "hour");
   if (abs < 7 * day) return formatter.format(Math.round(diff / day), "day");
-  try {
-    return new Intl.DateTimeFormat(intlLocale(locale), {
-      day: "numeric",
-      month: "short",
-    }).format(new Date(atMs));
-  } catch {
-    return "";
-  }
+  return formatShortDate(atMs, locale);
 }
 
 export function formatDuration(seconds: number): string {
@@ -152,14 +152,5 @@ export function parseDueDate(due: string | null | undefined): number | null {
 export function formatDueDate(due: string | null | undefined, locale: "en" | "es"): string {
   if (!due) return "";
   const at = parseDueDate(due);
-  if (at === null) return due;
-  try {
-    return new Intl.DateTimeFormat(intlLocale(locale), {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date(at));
-  } catch {
-    return due;
-  }
+  return at === null ? due : formatShortDate(at, locale);
 }
