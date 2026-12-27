@@ -8,7 +8,6 @@ import type { RoutineRegistry } from "../../routine/registry.js";
 import type { AppBase } from "../app-bootstrap.js";
 import type { ModelsSubsystem } from "../models/app-models.js";
 import type { MemorySubsystem } from "../app-memory.js";
-import type { Journal } from "../app-journal.js";
 import type { Tools } from "../app-tools.js";
 import type { SubagentWiring } from "../app-goal-review.js";
 import type { TurnHandlers } from "../app-turns.js";
@@ -17,7 +16,6 @@ interface RoutineWiringDeps {
   base: AppBase;
   models: ModelsSubsystem;
   memory: MemorySubsystem;
-  journal: Journal;
   tools: Tools;
   wiring: SubagentWiring;
   channels: Channel[];
@@ -33,7 +31,6 @@ export function startRoutine({
   base,
   models,
   memory,
-  journal,
   tools,
   wiring,
   channels,
@@ -71,7 +68,6 @@ export function startRoutine({
     resolveProfileId: models.resolveProfileId,
     classify: models.classify,
     getModelError: (profile?: string) => models.modelForProfile(profile).modelError,
-    enqueueJournal: journal.enqueueJournal,
     afterRun: (sessionId) => {
       const target = sessionId ?? defaultSessionId(dataDir);
       gateway.compactAfterTurn(target, (signal) => handleTurn.compactAfterNotice(target, signal));

@@ -37,7 +37,6 @@ export function createTurnHandlers({
     computer,
     summarize: (w, prev, signal, context) =>
       withUsageOrigin("system", () => journal.compactSummarize(w, prev, signal, context)),
-    enqueueJournal: journal.enqueueJournal,
   } satisfies Partial<Parameters<typeof createHandleTurn>[0]>;
   const handleTurn = createHandleTurn({
     ...common,
@@ -45,8 +44,7 @@ export function createTurnHandlers({
     get tools() {
       return captureApprovalTools(registry.toToolSet());
     },
-    onCompacted: (span, sessionId) => {
-      void journal.enqueueJournal(span);
+    onCompacted: (_span, sessionId) => {
       gatewayRef.current?.triggerReview(sessionId, "system");
     },
   });

@@ -1,7 +1,9 @@
 // Automatic isolated todo review through the production routine wiring.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { activityPathFor, localDate } from "../memory/journal.js";
 import { createTodoReviewer } from "./todo-review.js";
 import { setupRoutine } from "./routine/routine.js";
 import { EventQueue, Gateway } from "../gateway/index.js";
@@ -116,9 +118,12 @@ describe("automatic isolated todo review", () => {
       }));
       try {
         await until(() => delivered.length === 1, 6_000);
+        await waitForState(dir, (items) => items["t-1"]?.lastSuccessAt !== undefined);
         assert.deepEqual(delivered, [{ text: "Synthetic renewal needs a decision.", sessionId: bound.id }]);
         assert.equal(delivered.some((entry) => entry.text.includes("RAW-MODEL-OUTPUT")), false);
         assert.deepEqual([runs, scheduled, gatewayCalls.length, gatewayChannel.sent.length], [1, 0, 0, 0]);
+        const activity = await readFile(activityPathFor(dir, localDate()), "utf-8");
+        assert.match(activity, new RegExp(`<!-- session:${bound.id} -->\\n<!-- source:todo-review -->\\n\\n\\[todo-review\\] Synthetic renewal needs a decision\\.`));
         assert.deepEqual(
           (await loadTranscript(dir, bound.id)).map((message) => message.content),
           ["TRANSCRIPT-BOUND-ONLY"],
@@ -169,6 +174,10 @@ describe("automatic isolated todo review", () => {
         assert.deepEqual(delivered, []);
         assert.deepEqual((await loadTranscript(dir, rawChat.id)).map((message) => message.content), ["CHAT-ONE-UNTOUCHED"]);
         assert.deepEqual((await loadTranscript(dir, silentChat.id)).map((message) => message.content), ["CHAT-TWO-UNTOUCHED"]);
+        const activity = await readFile(activityPathFor(dir, localDate()), "utf-8");
+        assert.equal(activity.match(/\[todo-review\] Task review finished with no changes or notices\./g)?.length, 2);
+        assert.match(activity, new RegExp(`<!-- session:${rawChat.id} -->`));
+        assert.match(activity, new RegExp(`<!-- session:${silentChat.id} -->`));
       } finally {
         routine.stop();
       }

@@ -43,7 +43,7 @@ export function depsFor(dir: string, model: MockLanguageModelV3) {
   return {
     config: configFor(dir), dataDir: dir, skillsDirs: [], memoryLimits: { user: 1375, memory: 2200 }, systemChannel: "console",
     tools: { send_message: createSendMessageTool({ dataDir: dir, policy }, { used: false, silent: false }), clarify: createBaseTools({ dataDir: dir, policy })["clarify"] } as ToolSet,
-    createProviderFor: provider, resolveModel: () => testModel(), enqueueJournal: async () => undefined,
+    createProviderFor: provider, resolveModel: () => testModel(),
   };
 }
 

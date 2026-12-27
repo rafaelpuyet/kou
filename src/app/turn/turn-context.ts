@@ -26,8 +26,7 @@ export interface TurnDeps {
     ctx: { sessionId?: string; profile?: string },
   ) => ResolvedModel & { capabilities?: ModelCapabilities };
   summarize?: (span: TranscriptMessage[], previous: string, signal?: AbortSignal, context?: SummarizerContext) => Promise<string>;
-  enqueueJournal: (span: TranscriptMessage[], date?: string) => Promise<string | void>;
-  /** Called after an automatic compaction (journal + review trigger). */
+  /** Called after an automatic compaction so the review can follow it. */
   onCompacted?: (span: TranscriptMessage[], sessionId: string) => void;
   /** Skip project context (AGENTS.md) — for subagents. */
   skipProject?: boolean;
@@ -44,7 +43,7 @@ export interface TurnDeps {
 export type ChosenModel = ResolvedModel & { capabilities?: ModelCapabilities };
 
 export function createTurnContext(deps: TurnDeps) {
-  const { config, dataDir, skillsDirs, memoryLimits, systemChannel, summarize, enqueueJournal, onCompacted, skipProject } = deps;
+  const { config, dataDir, skillsDirs, memoryLimits, systemChannel, summarize, onCompacted, skipProject } = deps;
 
   const resolveFor = (sessionId: string | undefined, profile?: string): ChosenModel => {
     return deps.resolveModel({
@@ -86,8 +85,7 @@ export function createTurnContext(deps: TurnDeps) {
       summarize: summarizeWindow ?? (summarize === undefined ? undefined : (span, previous) => summarize(span, previous, opts.signal, modelContext)),
       onCompacted: (span) => {
         invalidateFrozenSystem(dataDir, opts.agentId);
-        if (onCompacted !== undefined) onCompacted(span, opts.agentId);
-        else void enqueueJournal(span);
+        onCompacted?.(span, opts.agentId);
       },
     });
 

@@ -87,7 +87,7 @@ export function createRoutineSystemBuilder(deps: RoutinePromptDeps) {
     const rolePrompt = role === "dreaming" ? DREAMING_PROMPT : role === "todo-review" ? TODO_REVIEW_WORK : ROUTINE_WORK;
     const reviewDate = localDate(previousDay().start);
     const reviewNote = role === "dreaming" && draftRoot !== undefined
-      ? `\nYou are reviewing ${reviewDate}. Its journal is journal/default/${reviewDate}.md, with one section per chat session; ` +
+      ? `\nYou are reviewing ${reviewDate}. Its journal is journal/default/${reviewDate}.md, with dated activity entries labeled by session, routine and source; ` +
         `this night's folder is ${draftRoot}, with log.md; its index is ${join(verifiedDreamingRoot(dataDir), "index.md")}. Read them first.`
       : "";
     // The role comes last: every run opens with the same base, and the assignment is the freshest thing read.

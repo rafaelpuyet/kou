@@ -152,7 +152,6 @@ describe("persisted model capabilities", () => {
             tools: {} as ToolSet,
             createProviderFor: models.createProviderFor,
             resolveModel: (ctx) => models.resolveModel(ctx),
-            enqueueJournal: async () => undefined,
           });
           const first = await handle("[file pic.png (image/png)] look", { user: "me", signal: new AbortController().signal });
           assert.equal(first.text, "No puedo ver imágenes.");

@@ -1,26 +1,27 @@
 import type { Tool } from "ai";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { channelPreApprover } from "../../gateway/channel.js";
 import type { Channel } from "../../gateway/index.js";
 import { VoiceChannel } from "../../gateway/call/channel-state.js";
 import { log } from "../../logger.js";
-import { appendActivityReport, closeQuietDay, localDate, localTime } from "../../memory/journal.js";
+import {
+  appendActivityReport, journalPathFor, journalWindowEnd, latestJournalCutoff, localDate, parseJournalDate, publishJournalDay,
+} from "../../memory/journal.js";
 import { closeDreamingRun, dreamingDate, ensureDreamingRun, pruneDreamingDrafts, verifiedDreamingRoot } from "../../memory/dreaming.js";
 import { DREAMING_NAME, JOURNAL_CLOSE_NAME } from "../../routine/defaults.js";
 import { readExecutionsInRange } from "../../routine/executions.js";
 import { effectiveRoutineProfile, routineSessionDestination } from "../../routine/jobs.js";
 import { routineTitle } from "../../routine/title.js";
 import type { JobFn } from "../../routine/registry.js";
-import { formatRoutineTiming } from "../../routine/jobs-message.js";
 import { withDb } from "../../storage/database.js";
 import type { RoutineReport } from "../../routine/sessions.js";
 import type { RoutineExecuteFn } from "../../routine/tool.js";
 import type { RoutineExecuteOptions } from "../../routine/runner.js";
-import { defaultSessionId, listSessions, loadTranscriptFrom, recordTurn } from "../../session/index.js";
+import { defaultSessionId, listSessions, recordTurn } from "../../session/index.js";
 import type { ModelCapabilities } from "../../llm/provider.js";
 import { DEFAULT_MODEL_PROFILE_ID } from "../../llm/model-profiles.js";
-import type { TranscriptMessage } from "../../session/index.js";
 import { currentRunScope, withRunScope } from "../../tools/run-scope.js";
 import type { Policy } from "../../tools/policy.js";
 import { createRoutineSendTool, type SendRef } from "../../tools/send-message.js";
@@ -146,8 +147,11 @@ export function createRoutineExecutor(deps: RoutineJobRuntimeDeps): RoutineExecu
         }
         const origin = opts?.notificationCase ? "notification" : "routine";
         const label = `[${origin}:${jobName}${voice.callId ? ` call:${voice.callId}` : ""}]`;
-        await appendActivityReport(dataDir, localDate(), `${label} ${report.summary}`, routineMemoryOpts, scope.sessionId, { sessionId: destination })
-          .catch((err) => log.error(`[routine:${jobName}] activity report failed: ${String(err)}`));
+        await appendActivityReport(dataDir, localDate(), `${label} ${report.summary}`, routineMemoryOpts, scope.sessionId, {
+          sessionId: destination,
+          routine: jobName,
+          source: origin,
+        }).catch((err) => log.error(`[routine:${jobName}] activity report failed: ${String(err)}`));
       }
       const handoff = scope.sendRef.context ?? (voice.callId && report ? report.summary : undefined);
       if (handoff) {
@@ -171,91 +175,90 @@ export function createRoutineExecutor(deps: RoutineJobRuntimeDeps): RoutineExecu
   return executeRoutineJob;
 }
 
-/** The persisted cursor is the first date still needing publication. */
-export function journalSchedule(dataDir: string, isDown: () => boolean) {
+/** The cursor is the start of the next unpublished window; a date closes once its 03:50 end passed. */
+export function journalSchedule(dataDir: string) {
   let lastSeenDay = -1;
   return (scheduled: Date, now: Date) => {
     const today = previousDay(now).end.getTime();
-    const target = previousDay(scheduled).end.getTime();
     const progress = withDb(dataDir, db => {
       if (today !== lastSeenDay) {
         db.prepare("INSERT OR IGNORE INTO server_days VALUES(?)").run(today);
         lastSeenDay = today;
       }
-      return db.prepare("SELECT next_day,attempts,retry_at FROM journal_progress WHERE id=1").get();
+      return db.prepare("SELECT next_day FROM journal_progress WHERE id=1").get();
     });
-    if (!progress || Number(progress["next_day"]) >= target) return false;
-    if (Number(progress["attempts"]) >= 3) return !isDown() && Number(progress["retry_at"]) <= now.getTime();
-    return Number(progress["retry_at"]) <= now.getTime();
+    if (!progress) return false;
+    const cursor = new Date(Number(progress["next_day"]));
+    if (Number.isNaN(cursor.getTime())) return false;
+    return journalWindowEnd(localDate(cursor)).getTime() <= scheduled.getTime();
   };
 }
 
 export interface RoutineJournalCloseDeps {
   dataDir: string;
   routineMemoryOpts: { memoryDir?: string };
-  enqueueJournal: (span: TranscriptMessage[], date?: string, timing?: string) => Promise<string | void>;
 }
 
 export function createNativeRoutines(deps: RoutineJournalCloseDeps): Record<string, JobFn> {
-  const { dataDir, routineMemoryOpts, enqueueJournal } = deps;
-  async function close(day: { start: Date; end: Date }, timing: string): Promise<void> {
-    const date = localDate(day.start);
-    const sessions = listSessions(dataDir);
-    const knownSessions = new Set(sessions.map((session) => session.id));
-    const defaultId = defaultSessionId(dataDir);
-    const messages = (await Promise.all(
-      sessions.map((session) => loadTranscriptFrom(dataDir, session.id, 0, day)),
-    )).flat();
-    const outcomesBySession = new Map<string, string[]>();
-    for (const run of await readExecutionsInRange(dataDir, { endedSince: day.start.toISOString(), endedUntil: day.end.toISOString() })) {
-      const end = new Date(run.endedAt);
-      if (localDate(end) !== date || run.job === JOURNAL_CLOSE_NAME) continue;
-      const omitted = run.summary?.startsWith("No work summary. Tools invoked:");
-      if (run.ok && !omitted && run.result !== "queued" && run.result !== "delivered") continue;
-      const status = run.skipReason ? "skipped" : run.ok ? run.result : run.failureKind === "runtime" ? "error" : "failed";
-      const detail = run.error ?? run.skipReason ?? (omitted ? run.summary : "");
-      const bound = run.sessionId;
-      const sessionId = bound !== undefined && knownSessions.has(bound) ? bound : defaultId;
-      const lines = outcomesBySession.get(sessionId) ?? [];
-      lines.push(`${localTime(end)} [${run.job}] ${status} ${detail?.slice(0, 240) ?? ""}`);
-      outcomesBySession.set(sessionId, lines);
+  const { dataDir, routineMemoryOpts } = deps;
+
+  async function backfillOutcomes(start: Date, end: Date): Promise<void> {
+    const knownSessions = new Set(listSessions(dataDir).map((session) => session.id));
+    const fallback = defaultSessionId(dataDir);
+    for (const run of await readExecutionsInRange(dataDir, {
+      endedSince: start.toISOString(),
+      endedUntil: end.toISOString(),
+    })) {
+      const ended = new Date(run.endedAt);
+      if (Number.isNaN(ended.getTime()) || ended.getTime() < start.getTime() || ended.getTime() >= end.getTime()) continue;
+      if (run.job === JOURNAL_CLOSE_NAME || run.ok) continue;
+      const status = run.skipReason ? "skipped" : run.failureKind === "runtime" ? "error" : "failed";
+      const detail = (run.error ?? run.skipReason ?? "").slice(0, 240);
+      const sessionId = run.sessionId !== undefined && knownSessions.has(run.sessionId) ? run.sessionId : fallback;
+      const body = `[routine:${run.job}] ${status}${detail === "" ? "" : `: ${detail}`}`;
+      await appendActivityReport(dataDir, localDate(ended), body, routineMemoryOpts, `execution:${run.job}:${run.endedAt}:${sessionId}`, {
+        at: ended,
+        sessionId,
+        routine: run.job,
+        source: "routine",
+      });
     }
-    for (const [sessionId, lines] of outcomesBySession) {
-      await appendActivityReport(dataDir, date, lines.join("\n"), routineMemoryOpts, `execution outcomes:${sessionId}`, { at: day.start, sessionId });
-    }
-    if (!messages.length) {
-      // Before monitoring began we cannot distinguish downtime from an idle server.
-      const offline = withDb(dataDir, db => Boolean(db.prepare(`
-        SELECT 1 WHERE EXISTS (SELECT 1 FROM server_days WHERE day < ?)
-          AND NOT EXISTS (SELECT 1 FROM server_days WHERE day = ?)
-      `).get(day.start.getTime(), day.start.getTime())));
-      if (await closeQuietDay(dataDir, date, offline, routineMemoryOpts)) return;
-    }
-    if (await enqueueJournal(messages, date, timing) === undefined) throw new Error("Journal close failed for " + date);
+  }
+
+  async function offline(date: string): Promise<boolean> {
+    const day = parseJournalDate(date).getTime();
+    return withDb(dataDir, db => Boolean(db.prepare(`
+      SELECT 1 WHERE EXISTS (SELECT 1 FROM server_days WHERE day < ?)
+        AND NOT EXISTS (SELECT 1 FROM server_days WHERE day = ?)
+    `).get(day, day)));
   }
 
   return {
     "journal-close": async (_signal, scheduledAt = new Date()) => {
-      const started = new Date();
-      const target = previousDay(scheduledAt);
-      const saved = withDb(dataDir, db => db.prepare("SELECT next_day FROM journal_progress WHERE id=1").get());
-      let start = new Date(Number(saved?.["next_day"] ?? target.start.getTime()));
-      while (start < target.end) {
-        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
-        const due = new Date(end);
-        due.setHours(scheduledAt.getHours(), scheduledAt.getMinutes(), 0, 0);
-        try {
-          await close({ start, end }, formatRoutineTiming(due, started));
-        } catch (err) {
-          withDb(dataDir, db => db.prepare(`UPDATE journal_progress SET attempts=attempts+1, retry_at=?
-            WHERE id=1`).run(Date.now() + 300_000));
-          throw err;
+      const cutoff = latestJournalCutoff(scheduledAt);
+      for (;;) {
+        const saved = withDb(dataDir, db => db.prepare("SELECT next_day FROM journal_progress WHERE id=1").get());
+        const start = new Date(Number(saved?.["next_day"] ?? Number.NaN));
+        if (Number.isNaN(start.getTime())) return;
+        const date = localDate(start);
+        const end = journalWindowEnd(date);
+        if (end.getTime() > cutoff.getTime()) return;
+        const existing = await readFile(journalPathFor(dataDir, date, routineMemoryOpts), "utf8").catch(() => "");
+        if (existing.trim() === "") {
+          await backfillOutcomes(start, end);
+          await publishJournalDay({
+            dataDir,
+            date,
+            start,
+            end,
+            memoryOpts: routineMemoryOpts,
+            offline: await offline(date),
+          });
         }
         withDb(dataDir, db => {
-          db.prepare("INSERT OR REPLACE INTO journal_progress(id,next_day) VALUES(1,?)").run(end.getTime());
+          db.prepare("UPDATE journal_progress SET next_day=? WHERE id=1").run(end.getTime());
           db.prepare("DELETE FROM server_days WHERE day < (SELECT max(day) FROM server_days WHERE day < ?)").run(end.getTime());
         });
-        start = end;
       }
     },
   };

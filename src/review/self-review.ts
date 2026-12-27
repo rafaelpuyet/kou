@@ -126,8 +126,8 @@ refused because the record changed, re-read and decide whether the correction st
 Use the memory tool search action to locate an existing fact, the memory tool list action to browse and locate this profile's notes, and the memory tool read action
 to open the source and its relevant linked notes. Keep stable facts about the user and their preferences in USER.md,
 stable environment context in MEMORY.md, and longer durable knowledge in linked Markdown notes. Write facts in the
-owner's terms when they come from the user. Keep temporary exceptions with their original scope. Leave passing task state and incidental details in the transcript. If an entity already owns the fact, preserve that source and avoid a parallel profile entry. Preserve
-identity and leave the daily account to Journal. Open the raw note before changing it, preserve its wikilinks, and pass
+owner's terms when they come from the user. Keep temporary exceptions with their original scope. Leave passing task state and incidental details out of memory; the journal block below records them. If an entity already owns the fact, preserve that source and avoid a parallel profile entry. Preserve
+identity and put the daily account in the journal block below. Open the raw note before changing it, preserve its wikilinks, and pass
 its current version to the memory tool's write action. Link to an existing note instead of duplicating a fact. When the evidence clearly supersedes a fact, replace the obsolete statement with a
 dated line (DD-MM-YYYY) that states what now applies. If scope or precedence is uncertain, leave the saved fact unchanged and report the uncertainty.
 Learn how the user writes. When the transcript shows real samples of their writing to someone else, or they corrected a text the
@@ -165,6 +165,10 @@ missing step. Repetition alone suggests a question. Leave an ambiguous change in
 document, evidence and decision needed. Keep changes governing Dreaming or journal-close for user review.
 For a confirmed correction use manual read with raw: true. Preserve references, use the write action with
 the version you read and verify the result. Retain the previous wording for undo. Reassess after a conflict.
+
+## Leave the daily journal account
+
+In your final response, include one block delimited by <journal> and </journal>. Record what happened in the reviewed conversation, not the changes you made during this review: the work requested and completed, decisions and agreements, verified results, failures and corrections, and what remains pending, with the names, systems and concrete facts a later reader needs. Use the language of the conversation and write a concise chronological account. Omit secrets and credentials. The harness copies this block into the day's journal for this session. If the reviewed messages contain nothing worth recording there, leave the block empty.
 
 Memory: ${opts.memoryDir}
 Skills: ${opts.skillsDirs.join(", ")}
@@ -248,6 +252,17 @@ function toMessages(snapshot: TranscriptMessage[]): Array<{ role: "user" | "assi
     else if (m.content.trim() !== "") out.push({ role: "assistant", content: `[${m.role}${m.name ? `:${m.name}` : ""}] ${m.content}` });
   }
   return out;
+}
+
+/** Separates the journal account from the reviewer's own report and writes. */
+export function extractReviewJournal(text: string): { report: string; journal: string } {
+  const block = /<journal>([\s\S]*?)<\/journal>/gi;
+  const journals: string[] = [];
+  const report = text.replace(block, (_match, body: string) => {
+    journals.push(body);
+    return "";
+  }).trim();
+  return { report, journal: journals.join("\n\n").trim() };
 }
 
 export async function runSelfReview(deps: SelfReviewDeps): Promise<string> {

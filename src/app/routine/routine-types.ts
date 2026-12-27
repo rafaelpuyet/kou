@@ -4,7 +4,6 @@ import type { RoutineRegistry } from "../../routine/registry.js";
 import type { RoutineJobRecord } from "../../routine/store.js";
 import type { RoutineExecuteFn } from "../../routine/tool.js";
 import type { Channel, Gateway } from "../../gateway/index.js";
-import type { TranscriptMessage } from "../../session/index.js";
 import type { DelegateTaskForkFn } from "../../subagents/delegate-task.js";
 import type { BrowserSession } from "../../tools/browser/browser.js";
 import type { BrowserHandoffHub } from "../../tools/browser/browser-handoff.js";
@@ -57,7 +56,6 @@ export interface RoutineDeps extends Pick<ToolContext, "memoryEmbedder" | "memor
   resolveProfileId?: (input: string) => string | undefined;
   /** Decision model runner exposed only inside routine codemode. */
   classify?: ClassifyFn;
-  enqueueJournal: (span: TranscriptMessage[], date?: string, timing?: string) => Promise<string | void>;
   afterRun?: (sessionId?: string) => void;
   channels: Channel[];
   gateway?: Gateway;

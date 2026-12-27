@@ -58,7 +58,7 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
   const voice = createVoiceSubsystem(base);
   memory.provision();
   await models.initialize();
-  const journal = createJournal({ base, models });
+  const journal = createJournal({ models });
 
   const rawConfig = readRawConfigSync();
   const channelNames = readGatewayConfig(rawConfig).channels;
@@ -225,7 +225,6 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
     base,
     models,
     memory,
-    journal,
     tools,
     wiring,
     channels,
@@ -255,7 +254,6 @@ export async function composeApp(opts: ComposeOptions = {}): Promise<App> {
     channels,
     tools,
     review,
-    journal,
   });
 
   gracefulExit = (code: number) => {

@@ -37,7 +37,10 @@ export function createBaseTools(ctx: ToolContext): Record<string, Tool> {
       readableRepairPath: (path) => assertWithinRoots(path, readableRoots, "readable"),
       appendDreamingJournal: async (summary) => {
         const date = localDate();
-        await appendActivityReport(ctx.dataDir, date, `[dreaming] ${summary}`, ctx.memoryOpts, `dreaming:${date}`);
+        await appendActivityReport(ctx.dataDir, date, `[dreaming] ${summary}`, ctx.memoryOpts, `dreaming:${date}`, {
+          routine: "dreaming",
+          source: "routine",
+        });
       },
       ...(ctx.routineRecoverSessions === true ? { recoverSessions: true } : {}),
       mainModel: env.model,

@@ -80,7 +80,6 @@ async function boot(dir: string, first: boolean, change?: Change) {
         kind: "openai-compatible", model: model as unknown as LanguageModel, provider: "test", modelId: "test", baseURL: "",
       }),
       resolveModel: () => testModel("test"),
-      enqueueJournal: async () => undefined,
     }),
   });
   configureApprovalRecovery({

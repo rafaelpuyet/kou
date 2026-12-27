@@ -5,6 +5,8 @@ import { VoiceChannel } from "../gateway/call/channel-state.js";
 import { channelPreApprover } from "../gateway/channel.js";
 import type { ChannelDelivery } from "../gateway/channel.js";
 import type { Channel, Incoming } from "../gateway/index.js";
+import { log } from "../logger.js";
+import { appendActivityReport, localDate } from "../memory/journal.js";
 import { routineTitle } from "../routine/title.js";
 import { getSession } from "../session/index.js";
 import type { Policy } from "../tools/policy.js";
@@ -96,8 +98,13 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
       }, runSignal));
     });
 
+    const logJournal = (body: string, date = localDate()) =>
+      appendActivityReport(dataDir, date, body, undefined, undefined, { sessionId: destination, source: "todo-review" })
+        .catch((error) => log.error(`[todo-review] activity report failed: ${error instanceof Error ? error.message : String(error)}`));
+
     const finalRef = scope.sendRef;
     if (finalRef.silent || !finalRef.used || finalRef.stagedText === undefined || finalRef.stagedText.trim() === "") {
+      await logJournal("[todo-review] Task review finished with no changes or notices.");
       return SKIPPED;
     }
     signal?.throwIfAborted();
@@ -108,6 +115,7 @@ export function createTodoReviewer(deps: TodoReviewDeps): TodoReviewFn {
     if (status === "failed") {
       throw new Error(`todo review delivery failed${outcome?.error !== undefined ? `: ${outcome.error}` : ""}`);
     }
+    await logJournal(`[todo-review] ${finalRef.stagedText.trim().slice(0, 4000)}`);
     return { delivered: status === "delivered", queued: status === "queued", silent: false };
   };
 }

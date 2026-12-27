@@ -332,7 +332,6 @@ export function routineSetupDeps(dir: string, over: Record<string, unknown> = {}
     createProviderFor: (m: string) => ({ kind: "openai-compatible" as const, model: m as unknown as LanguageModel, provider: "test", modelId: m, baseURL: "" }),
     getModel: () => "test/model",
     getModelError: () => undefined,
-    enqueueJournal: async () => undefined,
     rawConfig: {},
     channels: [],
     profileName: "default",

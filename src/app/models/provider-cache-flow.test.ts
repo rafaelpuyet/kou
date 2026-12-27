@@ -11,7 +11,6 @@ import { currentProviderSessionKey } from "../../llm/provider-fetch.js";
 import { currentRunScope } from "../../tools/run-scope.js";
 import { createReview } from "../review.js";
 import { createSubagentWiring } from "../app-goal-review.js";
-import { createJournal } from "../app-journal.js";
 import { textStream, toolCallStream } from "../turn/turn-test-helpers.js";
 
 describe("background model calls keep a stable provider cache key", () => {
@@ -93,32 +92,4 @@ describe("background model calls keep a stable provider cache key", () => {
     });
   });
 
-  it("writes the journal with the default profile and its own cache identity", async () => {
-    await withDir("kou-journal-cache-", async (dir) => {
-      const keys: Array<string | undefined> = [];
-      const used: string[] = [];
-      const model = new MockLanguageModelV3({
-        doStream: async () => ({ stream: textStream("Reported work") }),
-        doGenerate: async () => { throw new Error("no generate"); },
-      });
-      const journal = createJournal({
-        base: { dataDir: dir, memoryOpts: {} } as never,
-        models: {
-          resolveModel: (ctx?: { sessionId?: string }) => ({ model: ctx?.sessionId === undefined ? "test/default" : "test/session", fallback: "", modelError: undefined, observe: undefined }),
-          createProviderFor: (id: string) => {
-            used.push(id);
-            keys.push(currentProviderSessionKey());
-            return { model: model as unknown as LanguageModel };
-          },
-        } as never,
-      });
-      await journal.enqueueJournal([{
-        role: "user",
-        content: "Worked on the cache",
-        at: new Date().toISOString(),
-      }]);
-      assert.deepEqual(keys, ["journal:kou"]);
-      assert.deepEqual(used, ["test/default"]);
-    });
-  });
 });

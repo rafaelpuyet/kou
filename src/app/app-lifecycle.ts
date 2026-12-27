@@ -1,7 +1,6 @@
 import type { Channel, Gateway } from "../gateway/index.js";
 import type { AppBase } from "./app-bootstrap.js";
 import type { Tools } from "./app-tools.js";
-import type { Journal } from "./app-journal.js";
 import type { CuratorWiring } from "./app-curator.js";
 import type { McpWiring } from "./app-mcp.js";
 import type { SubagentStartup } from "./app-subagents.js";
@@ -17,7 +16,6 @@ interface StopDeps {
   channels: Channel[];
   tools: Tools;
   review: { queue: { drain: () => Promise<void> } };
-  journal: Journal;
 }
 
 export function createStopHandler({
@@ -31,7 +29,6 @@ export function createStopHandler({
   channels,
   tools,
   review,
-  journal,
 }: StopDeps): () => Promise<void> {
   let stopping: Promise<void> | undefined;
   const shutdown = async (): Promise<void> => {
@@ -51,7 +48,6 @@ export function createStopHandler({
       await Promise.allSettled([closing, gateway.drain(), routine.drain()]);
       await subagents.drain();
       await review.queue.drain();
-      await journal.drain();
     } finally {
       try {
         await Promise.allSettled([tools.processes.shutdown(), tools.browser.close(), tools.mcp.close()]);

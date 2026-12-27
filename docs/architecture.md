@@ -10,7 +10,7 @@ performed during ordinary reads. Review steps use separate `review-<uuid>` trans
 with their source, model and reason. They stay outside the conversation context.
 
 Shutdown stops admission, preserves interrupted turn checkpoints and waits for call
-recordings, running routines, background workers, reviews and journal writes before
+recordings, running routines, background workers and reviews before
 closing shared tools and releasing the instance lock. Concurrent stop requests share one promise.
 
 ```
@@ -61,8 +61,8 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `profiles/default/TODO.md`, `CALENDAR.md` | agenda files |
 | `profiles/default/skills/` | skills installed in the installation (bundled `skills/` is the fallback) |
 | `memory/` | knowledge notes (markdown with wikilinks) |
-| `memory/journal/default/` | daily journal (`DD-MM-YYYY.md`, `## <session name>` sections with `### HH:MM` blocks; empty sessions carry an explicit marker) |
-| `profiles/default/activity/` | dated working reports for Journal, outside the memory search index |
+| `memory/journal/default/` | daily journal (`DD-MM-YYYY.md`, flat chronological `## DD-MM-YYYY HH:MM` entries with `session: … · routine: … · source: …` metadata and the activity body; inactive windows carry a fixed note) |
+| `profiles/default/activity/` | append-only activity logs (`DD-MM-YYYY.md`, `## HH:MM` blocks with comment metadata: session, routine, source and an optional deduplication key), outside the memory search index |
 | `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`), `setup` (one row once the first run is finished) |
 | `.cache/memory-search/default/index.sqlite` | derived search index (deletable; rebuilds from the markdown) |
 | `models/` | in-process ONNX models (embeddings, reranker, speech-to-text), downloaded on first use |
@@ -334,9 +334,7 @@ Compaction carries the session's active model profile so the summary uses the sa
 fallback pair, reasoning and context window; when the fallback answers, its reasoning applies and
 the history is trimmed to its window.
 Model failures and truncated summaries leave the cursor and summary intact. A successful
-compaction invalidates the frozen prompt and queues a background activity report for each local
-date in the removed span. Transcript ranges identify the messages already covered. The running
-session summary stays separate so prior days do not leak into a new report.
+compaction invalidates the frozen prompt and triggers the automatic self-review for that session.
 
 Token counts use `gpt-tokenizer` (accurate for CJK/Unicode) and charge tool-call arguments and tool
 schemas, not just message text.
@@ -348,8 +346,15 @@ schemas, not just message text.
 - A **watchdog** caps `USER.md`/`MEMORY.md` (`memory.userCharLimit` 1375, `memory.memoryCharLimit`
   2200) and blocks writes carrying prompt-injection patterns (invisible Unicode, "ignore previous
   instructions", credential-exfiltration phrasing).
-- Compaction and the 03:50 close append summaries to the local calendar day of each message.
-  The same atomic write records the session and row range. Retries skip recorded ranges.
+- Activity logs live under `profiles/default/activity/DD-MM-YYYY.md` as append-only `## HH:MM`
+  blocks with comment metadata (`<!-- session:<id> -->`, `<!-- routine:<name> -->`,
+  `<!-- source:<origin> -->` and an optional deduplication key); the redacted body is kept as written.
+  Successful routines log `[routine:<name>] <summary>` or `[notification:<name>] <summary>` with the
+  destination session, routine and source; Dreaming logs `[dreaming] <summary>` with routine `dreaming`
+  and source `routine`; task reviews log `[todo-review] <delivered message>` or
+  `[todo-review] Task review finished with no changes or notices.` with the destination session and
+  source `todo-review`; the self-review logs `[self-review]` for what it saw and `[review]` for its
+  confirmed changes, both with source `self-review`; subagents do not write journal activity on their own.
 - Memory and manual search combine SQLite FTS5 keywords, semantic vectors and optional regular
   expressions. Reciprocal Rank Fusion (k = 60) adds 0.02 for a keyword and semantic match.
   The manual also checks exact IDs and routes before ranking. A standalone regex searches indexed
@@ -410,16 +415,16 @@ schemas, not just message text.
   expression. A job may carry skills and its own model profile (`profile`, stored as the canonical
   profile id; the tool accepts a name or id and rejects an unknown profile with the available names).
   Without its own profile a routine inherits the bound session's active profile; system routines
-  always use the default profile. Scripts run from the process
+  that call a model use the default profile. Scripts run from the process
   cwd.
 - **Session binding**: every person-created routine and every notification carries a `sessionId`
   naming the chat session that receives its delivery, reflection (`[routine:name @ timestamp]` in
-  the bound session transcript) and journal entries. The default is the session where the routine
+  the bound session transcript) and journal entry session label. The default is the session where the routine
   is created; the agent lists sessions with the `sessions` tool (id, name, default, last activity),
   creates or renames them only when the person explicitly asks, and picks one when configuring.
   System routines (`journal-close`, `dreaming`) have no binding of their own; their browser
-  `handoff` and approval cards fall back to the default chat session, and their runs use the
-  default model profile.
+  `handoff` and approval cards fall back to the default chat session. Dreaming runs use the
+  default model profile; `journal-close` runs in-process without a model.
   Deleting a session stops its running turn, discards its checkpoint and moves everything else it
   owns, including the routines/notifications bound to it, to a seven-day trash (see Deleted chats), after a confirmation warning in the app; the default session falls
   back to the oldest remaining one, and the last session cannot be deleted.
@@ -465,11 +470,15 @@ schemas, not just message text.
   delivery failure, with `failureKind: "runtime"`), and `failed` (the routine ran but could not complete its
   task: it logged `status: "failed"`, or finished without logging, with `failureKind: "task"`). Dreaming's
   evidence counts succeeded, failed, errored and skipped runs separately and explains what each means;
-  `journal-close` reports task failures as `failed` and runtime failures as `error`.
+  `journal-close` backfills failed, errored and skipped routine runs from `routine_executions` as
+  `[routine:<name>] <state>: <detail>` when each run ended; successful runs are not backfilled because they
+  already logged when they ran.
 - A scheduled, notification or system worker must call `routine log` for its own ID with a `status` of
   `success` or `failed` and a short summary before finishing. The last own log sets the run's outcome and its
-  summary; on success that summary goes into execution history and the day's activity reports, even on silent
-  runs. If the main run ends without a logged status, the runtime makes one bounded continuation call with
+  summary; on success that summary is appended to the day's activity log as `[routine:<name>] <summary>` or
+  `[notification:<name>] <summary>` with the destination session, routine and source (`routine` or
+  `notification`), even on silent runs; Dreaming logs `[dreaming] <summary>` with routine `dreaming` and source
+  `routine`. If the main run ends without a logged status, the runtime makes one bounded continuation call with
   the same model, the hint to call `routine log`, and only the `routine` tool, so side effects and delivery
   are not repeated. A run that still has no log becomes a task failure and is not delivered. Logging
   `status: "failed"` records a task failure with its summary and is not delivered either. `routine log`
@@ -508,7 +517,9 @@ schemas, not just message text.
   already-authorized work, updates the same task with its next step and next check, and may finish
   silently. It is not a reminder or a delivery promise, does not nag, grants no blanket permission
   and preserves existing pauses, refusals and quiet. The check is not a stored routine job, adds no
-  tool, and leaves notification intake routes unchanged.
+  tool, and leaves notification intake routes unchanged. When it finishes it appends
+  `[todo-review] <delivered message>` to the day's activity log with the destination session and source
+  `todo-review`, or `[todo-review] Task review finished with no changes or notices.` when it stays silent.
 - **Notification intake** (optional): a routine may point `notifications` at a collector script with
   its own interval; that routine runs only on collected events, never on the clock, and events are
   recorded once per source id. By default the collector runs as a Node script with
@@ -549,27 +560,34 @@ schemas, not just message text.
   profile than the chat it reports to.
 - A missed one-time job runs once. Repeating jobs recover the latest missed slot. Each scheduled
   prompt carries its planned and actual local start. Notification collectors retain the next poll time.
-- Journal keeps a durable cursor for missing dates, including a local entry for each inactive day.
-  After exhausting retries it resumes pending work when the profile recovers. Dreaming waits for
-  the required dates to close before running once.
-- At 03:50 local time `journal-close` reports the previous day's remaining chat and combines it
-  with activity reports, including silent runs and notifications. It receives every session that
-  exists at close time, each under its own `## <session name>` section ordered per session and
-  grouped: that session's conversation of the day plus the reports of routines/notifications
-  bound to it, in chronological order, under `### HH:MM` blocks. A session with no activity that
-  day still appears with its name and an explicit empty marker; sessions deleted during the day
-  are not listed. The model can check ambiguities with `search_day`, a read-only phrase lookup
-  confined to that day's conversation; its last step always writes the account. It writes one chronological account, atomically replacing
-  the file only after a complete response. An empty day closes without inference. A retry reuses
-  completed reports and skips an unchanged publication.
+- Journal keeps a durable cursor `journal_progress.next_day`, the start of the next unpublished
+  window. Each window ends at 03:50 and advances to the next day's 03:50 once published. Pending
+  dates recover in order, one file per date with its own window; a legacy midnight cursor starts its
+  first window at that midnight through 03:50 the next day. A published date is not rewritten and an
+  existing file is not overwritten when a window has no entries. A window with no activity writes
+  `Kou was offline. No activity.` when `server_days` proves the server was off or
+  `No activity recorded.` when only inactivity is known. A write failure leaves the cursor pending and
+  retries on the next tick; it does not depend on provider health or model attempts. Dreaming waits
+  for the required dates to close before running once.
+- At 03:50 local time `journal-close` assembles by code, without a model, the 24-hour window
+  `[date 03:50, date+1 03:50)` into `memory/journal/default/DD-MM-YYYY.md`, dated for the day before
+  the run (the 03:50 run on day D publishes D-1). It reads the `## HH:MM` activity blocks in the
+  window in chronological order and renders a flat list: each entry is `## DD-MM-YYYY HH:MM` (the
+  local date and time the entry was logged), then `session: Name (id)` or `—`, `routine: name` or
+  `—` and `source: <origin>`, then the body verbatim. There are no per-session sections, empty-session
+  markers or rewritten account. Successful routines, notifications, Dreaming, backfilled failures and
+  skipped runs, task reviews, and the self-review accounts (`[self-review]`) plus its confirmed
+  changes (`[review]`) feed those blocks.
 - The scheduled `dreaming` run follows successful publication on the same tick. Older factory
   schedules at 04:00 adopt the shared tick. A custom later run checks the day's close result, even
-  across restarts. A failed close retries once and blocks scheduled Dreaming if it still fails.
-  Dreaming reads the journal with its per-session sections and begins with it, checking specific
-  gaps against retained evidence. Workers log useful, nonurgent updates with `For digest:` for the
+  across restarts. A failed close keeps its pending window and blocks scheduled Dreaming until it
+  succeeds. Dreaming reads the journal as a flat chronological list of dated entries labeled by
+  session, routine and source and begins with it, checking specific gaps against retained evidence.
+  Workers log useful, nonurgent updates with `For digest:` for the
   next digest. Dreaming keeps its night log, proposals and ideas in dated folders and may correct
-  an authorized file in place. It checks each self-review change in the journal against its evidence
-  and the saved result, preserves later edits, and prepares a proposal when the change or its scope
+  an authorized file in place. It checks each `[review]` self-review change in the journal against its
+  evidence and the saved result, while `[self-review]` accounts record what the review saw, preserves
+  later edits, and prepares a proposal when the change or its scope
   is unclear instead of forcing a correction. Its run also ends with `routine log` carrying
   `status` and a summary; the runtime closes the night's log as `closed` on success or as
   `unfinished` with the reason (`model failure: ...`, `missing routine log`, `missing final
@@ -602,11 +620,15 @@ schemas, not just message text.
   The serial queue keeps distinct sessions independent and resumes unfinished reviews on restart. It reviews completed work for confirmed corrections, preferences and verified
   repeatable methods; it routes facts to memory, methods to installed skills, and procedure changes to
   the manual (proposals when scope is uncertain), and verifies saved changes against the live record
-  and method before treating them as learned. For each actual change it leaves a concise report in
-  the existing journal (`[review]` activity evidence) with the target, previous and current meaning,
-  source, why that scope was justified, verification and undo; unresolved patterns and decisions are
-  leads for Dreaming. It may update memory, the manual and installed skills. Enabled by default
-  through `review.enabled`.
+  and method before treating them as learned. Its prompt asks for a final `<journal>...</journal>`
+  block recording what happened in the reviewed conversation (requested and completed work,
+  decisions, results, failures, corrections, pending items), separate from its own report. The
+  harness separates both: the block is appended as `[self-review]` activity with the session and
+  source `self-review` (what it saw), and the rest as `[review]` with the rationale, target, previous
+  and current meaning, source, why that scope was justified, verification, undo and confirmed
+  changes (what it did, evidence for Dreaming); a failed review saves nothing. Unresolved patterns
+  and decisions are leads for Dreaming. It may update memory, the manual and installed skills.
+  Enabled by default through `review.enabled`.
 
 ## Subagents and goal mode
 
@@ -1293,7 +1315,7 @@ or the service supervisor, never from chat.
   routines that run a model of their own, and `POST /routines/profile` with `{ id, profile }`
   changes it by profile id or name (`""` inherits again) and returns the updated list; an unknown
   profile returns `400 unknown_model_profile` and any other routine `404 routine_not_found`.
-  Dreaming and every journal entry use the default profile. The agent only sees profile names (tools read the
+  Dreaming uses the default profile; `journal-close` does not call a model. The agent only sees profile names (tools read the
   live list), never model ids. An unknown profile fails before any provider call listing the
   available names.
 - **Model media capabilities**: `vision`, `audio`, `video` and `documents` (PDF) follow the model
@@ -1426,8 +1448,7 @@ Per-operation limits, all env-overridable: tool 180 s (`KOU_TOOL_TIMEOUT_MS`), s
 (`KOU_FIRST_CHUNK_TIMEOUT_MS`): a loaded provider is slow to start and then streams steadily. Any streamed content token, including reasoning and tool-argument
 deltas, resets the silence watchdog; tool execution is harness work, not silence. The same
 watchdogs cover the turn, continuations, rescue calls, forks, compaction summaries, reviews and
-classifiers. Journal forks run unattended and tolerate 15 min of silence: a model may think for
-minutes without streaming anything. As a last
+classifiers. As a last
 resort, a turn with no activity (streamed output included) for 10 minutes (`KOU_TURN_INACTIVITY_MS`, 0 disables) is aborted by
 `gateway/turn-liveness.ts`, freeing the single-turn slot; the channel gets an inactivity notice
 naming the deadline. App clarification cards have no time limit. Tool approvals retain their own configurable deadline:

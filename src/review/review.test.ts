@@ -177,6 +177,34 @@ describe("the self-review", () => {
       assert.ok(logged.includes("[review] self-improvement ran"));
     }));
 
+  it("records the reviewer's account of what it saw separately from its own change report", () =>
+    withDir("kou-review-journal-", async (dir) => {
+      const ctx = { user: "test", sessionId: "alpha", signal: new AbortController().signal };
+      let calls = 0;
+      const review = createReview({
+        config: { memoryDir: "" }, dataDir: dir, policy: policyFor(dir),
+        skillsDirs: [dir], memoryLimits: { user: 100, memory: 100 }, systemChannel: "test",
+        rawConfig: {}, resolveModel: () => ({ profile: "default", profileName: "Default", model: "test", fallback: "", reasoning: "provider-default", fallbackReasoning: "provider-default", contextWindowOverride: null, fallbackContextWindowOverride: null }),
+        createProviderFor: () => ({ model: {} }) as never, runCurator: () => {},
+        loadTranscript: async () => [{ role: "user", content: "review this" }],
+        runReview: async ({ tools }) => {
+          calls += 1;
+          await runExecute(tools["write"], { path: "skills/live/SKILL.md", content: "---\nname: live\ndescription: live\n---\n" });
+          return "Rationale for Dreaming.\n<journal>Se cerró el pedido y quedó entregado.</journal>";
+        },
+      });
+      await review.forceReview(ctx);
+      await review.queue.drain();
+      const stored = await readFile(activityPathFor(dir, localDate()), "utf-8");
+      assert.match(stored, /<!-- source:self-review -->[\s\S]*\[self-review\] Se cerró el pedido y quedó entregado\./);
+      assert.match(stored, /<!-- session:alpha -->/);
+      assert.match(stored, /\[review\] Rationale for Dreaming\./);
+      assert.doesNotMatch(stored, /<journal>|<\/journal>/);
+      await review.forceReview(ctx);
+      await review.queue.drain();
+      assert.equal(calls, 1, "the same snapshot is not reviewed twice");
+    }));
+
   it("ignores earlier transcript writes, reads and failed runs", () =>
     withDir("kou-review-writes-", async (dir) => {
       const ctx = { user: "test", signal: new AbortController().signal };

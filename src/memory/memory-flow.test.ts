@@ -5,10 +5,11 @@ import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { getFrozenSystem } from "../agent/system.js";
 import { withDir } from "../testing/tmp.js";
-import { runExecute, ungatedTools, withEnv } from "../testing/toolkit.js";
-import { appendActivityReport, activityPathFor, journalPathFor, localDate, runJournalFork } from "./journal.js";
-import { MockLanguageModelV3, convertArrayToReadableStream } from "ai/test";
-import { appendMessages, createSession, defaultSessionId, loadTranscriptFrom } from "../session/index.js";
+import { runExecute, ungatedTools } from "../testing/toolkit.js";
+import {
+  appendActivityReport, activityPathFor, journalPathFor, localDate, publishJournalDay,
+} from "./journal.js";
+import { createSession, defaultSessionId } from "../session/index.js";
 import type { Embedder, FeatureExtractionPipeline } from "./search/embedder.js";
 import { LocalEmbedder, resilientEmbedder } from "./search/embedder.js";
 import { embeddingToBlob, ftsSearch, indexMemory, openIndex, searchVector } from "./search/index-store.js";
@@ -113,72 +114,57 @@ describe("saving memory", () => {
       assert.ok(body.includes("first") && body.includes("second"), "a concurrent append loses nothing");
     }));
 
-  it("publishes one section per session with its own activity, an explicit empty marker, idempotently", () =>
-    withDir("kou-journal-sessions-", async (dir) => {
-      const dayStart = new Date(2026, 9, 9, 0, 0);
-      const dayEnd = new Date(2026, 9, 10, 0, 0);
-      const date = localDate(dayStart);
+  it("assembles the 03:50 window with dated session, routine and source labels, idempotently", () =>
+    withDir("kou-journal-window-", async (dir) => {
+      const date = "26-12-2026";
+      const start = new Date(2026, 11, 26, 3, 50);
+      const end = new Date(2026, 11, 27, 3, 50);
       const defaultId = defaultSessionId(dir);
       const work = createSession(dir, "Trabajo");
-      createSession(dir, "Casa");
-      await appendMessages(dir, defaultId, [{ role: "user", at: new Date(2026, 9, 9, 9, 0).toISOString(), content: "principal-chat" }]);
-      await appendMessages(dir, work.id, [{ role: "user", at: new Date(2026, 9, 9, 10, 0).toISOString(), content: "work-chat" }]);
-      await appendActivityReport(dir, date, "[routine:alpha] principal-report", undefined, undefined, { at: new Date(2026, 9, 9, 9, 30), sessionId: defaultId });
-      await appendActivityReport(dir, date, "[routine:beta] work-report", undefined, undefined, { at: new Date(2026, 9, 9, 10, 30), sessionId: work.id });
-      const messages = [
-        ...await loadTranscriptFrom(dir, defaultId, 0, { start: dayStart, end: dayEnd }),
-        ...await loadTranscriptFrom(dir, work.id, 0, { start: dayStart, end: dayEnd }),
-      ];
-      const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
-      const stream = (text: string) => convertArrayToReadableStream([
-        { type: "stream-start", warnings: [] }, { type: "text-start", id: "t0" },
-        { type: "text-delta", id: "t0", delta: text }, { type: "text-end", id: "t0" },
-        { type: "finish", usage, finishReason: { unified: "stop", raw: "stop" } },
-      ] as never) as never;
-      const prompts: string[] = [];
-      const model = new MockLanguageModelV3({ doStream: async ({ prompt }) => {
-        const raw = JSON.stringify(prompt);
-        prompts.push(raw);
-        const text = raw.includes("principal-chat") ? "CHAT-PRINCIPAL" : raw.includes("work-chat") ? "CHAT-WORK"
-          : raw.includes("principal-report") ? "### 09:30\n\nPrincipal account" : raw.includes("work-report") ? "### 10:30\n\nWork account" : "unexpected";
-        return { stream: stream(text) };
-      } });
-      await runJournalFork({ dataDir: dir, date, model, messages });
+      await appendActivityReport(dir, date, "[routine:alpha] principal-report", undefined, "run-1", {
+        at: new Date(2026, 11, 26, 9, 30), sessionId: defaultId, routine: "alpha", source: "routine",
+      });
+      await appendActivityReport(dir, date, "[review] old change", undefined, undefined, {
+        at: new Date(2026, 11, 26, 10, 0), sessionId: work.id,
+      });
+      await appendActivityReport(dir, "27-12-2026", "[self-review] saw the work", undefined, "review-journal:work:1", {
+        at: new Date(2026, 11, 27, 2, 15), sessionId: work.id, source: "self-review",
+      });
+      await appendActivityReport(dir, "27-12-2026", "[todo-review] later notice", undefined, undefined, {
+        at: new Date(2026, 11, 27, 3, 55), sessionId: work.id, source: "todo-review",
+      });
+      await publishJournalDay({ dataDir: dir, date, start, end });
       const journal = await readFile(journalPathFor(dir, date), "utf-8");
-      const sections = journal.split(/\n## /).slice(1);
-      assert.deepEqual(sections.map((section) => section.split("\n")[0]), ["Kou", "Trabajo", "Casa"]);
-      assert.match(sections[0]!, /### 09:30\n\nPrincipal account/);
-      assert.doesNotMatch(sections[0]!, /Work account|work-report|work-chat/);
-      assert.match(sections[1]!, /### 10:30\n\nWork account/);
-      assert.equal(sections[2]!.trim(), "Casa\n\n_(no activity)_");
-      assert.equal(await runJournalFork({ dataDir: dir, date, model, messages }), "");
-      assert.equal(prompts.length, 4, "an unchanged close makes no model call");
-      assert.equal(await readFile(journalPathFor(dir, date), "utf-8"), journal);
+      assert.match(journal, /## 26-12-2026 09:30/);
+      assert.match(journal, /session: Kou \(kou\) · routine: alpha · source: routine/);
+      assert.match(journal, new RegExp(`## 26-12-2026 10:00[\\s\\S]*session: Trabajo \\(${work.id}\\) · routine: — · source: self-review`));
+      assert.match(journal, new RegExp(`## 27-12-2026 02:15[\\s\\S]*session: Trabajo \\(${work.id}\\) · routine: — · source: self-review[\\s\\S]*\\[self-review\\] saw the work`));
+      assert.doesNotMatch(journal, /later notice/);
+      assert.doesNotMatch(journal, /03:55/);
+      assert.equal(await publishJournalDay({ dataDir: dir, date, start, end }), journal);
     }));
 
-  it("closes the day with a model that thinks in silence and keeps searching", () =>
-    withEnv({ KOU_FIRST_CHUNK_TIMEOUT_MS: "20", KOU_CHUNK_TIMEOUT_MS: "20" }, () =>
-      withDir("kou-journal-slow-", async (dir) => {
-        const at = new Date(2026, 9, 9, 9, 0);
-        const date = localDate(at);
-        const sessionId = defaultSessionId(dir);
-        await appendMessages(dir, sessionId, [{ role: "user", at: at.toISOString(), content: "buy bread" }]);
-        const messages = await loadTranscriptFrom(dir, sessionId, 0, { start: new Date(2026, 9, 9), end: new Date(2026, 9, 10) });
-        const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
-        const model = new MockLanguageModelV3({ doStream: async ({ tools, toolChoice }) => {
-          await new Promise((resolve) => setTimeout(resolve, 80));
-          const searching = Boolean(tools?.length) && toolChoice?.type !== "none";
-          return { stream: convertArrayToReadableStream([
-            { type: "stream-start", warnings: [] },
-            ...(searching
-              ? [{ type: "tool-call", toolCallId: `c${Math.random()}`, toolName: "search_day", input: JSON.stringify({ phrase: "bread" }) }]
-              : [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Bought bread" }, { type: "text-end", id: "t" }]),
-            { type: "finish", usage, finishReason: { unified: searching ? "tool-calls" : "stop", raw: "" } },
-          ] as never) as never };
-        } });
-        await runJournalFork({ dataDir: dir, date, model, messages });
-        assert.match(await readFile(journalPathFor(dir, date), "utf-8"), /Bought bread/);
-      })));
+  it("writes the no-activity note when the window has no reports and keeps a published day", () =>
+    withDir("kou-journal-empty-", async (dir) => {
+      const date = "26-12-2026";
+      const start = new Date(2026, 11, 26, 3, 50);
+      const end = new Date(2026, 11, 27, 3, 50);
+      const offline = await publishJournalDay({ dataDir: dir, date, start, end, offline: true });
+      assert.match(offline, /Kou was offline\. No activity\./);
+      const quiet = await publishJournalDay({ dataDir: dir, date: "27-12-2026", start: end, end: new Date(2026, 11, 28, 3, 50) });
+      assert.match(quiet, /No activity recorded\./);
+      const oldDate = "23-12-2026";
+      const oldStart = new Date(2026, 11, 23, 3, 50);
+      const oldEnd = new Date(2026, 11, 24, 3, 50);
+      await mkdir(join(dir, "memory", "journal", "default"), { recursive: true });
+      await writeFile(journalPathFor(dir, oldDate), "# Journal\n\nOld account.\n");
+      await appendActivityReport(dir, oldDate, "[review] newer report", undefined, undefined, {
+        at: new Date(2026, 11, 23, 10), sessionId: defaultSessionId(dir),
+      });
+      const kept = await publishJournalDay({ dataDir: dir, date: oldDate, start: oldStart, end: oldEnd });
+      assert.match(kept, /Old account\./);
+      assert.doesNotMatch(kept, /newer report/);
+    }));
 });
 
 describe("searching memory", () => {

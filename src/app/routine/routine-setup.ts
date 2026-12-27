@@ -4,6 +4,7 @@ import { channelPreApprover } from "../../gateway/channel.js";
 import { systemChannelOf } from "../../gateway/index.js";
 import { log } from "../../logger.js";
 import { profileDir } from "../../memory/loader.js";
+import { latestJournalCutoff } from "../../memory/journal.js";
 import { withDb } from "../../storage/database.js";
 import { JOURNAL_CLOSE_NAME } from "../../routine/defaults.js";
 import { routineSessionDestination } from "../../routine/jobs.js";
@@ -34,7 +35,7 @@ import { createTodoReviewer } from "../todo-review.js";
 import type { RoutineDeps, RoutineModelChoice } from "./routine-types.js";
 
 export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> {
-  const { dataDir, policy, processes, browser, browserHandoff, computer, memoryLimits, skillsDirs, routineExecRef, routineSyncRef, mcpCatalog, forkFn, createProviderFor, getModel, getModelError, enqueueJournal, channels, memoryDir } = deps;
+  const { dataDir, policy, processes, browser, browserHandoff, computer, memoryLimits, skillsDirs, routineExecRef, routineSyncRef, mcpCatalog, forkFn, createProviderFor, getModel, getModelError, channels, memoryDir } = deps;
   const modelFor = (profile?: string): RoutineModelChoice => {
     if (deps.resolveModel !== undefined) return deps.resolveModel(profile);
     const error = getModelError(profile);
@@ -50,10 +51,9 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
   const todoReviewStop = new AbortController();
   let todoFollowup: TodoFollowupScheduler | undefined;
   const jobSessions = new Map<string, string | undefined>();
-  const journalProfile = () => modelFor().profile ?? "default";
   const routine = new RoutineRegistry({
     dataDir,
-    journalReady: journalSchedule(dataDir, () => deps.health?.isDown(journalProfile()) ?? false),
+    journalReady: journalSchedule(dataDir),
     afterRun: (name) => {
       if (name !== JOURNAL_CLOSE_NAME) deps.afterRun?.(routineSessionDestination(dataDir, jobSessions.get(name)));
     },
@@ -156,11 +156,7 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
     });
     routineExecRef.fn = executeRoutineJob;
 
-    const nativeRoutines = createNativeRoutines({
-      dataDir,
-      routineMemoryOpts,
-      enqueueJournal,
-    });
+    const nativeRoutines = createNativeRoutines({ dataDir, routineMemoryOpts });
     // Internal routines predate some installs: ensure they exist before reading the store.
     const backfilledInternals = await ensureInternalRoutineJobs(dataDir);
     if (backfilledInternals.length > 0) log.info(`[routine] added internal routines: ${backfilledInternals.join(",")}`);
@@ -232,18 +228,11 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
     syncRoutineJobs(scheduledRecords);
     const journalJob = scheduledRecords.find(job => job.name === JOURNAL_CLOSE_NAME);
     const created = Date.parse(journalJob?.createdAt ?? "");
-    const first = previousDay(new Date(Number.isFinite(created) ? created : Date.now())).end;
+    const first = latestJournalCutoff(new Date(Number.isFinite(created) ? created : Date.now()));
     withDb(dataDir, db => {
       db.prepare("INSERT OR IGNORE INTO journal_progress(id,next_day) VALUES(1,?)").run(first.getTime());
       db.prepare("INSERT OR IGNORE INTO server_days VALUES(?)").run(previousDay().end.getTime());
     });
-    if (deps.health) deps.health.recovered = profile => {
-      if (profile !== journalProfile()) return;
-      const due = withDb(dataDir, db => db.prepare(
-        "UPDATE journal_progress SET attempts=0, retry_at=NULL WHERE id=1 AND attempts>=3"
-      ).run().changes);
-      if (due) void routine.tickOnce().catch(error => log.error("[journal] recovery failed", error));
-    };
     routine.start();
     const runningNames = new Set(routine.listStatus().map(({ name }) => name));
     for (const job of scheduledRecords) {

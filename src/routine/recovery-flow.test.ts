@@ -3,8 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { createNativeRoutines, journalSchedule } from "../app/routine/routine-jobs.js";
-import { journalPathFor, localDate } from "../memory/journal.js";
-import { appendMessages, createSession, defaultSessionId, setSessionProfile } from "../session/index.js";
+import { appendActivityReport, journalPathFor } from "../memory/journal.js";
+import { createSession, defaultSessionId, setSessionProfile } from "../session/index.js";
 import { withDb } from "../storage/database.js";
 import { activeRoutineSession, saveRoutineSession } from "./sessions.js";
 import { routineJobFn, runRoutineTick, syncRoutineRegistry } from "./runner.js";
@@ -54,34 +54,41 @@ it("keeps the collector deadline across restarts and catches up only once", () =
     } finally { last.stop(); }
   }));
 
-it("recovers missed journal dates without asking the model about offline days", () =>
+it("recovers missed 03:50 journal windows from activity and marks quiet days offline", () =>
   withDir("journal-days-", async dataDir => {
-    const dates = [1,2,3,4].map(n => new Date(2026,0,n));
-    const first = dates[0]!;
-    const scheduled = new Date(2026,0,4,3,50);
+    const first = new Date(2026, 0, 1);
+    const scheduled = new Date(2026, 0, 4, 3, 50);
     const session = defaultSessionId(dataDir);
-    await appendMessages(dataDir,session,[{role:"user",content:"progress",at:new Date(2026,0,1,8).toISOString()}]);
-    withDb(dataDir,db => db.prepare("INSERT INTO journal_progress(id,next_day) VALUES(1,?)").run(first.getTime()));
-    withDb(dataDir, db => db.prepare("INSERT INTO server_days(day) VALUES(?)").run(first.getTime()));
-    let down = true;
-    const ready = journalSchedule(dataDir,() => down);
-    const calls: string[] = [];
-    const close = createNativeRoutines({dataDir,routineMemoryOpts:{},enqueueJournal:async (_messages,date,timing) => {
-      calls.push(date!);
-      assert.match(timing!,/2026-01-02 03:50; started at/);
-      return down ? undefined : "published";
-    }})["journal-close"]!;
-    const attempt = async () => close(new AbortController().signal, scheduled);
-    for (let i=0;i<3;i++) await assert.rejects(attempt,/Journal close failed/);
-    const later = new Date(Date.now()+600_000);
-    assert.equal(ready(scheduled,later),false);
-    down=false;
-    assert.equal(ready(scheduled,later),true);
-    await attempt();
-    await attempt();
-    assert.equal(ready(scheduled,later),false);
-    assert.deepEqual(calls,Array(4).fill(localDate(first)));
-    for (const date of dates.slice(1,3)) assert.match(await readFile(journalPathFor(dataDir,localDate(date)),"utf8"),/offline/);
+    await appendActivityReport(dataDir, "01-01-2026", "[review] day-one-report", undefined, undefined, {
+      at: new Date(2026, 0, 1, 8), sessionId: session,
+    });
+    await appendActivityReport(dataDir, "02-01-2026", "[self-review] early-day-two", undefined, "k2", {
+      at: new Date(2026, 0, 2, 2), sessionId: session, source: "self-review",
+    });
+    await appendActivityReport(dataDir, "02-01-2026", "[review] day-two-report", undefined, undefined, {
+      at: new Date(2026, 0, 2, 9), sessionId: session,
+    });
+    withDb(dataDir, db => {
+      db.prepare("INSERT INTO journal_progress(id,next_day) VALUES(1,?)").run(first.getTime());
+      db.prepare("INSERT OR REPLACE INTO server_days(day) VALUES(?)").run(first.getTime());
+    });
+    const ready = journalSchedule(dataDir);
+    assert.equal(ready(scheduled, new Date()), true);
+    const close = createNativeRoutines({ dataDir, routineMemoryOpts: {} })["journal-close"]!;
+    await close(new AbortController().signal, scheduled);
+    const dayOne = await readFile(journalPathFor(dataDir, "01-01-2026"), "utf8");
+    assert.match(dayOne, /## 01-01-2026 08:00[\s\S]*day-one-report/);
+    assert.match(dayOne, /## 02-01-2026 02:00[\s\S]*early-day-two/);
+    assert.doesNotMatch(dayOne, /day-two-report/);
+    const dayTwo = await readFile(journalPathFor(dataDir, "02-01-2026"), "utf8");
+    assert.match(dayTwo, /day-two-report/);
+    assert.doesNotMatch(dayTwo, /early-day-two/);
+    assert.match(await readFile(journalPathFor(dataDir, "03-01-2026"), "utf8"), /Kou was offline\. No activity\./);
+    const cursor = withDb(dataDir, db => db.prepare("SELECT next_day FROM journal_progress WHERE id=1").get());
+    assert.equal(Number(cursor?.["next_day"]), scheduled.getTime());
+    assert.equal(ready(scheduled, new Date()), false);
+    await close(new AbortController().signal, scheduled);
+    assert.equal(await readFile(journalPathFor(dataDir, "01-01-2026"), "utf8"), dayOne);
   }));
 
 it("reactivates both mandatory routines and preserves user pauses", () =>

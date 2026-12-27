@@ -20,6 +20,7 @@ import type { TranscriptMessage } from "../session/index.js";
 import {
   buildReviewerSystem,
   confirmedWrite,
+  extractReviewJournal,
   ReviewCadence,
   REVIEW_THRESHOLD_USER_MESSAGES,
   runSelfReview,
@@ -52,6 +53,9 @@ export const REVIEW_SUMMARY_LIMIT = 500;
 
 /** Cap on the review report kept in the day's activity reports for Dreaming. */
 export const REVIEW_REPORT_LIMIT = 4000;
+
+/** Cap on the journal account a review leaves for the day's activity reports. */
+export const REVIEW_JOURNAL_LIMIT = 4000;
 
 function clip(text: string, limit: number): string {
   if (text.length <= limit) return text;
@@ -160,6 +164,7 @@ export function createReview(deps: ReviewDeps): {
         }
         const fb = (chosen.fallback ?? "").trim();
         let summary = "";
+        let journalAccount = "";
         let failed = false;
         try {
           const ran = await withProviderSessionKey(`review:${sessionId}`, () =>
@@ -190,7 +195,9 @@ export function createReview(deps: ReviewDeps): {
             });
           } else completed.set(sessionId, key);
           if (ran.usedFallback) log.info(`[review] fallback model "${ran.model}"`);
-          summary = (ran.result ?? "").trim();
+          const parsed = extractReviewJournal(ran.result ?? "");
+          summary = parsed.report;
+          journalAccount = parsed.journal;
         } catch (err) {
           failed = true;
           const msg = err instanceof Error ? err.message : String(err);
@@ -205,9 +212,20 @@ export function createReview(deps: ReviewDeps): {
         if (!failed) {
           log.info(`[review] self-improvement ran (${reason}, ${snapshot.length} messages)${display === "" ? "" : `: ${display}`}`);
         }
+        if (journalAccount !== "") {
+          try {
+            const span = lastId > 0 ? String(lastId) : sha256Hex(JSON.stringify(snapshot)).slice(0, 16);
+            await appendActivityReport(
+              dataDir, localDate(), `[self-review] ${clip(journalAccount, REVIEW_JOURNAL_LIMIT)}`, reviewMemoryOpts,
+              `review-journal:${sessionId}:${span}`, { sessionId, source: "self-review" },
+            );
+          } catch (err) {
+            log.error(`[review] journal account failed: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        }
         if (body !== "") {
           try {
-            await appendActivityReport(dataDir, localDate(), `[review] ${clip(body, REVIEW_REPORT_LIMIT)}`, reviewMemoryOpts, undefined, { sessionId });
+            await appendActivityReport(dataDir, localDate(), `[review] ${clip(body, REVIEW_REPORT_LIMIT)}`, reviewMemoryOpts, undefined, { sessionId, source: "self-review" });
           } catch (err) {
             log.error(`[review] activity report failed: ${err instanceof Error ? err.message : String(err)}`);
           }
