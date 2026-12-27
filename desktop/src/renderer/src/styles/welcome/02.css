@@ -95,13 +95,6 @@
 
 .provider-input { flex: 1; min-width: 0; }
 .provider-input .input { width: 100%; }
-.provider-model-options summary {
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-meta);
-  padding-block: 6px;
-}
-.provider-model-options summary:hover { color: var(--accent); }
 .provider-dialog .provider-saved button {
   border: 1px solid var(--border);
   border-radius: 14px;

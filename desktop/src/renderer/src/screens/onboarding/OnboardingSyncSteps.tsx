@@ -1,4 +1,5 @@
 import { Icon } from "../../components/Icon";
+import { Advanced } from "../../components/screens/Advanced";
 import { ModelPicker } from "../../components/screens/model-fields/picker";
 import { ModelFields } from "../../components/screens/ModelFields";
 import { modelName, providerOfModel, providerService } from "../../components/screens/helpers";
@@ -129,8 +130,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                             if (fallback === next) setFallback("");
                           }}
                         />
-                        <details className="provider-model-options">
-                          <summary>{t("welcome.advanced")}</summary>
+                        <Advanced label={t("welcome.advanced")}>
                           <ModelFields
                             idPrefix="onboarding"
                             catalog={catalog}
@@ -142,7 +142,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                             onFallback={setFallback}
                             onFallbackReasoning={setFallbackReasoning}
                           />
-                        </details>
+                        </Advanced>
                       </>
                     ) : canSummarizeModel && !expanded ? (
                       modelSummary(modelName(primary), providerOfModel(primary, ""))

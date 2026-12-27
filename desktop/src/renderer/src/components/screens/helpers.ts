@@ -61,7 +61,7 @@ export function providerName(provider: string): string {
 /** A `provider/model` reference as the person reads it. */
 export function modelName(ref: string): string {
   const provider = providerOfModel(ref, "");
-  return providerService(provider) ? `${providerName(provider)} / ${ref.slice(provider.length + 1)}` : ref;
+  return providerName(provider) !== provider ? `${providerName(provider)} / ${ref.slice(provider.length + 1)}` : ref;
 }
 
 export function providerOfModel(model: string, fallback = "oc-go"): string {

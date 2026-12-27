@@ -127,11 +127,11 @@ export function LiveCall({ title, sessionKey }: { title: string; sessionKey: str
         controls={
           failed ? (
             <>
-              <button ref={first} type="button" className="btn btn-primary" onClick={endCall}>
+              <button ref={first} type="button" className={`btn ${instanceId ? "btn-ghost" : "btn-primary"}`} onClick={endCall}>
                 {t("common.close")}
               </button>
               {instanceId && (
-                <button type="button" className="btn btn-soft" onClick={() => startOutgoing(instanceId, sessionId ?? undefined)}>
+                <button type="button" className="btn btn-primary" onClick={() => startOutgoing(instanceId, sessionId ?? undefined)}>
                   <Icon name="phone" size={18} />
                   {t("call.redial")}
                 </button>

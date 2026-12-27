@@ -162,13 +162,6 @@
   color: var(--kou-ink-on-clay);
 }
 
-.welcome-unavailable summary {
-  cursor: pointer;
-  padding: var(--air-sm) 0;
-  color: var(--text-2);
-  font-size: 13px;
-}
-
 .welcome-unavailable .provider-card {
   padding: var(--air-md) var(--air-sm);
   border: none;

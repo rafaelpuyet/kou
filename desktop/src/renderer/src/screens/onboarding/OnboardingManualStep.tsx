@@ -1,4 +1,5 @@
 import { Icon } from "../../components/Icon";
+import { Advanced } from "../../components/screens/Advanced";
 import { ProviderLogo } from "../../components/ProviderLogo";
 import { PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
 import { HOSTED_BASE_URLS } from "./types";
@@ -146,8 +147,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                           />
                         </div>
                       </div>
-                      <details className="provider-model-options" open={!setup || manualFound.length > 0 || undefined}>
-                        <summary>{t("onboarding.providerModelOptionalHint")}</summary>
+                      <Advanced label={t("onboarding.providerModelOptionalHint")} open={!setup || manualFound.length > 0}>
                         <div className="field">
                         <label className="field-label field-label-icon" htmlFor="onboarding-model">
                           {t("onboarding.providerModel")}
@@ -222,7 +222,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
                           </span>
                         ) : null}
                       </div>
-                      </details>
+                      </Advanced>
                       {canSummarizeManual && !setup && changeOptions(t("welcome.change"))}
                     </div>
                   )}

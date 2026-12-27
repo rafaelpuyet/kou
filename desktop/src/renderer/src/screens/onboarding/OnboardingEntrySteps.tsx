@@ -220,8 +220,9 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                         <p className="section-hint">{t("onboarding.providerNoneDetected")}</p>
                       )}
                       {unavailable.length > 0 && (
-                        <details className="welcome-unavailable">
+                        <details className="advanced welcome-unavailable">
                           <summary>
+                            <Icon name="chevronRight" size={16} />
                             {t("welcome.unavailable", { count: unavailable.length })}
                           </summary>
                           {unavailable.map(providerRow)}
