@@ -129,9 +129,9 @@ const bubbleSchema = z.object({
   media: z.array(z.string()).optional().describe("Absolute paths of existing files"),
 });
 const inputSchema = z.object({
-  kind: z.enum(["message", "reply", "react"]).describe("Delivery kind. 'message' sends a new message; 'reply' quotes an earlier message, only when the quote makes clear which message is answered or several are open; 'react' sends an emoji reaction when a reaction says it better than a message or complements one. Required."),
-  replyTo: z.union([z.string(), z.number()]).optional().describe("Message id from the [msg:N] tag, required for reply or react."),
-  emoji: z.string().trim().min(1).max(32).optional().describe("One emoji for a 'react' delivery."),
+  kind: z.enum(["message", "reply", "react"]).describe("Action to deliver. 'message' is the normal one: a new message, used for almost every answer. 'reply' quotes an earlier message only when you answer something other than the message in front of you, or when several messages are open and the quote says which one you mean; answering their latest message never needs a reply. 'react' puts an emoji on a message when a reaction says it better than a message, like an ok or an acknowledgement, or complements one. Required."),
+  replyTo: z.union([z.string(), z.number()]).optional().describe("Message id from the [msg:N] tag, required for reply or react. A reply only targets an earlier message, not the one that just opened the turn."),
+  emoji: z.string().trim().min(1).max(32).optional().describe("One emoji for a 'react' delivery, when a reaction replaces a message or complements one."),
   bubbles: z.array(bubbleSchema).min(1).max(4).optional().describe("Chat messages in delivery order"),
   text: z.string().min(1).max(8000).optional().describe("Legacy single-message input. Prefer bubbles."),
   context: z.string().max(2000).optional().describe(
@@ -369,8 +369,10 @@ function deliveryTool(ctx: ToolContext, ref: SendRef, worker = false): Tool {
     description: worker
       ? "Close this turn with one text for its channel or [SILENT] for silence. On the final turn after any call, either can include private context for the main agent."
       : "Delivers the complete answer or result in a single call and closes the turn. Finish and verify the work first. " +
-      "kind is required: 'message' sends a new message, 'reply' quotes an earlier message (replyTo required), " +
-      "'react' sends an emoji (replyTo and emoji required). Pass 1 to 4 bubbles, each with text and/or media. " +
+      "kind is required and is one of three actions: 'message' sends a new message and is the normal choice for almost every answer; " +
+      "'reply' quotes an earlier message, so use it only when the answer points to a message other than the one in front of you, or when several messages are open and the quote says which one you answer; answering the latest message never needs a reply; " +
+      "'react' puts an emoji on a message instead of writing, for when a reaction is better than a message like an ok or an acknowledgement, or next to a message when it adds something; " +
+      "replyTo (the id from [msg:N]) is required for reply and react, and emoji for react. Pass 1 to 4 bubbles, each with text and/or media. " +
       `When there is nothing to send, pass one bubble containing only "${SILENT_TOKEN}".`,
     // Batch same-step calls and validate them before an attempt is consumed, so a rejected call can be rewritten.
     inputSchema: jsonSchema(worker ? zodSchema(routineSchema).jsonSchema : zodSchema(inputSchema).jsonSchema),

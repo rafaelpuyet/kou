@@ -114,7 +114,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    pieces combine, how to think and what is reserved for the person. The role's own work follows
    (`src/agent/guidance.ts`), then one section per capability, included only when the run has its
    tools (`src/agent/tool-guidance.ts`). A section stands on its own and explains when the
-   capability is the right thing, how it behaves and how it ends. Chat guidance also sets how talking to the person works: short bubbles (usually two or three, never more than four, one or two lines around 20–30 characters as the high range), audio for what cannot be shortened (usually 15–30 seconds, a minute at most) and widgets for what is easier to see than to explain, with the person's own style carried across channels; replies quote only when the reference needs it, and reactions replace or complement a message when an emoji says it better. Arguments live in the tool
+   capability is the right thing, how it behaves and how it ends. Chat guidance also sets how talking to the person works: short bubbles (usually two or three, never more than four, one or two lines around 20–30 characters as the high range), audio for what cannot be shortened (usually 15–30 seconds, a minute at most) and widgets for what is easier to see than to explain, with the person's own style carried across channels; replies quote only when the reference needs it, reactions replace or complement a message when an emoji says it better, and chat prose carries no em dashes, guillemets, headings, numbered lists or decorative icons. Arguments live in the tool
    descriptions, and formats and procedures in the `kou-ops` skill, so each fact is written once.
    Routine runs, task reviews and Dreaming end with the text of their role.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
@@ -134,8 +134,12 @@ per-profile config overlay, override or env var, and model selection is handled 
    If that call fails, the transcript records the limit. A completed delivery or explicit silence
    can still close the turn on the last round.
 7. **Delivery** — plain model text is **private**. The model calls `send_message` once with
-   `kind: "message"`, `"reply"` or `"react"`; `reply` and `react` require `replyTo` (message ID),
-   and `react` takes one `emoji` with no text or bubbles. Messages and replies accept one to four
+   `kind: "message"`, `"reply"` or `"react"`: `message` is the normal action, `reply` quotes an
+   earlier message only when the answer points back to it or to disambiguate several open
+   messages, and `react` puts an emoji when a reaction replaces or complements a message; `reply`
+   and `react` require `replyTo` (message ID), and `react` takes one `emoji` with no text or
+   bubbles. A `reply` whose target is the message that opened the turn is delivered as a plain
+   message with no quote. Messages and replies accept one to four
    `bubbles` (each `text` and/or `media`), validated together before any delivery; legacy `text`
    stands for a single bubble. Automated runs may pass `context`, stored privately for the bound
    session's next turn even with `[SILENT]`. Same-step calls are batched and validated together:
