@@ -109,6 +109,9 @@
 }
 
 .question-countdown {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin-top: var(--air-sm);
 }
 
@@ -360,11 +363,11 @@
 }
 
 .approval-option.is-deny {
-  background: var(--soft-action);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
 .approval-option.is-deny:hover:not(:disabled) {
-  background: var(--touch);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 .approval-option.is-selected {

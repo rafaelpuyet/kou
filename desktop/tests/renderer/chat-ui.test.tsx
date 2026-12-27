@@ -222,6 +222,7 @@ it("shows a short provider message directly with its recovery actions", () => {
       }}
     />,
   );
+  expect(screen.getByRole("status").textContent).toContain("The provider isn't taking more messages for now.");
   expect(screen.getByRole("status").textContent).toContain("High demand for free models right now. Please try again shortly.");
   expect(screen.queryByText("Error details")).toBeNull();
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();

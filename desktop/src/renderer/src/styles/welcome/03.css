@@ -10,7 +10,7 @@
   right: 16px;
 }
 
-.is-waiting {
+.welcome-say.is-waiting {
   display: flex;
   align-items: center;
   gap: 10px;

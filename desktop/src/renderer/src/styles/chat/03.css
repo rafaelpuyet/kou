@@ -91,7 +91,7 @@ button.bubble-quote:hover {
 }
 
 .bubble-quote-author {
-  font-size: 11.5px;
+  font-size: var(--text-meta);
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text-3);
@@ -122,7 +122,7 @@ button.bubble-quote:hover {
 }
 
 .bubble-task-label {
-  font-size: 11.5px;
+  font-size: var(--text-meta);
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text-3);
@@ -136,7 +136,7 @@ button.bubble-quote:hover {
 }
 
 .bubble-task-due {
-  font-size: 11.5px;
+  font-size: var(--text-meta);
   color: var(--text-3);
 }
 

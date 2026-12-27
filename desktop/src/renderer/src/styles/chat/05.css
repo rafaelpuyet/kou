@@ -1,3 +1,7 @@
+.question-head .question-countdown {
+  margin-top: 0;
+}
+
 .view-card-head {
   display: flex;
   align-items: center;

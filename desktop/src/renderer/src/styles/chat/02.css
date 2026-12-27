@@ -15,9 +15,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--air-md);
-  padding: 8px calc(var(--thread-margin) + 10px) 0;
+  width: 100%;
+  min-height: 38px;
+  max-width: calc(var(--reading-width) + 2 * (var(--thread-margin) + 10px));
+  margin: 0 auto;
+  padding: 4px calc(var(--thread-margin) + 10px);
   font-size: 13px;
   color: var(--text-2);
+}
+
+.chat-banner .btn {
+  margin-right: calc(-1 * var(--air-md));
 }
 
 .chat-earlier {
@@ -118,7 +126,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--text-3);
 }
 
@@ -160,7 +168,7 @@
 }
 
 .tool-group-toggle svg {
-  color: var(--text-4);
+  color: var(--text-3);
   flex-shrink: 0;
 }
 
@@ -174,7 +182,7 @@
 
 .failure-group .tool-group-toggle svg:first-child { color: var(--risk); }
 .failure-group .tool-group-label { color: var(--text-2); }
-.failure-group time { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-4); }
+.failure-group time { font-variant-numeric: tabular-nums; color: var(--text-3); }
 .failure-group .tool-group-list { gap: 4px; padding: 4px 0 0 20px; }
 .failure-entry { display: flex; align-items: baseline; gap: 10px; font-size: var(--text-meta); color: var(--text-2); }
 .failure-entry span { min-width: 0; overflow-wrap: anywhere; }
