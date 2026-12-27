@@ -75,16 +75,11 @@ export function CaptureEditor() {
             <>
               <KouAvatar identity="kou" size={56} />
               <p className="empty-note" role="alert">{t("capture.loadFailed")}</p>
+              <button type="button" className="btn btn-primary" disabled={retaking} onClick={() => void retake()}>
+                {t("capture.retake")}
+              </button>
               <button type="button" className="btn btn-ghost" onClick={() => void getBridge()?.capture.close()}>
                 {t("capture.close")}
-              </button>
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                disabled={retaking}
-                onClick={() => void retake()}
-              >
-                {t("capture.retake")}
               </button>
             </>
           ) : (
