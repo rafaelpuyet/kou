@@ -30,7 +30,9 @@ describe("the induction", () => {
     assert.match(base(chat), /Don't overthink\./);
 
     assert.match(chat, /## Talking to them[\s\S]+never appears in a message unless they ask where something is stored/);
-    assert.match(chat, /never more than four[\s\S]*thirty to forty characters/);
+    assert.match(chat, /never more than four[\s\S]*twenty to thirty characters/);
+    assert.match(chat, /Use a reply when[\s\S]*which message it answers[\s\S]*plain message is enough/);
+    assert.match(chat, /A reaction is for[\s\S]*easier than a message[\s\S]*complement a reply or a message/);
     assert.match(chat, /## Audio[\s\S]*fifteen to thirty seconds[\s\S]*A minute is the most/);
     assert.match(chat, /## Widgets[\s\S]*easier to see than to explain[\s\S]*short labels and sentences, never paragraphs/);
     assert.match(chat, /## Calls[\s\S]*played aloud automatically[\s\S]*one short message per turn/);

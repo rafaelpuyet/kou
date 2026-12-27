@@ -129,7 +129,7 @@ const bubbleSchema = z.object({
   media: z.array(z.string()).optional().describe("Absolute paths of existing files"),
 });
 const inputSchema = z.object({
-  kind: z.enum(["message", "reply", "react"]).describe("Delivery kind. 'message' sends a new message; 'reply' quotes an earlier message; 'react' sends an emoji reaction. Required."),
+  kind: z.enum(["message", "reply", "react"]).describe("Delivery kind. 'message' sends a new message; 'reply' quotes an earlier message, only when the quote makes clear which message is answered or several are open; 'react' sends an emoji reaction when a reaction says it better than a message or complements one. Required."),
   replyTo: z.union([z.string(), z.number()]).optional().describe("Message id from the [msg:N] tag, required for reply or react."),
   emoji: z.string().trim().min(1).max(32).optional().describe("One emoji for a 'react' delivery."),
   bubbles: z.array(bubbleSchema).min(1).max(4).optional().describe("Chat messages in delivery order"),
