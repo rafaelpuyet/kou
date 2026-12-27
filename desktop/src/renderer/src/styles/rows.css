@@ -1,0 +1,22 @@
+/* Every row that opens something answers the same way, with its text on the edge of the screen. */
+:is(.routine-head, .task-row, .session-link, .model-profile-summary, .mcp-details > .mcp-summary) {
+  width: calc(100% + 2 * var(--air-md));
+  margin-inline: calc(-1 * var(--air-md));
+  padding-inline: var(--air-md);
+  border-radius: var(--radius-control);
+  transition: background var(--motion-fast) ease;
+}
+
+:is(.routine-head, .task-row, .session-link, .model-profile-summary, .mcp-details > .mcp-summary):hover {
+  background: var(--soft-action);
+}
+
+:is(.routine-head, .task-row, .session-link, .model-profile-summary, .mcp-details > .mcp-summary):active {
+  background: var(--touch);
+}
+
+:is(.routine-head, .task-row, .session-link, .mcp-details > .mcp-summary):focus-visible,
+.model-profile-summary:has(.model-profile-toggle:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

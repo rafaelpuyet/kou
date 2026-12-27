@@ -52,7 +52,7 @@
 }
 
 .picker-sub {
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -147,10 +147,8 @@
   align-items: center;
   gap: 6px;
   padding: 4px 8px 2px;
-  font-size: 10.5px;
+  font-size: var(--text-meta);
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 
@@ -207,7 +205,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--soft-action);
-  font-size: 11px;
+  font-size: var(--text-meta);
   font-weight: 500;
 }
 

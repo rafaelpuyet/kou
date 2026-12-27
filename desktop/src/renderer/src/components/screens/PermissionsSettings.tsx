@@ -190,7 +190,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                         <span className="section-hint">
                           {t(server.active ? "mcp.connected" : "mcp.offline")}
                         </span>
-                        <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />
+                        <Icon name={open ? "chevronDown" : "chevronRight"} size={16} />
                       </button>
                       {open ? (
                         <div className="permission-card-body" id={bodyId}>

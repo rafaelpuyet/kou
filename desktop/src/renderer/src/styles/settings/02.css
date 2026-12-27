@@ -2,14 +2,6 @@
   margin: -8px 0 0;
 }
 
-.permission-subsection + .advanced {
-  border-top: 0;
-}
-
-.advanced {
-  border-top: 1px solid var(--hair);
-}
-
 .advanced > summary {
   display: flex;
   align-items: center;
@@ -19,6 +11,10 @@
   font-size: var(--text-ui);
   cursor: pointer;
   list-style: none;
+}
+
+.advanced > summary svg {
+  margin-left: -5px;
 }
 
 .advanced > summary:hover {
@@ -59,22 +55,11 @@
   margin-top: 12px;
 }
 
-#settings-remote .settings-panel summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--accent);
-}
-
-#settings-remote .settings-panel .field {
-  margin-top: 14px;
-}
-
 .settings-screen .field-label-icon > svg {
   display: none;
 }
 
-.settings-screen .settings-panel,
-#settings-remote .settings-panel {
+.settings-screen .settings-panel {
   background: transparent;
   border: none;
   border-top: 1px solid var(--hair);
@@ -84,7 +69,6 @@
 
 .settings-screen .settings-copy-row {
   background: transparent;
-  border-bottom: 1px solid var(--hair);
   border-radius: 0;
   padding: var(--air-xs) 0;
 }
@@ -122,7 +106,6 @@
   gap: var(--air-md);
   min-height: 54px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--hair);
 }
 
 .settings-update-error {
@@ -217,6 +200,10 @@
   gap: var(--air-md);
 }
 
+.vault-credentials .settings-heading {
+  padding-top: 0;
+}
+
 .vault-list {
   display: grid;
   gap: 0;
@@ -231,7 +218,6 @@
   gap: 14px;
   min-height: 54px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--hair);
 }
 
 .vault-row .settings-switch-text {

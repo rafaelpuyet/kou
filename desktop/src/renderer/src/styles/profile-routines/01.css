@@ -9,6 +9,10 @@
   animation: agenda-refresh 900ms linear infinite;
 }
 
+:is(.agenda-toolbar, .session-profile-head) > .icon-btn:last-child {
+  margin-right: calc(-1 * var(--air-sm));
+}
+
 @keyframes agenda-refresh {
   to { transform: rotate(1turn); }
 }
@@ -126,18 +130,13 @@
   margin-top: var(--air-md);
 }
 
-.routine-card {
-  border-bottom: 1px solid var(--hair);
-}
-
 .routine-head {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) minmax(0, max-content) 16px;
   gap: 14px;
   align-items: center;
-  width: 100%;
   min-height: 54px;
-  padding: 9px 0;
+  padding-block: 9px;
   color: var(--text);
   text-align: left;
 }
@@ -151,10 +150,6 @@
 
 .routine-title {
   font-weight: 500;
-}
-
-.routine-head:hover .routine-title {
-  color: var(--accent);
 }
 
 .routine-pattern,
@@ -181,7 +176,7 @@
 
 .is-featured .routine-head {
   grid-template-columns: 38px minmax(0, 1fr) max-content 16px;
-  padding: 14px 0;
+  padding-block: 14px;
 }
 
 .is-featured .agenda-clock {
@@ -221,6 +216,7 @@
 .routine-meta-row {
   display: grid;
   grid-template-columns: minmax(115px, 24%) minmax(0, 1fr);
+  align-items: baseline;
   gap: var(--air-sm);
 }
 

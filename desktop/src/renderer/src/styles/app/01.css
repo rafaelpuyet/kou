@@ -240,7 +240,7 @@
   color: var(--text-2);
 }
 
-.btn-ghost:hover:not(:disabled) {
+.btn-ghost:is(:hover, .is-active):not(:disabled) {
   background: var(--touch);
   color: var(--text);
 }
@@ -282,6 +282,10 @@
 .icon-btn:hover:not(:disabled) {
   background: var(--touch);
   color: var(--text);
+}
+
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
 .icon-btn.is-active {
@@ -341,7 +345,7 @@
   width: 100%;
   background-color: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   min-height: 42px;
   padding: 9px 12px;
@@ -365,6 +369,10 @@ select:is(.input, .select) {
   background-repeat: no-repeat;
   background-position: right 12px center;
   text-overflow: ellipsis;
+}
+
+:is(.input, .textarea, .select, .picker-trigger, .routines-search-input, .sidebar-search, .settings-find):hover:not(:disabled, :focus, :focus-within) {
+  border-color: var(--text-4);
 }
 
 .input:focus,

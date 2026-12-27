@@ -8,6 +8,7 @@ import "./styles/call.css";
 import "./styles/handoff.css";
 import "./styles/capture.css";
 import "./styles/dictation.css";
+import "./styles/rows.css";
 import { App } from "./App";
 import { CaptureEditorApp } from "./capture/CaptureEditorApp";
 import { DictationApp } from "./dictation/DictationApp";

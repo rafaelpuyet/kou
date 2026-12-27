@@ -96,6 +96,10 @@
   font-weight: 500;
 }
 
+[data-theme="dark"] .segmented-option.is-selected {
+  background: var(--bubble);
+}
+
 .segmented-option:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -141,8 +145,8 @@
   width: 100%;
   min-height: 46px;
   padding: 6px 10px;
-  border-radius: var(--radius-box);
-  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   text-align: left;
   transition:

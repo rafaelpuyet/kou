@@ -181,7 +181,6 @@
 .usage-table {
   width: 100%;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
 }
 
 .usage-table :is(th, td) {
@@ -189,10 +188,15 @@
   border-bottom: 1px solid var(--hair);
   font-weight: 400;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-table :is(th:first-child, th:last-child, td:last-child) {
   text-align: left;
+}
+
+.usage-table tbody tr > :first-child {
+  font-variant-numeric: normal;
 }
 
 .usage-table :is(th:first-child) {

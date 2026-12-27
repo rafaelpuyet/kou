@@ -159,7 +159,6 @@
   align-items: center;
   gap: 14px;
   min-height: 54px;
-  border-bottom: 1px solid var(--hair);
 }
 
 .session-media li small {
@@ -185,13 +184,12 @@
   font-weight: 500;
 }
 
-.session-files .attachment-file:hover .attachment-file-name,
-.session-link:hover strong {
+.session-files .attachment-file:hover .attachment-file-name {
   color: var(--accent);
 }
 
-.session-audio-who {
-  flex: 0 0 150px;
+.session-audios li {
+  justify-content: space-between;
 }
 
 .session-audio-who small {
@@ -203,16 +201,13 @@
 }
 
 .session-audios .voice-bubble {
-  flex: 1;
-  width: auto;
-  max-width: none;
+  width: min(304px, 55%);
 }
 
 .session-link {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: 100%;
   min-height: 54px;
   text-align: left;
 }

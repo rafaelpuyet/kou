@@ -60,6 +60,10 @@
   font-size: var(--text-ui);
 }
 
+.settings-find input::placeholder {
+  color: var(--text-3);
+}
+
 .settings-matches {
   position: absolute;
   top: calc(100% + var(--air-sm));
@@ -220,7 +224,6 @@
 #settings-appearance .segmented-field {
   min-height: 54px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--hair);
 }
 
 #settings-appearance .segmented-field {
@@ -284,6 +287,10 @@
   display: none;
 }
 
+.settings-content :is(.provider-change, :is(.settings-shortcut-controls, .vault-row, .device-item, .model-profile-picker-row, .model-profile-target-head) > .btn-ghost:last-child) {
+  margin-right: calc(-1 * var(--air-md));
+}
+
 .settings-save.is-dirty {
   position: sticky;
   bottom: var(--air-md);
@@ -330,11 +337,6 @@
 
 .settings-screen .settings-card :is(.input, .select) {
   background-color: var(--surface);
-  border-color: var(--border);
-}
-
-.settings-screen .settings-card :is(.input, .select):focus-visible {
-  border-color: var(--accent);
 }
 
 @media (max-width: 919px) {

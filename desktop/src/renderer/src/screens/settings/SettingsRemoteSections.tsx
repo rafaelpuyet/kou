@@ -1,4 +1,5 @@
 import { Icon } from "../../components/Icon";
+import { Advanced } from "../../components/screens/Advanced";
 import { VaultSettings } from "../../components/screens/VaultSettings";
 import { ServerUpdate } from "../../components/screens/ServerUpdate";
 import { UsageSettings } from "../../components/screens/UsageSettings";
@@ -93,8 +94,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                       </div>
                     )}
                     {pairingVisible ? (
-                      <details className="settings-panel">
-                        <summary>{t("settings.remoteManual")}</summary>
+                      <Advanced label={t("settings.remoteManual")}>
                         {tunnel.url ? (
                           <div className="field">
                             <span className="field-label">{t("settings.remoteUrl")}</span>
@@ -131,7 +131,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                             <span className="section-hint">{t("settings.serverPairCodeNone")}</span>
                           )}
                         </div>
-                      </details>
+                      </Advanced>
                     ) : null}
                   </>
                 ) : null}

@@ -170,7 +170,6 @@
 .mcp-empty {
   margin: 0;
   padding: var(--air-lg) 0;
-  border-bottom: 1px solid var(--hair);
   color: var(--text-3);
   font-size: var(--text-meta);
 }
@@ -179,14 +178,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.mcp-item {
-  border-bottom: 1px solid var(--hair);
-}
-
-.mcp-item:has(.mcp-access) {
-  border-bottom: 0;
 }
 
 .mcp-row {
@@ -202,52 +193,13 @@
   min-width: 0;
 }
 
-.mcp-perm-btn {
-  flex: 0 0 auto;
-  padding: 0 0 1px;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-meta);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) var(--motion-settle),
-    border-color var(--motion-fast) var(--motion-settle);
-}
-
-.mcp-perm-btn:hover:not(:disabled) {
-  border-bottom-color: var(--border-strong);
-  color: var(--text);
-}
-
-.mcp-perm-btn.is-open {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
-.mcp-perm-btn:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.mcp-perm-btn:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
 .mcp-access {
   display: flex;
   flex-direction: column;
   gap: var(--air-sm);
-  padding: 0 0 var(--air-md) calc(7px + var(--air-sm));
-  border-bottom: 1px solid var(--hair);
+  padding: var(--air-xs) 0 var(--air-md) 48px;
 }
 
-.mcp-access-title,
 .mcp-access-label {
   color: var(--text-3);
   font-size: var(--text-meta);
@@ -317,11 +269,12 @@
 .mcp-select {
   flex: 0 0 auto;
   max-width: 50%;
-  padding: 2px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--border-strong);
-  border-radius: 0;
-  background: transparent;
+  height: 32px;
+  padding: 0 32px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  appearance: none;
+  background: var(--surface) var(--select-chevron) no-repeat right 9px center;
   color: var(--text);
   font: inherit;
   font-size: var(--text-meta);
@@ -330,11 +283,10 @@
 }
 
 .mcp-select:hover:not(:disabled) {
-  border-bottom-color: var(--accent);
+  border-color: var(--text-4);
 }
 
 .mcp-select:focus-visible {
-  border-radius: var(--radius-sm);
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

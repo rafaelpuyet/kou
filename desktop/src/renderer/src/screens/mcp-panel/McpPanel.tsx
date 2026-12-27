@@ -156,6 +156,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
           const dotClass = row.integration ? (active ? "is-on" : "is-off") : "is-pending";
           const countLabel =
             tools.length === 1 ? t("mcp.toolOne") : t("mcp.toolCount", { count: String(tools.length) });
+          const editorOpen = !!managedName && editor?.name === managedName;
           const content = (
             <>
               <span className="mcp-logo" aria-hidden="true">
@@ -163,38 +164,53 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
               </span>
               <span className="mcp-main">
                 <span className="mcp-name">{row.name}</span>
-                <span className="mcp-count">{countLabel}</span>
-              </span>
-              <span className="mcp-status">
-                <span className={`mcp-dot ${dotClass}`} aria-hidden="true" />
-                {t(statusKey)}
+                <span className="mcp-status">
+                  <span className={`mcp-dot ${dotClass}`} aria-hidden="true" />
+                  {t(statusKey)}
+                  <span className="mcp-count">{countLabel}</span>
+                </span>
               </span>
               <span className="mcp-row-end">
                 {local && managedName ? (
-                  <button
-                    type="button"
-                    className="icon-btn icon-btn-sm mcp-remove"
-                    aria-label={t("mcp.remove", { name: row.name })}
-                    title={t("mcp.remove", { name: row.name })}
-                    disabled={busy || blocked}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      void removeServer(managedName);
-                    }}
-                  >
-                    <Icon name="trash" size={18} />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={`btn btn-ghost btn-sm${editorOpen ? " is-active" : ""}`}
+                      aria-label={t("mcp.permissionsFor", { name: row.name })}
+                      aria-expanded={editorOpen}
+                      title={t("mcp.permissionsFor", { name: row.name })}
+                      disabled={busy || blocked}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (formOpen) closeForm();
+                        toggleAccess(managedName);
+                      }}
+                    >
+                      {t("mcp.permissions")}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn-sm mcp-remove"
+                      aria-label={t("mcp.remove", { name: row.name })}
+                      title={t("mcp.remove", { name: row.name })}
+                      disabled={busy || blocked}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void removeServer(managedName);
+                      }}
+                    >
+                      <Icon name="trash" size={18} />
+                    </button>
+                  </>
                 ) : null}
-                {tools.length > 0 ? (
-                  <span className="mcp-chevron" aria-hidden="true">
-                    <Icon name="chevronDown" size={16} />
-                  </span>
-                ) : null}
+                <span className="mcp-chevron" aria-hidden="true">
+                  {tools.length > 0 && <Icon name="chevronDown" size={16} />}
+                </span>
               </span>
             </>
           );
-          const editorOpen = !!managedName && editor?.name === managedName;
           return (
             <li key={row.name.toLowerCase()} className="mcp-item">
               <div className="mcp-row">
@@ -210,33 +226,12 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
                 ) : (
                   <div className="mcp-summary">{content}</div>
                 )}
-                {local && managedName ? (
-                  <button
-                    type="button"
-                    className={`mcp-perm-btn${editorOpen ? " is-open" : ""}`}
-                    aria-label={t("mcp.permissionsFor", { name: row.name })}
-                    aria-expanded={editorOpen}
-                    title={t("mcp.permissionsFor", { name: row.name })}
-                    disabled={busy || blocked}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      if (formOpen) closeForm();
-                      toggleAccess(managedName);
-                    }}
-                  >
-                    {t("mcp.permissions")}
-                  </button>
-                ) : null}
               </div>
               {local && managedName && editor && editor.name === managedName ? (
                 <section
                   className="mcp-access"
                   aria-label={t("mcp.permissionsFor", { name: row.name })}
                 >
-                  <span className="mcp-access-title">
-                    {t("mcp.permissionsFor", { name: row.name })}
-                  </span>
                   {editor.loading ? (
                     <div className="mcp-access-status" role="status" aria-live="polite">
                       <span className="spinner" aria-hidden="true" />

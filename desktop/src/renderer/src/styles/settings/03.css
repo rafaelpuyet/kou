@@ -27,7 +27,6 @@
   min-width: 0;
   min-height: 54px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--hair);
 }
 
 #settings-permissions .permission-card-head {
@@ -57,13 +56,22 @@
   gap: 8px 12px;
 }
 
+#settings-permissions .permission-card:has(> .permission-card-toggle) {
+  min-height: 0;
+  padding: 0;
+}
+
 #settings-permissions .permission-card-toggle {
-  width: 100%;
+  width: calc(100% + 2 * var(--air-md));
+  min-height: 48px;
+  margin-inline: calc(-1 * var(--air-md));
+  border-radius: var(--radius-control);
+  transition: background var(--motion-fast) ease;
   align-items: center;
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 6px 10px;
-  padding: 0;
+  padding: 0 var(--air-md);
   border: 0;
   background: transparent;
   color: inherit;
@@ -72,15 +80,17 @@
   cursor: pointer;
 }
 
-#settings-permissions .permission-card-toggle:hover .settings-switch-label,
-#settings-permissions .permission-card-toggle:focus-visible .settings-switch-label {
-  color: var(--accent);
+#settings-permissions .permission-card-toggle:hover {
+  background: var(--soft-action);
+}
+
+#settings-permissions .permission-card-toggle:active {
+  background: var(--touch);
 }
 
 #settings-permissions .permission-card-toggle:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: var(--radius-sm);
+  outline-offset: -2px;
 }
 
 #settings-permissions .permission-card-toggle > svg {

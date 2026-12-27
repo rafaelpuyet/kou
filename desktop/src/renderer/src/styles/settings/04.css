@@ -1,13 +1,6 @@
-.settings-screen .picker-trigger {
-  background: var(--paper-canvas);
-  border-color: var(--border);
-}
-
 .model-profile-list {
   display: grid;
   gap: 0;
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
 }
 
 .model-profile-row {
@@ -16,10 +9,6 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-}
-
-.model-profile-row + .model-profile-row {
-  border-top: 1px solid var(--hair);
 }
 
 .model-profile-row.is-expanded {
@@ -35,7 +24,8 @@
   align-items: center;
   gap: var(--air-sm);
   min-width: 0;
-  padding: var(--air-md) 0;
+  position: relative;
+  padding-block: 9px;
 }
 
 .model-profile-toggle {
@@ -54,13 +44,13 @@
 }
 
 .model-profile-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: var(--radius-sm);
+  outline: none;
 }
 
-.model-profile-toggle:hover .model-profile-name {
-  color: var(--accent);
+.model-profile-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .model-profile-toggle > svg {
@@ -96,6 +86,10 @@
   transition: color var(--motion-fast) ease;
 }
 
+.model-profile-toggle:not(:last-child) .model-profile-summary-main {
+  margin-right: 44px;
+}
+
 .model-profile-badge {
   flex: none;
   color: var(--text-2);
@@ -111,6 +105,8 @@
 }
 
 .model-profile-summary-actions {
+  position: absolute;
+  right: calc(var(--air-md) + 16px + var(--air-xs));
   display: flex;
   align-items: center;
   gap: var(--air-xs);
@@ -227,7 +223,6 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  border-bottom: 1px solid var(--hair);
 }
 
 .model-profile-picker-row .picker,

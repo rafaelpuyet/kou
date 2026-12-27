@@ -30,11 +30,7 @@
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   /* Type scale (theme.dart TypeScale). */
-  --text-label: 10px;
-  --text-numeric: 11.5px;
-  --text-clock: 10.5px;
   --text-meta: 12px;
-  --text-state: 11.5px;
   --text-ui: 14px;
   --text-bar: 16.5px;
   --text-body: 15.5px;

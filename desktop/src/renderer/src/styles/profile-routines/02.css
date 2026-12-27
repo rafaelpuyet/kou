@@ -9,7 +9,6 @@
   align-items: center;
   gap: var(--air-sm);
   padding: var(--air-md) 0;
-  border-bottom: 1px solid var(--hair);
   font-size: var(--text-ui);
 }
 

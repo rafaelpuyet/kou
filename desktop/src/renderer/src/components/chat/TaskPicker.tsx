@@ -46,14 +46,9 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const searchRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef(0);
   const emblemFor = useEmblems();
   const defaultSessionId = sessions.find((session) => session.default)?.id ?? sessions[0]?.id ?? null;
-
-  useEffect(() => {
-    searchRef.current?.focus();
-  }, []);
 
   const load = useCallback(async () => {
     const request = ++requestRef.current;
@@ -151,7 +146,6 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
           <div className="routines-search">
             <Icon name="search" size={16} className="routines-search-icon" />
             <input
-              ref={searchRef}
               type="search"
               className="routines-search-input"
               value={query}

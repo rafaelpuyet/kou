@@ -1,8 +1,6 @@
 .rec-label {
-  font-size: var(--text-label);
+  font-size: var(--text-meta);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -155,10 +153,6 @@
   background: var(--paper-canvas);
 }
 
-.tasks-list > li {
-  border-bottom: 1px solid var(--hair);
-}
-
 .tasks-body .tasks-hint {
   margin-top: 26px;
 }
@@ -168,15 +162,9 @@
   grid-template-columns: minmax(0, 1fr) auto 16px;
   align-items: baseline;
   gap: 3px 12px;
-  width: 100%;
-  padding: 12px 0;
+  padding-block: 10px;
   text-align: left;
   color: var(--text);
-  transition: background var(--motion-fast) ease;
-}
-
-.task-row:hover .task-row-title {
-  color: var(--accent);
 }
 
 .task-row-title {
@@ -191,7 +179,6 @@
   grid-column: 2;
   font-size: 13px;
   color: var(--text-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .task-row-due.late {
@@ -224,7 +211,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-  padding: 0 0 18px;
+  padding: 4px 0 18px;
   font-size: var(--text-ui);
   line-height: 1.55;
   color: var(--text-2);
