@@ -58,6 +58,11 @@ function readOptional(path: string): Promise<string> {
   });
 }
 
+/** Report text cannot open a block or add metadata, in the activity file or in the journal. */
+function inertBody(text: string): string {
+  return text.replaceAll("<!--", "&lt;!--").replace(/^(?=## \d{2}[:-]\d{2})/gm, "\\");
+}
+
 export interface ActivityReportOptions {
   at?: Date;
   sessionId?: string;
@@ -86,8 +91,7 @@ export async function appendActivityReport(
   const routineMarker = routine === "" ? "" : `<!-- routine:${routine} -->`;
   const sourceMarker = source === "" ? "" : `<!-- source:${source} -->`;
   const markers = [marker, sessionMarker, routineMarker, sourceMarker].filter((line) => line !== "").join("\n");
-  const evidence = trimmed.replaceAll("<!--", "&lt;!--");
-  const block = `\n## ${localTime(at)}\n\n${markers === "" ? "" : `${markers}\n\n`}${evidence}\n`;
+  const block = `\n## ${localTime(at)}\n\n${markers === "" ? "" : `${markers}\n\n`}${inertBody(trimmed)}\n`;
   // Read-modify-write: two concurrent appends must both land, not overwrite each other.
   return withPathLock(path, async () => {
     const existing = await readOptional(path);
@@ -206,8 +210,7 @@ function renderEntry(entry: ActivityEntry, sessions: ReadonlyMap<string, string>
       ? entry.sessionId
       : `${sessionName} (${entry.sessionId})`;
   const meta = `session: ${sessionText} · routine: ${origin.routine ?? "—"} · source: ${origin.source}`;
-  const body = entry.body.replaceAll("<!--", "&lt;!--");
-  return `## ${entry.date} ${entry.time}\n\n${meta}\n\n${body}`;
+  return `## ${entry.date} ${entry.time}\n\n${meta}\n\n${inertBody(entry.body)}`;
 }
 
 export interface PublishJournalDayOptions {
@@ -226,13 +229,15 @@ export async function publishJournalDay(o: PublishJournalDayOptions): Promise<st
   return withPathLock(path, async () => {
     const existing = await readOptional(path);
     if (existing.trim() !== "") return existing;
-    const entries = await readActivityWindow(o.dataDir, o.start, o.end);
+    const sessions = new Map(listSessions(o.dataDir).map((session) => [session.id, session.name]));
+    // A deleted chat leaves nothing in days still to be published.
+    const entries = (await readActivityWindow(o.dataDir, o.start, o.end))
+      .filter((entry) => entry.sessionId === undefined || sessions.has(entry.sessionId));
     let content: string;
     if (entries.length === 0) {
       const note = o.offline === true ? "Kou was offline. No activity." : "No activity recorded.";
       content = `# Journal\n\n${note}\n`;
     } else {
-      const sessions = new Map(listSessions(o.dataDir).map((session) => [session.id, session.name]));
       const blocks = entries.map((entry) => renderEntry(entry, sessions));
       const window = `${localDate(o.start)} ${localTime(o.start)} -> ${localDate(o.end)} ${localTime(o.end)}`;
       content = `# Journal\n\n<!-- window ${window} -->\n\n${blocks.join("\n\n")}\n`;

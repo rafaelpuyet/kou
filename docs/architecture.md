@@ -574,7 +574,8 @@ schemas, not just message text.
   the run (the 03:50 run on day D publishes D-1). It reads the `## HH:MM` activity blocks in the
   window in chronological order and renders a flat list: each entry is `## DD-MM-YYYY HH:MM` (the
   local date and time the entry was logged), then `session: Name (id)` or `—`, `routine: name` or
-  `—` and `source: <origin>`, then the body verbatim. There are no per-session sections, empty-session
+  `—` and `source: <origin>`, then the body, where a line that imitates an entry heading or a comment
+  marker is escaped. Entries of a session that no longer exists at publication are left out. There are no per-session sections, empty-session
   markers or rewritten account. Successful routines, notifications, Dreaming, backfilled failures and
   skipped runs, task reviews, and the self-review accounts (`[self-review]`) plus its confirmed
   changes (`[review]`) feed those blocks.

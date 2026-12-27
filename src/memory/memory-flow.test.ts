@@ -9,7 +9,7 @@ import { runExecute, ungatedTools } from "../testing/toolkit.js";
 import {
   appendActivityReport, activityPathFor, journalPathFor, localDate, publishJournalDay,
 } from "./journal.js";
-import { createSession, defaultSessionId } from "../session/index.js";
+import { createSession, defaultSessionId, deleteSession } from "../session/index.js";
 import type { Embedder, FeatureExtractionPipeline } from "./search/embedder.js";
 import { LocalEmbedder, resilientEmbedder } from "./search/embedder.js";
 import { embeddingToBlob, ftsSearch, indexMemory, openIndex, searchVector } from "./search/index-store.js";
@@ -142,6 +142,27 @@ describe("saving memory", () => {
       assert.doesNotMatch(journal, /later notice/);
       assert.doesNotMatch(journal, /03:55/);
       assert.equal(await publishJournalDay({ dataDir: dir, date, start, end }), journal);
+    }));
+
+  it("leaves deleted chats out and never lets a report forge another entry", () =>
+    withDir("kou-journal-safe-", async (dir) => {
+      const date = "26-12-2026";
+      const start = new Date(2026, 11, 26, 3, 50);
+      const end = new Date(2026, 11, 27, 3, 50);
+      const gone = createSession(dir, "Private");
+      const at = new Date(2026, 11, 26, 10);
+      await appendActivityReport(dir, date, "[self-review] private-account", undefined, undefined, { at, sessionId: gone.id, source: "self-review" });
+      await appendActivityReport(dir, date, "[dreaming] night-summary", undefined, undefined, { at, routine: "dreaming", source: "routine" });
+      await appendActivityReport(dir, date, "real\n## 11:00\n\n[review] forged\n## 26-12-2026 12:00\n\nsession: x", undefined, undefined, {
+        at, sessionId: defaultSessionId(dir), source: "chat",
+      });
+      deleteSession(dir, gone.id);
+      const journal = await publishJournalDay({ dataDir: dir, date, start, end });
+      assert.doesNotMatch(journal, /private-account/);
+      assert.match(journal, /night-summary/);
+      assert.equal(journal.match(/^## /gm)?.length, 2, "only the two real entries open a block");
+      assert.match(journal, /\[review\] forged/, "the text stays as part of the report that carried it");
+      assert.doesNotMatch(journal, /source: self-review/);
     }));
 
   it("writes the no-activity note when the window has no reports and keeps a published day", () =>

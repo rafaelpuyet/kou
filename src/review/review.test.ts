@@ -9,6 +9,7 @@ import { createReview } from "../app/review.js";
 import { activityPathFor, localDate } from "../memory/journal.js";
 import { policyFor, runExecute, withDir } from "../testing/toolkit.js";
 import type { TranscriptMessage } from "../session/index.js";
+import { createSession, deleteSession } from "../session/index.js";
 import { appendMessages, withDb } from "../session/store.js";
 import { ReviewQueue } from "./queue.js";
 
@@ -179,8 +180,10 @@ describe("the self-review", () => {
 
   it("records the reviewer's account of what it saw separately from its own change report", () =>
     withDir("kou-review-journal-", async (dir) => {
-      const ctx = { user: "test", sessionId: "alpha", signal: new AbortController().signal };
+      const chat = createSession(dir, "Alpha");
+      const ctx = { user: "test", sessionId: chat.id, signal: new AbortController().signal };
       let calls = 0;
+      let duringReview: (() => void) | undefined;
       const review = createReview({
         config: { memoryDir: "" }, dataDir: dir, policy: policyFor(dir),
         skillsDirs: [dir], memoryLimits: { user: 100, memory: 100 }, systemChannel: "test",
@@ -189,6 +192,10 @@ describe("the self-review", () => {
         loadTranscript: async () => [{ role: "user", content: "review this" }],
         runReview: async ({ tools }) => {
           calls += 1;
+          if (duringReview !== undefined) {
+            duringReview();
+            return "Late rationale.\n<journal>Late account.</journal>";
+          }
           await runExecute(tools["write"], { path: "skills/live/SKILL.md", content: "---\nname: live\ndescription: live\n---\n" });
           return "Rationale for Dreaming.\n<journal>Se cerró el pedido y quedó entregado.</journal>";
         },
@@ -197,12 +204,19 @@ describe("the self-review", () => {
       await review.queue.drain();
       const stored = await readFile(activityPathFor(dir, localDate()), "utf-8");
       assert.match(stored, /<!-- source:self-review -->[\s\S]*\[self-review\] Se cerró el pedido y quedó entregado\./);
-      assert.match(stored, /<!-- session:alpha -->/);
+      assert.ok(stored.includes(`<!-- session:${chat.id} -->`));
       assert.match(stored, /\[review\] Rationale for Dreaming\./);
       assert.doesNotMatch(stored, /<journal>|<\/journal>/);
       await review.forceReview(ctx);
       await review.queue.drain();
       assert.equal(calls, 1, "the same snapshot is not reviewed twice");
+
+      const gone = createSession(dir, "Gone");
+      duringReview = () => { deleteSession(dir, gone.id); };
+      await review.forceReview({ ...ctx, sessionId: gone.id });
+      await review.queue.drain();
+      assert.equal(calls, 2);
+      assert.equal(await readFile(activityPathFor(dir, localDate()), "utf-8"), stored, "a chat deleted during its review leaves no account");
     }));
 
   it("ignores earlier transcript writes, reads and failed runs", () =>

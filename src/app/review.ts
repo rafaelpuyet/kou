@@ -15,7 +15,7 @@ import { withProviderSessionKey, withUsageOrigin } from "../tools/run-scope.js";
 import { memoryDirFor, profileDir } from "../memory/loader.js";
 import { appendActivityReport, localDate } from "../memory/journal.js";
 import { withDb } from "../storage/database.js";
-import { defaultSessionId, type loadTranscript } from "../session/index.js";
+import { defaultSessionId, getSession, type loadTranscript } from "../session/index.js";
 import type { TranscriptMessage } from "../session/index.js";
 import {
   buildReviewerSystem,
@@ -212,7 +212,8 @@ export function createReview(deps: ReviewDeps): {
         if (!failed) {
           log.info(`[review] self-improvement ran (${reason}, ${snapshot.length} messages)${display === "" ? "" : `: ${display}`}`);
         }
-        if (journalAccount !== "") {
+        const live = getSession(dataDir, sessionId) !== undefined;
+        if (live && journalAccount !== "") {
           try {
             const span = lastId > 0 ? String(lastId) : sha256Hex(JSON.stringify(snapshot)).slice(0, 16);
             await appendActivityReport(
@@ -223,7 +224,7 @@ export function createReview(deps: ReviewDeps): {
             log.error(`[review] journal account failed: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
-        if (body !== "") {
+        if (live && body !== "") {
           try {
             await appendActivityReport(dataDir, localDate(), `[review] ${clip(body, REVIEW_REPORT_LIMIT)}`, reviewMemoryOpts, undefined, { sessionId, source: "self-review" });
           } catch (err) {
