@@ -123,7 +123,7 @@ describe("persisted model capabilities", () => {
         }
       })));
 
-  it("limits each model by its real context window, and a value the person saved wins", () =>
+  it("limits each model by its real context window, and an old saved value only fills in for an unknown one", () =>
     withEnv({ PROVIDER: undefined, BASE_URL: undefined, API_KEY: undefined }, () =>
       withCatalog({ probe: { baseURL: "http://provider.test/v1", api: "openai-completions", apiKeyEnv: "PROBE_KEY", contextWindow: 90_000 } }, () =>
         withDir("kou-context-window-", async (dir) => {
@@ -135,7 +135,7 @@ describe("persisted model capabilities", () => {
           const target = (model: string, contextWindow: number | null = null) => ({ provider: "probe", model, contextWindow });
           const config = { ...defaults, dataDir: dir, modelProfiles: normalizeModelProfiles({
             default: { name: "Default", primary: target("large"), fallback: target("small") },
-            own: { name: "Own", primary: target("large", 50_000), fallback: target("silent") },
+            own: { name: "Own", primary: target("large", 50_000), fallback: target("silent", 40_000) },
           }) };
           const windows = (models: ReturnType<typeof createModelsSubsystem>) => ["default", "own"].map((profile) => {
             const chosen = models.resolveModel({ profile });
@@ -145,7 +145,7 @@ describe("persisted model capabilities", () => {
           try {
             const offline = createModelsSubsystem({ config, dataDir: dir });
             await offline.initialize();
-            assert.deepEqual(windows(offline), [[90_000, 90_000], [50_000, 90_000]], "a boot does not wait for the catalog");
+            assert.deepEqual(windows(offline), [[90_000, 90_000], [50_000, 40_000]], "a boot does not wait for the catalog");
             await offline.refreshCapabilities();
             assert.equal(loadContextWindows(dir).size, 0, "an unreachable catalog is not an answer");
             down = false;
@@ -155,7 +155,7 @@ describe("persisted model capabilities", () => {
             assert.ok(asked > before, "a row saved without a window asks for it");
             const restarted = createModelsSubsystem({ config, dataDir: dir });
             await restarted.initialize();
-            assert.deepEqual(windows(restarted), [[1_000_000, 32_000], [50_000, 90_000]], "published, saved, and the provider entry when the model publishes none");
+            assert.deepEqual(windows(restarted), [[1_000_000, 32_000], [1_000_000, 40_000]], "the published window replaces a saved one, which stays when the model publishes none");
             assert.equal(stub.calls.length, asked, "a restart already knows them");
             restarted.forgetProviderCapabilities("probe");
             assert.deepEqual([windows(restarted)[0], loadContextWindows(dir).size], [[90_000, 90_000], 0], "changing or removing the provider drops them");

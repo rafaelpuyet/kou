@@ -311,8 +311,9 @@ compaction policy, not a fixed entry count.
 
 There is one limit for every path, `compactionLimit` in `src/session/context-window.ts`: 260k tokens,
 or four fifths of the window when the window is 260k or smaller. It is not configurable. The window is
-the one saved in the model profile (or `contextWindow` in `kou.config.json`), then the one the
-provider publishes for that model, then `contextWindow` of its `providers.json` entry, then 200k. The
+`contextWindow` in `kou.config.json`, then the one the provider publishes for that model, then the one
+an older version saved in the model profile, then `contextWindow` of its `providers.json` entry, then
+200k. The
 `compactionThreshold` key is still read, stored and answered so older clients and settings files keep
 working, and it has no effect.
 
@@ -1308,7 +1309,7 @@ or the service supervisor, never from chat.
   `low`, `medium`, `high`, `xhigh`, `max`, `none`), and `GET /models` lists in `reasoningLevels` the
   ones the provider publishes for each model, from less to more, or omits it when the provider does
   not say; `contextWindow` is an optional positive integer
-  override or `null` to use the catalog/config. `fallback` may name a different provider and
+  from older versions, used only when the provider does not publish one for the model. `fallback` may name a different provider and
   model; `null` means none, and a fallback equal to the primary in provider+model is ignored. The
   `default` profile (id `default`) always exists, its name is editable and it cannot be deleted;
   new sessions and sessions without another profile use it. Other profiles receive generated ids

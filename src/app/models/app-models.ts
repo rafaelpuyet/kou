@@ -269,9 +269,9 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     capabilities: { ...UNKNOWN_MODEL_CAPABILITIES },
   });
 
-  /** The person's own value, then what is published for the model, then its provider entry, then the default. */
+  /** `kou.config.json`, then what is published for the model, then a value older versions saved in the profile. */
   const windowFor = (ref: string, target: ModelProfile["fallback"]): number => resolveContextWindow({
-    model: ref, contextWindow: target?.contextWindow ?? config.contextWindow ?? contextWindows.get(ref),
+    model: ref, contextWindow: config.contextWindow ?? (contextWindows.get(ref) || target?.contextWindow),
   });
 
   /** Resolves the profile for one run: explicit profile/name > the chat session's profile > default. */
