@@ -276,7 +276,7 @@ describe("sidebar sessions", () => {
     );
   });
 
-  it("shows a pending approval as a numeric badge without an alert glyph", () => {
+  it("shows only the waiting mark when a session also has unread messages", () => {
     setup([session("s-1", "Kou", true)]);
     const approval = parsePushEvent({
       id: 1,
@@ -290,17 +290,15 @@ describe("sidebar sessions", () => {
     useChatStore.setState({ chats: { "inst-1:s-1": chat } });
     useSessionsStore.setState({ unread: { "inst-1:s-1": 3 } });
     const { container } = render(<Sidebar />);
-    expect(container.querySelector(".sidebar-attention")).toBeNull();
-    expect(screen.queryByText("!")).toBeNull();
     const sessionBadge = container.querySelector(".sidebar-session .badge");
     const instanceBadge = () => container.querySelector(".sidebar-instance .badge");
     expect(instanceBadge()).toBeNull();
-    expect(sessionBadge?.textContent).toBe("3");
-    expect(sessionBadge?.getAttribute("title")).toBe("Action needed");
+    expect(sessionBadge?.textContent).toBe("!");
+    expect(sessionBadge?.getAttribute("aria-label")).toBe("Action needed, 3 unread");
     // A folded instance answers for the sessions it hides.
     fireEvent.click(container.querySelector(".sidebar-row") as HTMLElement);
-    expect(instanceBadge()?.textContent).toBe("3");
-    expect(instanceBadge()?.getAttribute("title")).toBe("Action needed");
+    expect(instanceBadge()?.textContent).toBe("!");
+    expect(instanceBadge()?.getAttribute("aria-label")).toBe("Action needed, 3 unread");
   });
 
   it("shows a friendly duplicate-name error in the create dialog", async () => {

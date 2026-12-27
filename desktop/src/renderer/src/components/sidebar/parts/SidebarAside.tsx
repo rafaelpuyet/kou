@@ -7,6 +7,7 @@ import { pendingActionCount } from "../../../lib/attention";
 import { matchesQuery } from "../../chat/helpers";
 import { UpdateBanner } from "../../UpdateBanner";
 import { DeletedSessions } from "./DeletedSessions";
+import { SidebarMark } from "./SidebarMark";
 import { MessagePreview, lastMessageOf } from "./helpers";
 import { chatKey } from "../../../store/chat";
 import type { useSidebar } from "./useSidebar";
@@ -84,8 +85,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
               : sum,
           0,
         );
-        const badgeCount = Math.max(count, attention);
-        const badgeTitle = attention > 0 ? t("action.needed") : undefined;
         const status = chat?.status ?? sessionsByInstance[instance.id]?.status;
         const offline = status === "offline" || status === "unpaired";
         const matches = searching
@@ -163,16 +162,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     </span>
                   </span>
                 </span>
-                {badgeCount > 0 && (compact || !open) && (
-                  <span
-                    className="badge sidebar-unread"
-                    {...(badgeTitle
-                      ? { role: "img", title: badgeTitle, "aria-label": badgeTitle }
-                      : {})}
-                  >
-                    {badgeCount > 99 ? "99+" : badgeCount}
-                  </span>
-                )}
+                {(compact || !open) && <SidebarMark unread={count} attention={attention} />}
               </button>
               <button
                 type="button"
@@ -214,8 +204,6 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     const working = Boolean(chats[key]?.working);
                     const count = sessionUnread[key] ?? 0;
                     const attention = chats[key] ? pendingActionCount(chats[key]) : 0;
-                    const badgeCount = Math.max(count, attention);
-                    const badgeTitle = attention > 0 ? t("action.needed") : undefined;
                     return (
                       <div
                         key={session.id}
@@ -255,16 +243,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                                 {draft || <MessagePreview text={preview} />}
                               </span>
                             )}
-                            {badgeCount > 0 && (
-                              <span
-                                className="badge sidebar-unread"
-                                {...(badgeTitle
-                                  ? { role: "img", title: badgeTitle, "aria-label": badgeTitle }
-                                  : {})}
-                              >
-                                {badgeCount > 99 ? "99+" : badgeCount}
-                              </span>
-                            )}
+                            <SidebarMark unread={count} attention={attention} />
                           </span>
                         </button>
                         <button

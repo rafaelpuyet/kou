@@ -196,6 +196,10 @@
   margin-left: auto;
 }
 
+.sidebar-unread.is-attention {
+  background: var(--risk);
+}
+
 .sidebar-context-menu {
   position: fixed;
   z-index: 100;
