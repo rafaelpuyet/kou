@@ -9,7 +9,7 @@ import { createBaseTools, type ToolContext } from "../tools/registry.js";
 import type { Policy } from "../tools/policy.js";
 import { skillTool } from "../skills/index.js";
 import { withFallback } from "../llm/fallback.js";
-import type { ResolvedModel } from "../llm/model-profiles.js";
+import { windowOf, type ResolvedModel } from "../llm/model-profiles.js";
 import type { ModelCapabilities } from "../llm/provider.js";
 import { withProviderSessionKey, withUsageOrigin } from "../tools/run-scope.js";
 import { memoryDirFor, profileDir } from "../memory/loader.js";
@@ -177,6 +177,7 @@ export function createReview(deps: ReviewDeps): {
                 run: (m) =>
                   runReview({
                     model: createProviderFor(m).model,
+                    contextWindow: windowOf(chosen, m),
                     onStepMessages: reviewTranscript(dataDir, sessionId, m, reason),
                     ...(systemReview !== "" ? { system: systemReview } : {}),
                     tools: reviewTools,

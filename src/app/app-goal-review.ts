@@ -7,6 +7,7 @@ import { defaultSessionId } from "../session/index.js";
 import { withNonInteractiveScope, withProviderSessionKey, withUsageOrigin } from "../tools/run-scope.js";
 import { runOnce } from "../llm/loop.js";
 import { withFallback } from "../llm/fallback.js";
+import { windowOf } from "../llm/model-profiles.js";
 import { createSubagentForkFn } from "../subagents/fork-chain.js";
 import { createDelegateTaskTool } from "../tools/registry.js";
 import type { DelegateTaskDeps, DelegateTaskForkFn } from "../subagents/delegate-task.js";
@@ -106,6 +107,7 @@ export function createSubagentWiring(deps: SubagentWiringDeps) {
                   run: (m) =>
                     runOnce({
                       model: models.createProviderFor(m).model,
+                      contextWindow: windowOf(chosen, m),
                       onStepMessages: reviewTranscript(dataDir, input.workerSessionId, m, "goal"),
                       system: opts.system,
                       messages: opts.messages,

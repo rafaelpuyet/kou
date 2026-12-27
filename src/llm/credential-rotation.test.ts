@@ -14,7 +14,8 @@ import { clearCredentials, registerCredential } from "./credentials.js";
 import {
   createProvider,
   fetchCatalogModels,
-  resolveModelCapabilities,
+  modelCapabilities,
+  resolveModelMetadata,
   type ProviderCatalog,
 } from "./provider.js";
 
@@ -230,7 +231,7 @@ describe("synchronized credential rotation", () => {
         const ctx = { catalog, env: { SYNTHETIC_ACCOUNT: "account-ambient" } as NodeJS.ProcessEnv };
         const model = createProvider({ model: "synthetic/vision-a" }, ctx).model;
         assert.equal(await runModel(model), undefined);
-        assert.deepEqual(await resolveModelCapabilities({ model: "synthetic/vision-a" }, ctx), {
+        assert.deepEqual(modelCapabilities(await resolveModelMetadata({ model: "synthetic/vision-a" }, ctx)), {
           vision: true,
           audio: false,
           video: false,
@@ -307,12 +308,12 @@ describe("synchronized credential rotation", () => {
           },
         };
         assert.equal(
-          await resolveModelCapabilities({ model: "local-fixed/vision-a" }, { catalog: fixedCatalog, env: {} }),
+          modelCapabilities(await resolveModelMetadata({ model: "local-fixed/vision-a" }, { catalog: fixedCatalog, env: {} })),
           undefined,
           "a blocked capability probe leaves the model unknown",
         );
         assert.equal(
-          await resolveModelCapabilities({ model: "opencode/vision-a" }, { catalog: catalogOf("opencode"), env: {} }),
+          modelCapabilities(await resolveModelMetadata({ model: "opencode/vision-a" }, { catalog: catalogOf("opencode"), env: {} })),
           undefined,
         );
         assert.ok(hits.includes("/fixed/models") && hits.includes("/sync/models"));

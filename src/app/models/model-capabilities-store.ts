@@ -1,4 +1,4 @@
-// Persisted input-modality capabilities per canonical `provider/model` reference. NULL means
+// Persisted input modalities and context window per canonical `provider/model` reference. NULL means
 // unknown; catalog rows carry the provider's declared set, learned rows confirm or reject use.
 import { withDb } from "../../storage/database.js";
 import type { ModelCapabilities } from "../../llm/provider.js";
@@ -61,6 +61,22 @@ export function saveModelCapabilities(
         "documents = COALESCE(excluded.documents, model_capabilities.documents), " +
         "source = excluded.source, updated_at = excluded.updated_at",
     ).run(key, ...values, source, new Date().toISOString());
+  });
+}
+
+/** Published context windows; 0 is a model whose provider was asked and publishes none. */
+export function loadContextWindows(dataDir: string): Map<string, number> {
+  return withDb(dataDir, (db) => new Map((db
+    .prepare("SELECT ref, context_window AS tokens FROM model_capabilities WHERE context_window IS NOT NULL")
+    .all() as Array<{ ref: string; tokens: number }>).map((row) => [row.ref, row.tokens])));
+}
+
+export function saveContextWindow(dataDir: string, ref: string, tokens: number): void {
+  withDb(dataDir, (db) => {
+    db.prepare(
+      "INSERT INTO model_capabilities(ref, context_window, updated_at) VALUES (?, ?, ?) " +
+        "ON CONFLICT(ref) DO UPDATE SET context_window = excluded.context_window, updated_at = excluded.updated_at",
+    ).run(ref, tokens, new Date().toISOString());
   });
 }
 

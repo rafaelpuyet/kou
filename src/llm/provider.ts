@@ -33,7 +33,7 @@ export {
   fetchCatalog,
   modelCapabilities,
   NO_MODEL_CAPABILITIES,
-  resolveModelCapabilities,
+  resolveModelMetadata,
   UNKNOWN_MODEL_CAPABILITIES,
 } from "./provider-main.js";
 export type { CatalogModel, ModelCapabilities } from "./provider-main.js";

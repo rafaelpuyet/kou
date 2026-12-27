@@ -63,7 +63,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `memory/` | knowledge notes (markdown with wikilinks) |
 | `memory/journal/default/` | daily journal (`DD-MM-YYYY.md`, flat chronological `## DD-MM-YYYY HH:MM` entries with `session: … · routine: … · source: …` metadata and the activity body; inactive windows carry a fixed note) |
 | `profiles/default/activity/` | append-only activity logs (`DD-MM-YYYY.md`, `## HH:MM` blocks with comment metadata: session, routine, source and an optional deduplication key), outside the memory search index |
-| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`), `setup` (one row once the first run is finished) |
+| `kou.db` | chat sessions: `sessions` (`id`, `name`, `is_default`, `created_at`, `last_at`, `model_profile`, the canonical model-profile id; empty = default), `messages` (transcripts keyed by session id in the `agent` column), `meta` (per-session cursor), `summaries`, `events`, `notices`, `pending_subagent_results`, `agent_sessions` (subagent session registry, with `profile`, the canonical model-profile id), `subagent_runs` (in-flight subagent runs keyed by session id: phase, goal outcome, delivery stamp), `turn_checkpoints` (in-flight turn state keyed by session id: turn id, owner, saved model messages, tool calls and delivery flags), `turn_checkpoint_media` (attached media bytes referenced by a hash from checkpoint state and removed with the checkpoint), `model_capabilities` (per `provider/model` input modalities: `vision`, `audio`, `video`, `documents` as 1/0/NULL for unknown, `source` `catalog`/`learned` and `updated_at`, plus `context_window`, the published window in tokens, 0 when the provider publishes none and NULL until it is asked), `setup` (one row once the first run is finished) |
 | `.cache/memory-search/default/index.sqlite` | derived search index (deletable; rebuilds from the markdown) |
 | `models/` | in-process ONNX models (embeddings, reranker, speech-to-text), downloaded on first use |
 | `push/queue.sqlite` | permanent client events, including tool progress, confirmations, reactions and pending interaction references |
@@ -310,7 +310,9 @@ session; it is automatic only, and the journal never compacts. The prompt bound 
 compaction policy, not a fixed entry count.
 
 There is one limit for every path, `compactionLimit` in `src/session/context-window.ts`: 260k tokens,
-or four fifths of the window when the window is 260k or smaller. It is not configurable. The
+or four fifths of the window when the window is 260k or smaller. It is not configurable. The window is
+the one saved in the model profile (or `contextWindow` in `kou.config.json`), then the one the
+provider publishes for that model, then `contextWindow` of its `providers.json` entry, then 200k. The
 `compactionThreshold` key is still read, stored and answered so older clients and settings files keep
 working, and it has no effect.
 
@@ -1340,8 +1342,10 @@ or the service supervisor, never from chat.
   appearance, profile save or provider change, and edits apply live without a restart. Boot loads
   the stored table before turns and only queries still-unknown targets, so a known model never asks
   the catalog again; removing a provider drops its rows and refreshing provider credentials clears
-  them first. A known `true` attaches the media directly, a known `false` becomes a per-file note
-  without sending the file, and an unknown modality is tried optimistically. A call the provider
+  them first. The context window the provider publishes is stored in the same row and follows the same
+  rule, so rows saved by older versions ask once. A known `true` attaches the media directly, a known
+  `false` becomes a per-file note without sending the file, and an unknown modality is tried
+  optimistically. A call the provider
   answers stores `true` (`learned`); an explicit unsupported-modality error stores `false`
   (`learned`, correcting a stored `true`), and the turn replaces the rejected attachment with a
   text note and retries the same call so the model receives the notice. Invalid media data,

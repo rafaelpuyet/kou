@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { streamText } from "ai";
 import { normalizeReasoning } from "./model-profiles.js";
-import { createProvider, fetchCatalog, fetchCatalogModels, modelCapabilities, resolveModelCapabilities } from "./provider.js";
+import { createProvider, fetchCatalog, fetchCatalogModels, modelCapabilities, resolveModelMetadata } from "./provider.js";
 
 interface Captured { headers: Record<string, string>; body: string; }
 
@@ -83,11 +83,11 @@ describe("the model list and capabilities a provider publishes", () => {
       assert.deepEqual(modelCapabilities(listed[0]), { vision: true, audio: true, video: false, documents: false });
       assert.equal(modelCapabilities(listed[1]), undefined, "a listed model without modality metadata stays unknown");
       assert.deepEqual(
-        await resolveModelCapabilities({ model: "local/vision-a" }, ctx),
+        modelCapabilities(await resolveModelMetadata({ model: "local/vision-a" }, ctx)),
         { vision: true, audio: true, video: false, documents: false },
       );
       assert.equal(
-        await resolveModelCapabilities({ model: "local/text-b" }, ctx),
+        modelCapabilities(await resolveModelMetadata({ model: "local/text-b" }, ctx)),
         undefined,
         "listed without metadata is unknown, not text-only",
       );
@@ -96,7 +96,7 @@ describe("the model list and capabilities a provider publishes", () => {
     }
     const failed = capture(new Response("nope", { status: 500 }));
     try {
-      assert.equal(await resolveModelCapabilities({ model: "local/vision-a" }, ctx), undefined);
+      assert.equal(modelCapabilities(await resolveModelMetadata({ model: "local/vision-a" }, ctx)), undefined);
       assert.equal(failed.seen.length, 3, "the catalog lookup retries a failing endpoint a short number of times");
     } finally {
       failed.restore();

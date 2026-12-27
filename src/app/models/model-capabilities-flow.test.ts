@@ -8,9 +8,9 @@ import { streamText, type LanguageModel, type ModelMessage, type ToolSet } from 
 import { defaults } from "../../config/schema.js";
 import { normalizeModelProfiles } from "../../llm/model-profiles.js";
 import { withDb } from "../../storage/database.js";
-import { withDir, until, withEnv } from "../../testing/toolkit.js";
+import { withCatalog, withDir, until, withEnv } from "../../testing/toolkit.js";
 import { createModelsSubsystem } from "./app-models.js";
-import { loadModelCapabilities, saveModelCapabilities } from "./model-capabilities-store.js";
+import { loadContextWindows, loadModelCapabilities, saveModelCapabilities } from "./model-capabilities-store.js";
 import { createHandleTurn } from "../turn/turn.js";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -122,6 +122,47 @@ describe("persisted model capabilities", () => {
           stub.restore();
         }
       })));
+
+  it("limits each model by its real context window, and a value the person saved wins", () =>
+    withEnv({ PROVIDER: undefined, BASE_URL: undefined, API_KEY: undefined }, () =>
+      withCatalog({ probe: { baseURL: "http://provider.test/v1", api: "openai-completions", apiKeyEnv: "PROBE_KEY", contextWindow: 90_000 } }, () =>
+        withDir("kou-context-window-", async (dir) => {
+          const architecture = { input_modalities: ["text"] };
+          let down = true;
+          const stub = stubFetch(() => down ? new Response("down", { status: 503 }) : new Response(JSON.stringify({ data: [
+            { id: "large", architecture, limit: { context: 1_000_000 } }, { id: "small", architecture, context_length: 32_000 }, { id: "silent", architecture },
+          ] })));
+          const target = (model: string, contextWindow: number | null = null) => ({ provider: "probe", model, contextWindow });
+          const config = { ...defaults, dataDir: dir, modelProfiles: normalizeModelProfiles({
+            default: { name: "Default", primary: target("large"), fallback: target("small") },
+            own: { name: "Own", primary: target("large", 50_000), fallback: target("silent") },
+          }) };
+          const windows = (models: ReturnType<typeof createModelsSubsystem>) => ["default", "own"].map((profile) => {
+            const chosen = models.resolveModel({ profile });
+            return [chosen.contextWindowOverride, chosen.fallbackContextWindowOverride];
+          });
+          for (const model of ["large", "small", "silent"]) saveModelCapabilities(dir, `probe/${model}`, { vision: false }, "catalog");
+          try {
+            const offline = createModelsSubsystem({ config, dataDir: dir });
+            await offline.initialize();
+            assert.deepEqual(windows(offline), [[90_000, 90_000], [50_000, 90_000]], "a boot does not wait for the catalog");
+            await offline.refreshCapabilities();
+            assert.equal(loadContextWindows(dir).size, 0, "an unreachable catalog is not an answer");
+            down = false;
+            const before = stub.calls.length;
+            await createModelsSubsystem({ config, dataDir: dir }).refreshCapabilities();
+            const asked = stub.calls.length;
+            assert.ok(asked > before, "a row saved without a window asks for it");
+            const restarted = createModelsSubsystem({ config, dataDir: dir });
+            await restarted.initialize();
+            assert.deepEqual(windows(restarted), [[1_000_000, 32_000], [50_000, 90_000]], "published, saved, and the provider entry when the model publishes none");
+            assert.equal(stub.calls.length, asked, "a restart already knows them");
+            restarted.forgetProviderCapabilities("probe");
+            assert.deepEqual([windows(restarted)[0], loadContextWindows(dir).size], [[90_000, 90_000], 0], "changing or removing the provider drops them");
+          } finally {
+            stub.restore();
+          }
+        }))));
 
   it("an explicit provider rejection is saved false and the turn retries with a note instead of the file", () =>
     withEnv({ PROVIDER: "localprobe", BASE_URL: "http://provider.test/v1", API_KEY: "test-key", KOU_MAX_CONTINUATIONS: "1" }, () =>

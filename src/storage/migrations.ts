@@ -166,6 +166,9 @@ export const MIGRATIONS: readonly Migration[] = [
     db.exec(`CREATE TABLE setup(finished_at TEXT NOT NULL);
       INSERT INTO setup SELECT max(created_at) FROM sessions HAVING count(*) > 0`);
   } },
+  { version: 11, name: "published model context windows", up: (db) => {
+    db.exec("ALTER TABLE model_capabilities ADD COLUMN context_window INTEGER");
+  } },
 ];
 
 function schemaVersion(db: DatabaseSync): number {

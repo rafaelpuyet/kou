@@ -55,6 +55,11 @@ export interface ResolvedModel {
   modelError?: string;
 }
 
+/** Window of the target that answers: the fallback has its own. */
+export function windowOf(chosen: ResolvedModel, model: string): number | undefined {
+  return (model === chosen.model ? chosen.contextWindowOverride : chosen.fallbackContextWindowOverride) ?? undefined;
+}
+
 const PROFILE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export function isValidModelProfileId(id: string): boolean {

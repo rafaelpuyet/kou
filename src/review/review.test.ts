@@ -235,7 +235,7 @@ describe("the self-review", () => {
       const make = (runReview: NonNullable<Parameters<typeof createReview>[0]["runReview"]>) => createReview({
         config: { memoryDir: "" }, dataDir: dir, policy: policyFor(dir),
         skillsDirs: [join(dir, "skills")], memoryLimits: { user: 100, memory: 100 }, systemChannel: "test",
-        rawConfig: {}, resolveModel: () => ({ profile: "default", profileName: "Default", model: "test", fallback: "", reasoning: "provider-default", fallbackReasoning: "provider-default", contextWindowOverride: null, fallbackContextWindowOverride: null }),
+        rawConfig: {}, resolveModel: () => ({ profile: "default", profileName: "Default", model: "test", fallback: "", reasoning: "provider-default", fallbackReasoning: "provider-default", contextWindowOverride: 90_000, fallbackContextWindowOverride: null }),
         createProviderFor: () => ({ model: {} }) as never, runCurator: () => {},
         loadTranscript: async () => snapshot, runReview,
       });
@@ -243,13 +243,16 @@ describe("the self-review", () => {
       await mkdir(join(dir, "skills"), { recursive: true });
       await writeFile(join(dir, "skills", "source.md"), "READ-ONLY");
 
-      const reading = make(async ({ tools }) => {
+      let window: number | undefined;
+      const reading = make(async ({ tools, contextWindow }) => {
+        window = contextWindow;
         const result = await runExecute(tools["read"], { path: "skills/source.md" });
         assert.equal((result as { content?: string }).content, "READ-ONLY");
         return "";
       });
       await reading.forceReview(ctx);
       await reading.queue.drain();
+      assert.equal(window, 90_000, "the review is limited by the window of its own model");
       assert.equal(await activity(), "", "earlier writes and reads are not reported");
 
       const failing = make(async () => { throw new Error("review failed"); });

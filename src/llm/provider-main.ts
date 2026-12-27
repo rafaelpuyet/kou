@@ -135,11 +135,11 @@ function delay(ms: number): Promise<void> {
   });
 }
 
-/** Looks up the active model's metadata; an unreachable catalog or missing metadata is unknown. */
-export async function resolveModelCapabilities(
+/** Looks up what the provider publishes about one model; undefined when it cannot be asked or does not list it. */
+export async function resolveModelMetadata(
   opts: ProviderOptions,
   ctx: ProviderContext = {},
-): Promise<ModelCapabilities | undefined> {
+): Promise<CatalogModel | undefined> {
   try {
     const plan = resolveProviderPlan(opts, ctx);
     const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
@@ -192,7 +192,7 @@ export async function resolveModelCapabilities(
       if (attempt > 0) await delay(CAPABILITY_RETRY_DELAY_MS);
       const models = await requestCatalog(name, probeCtx);
       if (models === undefined) continue;
-      return modelCapabilities(models.find((m) => m.id === plan.modelId || m.id === wanted));
+      return models.find((m) => m.id === plan.modelId || m.id === wanted);
     }
     return undefined;
   } catch {

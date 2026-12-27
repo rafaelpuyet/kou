@@ -1,7 +1,8 @@
 import {
   createProvider,
   loadProvidersCatalog,
-  resolveModelCapabilities,
+  modelCapabilities,
+  resolveModelMetadata,
   splitModelId,
   UNKNOWN_MODEL_CAPABILITIES,
 } from "../../llm/provider.js";
@@ -9,7 +10,9 @@ import type { ModelCapabilities } from "../../llm/provider.js";
 import { withMediaLearning } from "../../llm/media-learning.js";
 import {
   forgetProviderCapabilities as deleteProviderCapabilities,
+  loadContextWindows,
   loadModelCapabilities,
+  saveContextWindow,
   saveModelCapabilities,
 } from "./model-capabilities-store.js";
 import { hasCredential } from "../../llm/credentials.js";
@@ -35,6 +38,7 @@ import {
   type ModelProfiles,
   type ResolvedModel,
 } from "../../llm/model-profiles.js";
+import { normalizeWindow, resolveContextWindow } from "../../session/context-window.js";
 import { getSession } from "../../session/index.js";
 import { log } from "../../logger.js";
 import { NO_MODEL_CONFIGURED } from "../config.js";
@@ -115,6 +119,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   const CAPABILITY_FIELDS = ["vision", "audio", "video", "documents"] as const;
   const capabilities: ModelCapabilities = { ...UNKNOWN_MODEL_CAPABILITIES };
   const capabilityCache = new Map<string, ModelCapabilities>();
+  let contextWindows = new Map<string, number>();
 
   const applyCapabilities = (next: ModelCapabilities): void => {
     for (const field of CAPABILITY_FIELDS) {
@@ -191,46 +196,36 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
         `[model] could not forget capabilities for ${name}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-    for (const ref of [...capabilityCache.keys()]) {
-      if (ref.startsWith(prefix)) capabilityCache.delete(ref);
+    for (const known of [capabilityCache, contextWindows]) {
+      for (const ref of [...known.keys()]) if (ref.startsWith(prefix)) known.delete(ref);
     }
     applyDefaultCapabilities();
   };
 
-  /** Resolves targets without a stored row (or all targets when forced) and persists catalog results. */
-  const refreshCapabilities = (force = false): Promise<void> => {
-    const pending = [...capabilityRefs()].filter((id) => force || !capabilityCache.has(id));
-    if (pending.length === 0) {
-      applyDefaultCapabilities();
-      return Promise.resolve();
-    }
-    return Promise.all(
-      pending.map(async (id) => [id, await resolveModelCapabilities(providerOptionsFor(id))] as const),
-    ).then((resolved) => {
-      for (const [id, caps] of resolved) {
-        if (caps === undefined) continue;
-        const current = capabilityCache.get(id) ?? UNKNOWN_MODEL_CAPABILITIES;
-        const next: ModelCapabilities = { ...current };
-        const patch: ModelCapabilities = {};
-        for (const field of CAPABILITY_FIELDS) {
-          const value = caps[field];
-          if (value === undefined) continue;
-          if (!force && current[field] !== undefined) continue;
-          patch[field] = value;
-          next[field] = value;
-        }
-        if (Object.keys(patch).length === 0) continue;
-        capabilityCache.set(id, next);
-        try {
-          saveModelCapabilities(dataDir, id, patch, "catalog");
-        } catch (err) {
-          log.warn(
-            `[model] could not persist capabilities for ${id}: ${err instanceof Error ? err.message : String(err)}`,
-          );
-        }
+  /** Asks the catalog about targets it was never asked about and persists what it publishes. */
+  const refreshCapabilities = async (): Promise<void> => {
+    const pending = [...capabilityRefs()].filter((id) => !capabilityCache.has(id) || !contextWindows.has(id));
+    await Promise.all(pending.map(async (id) => {
+      const published = await resolveModelMetadata(providerOptionsFor(id));
+      if (published === undefined) return;
+      const current = capabilityCache.get(id) ?? UNKNOWN_MODEL_CAPABILITIES;
+      const patch: ModelCapabilities = {};
+      for (const [field, value] of Object.entries(modelCapabilities(published) ?? {})) {
+        if (current[field as keyof ModelCapabilities] === undefined) patch[field as keyof ModelCapabilities] = value;
       }
-      applyDefaultCapabilities();
-    });
+      const context = normalizeWindow(published.context) ?? 0;
+      contextWindows.set(id, context);
+      if (Object.keys(patch).length > 0) capabilityCache.set(id, { ...current, ...patch });
+      try {
+        saveContextWindow(dataDir, id, context);
+        saveModelCapabilities(dataDir, id, patch, "catalog");
+      } catch (err) {
+        log.warn(
+          `[model] could not persist metadata for ${id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }));
+    applyDefaultCapabilities();
   };
 
   const replaceModelProfiles = async (next: ModelProfiles): Promise<void> => {
@@ -273,6 +268,11 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     capabilities: { ...UNKNOWN_MODEL_CAPABILITIES },
   });
 
+  /** The person's own value, then what is published for the model, then its provider entry, then the default. */
+  const windowFor = (ref: string, target: ModelProfile["fallback"]): number => resolveContextWindow({
+    model: ref, contextWindow: target?.contextWindow ?? config.contextWindow ?? contextWindows.get(ref),
+  });
+
   /** Resolves the profile for one run: explicit profile/name > the chat session's profile > default. */
   const resolveModel = (
     ctx: { sessionId?: string; profile?: string } = {},
@@ -311,8 +311,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
       fallback: fallbackRef,
       reasoning: profile.primary.reasoning,
       fallbackReasoning: profile.fallback?.reasoning ?? profile.primary.reasoning,
-      contextWindowOverride: profile.primary.contextWindow ?? config.contextWindow ?? null,
-      fallbackContextWindowOverride: profile.fallback?.contextWindow ?? config.contextWindow ?? null,
+      contextWindowOverride: windowFor(primaryRef, profile.primary),
+      fallbackContextWindowOverride: windowFor(fallbackRef, profile.fallback),
       ...(modelError !== undefined ? { modelError } : {}),
       capabilities:
         modelError !== undefined
@@ -346,6 +346,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
       const stored = loadModelCapabilities(dataDir);
       capabilityCache.clear();
       for (const [ref, caps] of stored) capabilityCache.set(ref, caps);
+      contextWindows = loadContextWindows(dataDir);
     } catch (err) {
       log.warn(
         `[model] could not load stored capabilities: ${err instanceof Error ? err.message : String(err)}`,

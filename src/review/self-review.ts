@@ -143,6 +143,7 @@ Skills: ${opts.skillsDirs.join(", ")}
 interface SelfReviewDeps {
   onStepMessages?: Parameters<typeof runOnce>[0]["onStepMessages"];
   model: LanguageModel;
+  contextWindow?: number | undefined;
   system?: string;
   tools: ToolSet;
   snapshot: TranscriptMessage[];
@@ -240,6 +241,7 @@ export async function runSelfReview(deps: SelfReviewDeps): Promise<string> {
   messages.push({ role: "user", content: "Review the supplied evidence for durable improvements." });
   const r = await runOnce({
     model: deps.model,
+    contextWindow: deps.contextWindow,
     onStepMessages: deps.onStepMessages,
     ...(deps.system !== undefined && deps.system.trim() !== "" ? { system: deps.system } : {}),
     messages,
