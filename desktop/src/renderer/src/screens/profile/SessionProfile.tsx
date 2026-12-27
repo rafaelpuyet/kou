@@ -12,6 +12,7 @@ import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
 import { chatKey } from "../../store/chat";
 import { useSessionsStore } from "../../store/sessions";
+import { ProfileBar } from "./ProfileBar";
 import { SessionMedia } from "./SessionMedia";
 
 export function SessionProfile() {
@@ -95,6 +96,7 @@ function SessionDetails({ instanceId, session, only, offline }: { instanceId: st
   const current = session.modelProfile || "default";
   return (
     <div className="screen session-profile">
+      <ProfileBar />
       <div className="profile-body">
         <header className="session-profile-head">
           <SessionSeal mark={emblem} size={96} />

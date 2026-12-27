@@ -88,7 +88,7 @@ describe("chat header", () => {
     expect(status?.textContent).not.toContain("shell");
   });
 
-  it("opens the profile from the session title and leaves navigation to the sidebar", () => {
+  it("opens the profile from the header and leaves navigation to the sidebar", () => {
     const handlers = header();
     expect(screen.getByText("Agenda")).toBeTruthy();
     fireEvent.click(screen.getByText("Agenda"));

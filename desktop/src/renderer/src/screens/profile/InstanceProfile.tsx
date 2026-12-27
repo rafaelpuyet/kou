@@ -4,6 +4,7 @@ import { Icon } from "../../components/Icon";
 import { KouAvatar } from "../../components/KouAvatar";
 import { ProviderLogo } from "../../components/ProviderLogo";
 import { providerLabel } from "../../components/screens/helpers";
+import { ProfileBar } from "./ProfileBar";
 import { ProfileDevices } from "./ProfileDevices";
 import { ProfileInventory } from "./ProfileInventory";
 
@@ -39,6 +40,7 @@ export function InstanceProfile() {
 
   return (
     <div className="screen profile-screen">
+      <ProfileBar />
       <div className="screen-body profile-body" inert={confirmUnlink}>
         {!activeInstance ? (
           <p className="empty-note">{t("profile.noInstance")}</p>

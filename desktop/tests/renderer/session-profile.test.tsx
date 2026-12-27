@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProfileScreen } from "../../src/renderer/src/screens/ProfileScreen";
 import { parseHistoryPage } from "../../src/renderer/src/api/models";
@@ -82,6 +82,17 @@ it("shows what a session shared, its pending work and its model profile", async 
     expect(screen.getByRole("button", { name: "Model profile" }).textContent).toContain("Deep"),
   );
   fireEvent.click(screen.getByRole("button", { name: "Model profile" }));
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(useAppStore.getState().view).toBe("session");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(useAppStore.getState().view).toBe("chat");
+  act(() => useAppStore.setState({ view: "session" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(useAppStore.getState().view).toBe("chat");
+  act(() => useAppStore.setState({ view: "session" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Model profile" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Edit model profiles" }));
   expect(useAppStore.getState()).toMatchObject({
     view: "settings",
