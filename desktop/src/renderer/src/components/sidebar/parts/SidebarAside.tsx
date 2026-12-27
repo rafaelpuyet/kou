@@ -72,7 +72,10 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
         const dropAfter = dropping && filtered.findIndex((item) => item.id === drag.id) < index;
         const active = instance.id === activeId;
         const open = !searching && !closed.includes(instance.id);
-        const count = unread[instance.id] ?? 0;
+        const count = Math.max(
+          unread[instance.id] ?? 0,
+          sessionsOf(instance.id).reduce((sum, session) => sum + (sessionUnread[chatKey(instance.id, session.id)] ?? 0), 0),
+        );
         const chat = activeChatOf(instance.id);
         const attention = Object.entries(chats).reduce(
           (sum, [key, entry]) =>
@@ -160,7 +163,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     </span>
                   </span>
                 </span>
-                {badgeCount > 0 && (
+                {badgeCount > 0 && (compact || !open) && (
                   <span
                     className="badge sidebar-unread"
                     {...(badgeTitle

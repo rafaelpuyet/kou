@@ -149,7 +149,6 @@
   gap: 12px;
   height: 40px;
   padding: 0 10px;
-  font-weight: 500;
   border-radius: var(--radius-control);
   color: var(--text-2);
   transition: background var(--motion-fast), color var(--motion-fast);

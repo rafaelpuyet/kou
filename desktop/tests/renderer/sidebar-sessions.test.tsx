@@ -292,12 +292,15 @@ describe("sidebar sessions", () => {
     const { container } = render(<Sidebar />);
     expect(container.querySelector(".sidebar-attention")).toBeNull();
     expect(screen.queryByText("!")).toBeNull();
-    const instanceBadge = container.querySelector(".sidebar-instance .badge");
     const sessionBadge = container.querySelector(".sidebar-session .badge");
-    expect(instanceBadge?.textContent).toBe("1");
-    expect(instanceBadge?.getAttribute("title")).toBe("Action needed");
+    const instanceBadge = () => container.querySelector(".sidebar-instance .badge");
+    expect(instanceBadge()).toBeNull();
     expect(sessionBadge?.textContent).toBe("3");
     expect(sessionBadge?.getAttribute("title")).toBe("Action needed");
+    // A folded instance answers for the sessions it hides.
+    fireEvent.click(container.querySelector(".sidebar-row") as HTMLElement);
+    expect(instanceBadge()?.textContent).toBe("3");
+    expect(instanceBadge()?.getAttribute("title")).toBe("Action needed");
   });
 
   it("shows a friendly duplicate-name error in the create dialog", async () => {

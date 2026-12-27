@@ -16,7 +16,6 @@
 
 .sidebar-session-name {
   font-size: var(--text-ui);
-  font-weight: 600;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -162,9 +161,9 @@
 }
 
 .sidebar-row-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -194,6 +193,7 @@
 
 .sidebar-unread {
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .sidebar-context-menu {
@@ -242,7 +242,15 @@
   }
 
   .is-compact .sidebar-row {
+    position: relative;
     height: 54px;
+  }
+
+  .is-compact .sidebar-unread {
+    position: absolute;
+    top: 0;
+    right: -6px;
+    box-shadow: 0 0 0 2px var(--sidebar-bg);
   }
 
   .is-compact .sidebar-face {
@@ -334,12 +342,16 @@
 
 .emblem-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 
+.sidebar-session:is(.has-unread, .needs-action) .sidebar-session-name { font-weight: 600; }
 .sidebar-session.has-unread .sidebar-session-preview { color: var(--text); }
+.sidebar-session-main:has(.sidebar-unread):not(:has(.sidebar-session-preview)) .sidebar-session-top > :not(.sidebar-session-time) {
+  translate: 0 10px;
+}
 .sidebar-session.is-working .sidebar-session-working {
   color: var(--accent);
 }
 .sidebar-tools button:disabled { opacity: 1; background: none; color: var(--accent); }
-.sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text); font-weight: 600; }
+.sidebar-tools button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text); }
 .sidebar-tools button[aria-current="page"] svg { color: var(--accent); }
 .session-seal { position: relative; display: grid; place-items: center; flex: none; }
 .session-seal > * { grid-area: 1 / 1; }
