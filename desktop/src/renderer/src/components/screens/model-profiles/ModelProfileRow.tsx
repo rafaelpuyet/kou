@@ -7,6 +7,7 @@ import { ProviderLogo } from "../../ProviderLogo";
 import { ModelPicker } from "../model-fields/picker";
 import {
   catalogModelValue,
+  emptyTarget,
   reasoningLabel,
   splitCatalogChoice,
   targetLevels,
@@ -55,24 +56,17 @@ function TargetFields({
         provider: t("settings.modelProfileFallbackProvider"),
         model: t("settings.modelProfileFallbackModel"),
         reasoning: t("settings.modelProfileFallbackReasoning"),
-        context: t("settings.modelProfileFallbackContextWindow"),
       }
     : {
         provider: t("settings.modelProfileProvider"),
         model: t("settings.modelProfileModel"),
         reasoning: t("settings.modelProfileReasoning"),
-        context: t("settings.modelProfileContextWindow"),
       };
   const usePicker = hasCatalog && catalog !== null && !manual;
 
   function changeFromPicker(value: string) {
     if (value === "" && fallback) {
-      onTargetChange(side, {
-        provider: "",
-        model: "",
-        reasoning: "provider-default",
-        contextWindow: "",
-      });
+      onTargetChange(side, emptyTarget());
       return;
     }
     onTargetChange(
@@ -156,44 +150,23 @@ function TargetFields({
           ) : null}
         </>
       )}
-      <div className="model-profile-grid-2">
-        <div className="field">
-          <label className="field-label" htmlFor={`${prefix}-reasoning`}>
-            {labels.reasoning}
-          </label>
-          <select
-            id={`${prefix}-reasoning`}
-            className="input"
-            value={target.reasoning}
-            disabled={saving}
-            onChange={(event) => onTargetChange(side, { reasoning: event.target.value })}
-          >
-            {targetLevels(target, catalog).map((level) => (
-              <option key={level} value={level}>
-                {reasoningLabel(level, t)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field-label" htmlFor={`${prefix}-context`}>
-            {labels.context}
-          </label>
-          <input
-            id={`${prefix}-context`}
-            className="input"
-            inputMode="numeric"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={t("settings.modelProfileContextAuto")}
-            value={target.contextWindow}
-            disabled={saving}
-            onChange={(event) =>
-              onTargetChange(side, { contextWindow: event.target.value })
-            }
-          />
-          <span className="field-hint">{t("settings.modelProfileContextHint")}</span>
-        </div>
+      <div className="field">
+        <label className="field-label" htmlFor={`${prefix}-reasoning`}>
+          {labels.reasoning}
+        </label>
+        <select
+          id={`${prefix}-reasoning`}
+          className="input"
+          value={target.reasoning}
+          disabled={saving}
+          onChange={(event) => onTargetChange(side, { reasoning: event.target.value })}
+        >
+          {targetLevels(target, catalog).map((level) => (
+            <option key={level} value={level}>
+              {reasoningLabel(level, t)}
+            </option>
+          ))}
+        </select>
       </div>
     </>
   );
@@ -231,12 +204,7 @@ export function ModelProfileRow({
   }, [row.fallback]);
 
   function removeFallback() {
-    onTargetChange("fallback", {
-      provider: "",
-      model: "",
-      reasoning: "provider-default",
-      contextWindow: "",
-    });
+    onTargetChange("fallback", emptyTarget());
     setFallbackOpen(false);
   }
 

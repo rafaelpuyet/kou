@@ -23,6 +23,10 @@ export function modelRef(provider: string, model: string): string {
   return modelValue.startsWith(`${providerValue}/`) ? modelValue : `${providerValue}/${modelValue}`;
 }
 
+function keptWindow(provider: string, model: string, previous: ModelTarget | null | undefined): number | null {
+  return previous && modelRef(previous.provider, previous.model) === modelRef(provider, model) ? previous.contextWindow : null;
+}
+
 function primaryTarget(patch: DefaultProfilePatch, previous: ModelTarget | undefined): ModelTarget {
   const provider = patch.provider.trim();
   let model = patch.model.trim();
@@ -31,7 +35,7 @@ function primaryTarget(patch: DefaultProfilePatch, previous: ModelTarget | undef
     model = model.slice(provider.length + 1);
   }
   const reasoning = patch.reasoning?.trim() || previous?.reasoning || "provider-default";
-  return { provider, model, reasoning, contextWindow: previous?.contextWindow ?? null };
+  return { provider, model, reasoning, contextWindow: keptWindow(provider, model, previous) };
 }
 
 function fallbackTarget(
@@ -50,7 +54,7 @@ function fallbackTarget(
     provider,
     model,
     reasoning: previous?.reasoning || "provider-default",
-    contextWindow: previous?.contextWindow ?? null,
+    contextWindow: keptWindow(provider, model, previous),
   };
   if (modelRef(fallback.provider, fallback.model) === modelRef(primary.provider, primary.model)) {
     return null;

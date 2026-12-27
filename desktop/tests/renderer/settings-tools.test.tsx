@@ -63,7 +63,7 @@ function serverSettings(overrides: Partial<ServerSettings> = {}): ServerSettings
 const defaultProfile: ModelProfile = {
   id: "default",
   name: "Default",
-  primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: null },
+  primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: 64000 },
   fallback: null,
 };
 
@@ -304,9 +304,6 @@ it("adds, saves and removes model profiles from the unified models section", asy
   });
   fireEvent.click(within(added).getByRole("option", { name: 'Use "openai/gpt-5"' }));
   fireEvent.change(within(added).getByLabelText("Reasoning"), { target: { value: "high" } });
-  fireEvent.change(within(added).getByLabelText("Context window override"), {
-    target: { value: "128000" },
-  });
   fireEvent.click(within(added).getByRole("button", { name: "Add fallback" }));
   fireEvent.click(within(added).getByRole("button", { name: "Fallback" }));
   fireEvent.change(within(added).getByLabelText("Search or type a model"), {
@@ -321,12 +318,12 @@ it("adds, saves and removes model profiles from the unified models section", asy
       {
         id: "default",
         name: "Default",
-        primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: null },
+        primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: 64000 },
         fallback: null,
       },
       {
         name: "deep",
-        primary: { provider: "openai", model: "gpt-5", reasoning: "high", contextWindow: 128000 },
+        primary: { provider: "openai", model: "gpt-5", reasoning: "high", contextWindow: null },
         fallback: {
           provider: "openai",
           model: "gpt-5-mini",
@@ -348,7 +345,7 @@ it("adds, saves and removes model profiles from the unified models section", asy
       {
         id: "default",
         name: "Default",
-        primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: null },
+        primary: { provider: "oc-go", model: "main/model", reasoning: "provider-default", contextWindow: 64000 },
         fallback: null,
       },
     ]),

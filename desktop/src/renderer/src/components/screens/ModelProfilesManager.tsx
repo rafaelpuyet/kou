@@ -8,6 +8,7 @@ import { useAppStore } from "../../store/app";
 import { ModelProfileRow } from "./model-profiles/ModelProfileRow";
 import {
   emptyTarget,
+  patchTarget,
   payloadFromRows,
   rowErrorKey,
   rowsFrom,
@@ -163,7 +164,7 @@ export function ModelProfilesManager({
   ) {
     setRows((current) =>
       current.map((row) =>
-        row.key === key ? { ...row, [side]: { ...row[side], ...patch } } : row,
+        row.key === key ? { ...row, [side]: patchTarget(row[side], patch) } : row,
       ),
     );
     clearError();

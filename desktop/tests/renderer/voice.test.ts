@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ServerSettings } from "../../src/renderer/src/api/models";
 import { parseServerSettings } from "../../src/renderer/src/api/models";
 import {
-  formatTokens,
-  parseContextOverride,
-} from "../../src/renderer/src/components/screens/tuning";
-import {
   DEFAULT_STT_MODEL,
   DEFAULT_VOICE_DRAFT,
   draftFromSettings,
@@ -353,18 +349,5 @@ describe("server settings parsing", () => {
     });
     expect(legacy?.voice.models.stt.state).toBe("idle");
     expect(legacy?.stt.baseUrl).toBe("");
-  });
-});
-
-describe("context tuning", () => {
-  it("parses the context override and computes compaction values", () => {
-    expect(parseContextOverride("")).toEqual({ ok: true, value: null });
-    expect(parseContextOverride("8192")).toEqual({ ok: true, value: 8192 });
-    expect(parseContextOverride("999")).toEqual({ ok: false });
-    expect(parseContextOverride("10000001")).toEqual({ ok: false });
-    expect(parseContextOverride("12.5")).toEqual({ ok: false });
-    expect(parseContextOverride("abc")).toEqual({ ok: false });
-    expect(formatTokens(102400, "en")).toBe("102,400");
-    expect(formatTokens(102400, "es")).toBe("102.400");
   });
 });

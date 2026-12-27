@@ -6,7 +6,6 @@ import type {
 } from "../../../api/models";
 import type { MessageKey } from "../../../i18n";
 import { modelRef } from "../../../lib/modelProfiles";
-import { parseContextOverride } from "../tuning";
 import { levelLabel, modelLevels, providerName, type Translate } from "../helpers";
 
 export const REASONING_LEVELS = [
@@ -24,7 +23,8 @@ export interface TargetRow {
   provider: string;
   model: string;
   reasoning: string;
-  contextWindow: string;
+  /** Saved by earlier versions: it is kept while its model is, and no longer edited. */
+  contextWindow: number | null;
 }
 
 export interface ProfileRow {
@@ -36,7 +36,7 @@ export interface ProfileRow {
 }
 
 export function emptyTarget(): TargetRow {
-  return { provider: "", model: "", reasoning: "provider-default", contextWindow: "" };
+  return { provider: "", model: "", reasoning: "provider-default", contextWindow: null };
 }
 
 function targetRowFrom(target: ModelTarget): TargetRow {
@@ -44,8 +44,14 @@ function targetRowFrom(target: ModelTarget): TargetRow {
     provider: target.provider,
     model: target.model,
     reasoning: target.reasoning || "provider-default",
-    contextWindow: target.contextWindow === null ? "" : String(target.contextWindow),
+    contextWindow: target.contextWindow,
   };
+}
+
+export function patchTarget(target: TargetRow, patch: Partial<TargetRow>): TargetRow {
+  const next = { ...target, ...patch };
+  const sameModel = modelRef(next.provider, next.model) === modelRef(target.provider, target.model);
+  return sameModel ? next : { ...next, contextWindow: null };
 }
 
 export function rowsFrom(profiles: ModelProfile[], nextId: () => number): ProfileRow[] {
@@ -67,14 +73,10 @@ export function rowErrorKey(row: ProfileRow, allRows: ProfileRow[]): MessageKey 
   }
   if (row.primary.provider.trim() === "") return "settings.modelProfileProviderRequired";
   if (row.primary.model.trim() === "") return "settings.modelProfileModelRequired";
-  if (!parseContextOverride(row.primary.contextWindow).ok) return "settings.contextWindowInvalid";
   const fallbackProvider = row.fallback.provider.trim();
   const fallbackModel = row.fallback.model.trim();
   if ((fallbackProvider === "") !== (fallbackModel === "")) {
     return "settings.modelProfileFallbackIncomplete";
-  }
-  if (fallbackProvider !== "" && !parseContextOverride(row.fallback.contextWindow).ok) {
-    return "settings.contextWindowInvalid";
   }
   return null;
 }
@@ -139,12 +141,11 @@ export function catalogModelValue(target: TargetRow, catalog: ModelCatalog | nul
 }
 
 function targetPayload(target: TargetRow): ModelTarget {
-  const parsed = parseContextOverride(target.contextWindow);
   return {
     provider: target.provider.trim(),
     model: target.model.trim(),
     reasoning: target.reasoning || "provider-default",
-    contextWindow: parsed.ok ? parsed.value : null,
+    contextWindow: target.contextWindow,
   };
 }
 
@@ -169,13 +170,11 @@ export function signature(rows: ProfileRow[]): string {
         provider: row.primary.provider.trim(),
         model: row.primary.model.trim(),
         reasoning: row.primary.reasoning,
-        contextWindow: row.primary.contextWindow.trim(),
       },
       fallback: {
         provider: row.fallback.provider.trim(),
         model: row.fallback.model.trim(),
         reasoning: row.fallback.reasoning,
-        contextWindow: row.fallback.contextWindow.trim(),
       },
     })),
   );
