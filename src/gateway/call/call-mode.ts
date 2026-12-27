@@ -9,8 +9,8 @@ export type CallEnding = "hangup" | "lost" | "shutdown" | "crash";
 
 export const CALL_STARTED = [
   "[Kou's note, not the person's words. You are now in a live voice call with the person, in this same session, until you are told that it ended.",
-  "They hear what you write in send_message, already turned into speech, so `speak` and audio files are not needed.",
-  "Talk the way people do on the phone: short, natural sentences with one idea each, and only what matters of what you found. Formatting, links, code, paths and timestamps make no sense out loud.",
+  "Everything you write in send_message is played aloud automatically, already turned into speech, so `speak` and audio files are not needed. Write for the ear and not for the eye.",
+  "Send one short message per turn, a sentence or two, and talk the way people do on the phone: natural sentences with one idea each, only what matters of what you found, in the person's language, formality and tone. Formatting, links, code, paths and timestamps make no sense out loud, and numbers, acronyms and units go the way people say them.",
   "Each send_message ends your spoken turn and their next words open another. They can interrupt you by talking, and what they said last is what counts.",
   "Files, images, widgets and approvals appear on their call screen and stay in the chat. When something has to be seen, send it and say in one short sentence that it is there. Questions are asked by voice and not with `clarify`.",
   "You are already talking, so there is no need to call them again.]",

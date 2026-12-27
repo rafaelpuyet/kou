@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CLOSING_STANCE } from "./guidance.js";
+import { CALL_STARTED } from "../gateway/call/call-mode.js";
 import { buildToolPreview, formatToolProgress, isSilentToolProgress, toolEmoji } from "./tool-preview.js";
 import { getFrozenSystem } from "./system.js";
 import { buildSkillsIndex, buildSystemPrompt } from "../memory/loader.js";
@@ -13,7 +14,7 @@ import { withDir } from "../testing/tmp.js";
 
 const CHAT_TOOLS = [
   "read", "write", "edit", "bash", "process_manage", "search_files", "search_history", "browser", "vault", "computer", "codemode",
-  "memory", "manual", "record", "skill", "todo", "routine", "sessions", "delegate_task", "clarify", "widget", "call", "send_message",
+  "memory", "manual", "record", "skill", "todo", "routine", "sessions", "delegate_task", "clarify", "widget", "call", "speak", "send_message",
 ];
 const RUN_TOOLS = CHAT_TOOLS.filter((name) => name !== "clarify" && name !== "send_message");
 const PROFILE = { soul: "SOUL", user: "", memory: "" };
@@ -29,9 +30,16 @@ describe("the induction", () => {
     assert.match(base(chat), /Don't overthink\./);
 
     assert.match(chat, /## Talking to them[\s\S]+never appears in a message unless they ask where something is stored/);
+    assert.match(chat, /never more than four[\s\S]*thirty to forty characters/);
+    assert.match(chat, /## Audio[\s\S]*fifteen to thirty seconds[\s\S]*A minute is the most/);
+    assert.match(chat, /## Widgets[\s\S]*easier to see than to explain[\s\S]*short labels and sentences, never paragraphs/);
+    assert.match(chat, /## Calls[\s\S]*played aloud automatically[\s\S]*one short message per turn/);
+    assert.match(chat, /in every channel[\s\S]*card and an audio both fit/);
+    assert.match(chat, /## Subagents[\s\S]*from the moment the work is long enough to take several steps[\s\S]*this one stays clean[\s\S]*must need nothing from the person while it runs/);
+    assert.match(chat, /goes to a subagent so this context stays clean/);
     for (const prompt of background) {
       assert.match(prompt, /## What the person reads[\s\S]+carries only text/);
-      assert.doesNotMatch(prompt, /## Talking to them|`send_message`|`clarify`|## Widgets/);
+      assert.doesNotMatch(prompt, /## Talking to them|`send_message`|`clarify`|## Widgets|## Audio/);
     }
     for (const prompt of [chat, ...background]) assert.match(prompt, /it has to sound like them/);
     assert.match(subagent, /your answer goes back to it/);
@@ -47,6 +55,12 @@ describe("the induction", () => {
     const chat = buildSystemPrompt({ ...PROFILE, channel: "push", tools: CHAT_TOOLS });
     const headings: string[] = chat.match(/^#{1,2} .+$/gm) ?? [];
     assert.deepEqual(headings.filter((heading, i) => headings.indexOf(heading) !== i), []);
+  });
+
+  it("tells a live call that everything written is spoken and one short message is the turn", () => {
+    assert.match(CALL_STARTED, /played aloud automatically/);
+    assert.match(CALL_STARTED, /one short message per turn/);
+    assert.match(CALL_STARTED, /formality and tone/);
   });
 
   it("keeps the shape of a watch, the outside content and the credential limits", () => {

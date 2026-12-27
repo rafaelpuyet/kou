@@ -42,9 +42,11 @@ describe("widget tool", () => {
           /<form data-prompt=/,
           /fetch, XMLHttpRequest, WebSocket/,
           /Local files and file:\/\/ URLs are not available/,
+          /Keep the wording short, as in a chat message/,
         ]) {
           assert.match(rulesText, pattern);
         }
+        assert.equal(rulesText.match(/Keep actions few and clear/g)?.length, 1, "actions guidance appears once");
         assert.ok(rulesText.trimEnd().endsWith(VIEW_RULES_END));
         assert.doesNotMatch(rulesText, /## Examples|Agenda card:|Dashboard:|<article>/);
 

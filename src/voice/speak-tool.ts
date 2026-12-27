@@ -32,10 +32,11 @@ export function createSpeakTool(deps: SpeakToolDeps): Tool {
   return tool({
     description:
       `Synthesizes text to speech into an audio file (engine: ${current().provider}; wav or the provider's format in <dataDir>/voice) and returns its path. It sends nothing: the audio reaches the person only if you attach that path with a \`MEDIA:/absolute/path\` marker in a send. ` +
-      "`text` is read aloud, not displayed: the voice pronounces the characters it is given and never interprets them. Write what should be heard — no markdown, emoji, links or code fences, and numbers, acronyms, symbols, decimals and units spelled the way they are said (locale included: `1,13` and `5.000` in Spanish, `one point one three` in English).",
+      "`text` is read aloud, not displayed: the voice pronounces the characters it is given and never interprets them. Write what should be heard — no markdown, emoji, links or code fences, and numbers, acronyms, symbols, decimals and units spelled the way they are said (locale included: `1,13` and `5.000` in Spanish, `one point one three` in English)." +
+      " An audio usually lasts 15 to 30 seconds (about 200 to 450 characters or 35 to 75 words) and a minute at most (about 600 to 900 characters or 100 to 150 words); longer material belongs in a document or a card.",
     inputSchema: zodSchema(
       z.object({
-        text: z.string().min(1).max(5000).optional().describe("Text to synthesize (1-5000 chars)"),
+        text: z.string().min(1).max(5000).optional().describe("Text to synthesize (1-5000 chars). Aim for 15 to 30 seconds of speech, a minute at most"),
         voice: z.string().min(1).max(200).optional().describe("Local Phonon voice name, e.g. 'Noa' or 'Iker'"),
         language: z.string().min(2).max(10).optional().describe("Language of the local voice, e.g. 'es'"),
         provider: z.string().min(1).max(40).optional().describe(`Engine to use (${engines})`),

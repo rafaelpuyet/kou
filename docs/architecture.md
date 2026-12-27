@@ -114,7 +114,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    pieces combine, how to think and what is reserved for the person. The role's own work follows
    (`src/agent/guidance.ts`), then one section per capability, included only when the run has its
    tools (`src/agent/tool-guidance.ts`). A section stands on its own and explains when the
-   capability is the right thing, how it behaves and how it ends. Arguments live in the tool
+   capability is the right thing, how it behaves and how it ends. Chat guidance also sets how talking to the person works: short bubbles (usually two or three, never more than four, one or two lines around 30–40 characters as the high range), audio for what cannot be shortened (usually 15–30 seconds, a minute at most) and widgets for what is easier to see than to explain, with the person's own style carried across channels. Arguments live in the tool
    descriptions, and formats and procedures in the `kou-ops` skill, so each fact is written once.
    Routine runs, task reviews and Dreaming end with the text of their role.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
@@ -946,7 +946,7 @@ background. `openai` posts `{model, input, voice, response_format}` to
 `<baseUrl>/audio/speech` with an optional bearer key; live calls request `wav` directly instead
 of converting with ffmpeg. External command engines keep `{text}`/`{output}` arguments. Audio
 lands in `<dataDir>/voice/` so the gateway delivers it the same way; call and voice-test audio is
-deleted once read. Failures aggregate the
+deleted once read. The `speak` guidance and tool description give soft length targets (usually 15–30 seconds, a minute at most, written to be heard); the only hard limit is 5000 characters per call. Failures aggregate the
 concrete error of every attempt; the removed `edge` provider receives an explanation instead of
 a silent fallback.
 
@@ -1011,8 +1011,7 @@ releases the pause after 350 ms. The detector retains up to 640 ms before onset 
 25 quiet frames (800 ms). Other speakers can still trigger it. When speech resumes during
 transcription, the server retranscribes the combined audio up to the 30-second limit. It never
 resubmits text already passed to the agent. The audio is wrapped as WAV and transcribed with the channel's normal ladder. A note
-(`src/gateway/call/call-mode.ts`) tells the agent that a call started, whoever placed it, with how to
-speak in it, and another that it ended, how it ended and that it writes in the chat again. They are
+(`src/gateway/call/call-mode.ts`) tells the agent that a call started, whoever placed it, with how to speak in it (one short message per turn, written for the ear because every send is spoken automatically), and another that it ended, how it ended and that it writes in the chat again. They are
 stored as rows named `call`, apart from what the person says (`voice`), so no reader takes them for
 the person's words. The reason a worker gives for calling is quoted there inside `<untrusted>`. Both stay
 in the session history, so the system prompt and its cached prefix never change. The route speaks only what the agent sent with

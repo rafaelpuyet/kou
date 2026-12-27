@@ -46,7 +46,7 @@ describe("a turn's prompt", () => {
       ]) {
         assert.ok(first.system.includes(marker), marker);
       }
-      assert.match(first.system, /Give each idea its own bubble/);
+      assert.match(first.system, /never more than four/);
       assert.ok(first.system.trimEnd().endsWith(CLOSING_STANCE), "the stance is the last thing read");
 
       const cached = await getFrozenSystem(opts);

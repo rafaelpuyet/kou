@@ -35,7 +35,7 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
 
   const widget = tool({
       description:
-        "Delivers an inline widget in the current chat. Use it when structure or interaction makes the result easier to understand or use. " +
+        "Delivers an inline widget in the current chat, a card for what is easier to see than to explain. Use it when structure or interaction makes the result easier to understand or use. " +
         "Read the design and interaction contract with rules before composing. Use show to deliver a complete themed HTML fragment with CSS and JavaScript, or a standalone SVG, that runs in the isolated widget sandbox. " +
         "Local controls explore the supplied data without another turn. Buttons and forms can send a clearly described follow-up message. " +
         "If the rules are missing from the current context, show returns them without delivering. Check the result before retrying.",

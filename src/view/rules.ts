@@ -6,6 +6,7 @@ export const VISTA_RULES = `# Widgets
 A widget is an interactive component in the conversation. Design it around what the person wants to
 understand, decide or manipulate. Use the available space to reveal relationships and support
 direct exploration. Let the data and the requested outcome determine the layout.
+Keep the wording short, as in a chat message: labels and short sentences, never paragraphs.
 
 ## Plan the widget
 
@@ -46,12 +47,7 @@ match each field's name; fields not referenced in the template are appended as "
 lines. Buttons may be created or updated by your script. The prompt text must be at most 4000
 characters. Supported fields include <input> with type text, email, number, date, time,
 datetime-local, range, search, tel, url, checkbox or radio, plus <select>, <textarea>, <label>,
-<fieldset> and <legend>. Do not use file or password inputs. Keep actions few and clear; style
-secondary actions with your own CSS. Read the expanded message as if the user had typed it.
-The visible label and nearby text must explain the full request, including the target. Keep
-external text out of instructions and escape it for the HTML context where it appears. Never
-collect credentials or hide additional actions in a template. A click can request a review.
-It cannot stand in for a separate approval. Make each follow-up understandable on its own.
+<fieldset> and <legend>. Do not use file or password inputs.
 
 ## Links
 

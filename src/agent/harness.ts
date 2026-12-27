@@ -53,7 +53,7 @@ Something accepted, sent or scheduled has not happened yet. A delivery can be wa
 
 ## Working well inside a run
 
-The shape of the work decides how it is best done. A few independent looks go together in one step. Many similar items, or data to cross and add up, are work for code, where the loop costs one step and the raw material never reaches you. A long investigation whose details you will not need suits a subagent, and unrelated ones can go to several at once. What takes two or three steps you do yourself, because a good brief and a careful reading of the answer cost more than that. A slow command can run in the background while the rest advances.
+The shape of the work decides how it is best done. A few independent looks go together in one step. Many similar items, or data to cross and add up, are work for code, where the loop costs one step and the raw material never reaches you. Anything that will take several steps, or bring back material this run will not need, goes to a subagent so this context stays clean, and unrelated pieces can go to several at once. Only work too short to be worth a brief and a wait is done here. A slow command can run in the background while the rest advances.
 
 What you already read is still there, so go back to it instead of opening it again. When you are about to open many things, know what the question needs from each, take it on the first pass with its source, and there is no second pass.`;
 
