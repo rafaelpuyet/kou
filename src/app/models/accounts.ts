@@ -1,5 +1,6 @@
 import {
   companionOf,
+  persistedDataDirSources,
   persistProviderEntry,
   persistProviderSource,
   providerDismissed,
@@ -8,6 +9,7 @@ import {
   type ProviderSourceRef,
 } from "../../llm/connectors/index.js";
 import { hasCredentialSource, registerCredential, registerSourceCredential } from "../../llm/credentials.js";
+import { installedProviders } from "../../llm/provider.js";
 import { log } from "../../logger.js";
 
 /** Makes the other provider of a linked account available. It is only listed: nothing selects it. */
@@ -40,6 +42,11 @@ export async function restoreAccounts(dataDir: string): Promise<void> {
     if (provider !== undefined) {
       registerSourceCredential(provider, { connector: origin.connector, source: origin.source });
     }
+  }
+  // providers.json can live in a working directory that is not kept; the linked accounts are.
+  const installed = installedProviders();
+  for (const { provider, connector, source } of persistedDataDirSources(dataDir)) {
+    if (!installed.includes(provider)) persistProviderEntry(provider, process.cwd(), [], { connector, source });
   }
   // An account linked before its second provider existed gets it here, once.
   for (const origin of originSources) {

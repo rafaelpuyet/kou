@@ -1233,7 +1233,8 @@ or the service supervisor, never from chat.
   block the source reference from persisting. At boot, references from `KOU_CONNECTOR_SOURCES`,
   `KOU_CONNECTOR_SOURCE`, legacy `providers.json` entries and the data-directory store are merged
   and registered, so an import from any paired device survives a restart even when the working
-  directory is not persistent. The credential is resolved from its original source on each request
+  directory is not persistent: an account linked there whose `providers.json` entry is missing gets it
+  written again. The credential is resolved from its original source on each request
   and no copy is stored in kou's files, settings, vault or chat. On boot, stale `providers.json`
   entries and `DATA_DIR/connector-sources.json` references that came from connectors no longer
   shipped are pruned automatically (each rewritten file keeps a `.bak` copy) and ignored, along

@@ -2,7 +2,7 @@
 // Zen existed, and removing either.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { clearCredentials, hasCredentialSource } from "../../llm/credentials.js";
@@ -69,6 +69,19 @@ it("lists Go and Zen from one link, each on its own", () =>
     await restart();
     assert.deepEqual([hasCredentialSource("opencode"), hasCredentialSource("opencode-zen")], [true, true]);
     for (const file of ["providers.json", "connector-sources.json"]) assert.equal(readFileSync(join(dir, file), "utf8").includes(KEY), false);
+  }));
+
+it("lists a linked account again when the installation lost its provider file, and never one removed", () =>
+  installation(async ({ dir, handlers, restart, json }) => {
+    await handlers.connectors.extract("opencode", "opencode:opencode-go");
+    const linked = json("providers.json");
+    await rm(join(dir, "providers.json"));
+    await restart();
+    assert.deepEqual(json("providers.json"), linked);
+    await handlers.providers.remove("opencode-zen");
+    await rm(join(dir, "providers.json"));
+    await restart();
+    assert.deepEqual(Object.keys(json("providers.json")), ["opencode"]);
   }));
 
 it("gives Zen to an account linked by an older version, and does not bring it back once removed", () =>
