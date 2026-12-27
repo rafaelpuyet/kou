@@ -75,6 +75,7 @@
 .agenda-filters button:hover,
 .agenda-filters button[aria-pressed="true"] {
   color: var(--text);
+  font-weight: 500;
 }
 
 .agenda-filters button[aria-pressed="true"] {
@@ -259,8 +260,6 @@
 
 .profile-section .section-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .profile-section .section-title span {
@@ -281,7 +280,7 @@
 
 .identity-provider strong {
   padding-left: var(--air-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .profile-select {

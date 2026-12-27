@@ -1,4 +1,6 @@
-/* Design tokens for the desktop app. Single source of truth. */
+/* Design tokens for the desktop app. Single source of truth.
+   The Inter files turn grid fitting off in their gasp table: fitted to whole pixels, 13 and 14px
+   text comes out narrower than 15px and reads as a second typeface. */
 
 @font-face {
   font-family: "Inter";
@@ -40,6 +42,7 @@
   --text-dialog-title: 16px;
   --text-thread-title: 20px;
   --text-title: 24px;
+  --text-section: 15px;
 
   /* Radii (theme.dart Radii). */
   --radius-bubble: 20px;

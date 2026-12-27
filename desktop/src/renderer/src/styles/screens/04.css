@@ -8,15 +8,12 @@
 
 .device-name strong {
   overflow-wrap: anywhere;
+  font-weight: 500;
 }
 
 .device-current {
-  padding: 2px var(--air-sm);
-  border-radius: var(--radius-sm);
-  background: var(--soft-action);
   color: var(--text-2);
   font-size: var(--text-meta);
-  font-weight: 500;
 }
 
 .device-meta {
@@ -45,7 +42,7 @@
   padding: 0;
   color: var(--text);
   font-size: var(--text-ui);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .segmented-field {

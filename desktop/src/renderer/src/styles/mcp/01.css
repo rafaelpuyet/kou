@@ -16,21 +16,20 @@
 
 .mcp-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--air-md);
-}
-
-.mcp-head-text {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--air-xs);
+  gap: 6px var(--air-md);
 }
 
 .mcp-head .screen-title {
   font-size: 24px;
   letter-spacing: -.03em;
+}
+
+.mcp-head .mcp-hint {
+  order: 1;
+  flex-basis: 100%;
 }
 
 .mcp-hint,

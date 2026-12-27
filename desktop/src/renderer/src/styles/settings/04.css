@@ -91,7 +91,7 @@
 .model-profile-name {
   color: var(--text);
   font-size: var(--text-ui);
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
   transition: color var(--motion-fast) ease;
 }
@@ -213,6 +213,21 @@
 .model-profile-provider-row {
   flex-direction: row;
   justify-content: space-between;
+}
+
+.provider-linked {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-linked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--hair);
 }
 
 .model-profile-picker-row .picker,

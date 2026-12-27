@@ -48,10 +48,8 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
   return (
   <div className="mcp-panel">
     <header className="mcp-head">
-      <div className="mcp-head-text">
-        <h1 className="screen-title">{t("integrations.title")}</h1>
-        <p className="mcp-hint">{local ? t("integrations.hint") : t("mcp.remoteReadOnly")}</p>
-      </div>
+      <h1 className="screen-title">{t("integrations.title")}</h1>
+      <p className="mcp-hint">{local ? t("integrations.hint") : t("mcp.remoteReadOnly")}</p>
       <div className="mcp-head-actions">
         <button
           type="button"

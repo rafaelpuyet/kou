@@ -262,7 +262,7 @@ it("lets a local profile revoke another device but not itself", async () => {
     .mockResolvedValueOnce({ devices: [self, other, old], selfId: "self" })
     .mockResolvedValue({ devices: [self, old], selfId: "self" });
   const revoke = vi.fn(async () => undefined);
-  vi.stubGlobal("kou", { devices: { revoke }, host: { config: async () => null } });
+  vi.stubGlobal("kou", { devices: { revoke }, host: { providers: async () => [], config: async () => null } });
 
   render(<ProfileScreen />);
   expect(await screen.findByText("Phone")).toBeTruthy();
