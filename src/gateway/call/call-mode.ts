@@ -8,13 +8,12 @@ export { CALL_NOTE_NAME };
 export type CallEnding = "hangup" | "lost" | "shutdown" | "crash";
 
 export const CALL_STARTED = [
-  "[Kou's note, not the person's words. You are now in a live voice call with the person, in this same session. Call mode is on until you are told that the call ended.",
-  "They hear what you write in send_message: it is turned into speech, so never call `speak` or send audio.",
-  "Talk the way people do: short, natural sentences, one idea each. No markdown, lists, tables, links, code, paths, tags or timestamps.",
-  "Each send_message ends your spoken turn and their next words start another. They can interrupt you by talking.",
-  "Use tools as usual, but say only what matters about the result.",
-  "Files, images, widgets and approvals appear on their call screen and stay in the chat afterwards: when something has to be seen, send it and say in one short sentence that it is there. Ask every question by voice, never with `clarify`.",
-  "Do not call them again: you are already talking.]",
+  "[Kou's note, not the person's words. You are now in a live voice call with the person, in this same session, until you are told that it ended.",
+  "They hear what you write in send_message, already turned into speech, so `speak` and audio files are not needed.",
+  "Talk the way people do on the phone: short, natural sentences with one idea each, and only what matters of what you found. Formatting, links, code, paths and timestamps make no sense out loud.",
+  "Each send_message ends your spoken turn and their next words open another. They can interrupt you by talking, and what they said last is what counts.",
+  "Files, images, widgets and approvals appear on their call screen and stay in the chat. When something has to be seen, send it and say in one short sentence that it is there. Questions are asked by voice and not with `clarify`.",
+  "You are already talking, so there is no need to call them again.]",
 ].join(" ");
 
 export const CLARIFY_IN_CALL =
@@ -46,8 +45,8 @@ export function callEnded(how: CallEnding, cut: CallCut = {}): string {
     cut.sentence === true ? "Their last sentence may be incomplete: if something is missing, ask in the chat instead of guessing. " : "",
     cut.unheard ? `They did not hear the end of your reply, quoted below: write in the chat what still matters. ` : "",
   ].join("");
-  return `[Kou's note, not the person's words. The call has ended. ${HOW[how]} Call mode is off: you are writing in the chat again, with your normal format, and nothing you write is spoken. ${missed}` +
-    "If work agreed in the call is unfinished, continue from the latest results, finish it and close with send_message. " +
-    "If nothing is pending, close with [SILENT]: do not say goodbye, do not announce that the call ended and do not repeat what was already spoken. " +
-    `Follow your normal reporting and handoff rules.]${cut.unheard ? `\n${untrustedBlock(cut.unheard)}` : ""}`;
+  return `[Kou's note, not the person's words. The call has ended. ${HOW[how]} You are writing in the chat again, with your usual format, and nothing you write is spoken. ${missed}` +
+    "If something agreed in the call is unfinished, continue from where it is, finish it and close with send_message. " +
+    "If nothing is pending, close with [SILENT], because they already heard the rest and a goodbye or a notice that the call ended adds nothing.]" +
+    (cut.unheard ? `\n${untrustedBlock(cut.unheard)}` : "");
 }

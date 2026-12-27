@@ -69,7 +69,7 @@ describe("a turn's prompt", () => {
       assert.equal((await getFrozenSystem(opts)).fromCache, true, "switching back serves the cached prompt");
       assert.equal((await getFrozenSystem({ ...opts, model: "other" })).fromCache, true, "the other model keeps its cached prompt");
       const call = await getFrozenSystem({ ...opts, channel: "call" });
-      assert.match(call.system, /In speech, use natural spoken sentences/);
+      assert.ok(call.system.includes("Platform: call"));
       assert.equal((await getFrozenSystem({ ...opts, channel: "call" })).fromCache, true);
       assert.equal((await getFrozenSystem({ ...opts, contextWindow: 32_000 })).fromCache, false);
       assert.equal((await getFrozenSystem({ ...opts, contextWindow: 32_000 })).fromCache, true);

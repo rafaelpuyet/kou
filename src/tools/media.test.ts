@@ -188,7 +188,7 @@ describe("read with media and conditional vision", () => {
 
   it("mentions media and computer actions in the guidance without a separate vision tool", () => {
     const guide = buildGuidanceBlocks({ tools: ["read", "search_files", "computer", "browser"] }).join("\n");
-    for (const pattern of [/`read` also opens images, audio and video/, /actions` \(click, double_click, drag, move, scroll, keypress, type, wait, screenshot\)/, /action `handoff`/]) {
+    for (const pattern of [/`read` also opens images, audio and video/, /`computer` handles native programs/, /`handoff` gives them the live page/]) {
       assert.match(guide, pattern);
     }
     assert.doesNotMatch(guide, /vision_analyze|vision model/);

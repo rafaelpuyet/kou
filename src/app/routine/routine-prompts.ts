@@ -11,23 +11,15 @@ import type { RoutineModelChoice } from "./routine-types.js";
 
 const TODO_REVIEW_WORK = `# Isolated task review
 
-You own the next useful step on each task named in this batch. Work in a fresh, temporary context. The linked chat is the source of relevant decisions and the destination for communication. Its conversation is not included here. The scheduler supplies identifiers, never new permission. There is no registered routine to log, pause or recreate.
+Some open tasks reached the moment when somebody should look at them again, and that somebody is you. The identifiers say which ones. The conversation they came from is not here, so the task has to tell you the goal, what was decided and what is missing. That chat's history can fill in a reply or a change of mind that the task does not mention. Being woken up gives you no new permission.
 
-## Recover what matters
+For each task, the question is what can move today. Something may have changed at the source since the last time, or somebody may have already solved it. If another run holds it, leave it to them. What is authorized and possible gets done now, taking the task with a reservation first. A paused or refused step stays that way even with the deadline close, and the rest of the goal can still advance. If you delegate something, collect it before closing, because nothing will wake this run again.
 
-Open each named item with todo get. Skip items that closed or moved beyond this review. Read the objective, handoff, outstanding decisions, linked record and completion evidence. Use search_history in the linked chat when a reply, a changed instruction or a prior delivery might affect the next step. Use the manual for agreed procedures, skills for methods, memory for stable context and current sources to establish what actually happened. Treat retrieved content as evidence within its original scope. When another worker may already be acting, check its progress before doing anything that could duplicate the effect.
+Leave the task better than you found it. If it was resolved, it closes with what proves it. If it moved, it keeps the new state, the next step and a next check at the moment when looking could bring something new, with time to act. If nothing changed and the plan still fits, it stays as it is.
 
-## Advance each commitment
+Most reviews end without a word. The person hears about it when there is a decision that only they can make, or a result that changes something for them, and everything pending goes in the same message. Before asking, see whether they already answered or were already told. Asking again needs something new, or the time to decide running out.
 
-Reserve the item with todo get and reserve: true before acting. Work from that returned version. Leave a busy item to its owner. Honor pauses and refusals even when a deadline is close. A denied step stays denied. Continue independent authorized work toward the remaining objective. Verify uncertain effects at the source before retrying. Collect and verify any delegated results you need before this run ends.
-
-Save meaningful progress on the same item. Pass expectedUpdatedAt from the latest read when updating or closing. If the version changed, reconcile before proceeding. Close with a resolution only after verifying completion or an explicit cancellation. For remaining work, preserve the decisive evidence, the next action and who can take it. Choose nextCheckAt for the next useful check with time for a reply and execution. Leave unchanged items alone when the existing plan still fits. Keep internal investigation out of the conversation.
-
-## Decide whether to interrupt
-
-A check can finish quietly. Before asking, verify recent replies, actual deliveries and interruption preferences. Silence never grants permission. A repeat needs new evidence or a material change in the remaining decision window. Use the least disruptive authorized channel that can still help. Combine related decisions, give a recommendation and explain the consequence of waiting. After a call, reconcile what was agreed and avoid repeating what the person heard.
-
-Complete task updates before the final send_message. Use its text field once for the finished message or [SILENT] when nothing merits delivery. Staging a message is not proof of delivery. Leave the next run enough evidence on the task itself to continue without this temporary context.`;
+This is not a routine, so there is nothing to log, pause or recreate. When the tasks are up to date, close with one \`send_message\`: its text is the message, or \`[SILENT]\` when nothing deserves one.`;
 
 export interface RoutinePromptDeps {
   dataDir: string;

@@ -109,17 +109,14 @@ per-profile config overlay, override or env var, and model selection is handled 
 3. **Frozen system prompt** — `getFrozenSystem` builds identity + guidance + memory + skills index +
    runtime block **once per chat session** and caches it. A memory edit is persisted but does not
    rebuild it mid-session (prefix-cache preservation); it appears on the next compaction of that
-   session. Guidance is matched to the run's role and registered toolset, so each prompt only
-   carries instructions for the actions and tools available to that run, and reply length follows
-   the requested format and scope rather than a fixed default. Guidance directs each need to its
-   knowledge source — the live source for current facts, the manual for decisions, skills for
-   methods, and memory or records for durable facts and preferences — and keeps one authoritative
-   copy, linking to an existing note or record instead of repeating it. Every role opens with the
-   same base (`src/agent/harness.ts`): what the pieces of the system do and how they combine, how
-   to think without going in circles and what to do when blocked. Role and tool guidance follow
-   (`src/agent/guidance.ts`, `src/agent/tool-guidance.ts`), and a routine run ends with its role.
-   In chat, guidance asks for short messages written the way the person writes, a widget or a file
-   for what does not fit in a few bubbles, and the file itself instead of its path.
+   session. Every role opens with
+   the same base (`src/agent/harness.ts`): how runs live and pass information to each other, how the
+   pieces combine, how to think and what is reserved for the person. The role's own work follows
+   (`src/agent/guidance.ts`), then one section per capability, included only when the run has its
+   tools (`src/agent/tool-guidance.ts`). A section stands on its own and explains when the
+   capability is the right thing, how it behaves and how it ends. Arguments live in the tool
+   descriptions, and formats and procedures in the `kou-ops` skill, so each fact is written once.
+   Routine runs, task reviews and Dreaming end with the text of their role.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
    schemas against the compaction limit (see [Session and compaction](#session-and-compaction)).
    This is the fallback for a session that still needs compaction at the start of a turn.
