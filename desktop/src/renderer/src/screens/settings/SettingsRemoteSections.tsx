@@ -70,16 +70,18 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                   <>
                     {tunnel.url ? (
                       <div className="settings-pair">
-                        <QrCode text={pairTargetUrl(tunnel.url, tunnel.code) ?? tunnel.url} label={t("settings.remoteQr")} />
+                        {pairingVisible ? (
+                          <QrCode text={pairTargetUrl(tunnel.url, tunnel.code) ?? tunnel.url} label={t("settings.remoteQr")} />
+                        ) : null}
                         <div>
                           <h3>{t("settings.remotePhone")}</h3>
                           <p className="section-hint">{t("settings.remotePhoneHint")}</p>
-                          {tunnel.code && tunnel.expiresAt ? (
+                          {pairingVisible && tunnel.code && tunnel.expiresAt ? (
                             <p className="section-hint">
                               {t("settings.remoteCodeExpires", { time: formatCountdown(tunnel.expiresAt - now) })}
                             </p>
                           ) : null}
-                          <button type="button" className="link-btn" aria-expanded={pairingVisible} onClick={() => setPairingVisible((value) => !value)}>
+                          <button type="button" className="btn btn-soft btn-sm" aria-expanded={pairingVisible} onClick={() => setPairingVisible((value) => !value)}>
                             {t(pairingVisible ? "settings.remoteHide" : "settings.remoteShow")}
                           </button>
                         </div>
@@ -91,7 +93,8 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                       </div>
                     )}
                     {pairingVisible ? (
-                      <div className="settings-panel">
+                      <details className="settings-panel">
+                        <summary>{t("settings.remoteManual")}</summary>
                         {tunnel.url ? (
                           <div className="field">
                             <span className="field-label">{t("settings.remoteUrl")}</span>
@@ -128,7 +131,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                             <span className="section-hint">{t("settings.serverPairCodeNone")}</span>
                           )}
                         </div>
-                      </div>
+                      </details>
                     ) : null}
                   </>
                 ) : null}

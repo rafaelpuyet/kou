@@ -121,6 +121,24 @@ afterEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
 });
 
+it("shows the pairing code only while the person asks for it", async () => {
+  api.serverUpdate.mockResolvedValue(status());
+  api.tunnel.mockResolvedValue({ available: true, enabled: true, url: "https://kou.example.com", code: "ABCD2345", expiresAt: Date.now() + 60_000 });
+  setInstance("remote");
+
+  render(<SettingsScreen />);
+  const section = await waitFor(() => remoteSection());
+  const show = await within(section).findByRole("button", { name: "Show QR code" });
+  expect(within(section).queryByRole("img", { name: "Scan to pair" })).toBeNull();
+  expect(within(section).queryByText("ABCD2345")).toBeNull();
+  fireEvent.click(show);
+  expect(within(section).getByRole("img", { name: "Scan to pair" })).toBeTruthy();
+  expect(within(section).getByText("ABCD2345")).toBeTruthy();
+  fireEvent.click(within(section).getByRole("button", { name: "Hide QR code" }));
+  expect(within(section).queryByRole("img", { name: "Scan to pair" })).toBeNull();
+  expect(within(section).queryByText("ABCD2345")).toBeNull();
+});
+
 it("shows the update action for a remote server and applies it", async () => {
   api.serverUpdate.mockResolvedValue(status());
   api.applyServerUpdate.mockResolvedValue(status({ state: "applying" }));

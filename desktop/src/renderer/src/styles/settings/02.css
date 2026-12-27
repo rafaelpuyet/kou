@@ -50,13 +50,27 @@
 
 .settings-pair h3 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -.02em;
+  font-size: var(--text-section);
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
-.settings-pair .link-btn {
-  margin-top: 8px;
+.settings-pair .btn {
+  margin-top: 12px;
+}
+
+#settings-remote .settings-panel summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+#settings-remote .settings-panel .field {
+  margin-top: 14px;
+}
+
+.settings-screen .field-label-icon > svg {
+  display: none;
 }
 
 .settings-screen .settings-panel,
