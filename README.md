@@ -2,11 +2,11 @@
 
 **A personal AI assistant that remembers what you’re working on and follows up when it matters.**
 
-Ask Kou for a morning brief before you go to bed. At 8, it goes over your open tasks and what you decided yesterday, and reminds you that the draft is due today.
+You’ve wanted to quit the gym since March. Kou remembers, writes the cancellation letter and asks before sending it.
 
 [Download for Windows](https://github.com/rafaelpuyet/kou/releases/latest) · [Run your own server](#run-your-own-server)
 
-![Kou on Windows showing a morning brief, a rescheduled call, and a reminder to leave for lunch](docs/kou-desktop.png)
+![Kou on Windows bringing up a gym membership, attaching the cancellation letter, and sending it once approved](docs/kou-desktop.gif)
 
 > Kou runs on your computer or your own server, so your conversations and files stay with you.
 
@@ -26,7 +26,7 @@ Kou is in active development. The Windows app includes the server, so you can ge
 2. Open Kou and choose a model. Connect a supported account, enter a provider’s API key, or point Kou at a compatible model running on your computer. Your provider may charge for usage.
 3. Try this in chat.
 
-> I’m moving on Saturday. I still need boxes, a van, and someone to look after the dog. Make me a checklist and ask me tomorrow evening what’s still open.
+> I keep putting off three things. Quit the gym, claim the repair on my washing machine before the warranty ends on Friday, and renew my license. Make me a checklist and ask me tomorrow evening what’s still open.
 
 Open **Tasks** to see the checklist and **Routines** to check when Kou will follow up. You can close the chat window and leave Kou running in the system tray.
 
@@ -34,10 +34,11 @@ Open **Tasks** to see the checklist and **Routines** to check when Kou will foll
 
 | When you… | Ask Kou |
 | --- | --- |
+| Get a bill that looks wrong | “Compare this bill with last month’s. If something doesn’t add up, write the dispute for me to review.” |
 | Have a long voice note | “Pull out the decisions and make a task for anything I promised to do.” |
 | Pick up a project after a week away | “Where did we leave off? Show me what we decided and what’s still open.” |
 | Keep checking the same website | “Every afternoon, check this page for schedule changes. Only notify me if something is different.” |
-| Need to compare a few options | “Compare these three plans in a table. Highlight the cheapest one that covers both of us.” |
+| Can’t find a receipt | “Find the washing machine receipt in this folder and remind me a week before the warranty ends.” |
 
 Add MCP servers in **Integrations**. In **Settings → Permissions**, choose which actions Kou can take, which need your approval, and which to block.
 
