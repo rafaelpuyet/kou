@@ -8,7 +8,7 @@ import { Markdown } from "../../lib/markdown";
 import { routineTitleFor } from "../../lib/serverText";
 
 function ScheduleDial({ time, paused }: { time: number | null; paused: boolean }) {
-  if (!time || paused) return <Icon name={paused ? "pause" : "calendar"} size={20} />;
+  if (!time || paused) return <Icon name={paused ? "paused" : "calendar"} size={20} />;
   const date = new Date(time);
   const minutes = date.getMinutes();
   return (
