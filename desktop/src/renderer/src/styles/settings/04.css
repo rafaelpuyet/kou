@@ -116,7 +116,7 @@
 .model-profile-body {
   display: grid;
   gap: var(--air-lg);
-  padding-top: var(--air-sm);
+  padding-top: var(--air-md);
   min-width: 0;
 }
 

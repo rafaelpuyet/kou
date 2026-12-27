@@ -47,6 +47,10 @@
   gap: var(--air-xs);
 }
 
+.mcp-head-actions > .icon-btn:last-child {
+  margin-right: calc(-1 * var(--air-sm));
+}
+
 .mcp-head-actions .btn {
   white-space: nowrap;
 }
@@ -59,10 +63,6 @@
 }
 
 .mcp-panel .notice-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--air-sm);
   margin-top: var(--air-md);
 }
 
@@ -196,8 +196,8 @@
 .mcp-access {
   display: flex;
   flex-direction: column;
-  gap: var(--air-sm);
-  padding: var(--air-xs) 0 var(--air-md) 48px;
+  gap: var(--air-md);
+  padding: var(--air-md) 0 var(--air-md) 48px;
 }
 
 .mcp-access-label {

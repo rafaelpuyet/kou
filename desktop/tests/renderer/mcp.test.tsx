@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IntegrationsScreen } from "../../src/renderer/src/screens/IntegrationsScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
@@ -72,6 +72,21 @@ it("adds a local HTTP server, refreshes names and shows it as pending", async ()
   expect(screen.getByText("Saved. Waiting for it to connect.")).toBeTruthy();
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   expect(inventory).toHaveBeenCalled();
+});
+
+it("says the integrations could not be loaded instead of listing them as pending", async () => {
+  bridge({ list: vi.fn(async () => ["calendar"]) });
+  inventory.mockRejectedValueOnce(new Error("down"));
+  inventory.mockResolvedValue({
+    mcp: [{ name: "calendar", version: "1.0.0", active: true, tools: ["today"] }],
+    loading: false,
+  });
+
+  render(<McpPanel activeId="desk" local />);
+  expect(await screen.findByText("Could not load the integrations.")).toBeTruthy();
+  expect(screen.queryByText("Not connected yet")).toBeNull();
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
+  expect(await screen.findByText("calendar")).toBeTruthy();
 });
 
 it("shows remote MCP servers read-only without bridge management", async () => {

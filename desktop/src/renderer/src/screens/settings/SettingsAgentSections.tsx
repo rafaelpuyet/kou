@@ -5,7 +5,7 @@ import { PermissionsSettings } from "../../components/screens/PermissionsSetting
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsAgentSections({ state }: { state: SettingsState }) {
-  const { activeId, activeInstance, activeSection, agentLoading, agentUnavailable, providerRevision, setDecisionDirty, setProfilesDirty, setProviderRevision, settings, t } = state;
+  const { activeId, activeInstance, activeSection, providerRevision, setDecisionDirty, setProfilesDirty, setProviderRevision, t } = state;
   return (
     <>
           <section id="settings-agent" className="card settings-card" hidden={activeSection !== "agent"}>
@@ -14,7 +14,7 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
             {activeInstance?.mode === "remote" ? (
               <p className="section-hint">{t("settings.agentReadOnly")}</p>
             ) : null}
-            {settings && activeInstance?.mode === "local" ? (
+            {activeInstance?.mode === "local" ? (
               <div className="settings-subsection model-profile-provider-row">
                 <span className="field-label voice-heading">
                   {t("settings.manageProviders")}
@@ -40,14 +40,7 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
                 onDirtyChange={setDecisionDirty}
               />
             ) : null}
-            {agentLoading ? (
-              <div className="settings-loading" role="status" aria-live="polite">
-                <span className="spinner" aria-hidden="true" />
-                <span>{t("common.loading")}</span>
-              </div>
-            ) : agentUnavailable || !settings ? (
-              <p className="empty-note">{t("settings.agentUnavailable")}</p>
-            ) : null}
+            {!activeId && <p className="empty-note">{t("settings.agentUnavailable")}</p>}
           </section>
 
           {activeId ? (

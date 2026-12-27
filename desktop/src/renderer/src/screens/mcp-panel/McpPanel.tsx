@@ -143,7 +143,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
         <span className="spinner" aria-hidden="true" />
         <span>{t("mcp.loading")}</span>
       </div>
-    ) : rows.length > 0 ? (
+    ) : failed && !rows.some((row) => row.integration) ? null : rows.length > 0 ? (
       sections.filter(({ items }) => items.length > 0).map(({ title, items }) => (
       <section key={title} className="routine-group">
       <h2>{t(title)}</h2>
@@ -167,7 +167,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
                 <span className="mcp-status">
                   <span className={`mcp-dot ${dotClass}`} aria-hidden="true" />
                   {t(statusKey)}
-                  <span className="mcp-count">{countLabel}</span>
+                  {tools.length > 0 && <span className="mcp-count">{countLabel}</span>}
                 </span>
               </span>
               <span className="mcp-row-end">
