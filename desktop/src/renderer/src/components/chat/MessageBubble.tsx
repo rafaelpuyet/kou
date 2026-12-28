@@ -36,12 +36,12 @@ export function MessageBubble(props: MessageBubbleProps) {
   const upload = item.kind === "user" ? item.localUpload : null;
   const files = item.attachments.filter((attachment) => {
     const kind = mediaKind(attachment.mime, attachment.name);
-    return kind === "audio" || kind === "file";
+    return kind === "audio" || kind === "file" || kind === "pdf";
   });
   const standaloneUpload =
     upload &&
     (upload.voiceDuration !== undefined ||
-      ["audio", "file"].includes(mediaKind(upload.mime, upload.name)));
+      ["audio", "file", "pdf"].includes(mediaKind(upload.mime, upload.name)));
   if (!files.length && !standaloneUpload) return <MessagePart {...props} />;
 
   const visuals = item.attachments.filter((attachment) => !files.includes(attachment));

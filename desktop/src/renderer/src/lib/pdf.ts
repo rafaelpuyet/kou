@@ -1,10 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-export interface PdfPreview {
-  pages: number;
-  thumbnail: string;
-}
-
 interface PdfSource {
   doc: Promise<PDFDocumentProxy>;
   pages: Map<number, Promise<string>>;
@@ -82,13 +77,6 @@ function renderPage(entry: PdfSource, pageNumber: number): Promise<string> {
   });
   entry.pages.set(pageNumber, pending);
   return pending;
-}
-
-export async function loadPdfPreview(url: string): Promise<PdfPreview> {
-  const entry = source(url);
-  const doc = await entry.doc;
-  const thumbnail = await renderPage(entry, 1);
-  return { pages: doc.numPages, thumbnail };
 }
 
 export async function loadPdfPages(url: string): Promise<string[]> {

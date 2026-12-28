@@ -1,10 +1,8 @@
-import { PdfPreview } from "./pdf";
+import { LocalFile } from "./files";
 import type { OpenImageHandler } from "./types";
 import { photoFromThread } from "./types";
 import { VoicePlayer } from "./voice";
 import { useI18n } from "../../../i18n";
-import { formatBytes } from "../../../lib/format";
-import { Icon } from "../../Icon";
 import { mediaKind } from "../helpers";
 
 export interface LocalUploadInfo {
@@ -57,24 +55,13 @@ export function LocalUploadPreview({
     );
   }
 
-  if (kind === "pdf" && upload.previewUrl) {
-    return (
-      <PdfPreview
-        url={upload.previewUrl}
-        name={upload.name}
-        bytes={upload.size}
-        onOpenImage={onOpenImage}
-      />
-    );
-  }
-
   return (
-    <div className="attachment-file-wrap">
-      <div className="attachment-file is-static" title={upload.name}>
-        <Icon name={kind === "image" ? "image" : "file"} size={18} />
-        <span className="attachment-file-name">{upload.name}</span>
-        <span className="attachment-file-size">{formatBytes(upload.size)}</span>
-      </div>
-    </div>
+    <LocalFile
+      name={upload.name}
+      mime={upload.mime}
+      size={upload.size}
+      url={upload.previewUrl}
+      onOpenImage={onOpenImage}
+    />
   );
 }

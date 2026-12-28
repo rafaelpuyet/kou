@@ -8,15 +8,16 @@ import { useCallStore } from "../../src/renderer/src/store/call";
 import { MessageBubble } from "../../src/renderer/src/components/chat/MessageBubble";
 import { VoicePlayer } from "../../src/renderer/src/components/chat/MediaAttachment";
 import { VoiceBars } from "../../src/renderer/src/components/VoiceBars";
+import { loadPdfPages } from "../../src/renderer/src/lib/pdf";
 import { CallBlock } from "../../src/renderer/src/components/chat/CallBlock";
 
 vi.mock("../../src/renderer/src/lib/media", () => ({
   useMediaUrl: () => ({ url: "blob:recording" }),
+  loadMediaObjectUrl: async () => "blob:minutes",
 }));
 
 vi.mock("../../src/renderer/src/lib/pdf", () => ({
-  loadPdfPreview: async () => ({ pages: 2, thumbnail: "blob:page-1" }),
-  loadPdfPages: async () => ["blob:page-1", "blob:page-2"],
+  loadPdfPages: vi.fn(async () => ["blob:page-1", "blob:page-2"]),
 }));
 
 const props = { activeId: "home", sessionId: "agenda", searchQuery: "", onOpenImage: vi.fn() };
@@ -72,7 +73,7 @@ it("keeps voice text folded until the sender requests it", () => {
   expect(screen.queryByLabelText("Volume")).toBeNull();
 });
 
-it("keeps a caption with the photo and inline PDF while giving each audio and file a separate bubble", async () => {
+it("keeps a caption with the photo, gives each audio and file its own bubble and opens a PDF from its row", async () => {
   props.onOpenImage.mockClear();
   const { container } = render(
     <MessageBubble
@@ -91,16 +92,17 @@ it("keeps a caption with the photo and inline PDF while giving each audio and fi
       }}
     />,
   );
-  expect(container.querySelectorAll(".bubble")).toHaveLength(4);
+  expect(container.querySelectorAll(".bubble")).toHaveLength(5);
   const visualBubble = screen.getByAltText("ticket.png").closest(".bubble");
   expect(visualBubble?.textContent).toContain(message.text);
   const pdf = screen.getByTitle("minutes.pdf");
   expect(pdf.tagName).toBe("BUTTON");
-  expect(pdf.closest(".bubble")).toBe(visualBubble);
-  expect(container.querySelector("iframe")).toBeNull();
-  expect(pdf.classList.contains("attachment-image-btn")).toBe(false);
-  await waitFor(() => expect(pdf.hasAttribute("disabled")).toBe(false));
-  expect(pdf.querySelector("img")?.getAttribute("src")).toBe("blob:page-1");
+  expect(pdf.closest(".bubble")).not.toBe(visualBubble);
+  expect(pdf.querySelector("img")).toBeNull();
+  expect(screen.getByRole("button", { name: "Download minutes.pdf" })).toBeTruthy();
+  vi.mocked(loadPdfPages).mockRejectedValueOnce(new Error("damaged"));
+  fireEvent.click(pdf);
+  expect(await screen.findByText("Could not open the PDF")).toBeTruthy();
   fireEvent.click(pdf);
   await waitFor(() => expect(props.onOpenImage).toHaveBeenCalledOnce());
   expect(props.onOpenImage).toHaveBeenCalledWith({

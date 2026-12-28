@@ -77,18 +77,6 @@
   max-width: none;
 }
 
-.attachment-file-wrap .attachment-file {
-  flex: 1;
-  min-width: 0;
-  padding: var(--air-sm) 0;
-  background: transparent;
-}
-
-.attachment-file-wrap .attachment-file svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
 .bubble:has(.attachment-file-wrap) {
   width: min(312px, 90%);
 }

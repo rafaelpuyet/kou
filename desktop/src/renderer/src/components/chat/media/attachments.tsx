@@ -1,5 +1,4 @@
 import { FileAttachment } from "./files";
-import { PdfPreview } from "./pdf";
 import type { OpenImageHandler } from "./types";
 import { photoFromThread } from "./types";
 import { VoicePlayer } from "./voice";
@@ -87,35 +86,6 @@ export function VideoAttachment({
   return <VideoPlayer src={url} name={attachment.name} />;
 }
 
-export function PdfAttachment({
-  instanceId,
-  attachment,
-  onOpenImage,
-}: {
-  instanceId: string;
-  attachment: PushAttachment;
-  onOpenImage: OpenImageHandler;
-}) {
-  const { t } = useI18n();
-  const { url, loading, error } = useMediaUrl(instanceId, attachment.path, attachment.mime);
-  if (error) {
-    return (
-      <div className="attachment-missing">
-        <Icon name="file" size={14} />
-        <span>{t("chat.attachmentMissing")}</span>
-      </div>
-    );
-  }
-  return (
-    <PdfPreview
-      url={loading ? null : url}
-      name={attachment.name}
-      bytes={attachment.bytes}
-      onOpenImage={onOpenImage}
-    />
-  );
-}
-
 export interface MediaAttachmentProps {
   instanceId: string;
   attachment: PushAttachment;
@@ -131,14 +101,5 @@ export function MediaAttachment({ instanceId, attachment, onOpenImage }: MediaAt
     );
   }
   if (kind === "video") return <VideoAttachment instanceId={instanceId} attachment={attachment} />;
-  if (kind === "pdf") {
-    return (
-      <PdfAttachment
-        instanceId={instanceId}
-        attachment={attachment}
-        onOpenImage={onOpenImage}
-      />
-    );
-  }
-  return <FileAttachment instanceId={instanceId} attachment={attachment} />;
+  return <FileAttachment instanceId={instanceId} attachment={attachment} onOpenImage={onOpenImage} />;
 }

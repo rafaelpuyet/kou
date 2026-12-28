@@ -123,7 +123,7 @@
   list-style: none;
 }
 
-.session-media > :is(.btn, .profile-loading, .section-hint, .notice-error) {
+.session-media > :is(.btn, .profile-loading, .section-hint, .error-text) {
   margin-top: 20px;
 }
 
@@ -174,18 +174,7 @@
 }
 
 .session-files .attachment-file {
-  flex: 1;
-  min-width: 0;
-  max-width: none;
-  gap: 14px;
-  padding: 10px 0;
-  background: none;
-  font-size: var(--text-ui);
-  font-weight: 500;
-}
-
-.session-files .attachment-file:hover .attachment-file-name {
-  color: var(--accent);
+  padding: 8px 0;
 }
 
 .session-audios li {
