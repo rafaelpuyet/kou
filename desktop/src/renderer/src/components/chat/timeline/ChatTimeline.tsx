@@ -60,7 +60,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
 
   return (
     <>
-      {banner}
+      {!loadingEmpty && banner}
       <div
         className={`chat-timeline${isEmpty ? " is-empty" : ""}`}
         ref={scrollRef}
@@ -69,7 +69,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
         {loadingEmpty ? (
           <div className="chat-loading">
             <span className="spinner" />
-            <span>{t("chat.connecting")}</span>
+            <span role="status">{t(chat.status === "offline" ? "chat.unreachable" : "chat.connecting")}</span>
           </div>
         ) : (
           <div className={`chat-reading${isEmpty ? " is-empty" : ""}`}>

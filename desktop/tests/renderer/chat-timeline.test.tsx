@@ -208,6 +208,10 @@ it("reconnects without a button and offers to link again when the device is no l
   expect(container.querySelector(".chat-banner")?.textContent).toBe("Connection lost. Retrying…");
   expect(container.querySelector(".chat-banner button")).toBeNull();
 
+  rerender(<ChatTimeline {...handlers} activeId="i1" sessionId="s1" chat={{ ...chat, items: [], epoch: null, status: "offline" }} />);
+  expect(container.querySelector(".chat-banner")).toBeNull();
+  expect(container.querySelector(".chat-loading")?.textContent).toBe("No connection to Kou. Retrying…");
+
   rerender(<ChatTimeline {...handlers} activeId="i1" sessionId="s1" chat={{ ...chat, status: "unpaired" }} />);
   fireEvent.click(getByRole("button", { name: "Link again" }));
   expect(useAppStore.getState()).toMatchObject({
