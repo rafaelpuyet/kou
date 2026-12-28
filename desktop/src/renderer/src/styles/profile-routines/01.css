@@ -267,6 +267,11 @@
 .identity-provider {
   gap: var(--air-md);
   overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+
+.identity-provider > .provider-linked {
+  flex-basis: 100%;
 }
 
 .identity-provider > div > span {
