@@ -15,6 +15,7 @@ import { sessionsEs } from "./sessions";
 import { settingsAppEs } from "./settings-app";
 import { settingsModelsEs } from "./settings-models";
 import { settingsVoiceEs } from "./settings-voice";
+import { toolsEs } from "./tools";
 import type { Catalog } from "./en";
 
 export const es: Catalog = {
@@ -35,4 +36,5 @@ export const es: Catalog = {
   ...settingsAppEs,
   ...settingsModelsEs,
   ...settingsVoiceEs,
+  ...toolsEs,
 };

@@ -15,6 +15,7 @@ import { sessionsEn } from "./sessions";
 import { settingsAppEn } from "./settings-app";
 import { settingsModelsEn } from "./settings-models";
 import { settingsVoiceEn } from "./settings-voice";
+import { toolsEn } from "./tools";
 export const en = {
   ...inventoryEn,
   ...settingsEn,
@@ -33,6 +34,7 @@ export const en = {
   ...settingsAppEn,
   ...settingsModelsEn,
   ...settingsVoiceEn,
+  ...toolsEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

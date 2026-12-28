@@ -1,8 +1,9 @@
 import type { MessageKey } from "../i18n";
+import { toolsEn } from "../i18n/tools";
 
-const TOOL_DISPLAY_KEYS: Record<string, MessageKey> = {
-  widget: "chat.tool.widget",
-};
+function named(key: string, fallback: string, t: (key: MessageKey) => string): string {
+  return Object.hasOwn(toolsEn, key) ? t(key as keyof typeof toolsEn) : fallback;
+}
 
 const SILENT_PROGRESS_TOOLS: ReadonlySet<string> = new Set(["clarify", "widget", "view"]);
 
@@ -24,9 +25,22 @@ export function activityKey(phase: string | undefined, detail: string | undefine
   }
 }
 
+/** A tool of the product in the person's words; an unknown one keeps its own name. */
 export function toolDisplayName(tool: string, t: (key: MessageKey) => string): string {
-  const key = TOOL_DISPLAY_KEYS[tool];
-  return key ? t(key) : tool;
+  return named(`tool.name.${tool}`, tool, t);
+}
+
+export function toolActionName(action: string, t: (key: MessageKey) => string): string {
+  return named(`tool.action.${action}`, action, t);
+}
+
+/** Tools whose step detail starts with the action; the others only show it when there is nothing else. */
+const ACTION_FIRST: ReadonlySet<string> = new Set(["browser", "calendar", "gmail", "process_manage", "routine"]);
+
+export function toolDetail(tool: string, detail: string, t: (key: MessageKey) => string): string {
+  const [action = "", ...rest] = detail.split(" ");
+  if (rest.length > 0 && !ACTION_FIRST.has(tool)) return detail;
+  return Object.hasOwn(toolsEn, `tool.name.${tool}`) ? [toolActionName(action, t), ...rest].join(" ") : detail;
 }
 
 const TOOL_LABELS: Record<string, MessageKey> = {
@@ -54,5 +68,5 @@ const TOOL_LABELS: Record<string, MessageKey> = {
 /** What a finished step did, as the chat tells it. */
 export function toolLabel(tool: string, t: (key: MessageKey) => string): string {
   const key = TOOL_LABELS[tool];
-  return key ? t(key) : tool;
+  return key ? t(key) : toolDisplayName(tool, t);
 }

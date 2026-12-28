@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n, type MessageKey } from "../../i18n";
-import { toolDisplayName, toolLabel } from "../../lib/tools";
+import { toolDetail, toolDisplayName, toolLabel } from "../../lib/tools";
 import type {
   TimelineItem,
   ToolItem,
@@ -62,7 +62,7 @@ export function ToolRow({ item, nested = false }: { item: ToolItem; nested?: boo
   const tool = item.tool || item.detail;
   if (!tool) return null;
   const label = toolLabel(tool, t);
-  const detail = item.detail && item.detail !== tool ? item.detail : "";
+  const detail = item.detail && item.detail !== tool ? toolDetail(tool, item.detail, t) : "";
   const name = toolDisplayName(tool, t);
   const title = detail ? `${name} · ${detail}` : name;
   return (

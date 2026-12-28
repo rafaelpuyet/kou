@@ -46,7 +46,7 @@ describe("tool groups", () => {
     const { container } = render(<ToolGroup items={[tool(1, "widget", "show")]} />);
     fireEvent.click(screen.getByRole("button", { name: /1 step/ }));
     expect(screen.getByText("Widget")).toBeTruthy();
-    expect(container.querySelector(".tool-row")?.getAttribute("title")).toBe("Widget · show");
+    expect(container.querySelector(".tool-row")?.getAttribute("title")).toBe("Widget · Show");
     expect(container.querySelector(".tool-icon svg")?.innerHTML).toBeTruthy();
   });
 });

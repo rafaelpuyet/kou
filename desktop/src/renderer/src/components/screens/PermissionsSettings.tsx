@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { PermissionRuleState } from "../../api/models";
 import { getBridge } from "../../lib/bridge";
-import { toolDisplayName } from "../../lib/tools";
+import { toolActionName, toolDisplayName } from "../../lib/tools";
 import { Icon } from "../Icon";
 import { Advanced } from "./Advanced";
 import { RuleControl } from "./permissions/RuleControl";
@@ -13,9 +13,8 @@ function humanize(value: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function visualToolName(tool: string, t: Parameters<typeof toolDisplayName>[1]) {
-  const display = toolDisplayName(tool, t);
-  return display === tool ? humanize(tool) : display;
+function readable(value: string, display: string) {
+  return display === value ? humanize(value) : display;
 }
 
 function toggleKey(setter: (update: (current: Set<string>) => Set<string>) => void, key: string) {
@@ -80,13 +79,12 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
             <p className="field-hint">{t("settings.permissionsToolsHint")}</p>
             <div className="permission-list">
               {snapshot.tools.map((tool) => {
-                const name = toolDisplayName(tool.name, t);
-                const visualName = visualToolName(tool.name, t);
+                const name = readable(tool.name, toolDisplayName(tool.name, t));
                 if (tool.actions.length === 0) {
                   return (
                     <div className="permission-card is-single" key={tool.name}>
                       <div className="permission-card-head">
-                        <span className="settings-switch-label">{visualName}</span>
+                        <span className="settings-switch-label">{name}</span>
                         <RuleControl
                           label={t("settings.permissionFor", { name })}
                           value={tool.rules["*"] ?? tool.default}
@@ -114,7 +112,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                       aria-controls={bodyId}
                       onClick={() => toggleKey(setOpenTools, tool.name)}
                     >
-                      <span className="settings-switch-label">{visualName}</span>
+                      <span className="settings-switch-label">{name}</span>
                       <span className="permission-summary">{summary}</span>
                       <Icon name={open ? "chevronDown" : "chevronRight"} size={16} />
                     </button>
@@ -123,13 +121,14 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                         {tool.actions.map((action) => {
                           const state = tool.rules[action] ?? tool.rules["*"] ?? tool.default;
                           const busyKey = `${tool.name}.${action}`;
+                          const actionName = readable(action, toolActionName(action, t));
                           return (
                             <div className="permission-row" key={action}>
-                              <span className="permission-row-label">{humanize(action)}</span>
+                              <span className="permission-row-label">{actionName}</span>
                               <RuleControl
                                 label={t("settings.permissionForAction", {
                                   tool: name,
-                                  action,
+                                  action: actionName,
                                 })}
                                 value={state}
                                 disabled={busyTools.has(busyKey)}

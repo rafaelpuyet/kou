@@ -150,10 +150,10 @@ it("changes a per-action permission immediately and sends only that tool rule", 
   const permissions = document.querySelector("#settings-permissions") as HTMLElement;
   const memoryToggle = await within(permissions).findByRole("button", { name: /^Memory/ });
   expect(memoryToggle.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("radiogroup", { name: "Permission for memory write" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Permission for Memory: Write" })).toBeNull();
   fireEvent.click(memoryToggle);
   expect(memoryToggle.getAttribute("aria-expanded")).toBe("true");
-  const memoryWrite = await screen.findByRole("radiogroup", { name: "Permission for memory write" });
+  const memoryWrite = await screen.findByRole("radiogroup", { name: "Permission for Memory: Write" });
   fireEvent.click(within(memoryWrite).getByRole("radio", { name: "Block" }));
   await waitFor(() =>
     expect(api.setPermissions).toHaveBeenCalledWith({ tools: { memory: { write: "deny" } } }),
@@ -161,14 +161,14 @@ it("changes a per-action permission immediately and sends only that tool rule", 
   await waitFor(() =>
     expect(
       (
-        within(screen.getByRole("radiogroup", { name: "Permission for memory write" })).getByRole(
+        within(screen.getByRole("radiogroup", { name: "Permission for Memory: Write" })).getByRole(
           "radio",
           { name: "Block" },
         ) as HTMLInputElement
       ).checked,
     ).toBe(true),
   );
-  const read = screen.getByRole("radiogroup", { name: "Permission for read" });
+  const read = screen.getByRole("radiogroup", { name: "Permission for Reading files" });
   fireEvent.click(within(read).getByRole("radio", { name: "Ask" }));
   await waitFor(() =>
     expect(api.setPermissions).toHaveBeenCalledWith({ tools: { read: "ask" } }),
@@ -176,7 +176,7 @@ it("changes a per-action permission immediately and sends only that tool rule", 
   await waitFor(() =>
     expect(
       (
-        within(screen.getByRole("radiogroup", { name: "Permission for read" })).getByRole("radio", {
+        within(screen.getByRole("radiogroup", { name: "Permission for Reading files" })).getByRole("radio", {
           name: "Ask",
         }) as HTMLInputElement
       ).checked,
@@ -185,15 +185,16 @@ it("changes a per-action permission immediately and sends only that tool rule", 
   const collapsedToggle = within(permissions).getByRole("button", { name: /^Memory/ });
   fireEvent.click(collapsedToggle);
   expect(collapsedToggle.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("radiogroup", { name: "Permission for memory write" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Permission for Memory: Write" })).toBeNull();
 });
 
-it("shows Widget with its permission actions and keeps unrelated skill view actions", async () => {
+it("names tools and actions in the person's words and leaves an unknown one with its own name", async () => {
   baseMocks();
   api.permissions.mockResolvedValue({
     tools: [
       { name: "widget", actions: ["rules", "show"], default: "auto", rules: {} },
       { name: "skill", actions: ["view", "list", "reset"], default: "auto", rules: {} },
+      { name: "acme_notes", actions: ["sync_all"], default: "auto", rules: {} },
     ],
     exec: { ask: [], deny: [] },
   });
@@ -209,15 +210,17 @@ it("shows Widget with its permission actions and keeps unrelated skill view acti
   const section = document.querySelector("#settings-permissions") as HTMLElement;
   const widgetToggles = await within(section).findAllByRole("button", { name: /^Widget/ });
   expect(widgetToggles).toHaveLength(1);
-  expect(screen.queryByRole("radiogroup", { name: "Permission for Widget show" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Permission for Widget: Show" })).toBeNull();
   fireEvent.click(widgetToggles[0]!);
   fireEvent.click(within(section).getByRole("button", { name: /^Skill/ }));
-  const groups = await screen.findAllByRole("radiogroup", { name: "Permission for Widget show" });
+  fireEvent.click(within(section).getByRole("button", { name: /^Acme notes/ }));
+  const groups = await screen.findAllByRole("radiogroup", { name: "Permission for Widget: Show" });
   expect(groups).toHaveLength(1);
-  expect(within(section).getAllByText("Rules")).toHaveLength(1);
+  expect(within(section).getAllByText("Read the rules")).toHaveLength(1);
   expect(within(section).getAllByText("Show")).toHaveLength(1);
   expect(within(section).getByText("View")).toBeTruthy();
-  expect(within(section).getByText("List")).toBeTruthy();
+  expect(within(section).getByText("See the list")).toBeTruthy();
+  expect(within(section).getByText("Sync all")).toBeTruthy();
   expect(within(section).getByText("Reset")).toBeTruthy();
   expect(section.textContent).not.toContain("Widget.rules");
   expect(section.textContent).not.toContain("skill.view");

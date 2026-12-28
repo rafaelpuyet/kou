@@ -5,7 +5,7 @@ import { getBridge } from "../../lib/bridge";
 import { audioLevels, levelAt } from "../../lib/call";
 import { placeTurns } from "../../lib/call/timeline";
 import { formatClock, formatDayLabel, formatDuration } from "../../lib/format";
-import { toolLabel } from "../../lib/tools";
+import { toolDetail, toolLabel } from "../../lib/tools";
 import { useAudioPlayer, useReducedMotion } from "../../lib/voice";
 import { apiFor } from "../../session/manager";
 import { type CallItem, chatKey, eventKey, useChatStore } from "../../store/chat";
@@ -90,7 +90,7 @@ export function PastCall({
     box.scrollTo?.({ top, behavior: reduced ? "auto" : "smooth" });
   }, [current, reduced]);
 
-  const said = (turn: CallTurn) => [turn.text, toolLabel(turn.tool, t), turn.detail].filter(Boolean).join(" · ");
+  const said = (turn: CallTurn) => [turn.text, toolLabel(turn.tool, t), toolDetail(turn.tool, turn.detail, t)].filter(Boolean).join(" · ");
 
   function listenFrom(seconds: number) {
     following.current = true;

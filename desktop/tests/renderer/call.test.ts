@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { useAppStore } from "../../src/renderer/src/store/app";
 import { parseCallLiveEvent } from "../../src/renderer/src/api/models";
 import {
   audioBlobFromBase64,
@@ -18,6 +19,7 @@ function event(raw: Record<string, unknown>) {
 
 describe("call live events", () => {
   it("keeps tools in the transcript without swallowing a final streamed message", () => {
+    useAppStore.setState((state) => ({ prefs: { ...state.prefs, language: "en" } }));
     let state = reduceCallEvent(
       initialCallEventState(),
       event({ type: "text", id: "m", delta: "Checking" }),
@@ -29,8 +31,8 @@ describe("call live events", () => {
       event({ type: "message", id: "m", text: "Checking your meetings" }),
     ).state;
     expect(state.turns.map((turn) => [turn.role, turn.text])).toEqual([
-      ["tool", "calendar · Today"],
-      ["tool", "Widget · show"],
+      ["tool", "Calendar · Today"],
+      ["tool", "Widget · Show"],
       ["assistant", "Checking your meetings"],
     ]);
   });
