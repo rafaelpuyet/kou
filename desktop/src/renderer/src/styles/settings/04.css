@@ -120,11 +120,14 @@
   min-width: 0;
 }
 
-.model-profile-target > legend {
+.model-profile-target legend {
   padding: 0;
-  margin-bottom: var(--air-sm);
   font-size: var(--text-ui);
   color: var(--text);
+}
+
+.model-profile-target > legend {
+  margin-bottom: var(--air-sm);
 }
 
 .model-profile-target {
