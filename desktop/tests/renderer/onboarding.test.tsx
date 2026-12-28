@@ -209,3 +209,18 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   expect(renamed).toEqual(["Work"]);
   expect(saveConfig).toHaveBeenCalledTimes(1);
 });
+
+it("says that Kou could not start here, not that linking failed, when this computer does not answer", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+  const running = { state: "running", enabled: true, localUrl: "http://127.0.0.1:9", error: null };
+  vi.stubGlobal("kou", {
+    deviceKey: { publicKey: async () => "public-key" },
+    host: { config: async () => ({}), start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD" },
+  });
+  useAppStore.setState({ onboardingTarget: "local", setPrefs: async () => undefined } as never);
+
+  render(<OnboardingScreen />);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Kou could not start on this computer. Try again. If it stays like this, close Kou and open it again.",
+  );
+});

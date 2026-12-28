@@ -2,7 +2,7 @@ import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingTalk } from "./useOnboardingTalk";
 import { useEffect } from "react";
 import { ApiError, KouApi, TimeoutError } from "../../api/client";
-import type { ConnectorTest, PairResult } from "../../api/models";
+import type { ConnectorTest } from "../../api/models";
 import { draftFromSettings, prepareOptionsForDraft } from "../../components/screens/voice";
 import { draftFromMemorySettings, prepareOptionsForMemoryDraft } from "../../components/screens/memory";
 import { hostErrorText, normalizeHttpUrl } from "../../components/screens/helpers";
@@ -54,6 +54,10 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
     return t("onboarding.pairFailed", { error: t("error.network") });
   }
 
+  function localErrorText(detail = ""): string {
+    return [t("onboarding.localFailed"), detail, t("onboarding.localFailedHint")].filter(Boolean).join(" ");
+  }
+
   async function startLocal() {
     if (busy) return;
     setStep("local");
@@ -62,7 +66,7 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
     setLocalPhase("starting");
     const kou = getBridge();
     if (!kou) {
-      setError(t("onboarding.localFailed"));
+      setError(localErrorText());
       setBusy(false);
       return;
     }
@@ -77,15 +81,14 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
       await host.start();
       const status = await waitForHostRunning(host);
       if (status.state !== "running") {
-        const detail = hostErrorText(status.error, t);
-        setError(detail ? `${t("onboarding.localFailed")} ${detail}` : t("onboarding.localFailed"));
+        setError(localErrorText(hostErrorText(status.error, t)));
         setBusy(false);
         return;
       }
       setLocalPhase("waitingCode");
       const code = await host.waitForPairCode(25000);
       if (!code) {
-        setError(`${t("onboarding.localFailed")} ${t("settings.serverPairCodeNone")}`);
+        setError(localErrorText());
         setBusy(false);
         return;
       }
@@ -93,14 +96,7 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
       const publicKey = await kou.deviceKey.publicKey();
       const baseUrl = status.localUrl;
       const anonymous = new KouApi({ baseUrl, token: "" });
-      let paired: PairResult;
-      try {
-        paired = await anonymous.pair(code, "Kou desktop", publicKey);
-      } catch (caught) {
-        setError(pairErrorText(caught));
-        setBusy(false);
-        return;
-      }
+      const paired = await anonymous.pair(code, "Kou desktop", publicKey);
       const authed = new KouApi({ baseUrl, token: paired.token });
       await authed.registerDeviceKey(publicKey).catch(() => undefined);
       localRef.current = {
@@ -120,7 +116,7 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
       setBusy(false);
       setStep("providers");
     } catch {
-      setError(t("onboarding.localFailed"));
+      setError(localErrorText());
       setBusy(false);
     }
   }
