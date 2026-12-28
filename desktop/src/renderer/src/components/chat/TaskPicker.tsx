@@ -194,6 +194,11 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
           <div className="routines-state">
             <Icon name="task" size={40} />
             <h2>{t("chat.noTasks")}</h2>
+            <p>{t("chat.taskHint")}</p>
+            <button type="button" className="btn btn-primary" onClick={onClose}>
+              <Icon name="chat" size={16} />
+              {t("agenda.ask")}
+            </button>
           </div>
         )}
         {!loading && !error && todos.length > 0 && groups.length === 0 && (
@@ -269,7 +274,7 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
               </ul>
             </section>
           ))}
-        {!loading && !error && <p className="section-hint tasks-hint">{t("chat.taskHint")}</p>}
+        {!loading && !error && todos.length > 0 && <p className="section-hint tasks-hint">{t("chat.taskHint")}</p>}
       </div>
     </div>
   );

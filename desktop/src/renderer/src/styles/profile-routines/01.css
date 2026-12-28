@@ -117,6 +117,7 @@
 }
 
 .routines-state :is(h2, p) {
+  text-wrap: balance;
   margin: 0;
   max-width: 34ch;
 }
