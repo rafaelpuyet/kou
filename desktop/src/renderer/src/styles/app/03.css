@@ -369,9 +369,10 @@
 }
 
 .sidebar-deleted li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
   align-items: center;
+  justify-items: start;
   gap: 0 6px;
   padding: 6px 0;
 }
