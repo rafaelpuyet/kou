@@ -225,7 +225,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-field);
   background: var(--surface);
   display: grid;
   place-items: center;

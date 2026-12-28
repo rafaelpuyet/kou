@@ -345,7 +345,7 @@
   width: 100%;
   background-color: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-field);
   border-radius: var(--radius-control);
   min-height: 42px;
   padding: 9px 12px;
@@ -372,7 +372,7 @@ select:is(.input, .select) {
 }
 
 :is(.input, .textarea, .select, .picker-trigger, .routines-search-input, .sidebar-search, .settings-find):hover:not(:disabled, :focus, :focus-within) {
-  border-color: var(--text-4);
+  border-color: var(--text-3);
 }
 
 .input:focus,

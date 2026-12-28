@@ -28,7 +28,7 @@
   flex-shrink: 0;
   border-radius: 999px;
   background: var(--touch);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-field);
   transition: background var(--motion-base) ease;
 }
 

@@ -1,7 +1,3 @@
-.picker-trigger:hover:not(:disabled) {
-  border-color: var(--border-strong);
-}
-
 .picker-trigger.is-open,
 .picker-trigger:focus-visible {
   border-color: var(--accent);

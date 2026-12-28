@@ -271,7 +271,7 @@
   max-width: 50%;
   height: 32px;
   padding: 0 32px 0 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-field);
   border-radius: var(--radius-md);
   appearance: none;
   background: var(--surface) var(--select-chevron) no-repeat right 9px center;

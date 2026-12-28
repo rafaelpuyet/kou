@@ -123,6 +123,7 @@
   --action-ink: #faf9f6;
   --border: rgba(40, 28, 12, 0.11);
   --border-strong: rgba(40, 28, 12, 0.2);
+  --border-field: rgba(40, 28, 12, 0.5);
   --hair: rgba(40, 28, 12, 0.08);
   --scrim: rgba(10, 10, 11, 0.8);
   --accent: #8a4627;
@@ -188,6 +189,7 @@
   --action-ink: #171716;
   --border: rgba(255, 248, 235, 0.1);
   --border-strong: rgba(255, 248, 235, 0.18);
+  --border-field: rgba(255, 248, 235, 0.36);
   --hair: rgba(255, 248, 235, 0.075);
   --scrim: rgba(10, 10, 11, 0.8);
   --accent: #f0b990;
