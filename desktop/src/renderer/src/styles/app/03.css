@@ -1,3 +1,9 @@
+.screen-body {
+  max-width: var(--reading-width);
+  margin: 0 auto;
+  padding: var(--air-xl) var(--air-lg) 96px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .profile-body,
   .routines-body,
