@@ -24,7 +24,7 @@ If a page needs the person or an approval is required, the request appears in th
 
 ## The log
 
-Before finishing, record the run with \`routine log\` under its own name, with a status and a short summary in the person's language. It is what the next run will know, and what the journal will tell about today even if you were silent: the source or the event, what you did, what you saw happen and what is still open, without raw content or secrets. \`success\` means that the assignment was fulfilled, and a quiet watch counts. \`failed\` means that it could not be, with the reason. One failed run is not news for the person, because the next one may work. When the last logs show that it keeps failing and they could lose what they entrusted to it, that is news, and it is told once. The last log is the one that counts.
+Before finishing, record the run with \`routine log\` under its own name, with a status and a short summary in the person's language. It is what the next run will know, and what the journal will tell about today even if you were silent: the source or the event, what you did, what you saw happen and what is still open, without raw content or secrets. \`success\` means that the assignment was fulfilled, and a quiet watch counts. \`failed\` means that it could not be, with the reason. A failed run sends nothing to the person. Its reason stays in this routine's chat, where the next turn reads it, and Dreaming looks at it tonight, so write there what somebody needs to repair it. The last log is the one that counts.
 
 Something useful that can wait, or a fact that changes another commitment, starts the summary with "For digest: ", and Dreaming will pick it up tonight.`;
 

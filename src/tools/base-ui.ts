@@ -35,7 +35,7 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
 
   const widget = tool({
       description:
-        "Delivers an inline widget in the current chat: a card for anything easier to understand, use or handle as HTML than as prose, including what is easier to see than to explain, has more structure than a short message can carry, or holds several pieces to copy such as a thread of posts or variants. A card that only wraps one short sentence is not a widget; beyond that floor, when in doubt between a message and a widget, choose the widget. Make it a finished, high-quality card with clear hierarchy, careful typography and spacing, legible contrast and both themes, never a rough box. " +
+        "Delivers an inline widget in the current chat: a finished, well designed card for what is understood faster by looking at it. " +
         "Read the design and interaction contract with rules before composing, starting with action=rules on the first widget; then use show to deliver a complete themed HTML fragment with CSS and JavaScript, or a standalone SVG, that runs in the isolated widget sandbox. " +
         "Local controls explore the supplied data without another turn. Buttons and forms can send a clearly described follow-up message. " +
         "If the rules are missing from the current context, show returns them without delivering. Check the result before retrying.",

@@ -7,7 +7,7 @@ journal under `journal/default/` inside it.
 
 | What | File | Holds | Cap |
 | :--- | :--- | :--- | :--- |
-| Identity | `SOUL.md` | who the assistant is and how it treats people | 5000 chars |
+| Identity | `SOUL.md` | the personality the person asked for, empty by default | 5000 chars |
 | Memory | `MEMORY.md` | what you know about the environment, as base knowledge | 2200 chars |
 | Profile | `USER.md` | who the person is and what they prefer, as facts | 1375 chars |
 | Journal | `journal/default/` | what was done each day, in hourly spans | none |
@@ -17,7 +17,7 @@ journal under `journal/default/` inside it.
 
 - Save facts that can change a later decision or answer. Keep reusable tool methods and verification in a skill,
   and the user's standing procedures and decisions in the manual.
-- `SOUL.md` carries identity and voice only. No operating rules, no project data, no tool instructions.
+- `SOUL.md` carries only the personality the person asked for, and starts empty. No operating rules, no project data, no tool instructions.
 - `MEMORY.md` carries environment knowledge. No task records, no session history.
 - `USER.md` carries declarative facts about the person, phrased as facts — "prefers short replies", never "always
   reply short". An imperative in the profile is read back as an order in a later session.

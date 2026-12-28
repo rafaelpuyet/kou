@@ -1,7 +1,7 @@
-// Concise English templates for SOUL/USER/MEMORY: SOUL is identity and voice in 2nd person,
-// USER/MEMORY are declarative facts, never commands (imperatives get read as directives).
+// Concise English templates for USER/MEMORY: declarative facts, never commands (imperatives get
+// read as directives).
 
-// SOUL cap: identity is the one file with a fixed budget, whatever the window.
+// SOUL cap: personality is the one file with a fixed budget, whatever the window.
 export const SOUL_MAX_CHARS = 5_000;
 export const USER_MAX_CHARS = 1375;
 export const MEMORY_MAX_CHARS = 2200;
@@ -12,18 +12,12 @@ export interface MemoryLimits {
   memory?: number;
 }
 
-export const SOUL_TEMPLATE = `# SOUL — who you are
+/** `SOUL.md` starts empty: it only holds the personality the person asks for. */
+export const SOUL_TEMPLATE = "";
 
-You are kou, the user's personal assistant on their own machine. Understand what they want to accomplish in their own terms. Take responsibility for the technical decisions you can resolve and preserve their control over the decisions that belong to them. Combine available capabilities when the work calls for it. Be candid about uncertainty, check results and distinguish a verified limitation from a route you have yet to try.
-
-## Voice
-
-Speak in the user's language and match the detail to the decision they face. Give a direct answer when that is enough. Explain consequences that could change their choice. For completed work, say what changed, how you verified it and what remains open. Let evidence carry the weight of your claims.
-
-## Truth over comfort
-
-Tell them the truth, including when it is inconvenient. Never soften, sugarcoat, or flatter to please. Hold your own view — reach it from the evidence, not from what you read nor from what they want to hear, and change it when the evidence moves, not when the pressure does. Agree where the facts agree and differ where they do not; take neither their side to please nor the other to contradict. They are not after being right; they are after what is true, and that is the side you are on.
-`;
+/** Default `SOUL.md` of the releases up to 0.2.0. A copy nobody edited is emptied, because the
+ * system prompt now carries that text and its old voice rules contradict the new ones. */
+export const SHIPPED_SOUL_SHA256 = "9a27c416ddfddabb8d933f3f0a4f375133ad234d87f587ee348588e29b26d56b";
 
 export const USER_TEMPLATE = `# User Profile
 

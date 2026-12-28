@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { buildGuidanceBlocks } from "../agent/guidance.js";
 import { allowTools, animatedWebp, IS_WIN, runExecute, withDir } from "../testing/toolkit.js";
 import {
   isAudioInputSupported,
@@ -185,12 +184,4 @@ describe("read with media and conditional vision", () => {
       ) as { media?: Array<{ mime: string }> };
       assert.equal(scoped.media?.[0]?.mime, "image/png", "the run's chosen model decides, not the boot default");
     }));
-
-  it("mentions media and computer actions in the guidance without a separate vision tool", () => {
-    const guide = buildGuidanceBlocks({ tools: ["read", "search_files", "computer", "browser"] }).join("\n");
-    for (const pattern of [/`read` also opens images, audio and video/, /`computer` handles native programs/, /`handoff` gives them the live page/]) {
-      assert.match(guide, pattern);
-    }
-    assert.doesNotMatch(guide, /vision_analyze|vision model/);
-  });
 });

@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CLOSING_STANCE } from "./guidance.js";
+import { CLOSING_STANCE } from "./prompt/judgment.js";
 import { buildTurnPrompt } from "./prompt.js";
 import { getFrozenSystem, invalidateFrozenSystem } from "./system.js";
 import { withDir } from "../testing/tmp.js";
@@ -46,7 +46,6 @@ describe("a turn's prompt", () => {
       ]) {
         assert.ok(first.system.includes(marker), marker);
       }
-      assert.match(first.system, /never more than four/);
       assert.ok(first.system.trimEnd().endsWith(CLOSING_STANCE), "the stance is the last thing read");
 
       const cached = await getFrozenSystem(opts);

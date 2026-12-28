@@ -2,18 +2,20 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { writeFileAtomic } from "../atomic.js";
 import {
-  buildGuidanceBlocks,
   buildRuntimeEnvironment,
-  CLOSING_STANCE,
   MEMORY_BLOCK_TITLE,
   RUNTIME_ENVIRONMENT_END,
   RUNTIME_ENVIRONMENT_HEADING,
   renderMemoryBlock,
   USER_BLOCK_TITLE,
 } from "../agent/guidance.js";
+import { CLOSING_STANCE } from "../agent/prompt/judgment.js";
+import { buildGuidanceBlocks } from "../agent/prompt/sections.js";
+import { sha256Hex } from "../hash.js";
 import {
   MEMORY_MAX_CHARS,
   MEMORY_TEMPLATE,
+  SHIPPED_SOUL_SHA256,
   SOUL_MAX_CHARS,
   SOUL_TEMPLATE,
   USER_MAX_CHARS,
@@ -27,7 +29,7 @@ export interface MemoryOptions {
   memoryDir?: string;
 }
 
-/** Identity folder: SOUL.md, USER.md, MEMORY.md and the agenda. */
+/** Profile folder: SOUL.md, USER.md, MEMORY.md and the agenda. */
 export function profileDir(dataDir: string): string {
   return join(resolve(dataDir), "profiles", "default");
 }
@@ -135,13 +137,20 @@ interface MemorySnapshot {
   memory: LoadResult;
 }
 
+async function loadSoul(abs: string): Promise<LoadResult> {
+  const soul = await loadOrSeed(abs, SOUL_TEMPLATE, SOUL_MAX_CHARS);
+  if (sha256Hex(soul.content.replace(/\r\n/g, "\n").trim()) !== SHIPPED_SOUL_SHA256) return soul;
+  await writeFileAtomic(abs, SOUL_TEMPLATE);
+  return { ...soul, content: SOUL_TEMPLATE, chars: SOUL_TEMPLATE.length };
+}
+
 export async function loadMemorySnapshot(
   dataDir: string,
   _opts?: MemoryOptions,
   contextWindow?: number,
   limits?: MemoryLimits,
 ): Promise<MemorySnapshot> {
-  const soul = await loadOrSeed(soulPathFor(dataDir), SOUL_TEMPLATE, SOUL_MAX_CHARS);
+  const soul = await loadSoul(soulPathFor(dataDir));
   const user = await loadOrSeed(userPathFor(dataDir), USER_TEMPLATE, limits?.user ?? USER_MAX_CHARS);
   const memory = await loadOrSeed(
     memoryPathFor(dataDir),
@@ -154,9 +163,7 @@ export async function loadMemorySnapshot(
 export function buildSkillsIndex(items: Array<{ name?: string; description?: string }>): string {
   if (items.length === 0) return "";
   const lines = [
-    "## Skills",
-    "Scan the index when work needs a specialized method. Open the applicable entry with `skill` before acting " +
-      "and use its current workflow and checks. Load format and configuration details when the task depends on them.",
+    "## Available skills",
     "",
     "<available_skills>",
   ];
@@ -181,13 +188,7 @@ export function descriptionForIndex(declaredDesc?: string, content?: string): st
 
 function sessionLine(name: string, id?: string): string {
   const label = id === undefined || id === "" ? `"${name}"` : `"${name}" (id \`${id}\`)`;
-  return (
-    `## Chat session\n\nYou are in the chat session ${label}. Every session is an independent chat with the same ` +
-    "agent: same instructions, tools and shared memory; only the conversation is its own. Sessions do not talk " +
-    "to each other; what you learn here reaches the others through shared memory, tasks, manual and the " +
-    "searchable journal. Routines and notifications belong to one session; when creating one, bind it to the " +
-    "right session (name or id)."
-  );
+  return `## Chat session\n\nYou are in the chat session ${label}.`;
 }
 
 export function buildSystemPrompt(parts: {
@@ -219,7 +220,7 @@ export function buildSystemPrompt(parts: {
   // Section order: identity and guidance (stable) first, then project context, then the
   // volatile skills/memory/user/profile/timestamp/env band last, so a prefix cache reuses it.
   const sections: string[] = [];
-  sections.push(parts.soul.trim() || SOUL_TEMPLATE);
+  if (parts.soul.trim() !== "") sections.push(parts.soul.trim());
   sections.push(
     ...buildGuidanceBlocks({
       profileDir: parts.profileDir,

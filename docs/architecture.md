@@ -109,13 +109,16 @@ per-profile config overlay, override or env var, and model selection is handled 
 3. **Frozen system prompt** — `getFrozenSystem` builds identity + guidance + memory + skills index +
    runtime block **once per chat session** and caches it. A memory edit is persisted but does not
    rebuild it mid-session (prefix-cache preservation); it appears on the next compaction of that
-   session. Every role opens with
-   the same base (`src/agent/harness.ts`): how runs live and pass information to each other, how the
-   pieces combine, how to think and what is reserved for the person. The role's own work follows
-   (`src/agent/guidance.ts`), then one section per capability, included only when the run has its
-   tools (`src/agent/tool-guidance.ts`). A section stands on its own and explains when the
-   capability is the right thing, how it behaves and how it ends. Every role that can message the person shares the voice guidance: informal and direct by default, the person's own style carried across channels, and prose without em dashes, semicolons, guillemets, headings, numbered lists or decorative icons. Chat delivery adds short bubbles (usually two or three, never more than four, one or two lines around 20–30 characters as the high range), widgets for anything easier to understand, use or handle as HTML than as prose (visual, structured, comparable, interactive or several pieces to copy such as a thread of posts), always as finished, high-quality cards, audio for what only needs understanding and has no shape to see, compare or copy (usually 15–30 seconds, a minute at most) and files for what is kept, edited, printed or shared whole; a length or format they ask for shapes the content rather than the container, and when a card and an audio both fit the widget wins unless they prefer audio or are clearly away from the screen, with 'message' as the default send_message action, replies quoting only an older message when the quote clarifies it and reactions replacing or complementing a message when an emoji says it better. Routine and task-review notices that use send_message write one short text with the same voice and no attachments. Arguments live in the tool
-   descriptions, and formats and procedures in the `kou-ops` skill, so each fact is written once.
+   session. The sections live in `src/agent/prompt/`, one constant per section grouped by subject:
+   `identity`, `environment`, `judgment`, `work`, `tools`, `communication` and `runs`.
+   `sections.ts` is the single table with their order, the roles that read each one and the tools it
+   needs. Every role opens with the same bytes, up to `# This run`, so the prefix cache reuses them.
+   `communication.ts` is the only place that says how to talk to the person and when to use text, an
+   audio, a widget or a file: the person's own way of writing, no marks or phrases typical of a language
+   model, and up to four bubbles of at most 120 characters. Routine and task-review notices share the
+   voice sections but deliver one text without attachments. Arguments live in the tool descriptions,
+   and formats and procedures in the `kou-ops` skill, so each fact is written once. Tests check which
+   sections each role receives, not their wording.
    Routine runs, task reviews and Dreaming end with the text of their role.
 4. **Preflight** — `turnPreflight` checks the system prompt, summary, pending messages and tool
    schemas against the compaction limit (see [Session and compaction](#session-and-compaction)).
@@ -135,8 +138,7 @@ per-profile config overlay, override or env var, and model selection is handled 
    can still close the turn on the last round.
 7. **Delivery** — plain model text is **private**. The model calls `send_message` once with
    `kind: "message"`, `"reply"` or `"react"`: `message` is the normal action, `reply` quotes an
-   earlier message only when the answer points back to it or to disambiguate several open
-   messages, and `react` puts an emoji when a reaction replaces or complements a message; `reply`
+   message only when there are several and it would not be clear which one is being answered, and `react` puts an emoji when a reaction replaces or complements a message; `reply`
    and `react` require `replyTo` (message ID), and `react` takes one `emoji` with no text or
    bubbles. Messages and replies accept one to four
    `bubbles` (each `text` and/or `media`), validated together before any delivery; legacy `text`
@@ -353,7 +355,7 @@ schemas, not just message text.
 
 ## Memory
 
-- `SOUL.md` (identity and voice), `USER.md` (person and preferences) and `MEMORY.md` (curated notes)
+- `SOUL.md` (the personality the person asks for, empty by default), `USER.md` (person and preferences) and `MEMORY.md` (curated notes)
   live in `<dataDir>/profiles/default/`; the agent edits them with the normal file tools.
 - A **watchdog** caps `USER.md`/`MEMORY.md` (`memory.userCharLimit` 1375, `memory.memoryCharLimit`
   2200) and blocks writes carrying prompt-injection patterns (invisible Unicode, "ignore previous
@@ -471,8 +473,6 @@ schemas, not just message text.
   not a message the person asked for. The one exception is a delivery that did not go out after its retries — then
   the channel reports it with the same structured error a failed turn uses, because the person
   was waiting for that message. Notifications inherit their routine's session.
-- `routine list` reports the scheduler's current `nextRunAt`. A null value means there is no known timed run.
-  `get_state` returns progress entries (with the logged `status` when present) and the five latest recorded
 - **Broken scripts**: a pre-run script that throws or exits nonzero ends the run, with or without a prompt
   behind it, and is not repeated by the system: retries for temporary failures belong inside the script. The
   error is mirrored in the bound session and opens one internal turn there so its agent looks into it. A
@@ -480,6 +480,8 @@ schemas, not just message text.
   each open breakdown: the same one is mirrored and wakes the chat once, until the script works again or the
   routine changes. If that chat's model is unavailable, the turn waits for a later failure that finds it
   back. A model failure is only mirrored and wakes nobody. In a manual run the error returns to its caller.
+- `routine list` reports the scheduler's current `nextRunAt`. A null value means there is no known timed run.
+  `get_state` returns progress entries (with the logged `status` when present) and the five latest recorded
   outcomes, newest first. SQLite retains all runs by time, routine and original session. The default page contains 50 runs.
   A completed one-shot awaiting a history write is excluded from scheduling. On restart, the server retries
   the write and retires the matching job version without repeating the delivery. A queued notice still awaits delivery. A
@@ -617,8 +619,9 @@ schemas, not just message text.
   response`, or `missing review notes`).
   It never delivers its own text: the run keeps it as a note. A
   one-shot delivers a prepared message. The lead may call for urgent losses when calls are available. Dreaming's
-  own notices (`dreaming-morning-*`, `dreaming-urgent-*`) are bound to the default session when
-  created. A routine can trigger the same background check for its bound session, which receives
+  own notices (`dreaming-morning-*`, `dreaming-urgent-*`) are grouped by session: one per session with
+  something to say, bound to the chat where the person deals with that subject. The default session only
+  receives subjects that have none of their own. A routine can trigger the same background check for its bound session, which receives
   routine notices. Both system routines are mandatory. Internal routines run product code in-process.
 
 ## Skills and curator
@@ -978,7 +981,7 @@ background. `openai` posts `{model, input, voice, response_format}` to
 `<baseUrl>/audio/speech` with an optional bearer key; live calls request `wav` directly instead
 of converting with ffmpeg. External command engines keep `{text}`/`{output}` arguments. Audio
 lands in `<dataDir>/voice/` so the gateway delivers it the same way; call and voice-test audio is
-deleted once read. The `speak` guidance and tool description attach audio through a bubble's `media` list, reserve it for what has no shape to see and is better heard, and give soft length targets (usually 15–30 seconds, a minute at most, written to be heard); the only hard limit is 5000 characters per call. Failures aggregate the
+deleted once read. The `speak` guidance and tool description attach audio through a bubble's `media` list, and give soft length targets (usually 15–30 seconds, a minute at most, written to be heard); the only hard limit is 5000 characters per call. Failures aggregate the
 concrete error of every attempt; the removed `edge` provider receives an explanation instead of
 a silent fallback.
 
