@@ -6,7 +6,7 @@ import { redact } from "../../logger.js";
 import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
-import { SECRET_FIELD, approvalDetails } from "./approval-details.js";
+import { type ApprovalDetails, SECRET_FIELD, approvalDetails } from "./approval-details.js";
 import { json, readBody } from "./http.js";
 import type { PushChannelContext, SettleApproval } from "./context.js";
 import type { PushApproval, PushOption } from "./queue.js";
@@ -19,10 +19,8 @@ export const APPROVAL_EXPIRED = "The approval request expired without an answer"
 
 const PREVIEW_CHARS = 180;
 
-function approvalSnapshot(req: PreApprovalRequest): {
+function approvalSnapshot(req: PreApprovalRequest): ApprovalDetails & {
   preview: string;
-  details?: string;
-  detailsShortened?: true;
   args?: unknown;
   recovery?: PreApprovalRequest["recovery"];
 } {
@@ -43,16 +41,16 @@ function approvalSnapshot(req: PreApprovalRequest): {
     const recovery = redacted || recoveryJson === undefined ? undefined : JSON.parse(recoveryJson);
     const shown = req.shown === undefined ? args : (JSON.stringify(req.shown, safeValue) ?? "");
     const preview = shown.length > PREVIEW_CHARS ? `${shown.slice(0, PREVIEW_CHARS)}…` : shown;
-    const { details, detailsShortened } = approvalDetails(req.shown ?? req.args);
+    const { details, ...cuts } = approvalDetails(req.shown ?? req.args);
     return {
       preview,
-      ...(details !== preview ? { details } : {}),
-      ...(detailsShortened ? { detailsShortened } : {}),
+      ...(details !== undefined && details !== preview ? { details } : {}),
+      ...cuts,
       args: persistArgs,
       recovery,
     };
   } catch {
-    return { preview: "" };
+    return { preview: "", detailsShortened: true };
   }
 }
 
@@ -81,7 +79,7 @@ export function requestApproval(
     { id: "once", text: "Allow" },
     { id: "no", text: "No" },
   ];
-  const { preview, details, detailsShortened, args, recovery } = approvalSnapshot(req);
+  const { preview, args, recovery, ...details } = approvalSnapshot(req);
   const text = `${req.tool}: ${preview} ${req.reason}`.trim();
   const timeout = ctx.opts.approvalTimeout ?? approvalTimeoutMs();
   // The expiry travels with the event: a phone opening later knows how much is left, and the
@@ -97,8 +95,7 @@ export function requestApproval(
     args,
     recovery,
     preview,
-    ...(details !== undefined ? { details } : {}),
-    ...(detailsShortened === true ? { detailsShortened } : {}),
+    ...details,
     ...(req.reasonCode !== undefined ? { reasonCode: req.reasonCode } : {}),
     ...(req.reasonParams !== undefined ? { reasonParams: req.reasonParams } : {}),
     ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
@@ -251,6 +248,7 @@ export function waiting(
   preview?: string;
   details?: string;
   detailsShortened?: boolean;
+  recipientsShortened?: boolean;
   callId?: string;
 }> {
   const now = Date.now();
@@ -273,6 +271,7 @@ export function waiting(
             ...(e.preview !== undefined ? { preview: e.preview } : {}),
             ...(e.details !== undefined ? { details: e.details } : {}),
             ...(e.detailsShortened === true ? { detailsShortened: true } : {}),
+            ...(e.recipientsShortened === true ? { recipientsShortened: true } : {}),
             ...(e.callId !== undefined ? { callId: e.callId } : {}),
           },
         ]

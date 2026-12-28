@@ -271,6 +271,8 @@ it("tells who a permission is for apart from what it says, and keeps other calls
   rerender(<ApprovalRequest event={event({ body: "Long…", to: "ana@example.com" }, { detailsShortened: true })} />);
   expect(container.querySelector("dl")?.textContent).toContain("ana@example.com");
   expect(notice()).toBeTruthy();
+  rerender(<ApprovalRequest event={event({ to: "ana@example.com…", text: "Hi" }, { detailsShortened: true, recipientsShortened: true })} />);
+  expect(screen.getByText(/Some recipients are missing/)).toBeTruthy();
   rerender(<ApprovalRequest event={event({}, { details: undefined, preview: '{"body":"Lo…' })} />);
   expect(notice()).toBeTruthy();
   rerender(<ApprovalRequest event={event({ path: "notes.md" })} />);

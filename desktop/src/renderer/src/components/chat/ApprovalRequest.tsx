@@ -47,7 +47,7 @@ export function ApprovalRequest({ event }: { event: PushEvent }) {
   const notice = cut ? (
     <p className="approval-cut">
       <Icon name="alert" size={15} />
-      {t("approval.shortened")}
+      {t(event.recipientsShortened ? "approval.recipientsShortened" : "approval.shortened")}
     </p>
   ) : null;
   const tool = event.tool ? toolDisplayName(event.tool, t) : "";

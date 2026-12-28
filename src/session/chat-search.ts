@@ -33,10 +33,13 @@ export async function searchChat(dataDir: string, input: ChatSearchInput): Promi
       event.kind === "call" ||
       event.kind === "question" ||
       event.kind === "view" ||
-      event.kind === "error" ||
-      event.kind === "approval"
+      event.kind === "error"
     ) {
       return event;
+    }
+    if (event.kind === "approval") {
+      const { details: _details, ...row } = event;
+      return row;
     }
     return undefined;
   };

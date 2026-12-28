@@ -200,8 +200,12 @@ it("keeps the recipient of a call too long to show, says it was shortened and le
     const ask = (shown: unknown) => {
       void r.channel.requestApproval("owner", { tool: "mcp", args: {}, shown, reason: "asks" }, done.signal);
       const event = r.channel.events.since(0).filter((item) => item.kind === "approval").at(-1);
-      assert.ok(event?.kind === "approval" && event.details !== undefined && event.details.length <= 20_000);
-      return { shown: JSON.parse(event.details) as Record<string, unknown>, shortened: event.detailsShortened };
+      assert.ok(event?.kind === "approval" && (event.details?.length ?? 0) <= 20_000);
+      return {
+        shown: JSON.parse(event.details ?? "null") as Record<string, unknown>,
+        shortened: event.detailsShortened,
+        missing: event.recipientsShortened,
+      };
     };
     const long = ask({ body: "word ".repeat(9_000), path: "report.pdf", to: ["ana@example.com"] });
     assert.deepEqual([long.shown.to, long.shown.path, long.shortened], [["ana@example.com"], "report.pdf", true]);
@@ -211,9 +215,20 @@ it("keeps the recipient of a call too long to show, says it was shortened and le
     const wide = ask({ ...many, to: "ana@example.com" });
     assert.deepEqual([wide.shown.to, wide.shortened], ["ana@example.com", true]);
 
-    const secret = ask({ cc: "ana@example.com", to: "db://user:synthetic@example.com", note: "db://user:synthetic@example.com", token: "synthetic" });
-    assert.doesNotMatch(JSON.stringify(secret.shown), /synthetic/);
+    const people = Array.from({ length: 500 }, (_, i) => `person${i}@example.com`);
+    const list = ask({ draft: { message: { body: "word ".repeat(9_000), to: people } } });
+    assert.deepEqual((list.shown as { draft: { message: { to: string[] } } }).draft.message.to, people, "recipients are the last thing to go");
+    assert.deepEqual([list.shortened, list.missing], [true, undefined]);
+    const crowd = ask({ to: Array.from({ length: 5_000 }, (_, i) => `person${i}@example.com`) });
+    assert.deepEqual([crowd.shortened, crowd.missing], [true, true]);
+
+    const secret = ask({ attendees: ["ana@example.com"], url: "db://user:synthetic@example.com/a", token: "synthetic" });
+    assert.deepEqual(secret.shown, { attendees: ["ana@example.com"], url: "db://[REDACTED]@example.com/a", token: "[REDACTED]" });
     assert.equal(secret.shortened, undefined);
+
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    assert.equal(ask(cyclic).shortened, true, "arguments that cannot be read are never silent");
     done.abort();
     r.close();
   }));

@@ -183,6 +183,7 @@ export const ApprovalEventSchema = z.looseObject({
   preview: z.string().optional(),
   details: z.string().optional(),
   detailsShortened: z.boolean().optional(),
+  recipientsShortened: z.boolean().optional(),
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
 

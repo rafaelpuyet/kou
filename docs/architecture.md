@@ -813,11 +813,13 @@ schemas, not just message text.
   `preview` next to `text`, and the same fields appear in `/history` `approvals`. `preview` holds the
   first 180 characters of the JSON arguments with secrets and email addresses redacted; for an external
   tool they are the arguments of that call. `details`, present only when it differs from `preview`, is
-  always valid JSON of up to 20,000 characters, redacted like `preview` except that recipient fields
-  (`to`, `cc`, `bcc`, `recipient`, `recipients`) keep their addresses. Arguments that do not fit lose the
-  end of their long strings first, and entries of very large lists or objects only after that, never the
-  recipient fields; `detailsShortened: true` then tells the client to say on the card that part of the
-  content is not shown. Thread notices
+  always valid JSON of up to 20,000 characters. Secrets and the credentials inside URLs are redacted, while
+  email addresses, which `preview` hides, stay visible because the person decides on where something goes.
+  Arguments that do not fit lose the end of their long strings first and entries of very large lists or
+  objects after that; the values of `to`, `cc`, `bcc`, `recipient` and `recipients` are cut only when
+  nothing else is left to shorten. `detailsShortened: true` tells the client to say on the card that part
+  of the content is not shown, also when the arguments cannot be read at all, and
+  `recipientsShortened: true` that recipients are missing. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,

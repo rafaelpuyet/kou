@@ -1,5 +1,6 @@
 export const approvalsEn = {
-  "approval.shortened": "Part of the content is not shown here because it is too long.",
+  "approval.shortened": "Part of the content is not shown here.",
+  "approval.recipientsShortened": "Some recipients are missing: they don't all fit here.",
   "approval.to": "To",
   "approval.cc": "Copy to",
   "approval.bcc": "Hidden copy to",
@@ -56,7 +57,8 @@ export const approvalsEn = {
 };
 
 export const approvalsEs: typeof approvalsEn = {
-  "approval.shortened": "Parte del contenido no se muestra aquí porque es demasiado largo.",
+  "approval.shortened": "Parte del contenido no se muestra aquí.",
+  "approval.recipientsShortened": "Faltan destinatarios: aquí no caben todos.",
   "approval.to": "Para",
   "approval.cc": "Copia a",
   "approval.bcc": "Copia oculta a",
