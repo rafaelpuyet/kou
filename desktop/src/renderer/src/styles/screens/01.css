@@ -137,9 +137,13 @@
 .option-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 58px;
-  padding: 9px 0;
+  gap: 16px;
+  min-height: 70px;
+  padding: 12px 0;
+}
+
+.option-row .provider-logo {
+  --logo-size: 40px;
 }
 
 .option-row + .option-row {
