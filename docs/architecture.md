@@ -458,7 +458,7 @@ schemas, not just message text.
   shutdown or crash and a failed one-shot stay recoverable. A result that could not be delivered is
   sent again as saved, twice at five-minute intervals and across restarts, without running the script
   or the model; if it still fails, the text stays in the run's `summary` and a recurring run closes.
-  The run never replaces a later occurrence. A notification case is redelivered by its own queue, and
+  The run never replaces a later occurrence. A notification case follows the same resends, and
   a delivery cut by a crash is checked before anything is sent. Editing a routine
   discards the open session of its previous definition. The bound `sessionId` is the
   destination, not shared context. The execution log keeps its outcome, including silent runs.
@@ -473,6 +473,13 @@ schemas, not just message text.
   was waiting for that message. Notifications inherit their routine's session.
 - `routine list` reports the scheduler's current `nextRunAt`. A null value means there is no known timed run.
   `get_state` returns progress entries (with the logged `status` when present) and the five latest recorded
+- **Broken scripts**: a pre-run script that throws or exits nonzero ends the run, with or without a prompt
+  behind it, and is not repeated by the system: retries for temporary failures belong inside the script. The
+  error is mirrored in the bound session and opens one internal turn there so its agent looks into it. A
+  notification collector that fails does the same and keeps its interval. `routine_script_failures` holds
+  each open breakdown: the same one is mirrored and wakes the chat once, until the script works again or the
+  routine changes. If that chat's model is unavailable, the turn waits for a later failure that finds it
+  back. A model failure is only mirrored and wakes nobody. In a manual run the error returns to its caller.
   outcomes, newest first. SQLite retains all runs by time, routine and original session. The default page contains 50 runs.
   A completed one-shot awaiting a history write is excluded from scheduling. On restart, the server retries
   the write and retires the matching job version without repeating the delivery. A queued notice still awaits delivery. A
@@ -549,8 +556,10 @@ schemas, not just message text.
   target keeps accepting them. Both targets may finish silently and preserve refusals and quiet.
   For an isolated target, a notification run stores its case (`id`, `revision`) on the routine
   session; on boot, before collectors start, an active session is resumed when the job and revision still match, otherwise its
-  session closes and the claim is released. Claimed cases with no live or completed-successful run go
-  back to the queue. Active manual sessions of paused or dropped jobs resume through the manual-run
+  session closes and the claim is released. Claimed cases with no live or completed run go
+  back to the queue. A case whose run or chat turn failed closes with its evidence mirrored in the bound
+  session next to the reason, and is not dispatched again; a later event of its group opens a new revision. A
+  chat turn cut short by a new message of the person returns to the queue. Active manual sessions of paused or dropped jobs resume through the manual-run
   path; an interrupted script is not re-run.
 - **MCP manifest and local tools**: external tools are declared in `mcp.json` in the data directory,
   which the agent edits with its normal write tools; local MCP scripts live in `<dataDir>/tools/`

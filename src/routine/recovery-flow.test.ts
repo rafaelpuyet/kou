@@ -6,7 +6,7 @@ import { createNativeRoutines, journalSchedule } from "../app/routine/routine-jo
 import { appendActivityReport, journalPathFor } from "../memory/journal.js";
 import { createSession, defaultSessionId, setSessionProfile } from "../session/index.js";
 import { withDb } from "../storage/database.js";
-import { activeRoutineSession, saveRoutineSession } from "./sessions.js";
+import { activeRoutineSession, notificationSession, saveRoutineSession } from "./sessions.js";
 import { routineJobFn, runRoutineTick, syncRoutineRegistry } from "./runner.js";
 import { ProfileHealth } from "../app/models/profile-health.js";
 import { setupRoutine } from "../app/routine/routine.js";
@@ -159,7 +159,7 @@ it("starts the next occurrence afresh after a failure and resumes only what shut
     assert.equal(activeRoutineSession(dir, "meter"), undefined);
     stopping = true;
     await runRoutineTick(job, deps);
-    assert.equal(activeRoutineSession(dir, "meter")?.scriptOutput?.includes("reading 2"), true);
+    assert.equal(activeRoutineSession(dir, "meter")?.phase, "script_running", "a script cut by shutdown stays open");
     stopping = broken = false;
     await runRoutineTick({ ...job, prompt: "Edited by the person.", updatedAt: "edited" }, deps);
     assert.match(prompts.at(-1)!, /Edited by the person\.[\s\S]*reading 3|reading 3[\s\S]*Edited by the person\./);
@@ -169,7 +169,7 @@ it("starts the next occurrence afresh after a failure and resumes only what shut
     await runRoutineTick(check, deps);
     broken = false;
     await runRoutineTick(check, deps);
-    assert.deepEqual([notes.at(-1), prompts.length], ["reading 5", 3], "a script-only routine never turns into a model run");
+    assert.deepEqual([notes.at(-1), prompts.length], ["reading 5", 1], "a broken script never turns into a run of the routine's model");
   }));
 
 it("resends a saved result twice, five minutes apart and across a restart, without the script or a model", () =>
@@ -234,7 +234,12 @@ it("resends a saved result twice, five minutes apart and across a restart, witho
       return [attempts, prompts.length];
     };
     assert.deepEqual(await kept({ name: "once", schedule: { kind: "once", runAt: "2099-01-01T12:00:00Z" } }), [3, 1]);
-    assert.deepEqual(await kept({ name: "case" }, { notification: { id: "a", revision: 1 } }), [1, 1], "a notification case keeps its own queue");
+    const unsent = routineRecord({ name: "case" }), marker = { notification: { id: "a", revision: 1 } };
+    await saveRoutineJobs(dir, [unsent]);
+    sent.length = 0;
+    failures = 3;
+    await runRoutineTick(unsent, deps, marker);
+    assert.deepEqual([sent.length, notificationSession(dir, "case", marker.notification)?.phase], [3, "complete"], "a notification closes after the same resends");
 
     failures = 3;
     sent.length = 0;

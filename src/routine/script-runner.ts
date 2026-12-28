@@ -1,4 +1,4 @@
-import { runExecFile } from "../tools/context/context.js";
+import { runExecFile, truncate } from "../tools/context/context.js";
 import { systemShell } from "../tools/context/context-exec.js";
 import { policyGate } from "../tools/gate.js";
 import type { Policy } from "../tools/policy.js";
@@ -7,6 +7,11 @@ export interface RoutineScriptResult {
   stdout: string;
   stderr: string;
   exitCode: number;
+}
+
+export function scriptFailureText({ exitCode, stderr, stdout }: { exitCode: number; stderr: string; stdout: string }): string {
+  const detail = (stderr || stdout).trim();
+  return `Script failed (exit ${exitCode})${detail !== "" ? `:\n${truncate(detail, 2000)}` : ""}`;
 }
 
 export type RoutineScriptRunner = (

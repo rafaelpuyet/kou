@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { policyFor, runExecute, routineSetupDeps, until, withDir } from "../testing/toolkit.js";
 import { setupRoutine } from "../app/routine/routine.js";
-import { defaultSessionId } from "../session/index.js";
+import { defaultSessionId, loadTranscript } from "../session/index.js";
 import { createSession } from "../session/sessions.js";
 import { Gateway } from "../gateway/index.js";
 import { TestChannel } from "../testing/channel.js";
@@ -262,38 +262,62 @@ it("skips a queued session notice when its binding or version is stale, quietly 
     }
   }));
 
-it("keeps a failed session notice quiet and retries it from the durable case", () =>
+it("closes a failed session notice with its case in the chat and never repeats it", () =>
   withDir("kou-notify-failed-", async (dir) => {
     await writeCollector(dir);
     const bound = createSession(dir, "Bound").id;
     const job = jobFor(config({ target: "session", cooldownMs: undefined, maxWaitMs: undefined }), bound);
     await saveRoutineJobs(dir, [job]);
-    await ingest(dir, job, { id: "failed-1", group: "g1", snapshot: "RETRY-SENTINEL" });
-    let attempts = 0;
-    const delivered: Array<{ text: string; sessionId?: string }> = [];
-    const { gateway, channel, calls } = captureGateway(async (text, sessionId) => {
-      attempts += 1;
-      if (attempts === 1) throw new Error("provider 502");
-      delivered.push({ text, ...(sessionId !== undefined ? { sessionId } : {}) });
-      return "ok";
-    });
+    await ingest(dir, job, { id: "failed-1", group: "g1", snapshot: "FAILED-SENTINEL" });
+    const { gateway, channel, calls } = captureGateway(async () => { throw new Error("provider 502"); });
+    const run = async (check: () => Promise<void>): Promise<void> => {
+      const routine = await setupRoutine(routineSetupDeps(dir, { gateway }));
+      try { await check(); } finally { routine.stop(); await routine.drain(); }
+    };
+    try {
+      await run(async () => {
+        await until(() => latestRoutineSession(dir, "watch")?.report?.status === "failed", 5_000);
+        const row = (await loadTranscript(dir, bound)).at(-1)?.content ?? "";
+        assert.match(row, /Failed: watch failed: provider 502[\s\S]+FAILED-SENTINEL/);
+      });
+      await run(async () => { await new Promise((resolve) => setTimeout(resolve, 1_500)); });
+      assert.deepEqual([calls.length, caseOf(dir, "g1").dispatched, caseOf(dir, "g1").attempts, channel.sent.length], [1, 1, 0, 0]);
+    } finally {
+      gateway.close();
+    }
+  }));
+
+it("opens one chat turn per breakdown of a collector and closes a case whose model failed, without waking anyone", () =>
+  withDir("kou-notify-broken-", async (dir) => {
+    const bound = createSession(dir, "Bound").id;
+    const job = jobFor(config({ cooldownMs: undefined, maxWaitMs: undefined }), bound);
+    await saveRoutineJobs(dir, [job]);
+    const script = join(dir, "collect.mjs");
+    const broken = 'console.error("SOURCE-CHANGED"); process.exit(3);';
+    await writeFile(script, broken);
+    const { gateway, calls } = captureGateway(async () => "looked into it");
+    let runs = 0;
     const routine = await setupRoutine(routineSetupDeps(dir, {
       gateway,
+      runOnce: (async () => { runs += 1; throw new Error("model exploded"); }) as never,
     }));
+    const failures = async (): Promise<string[]> =>
+      (await loadTranscript(dir, bound)).map((row) => row.content).filter((text) => text.includes("] Failed: "));
     try {
-      await until(() => attempts === 1 && caseOf(dir, "g1").dispatched === 0, 5_000);
-      const failed = caseOf(dir, "g1");
-      assert.deepEqual([channel.sent.length, failed.attempts, failed.nextAttemptAt > Date.now()], [0, 1, true], "failure stays quiet with a retry window");
-      const db = new DatabaseSync(join(dir, "kou.db"));
-      try {
-        db.prepare("UPDATE notification_cases SET next_attempt_at = 0 WHERE thread_id = ?").run("g1");
-      } finally {
-        db.close();
-      }
-      await until(() => delivered.length === 1, 5_000);
-      assert.equal(delivered[0]?.sessionId, bound);
-      assert.match(delivered[0]?.text ?? "", /RETRY-SENTINEL/);
-      assert.deepEqual([caseOf(dir, "g1").dispatched, channel.sent.length, calls.length], [1, 0, 2]);
+      await until(() => calls.length === 1, 6_000);
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      assert.deepEqual([calls.length, calls[0]?.sessionId, (await failures()).length], [1, bound, 1], "the same breakdown is told once");
+      assert.match((await failures())[0]!, /exit 3[\s\S]+SOURCE-CHANGED/);
+
+      await writeFile(script, 'console.log(JSON.stringify({ cursor: "a", events: process.env.KOU_NOTIFICATION_CURSOR ? [] : [{ id: "e1", group: "g1", at: "2026-12-02T10:00:00Z", snapshot: "LOST-CASE" }] }));');
+      await until(() => latestRoutineSession(dir, "watch")?.phase === "complete", 6_000);
+      const spent = runs;
+      assert.match((await failures()).at(-1)!, /model exploded[\s\S]+LOST-CASE/);
+      assert.deepEqual([calls.length, caseOf(dir, "g1").dispatched], [1, 1], "a model failure wakes nobody and the case is closed");
+
+      await writeFile(script, broken);
+      await until(() => calls.length === 2, 6_000);
+      assert.deepEqual([spent > 0, runs, (await failures()).length], [true, spent, 3], "the closed case never runs again");
     } finally {
       routine.stop();
       gateway.close();

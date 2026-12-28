@@ -16,6 +16,7 @@ import {
   releaseNotificationDispatch,
   type NotificationCase,
 } from "./notification-inbox.js";
+import { scriptFailureText } from "./script-runner.js";
 import type { RoutineNotifications } from "./notifications-config.js";
 import type { RoutineJobRecord } from "./store.js";
 
@@ -70,12 +71,12 @@ async function poll(job: NotificationRoutine, deps: CollectorDeps, signal: Abort
         cwd, signal, timeoutMs: 30_000, maxBuffer: 2 * 1024 * 1024,
         extraEnv: { KOU_NOTIFICATION_CURSOR: cursor ?? "" },
       });
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
-      throw new Error("The notification collector did not complete.");
+      throw new Error(`The notification collector did not complete: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
-  if (output.exitCode !== 0) throw new Error(`The notification collector exited with code ${output.exitCode}.`);
+  if (output.exitCode !== 0) throw new Error(`The notification collector failed. ${scriptFailureText(output)}`);
   signal.throwIfAborted();
   if (deps.isActive(job)) await ingestNotificationBatch(deps.dataDir, job, parseNotificationBatch(output.stdout));
 }

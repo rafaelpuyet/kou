@@ -101,7 +101,10 @@ exit or the scheduler cancels them.
 
 A `script` can suppress work and delivery by ending stdout with `{"wakeAgent": false}`. For a hybrid
 routine, `{"wakeAgent": true}` can supply a `prompt` and `skills` for that run. Other output is context,
-and empty stdout still wakes the model. Use the explicit false gate when the routine's only purpose is reacting
+and empty stdout still wakes the model. A script that fails stops the run without
+waking the routine's model: the error goes to the bound chat and opens one turn there to repair it, once until
+the script works again or the routine changes. The system does not repeat a script, so retries for temporary
+failures belong inside it. Use the explicit false gate when the routine's only purpose is reacting
 to a qualifying change from that check. The gate covers the routine's own run only: a routine with
 `notifications` has no clock run, and its collector wakes it when a group's window closes.
 

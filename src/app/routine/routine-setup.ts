@@ -9,6 +9,7 @@ import { withDb } from "../../storage/database.js";
 import { JOURNAL_CLOSE_NAME } from "../../routine/defaults.js";
 import { routineSessionDestination } from "../../routine/jobs.js";
 import { RoutineRegistry } from "../../routine/registry.js";
+import { pruneScriptFailures } from "../../routine/script-failure.js";
 import { recoverableRoutineSession, syncRoutineRegistry } from "../../routine/runner.js";
 import type { RoutineRunnerDeps } from "../../routine/runner.js";
 import { latestRoutineSession, listActiveRoutineSessions, saveRoutineSession } from "../../routine/sessions.js";
@@ -30,7 +31,7 @@ import { EPHEMERAL_SESSION_ID } from "../config.js";
 import { createRoutineExecutor, createNativeRoutines, journalSchedule } from "./routine-jobs.js";
 import { createNotificationRuntime } from "./routine-notifications.js";
 import { createRoutineSubagentSystemBuilder, createRoutineSystemBuilder } from "./routine-prompts.js";
-import { createRoutineNotify, previousDay, withoutRoutineTools } from "./routine-tools.js";
+import { createAgentWaker, createRoutineNotify, previousDay, withoutRoutineTools } from "./routine-tools.js";
 import { createTodoReviewer } from "../todo-review.js";
 import type { RoutineDeps, RoutineModelChoice } from "./routine-types.js";
 
@@ -79,7 +80,7 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
     };
     const buildRoutineSubagentSystem = createRoutineSubagentSystemBuilder(promptDeps);
     const buildRoutineSystem = createRoutineSystemBuilder(promptDeps);
-    const [getRoutineTools, getRoutineCore] = (() => {
+    const [getRoutineTools, getCollectorCore] = (() => {
       const base = createBaseTools({
         dataDir,
         startCall: deps.startCall,
@@ -138,7 +139,7 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
       });
       return [
         () => withDelegate(withoutRoutineTools({ ...core, [CODEMODE_TOOL_NAME]: codemode }), "routine-subagent"),
-        () => core,
+        () => codemodeCore,
       ] as const;
     })();
     const executeRoutineJob = createRoutineExecutor({
@@ -183,13 +184,14 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
       reportError: (error) => {
         pushCh?.error?.(error);
       },
+      ...(deps.gateway !== undefined ? { wakeAgent: createAgentWaker({ dataDir, gateway: deps.gateway, channel: systemChannel, modelFor, health: deps.health }) } : {}),
     };
     const notifications = createNotificationRuntime({
       dataDir,
       ...(workdirRoot !== undefined ? { workdirRoot } : {}),
       policy,
       mcpCatalog,
-      coreTools: getRoutineCore,
+      coreTools: getCollectorCore,
       channels,
       ...(deps.gateway !== undefined ? { gateway: deps.gateway } : {}),
       systemChannel,
@@ -208,6 +210,7 @@ export async function setupRoutine(deps: RoutineDeps): Promise<RoutineRegistry> 
       const pending = pendingOneShots(dataDir);
       syncRoutineRegistry(routine, records.filter(job => !awaitingHistory(pending, job)), { ...runnerDeps, nativeRoutines });
       notifications.sync(records);
+      pruneScriptFailures(dataDir, [...jobSessions.keys()]);
     };
     routineSyncRef.registry = routine;
     routineSyncRef.fn = syncRoutineJobs;

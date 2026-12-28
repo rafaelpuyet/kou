@@ -54,8 +54,9 @@ cursor and write one JSON object:
   the collector ingests it.
 - Keep `snapshot` bounded (up to 4000 characters). Put what a fresh reader needs in it.
 
-Use `events: []` after a confirmed empty fetch. If the fetch fails, exit nonzero: the cursor is not
-advanced and the next poll retries. After a successful fetch Kou saves the events and advances the
+Use `events: []` after a confirmed empty fetch. If the fetch still fails after a few short
+retries inside the script, exit nonzero with the cause on stderr: the cursor is not advanced, the next poll
+looks again and the bound chat opens one turn to repair the collector. After a successful fetch Kou saves the events and advances the
 cursor in the same transaction, so a restart never skips a batch.
 
 The collector decides what to emit, including outgoing messages. Kou does not interpret the direction:

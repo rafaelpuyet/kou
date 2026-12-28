@@ -9,6 +9,7 @@ import type { RoutineJobRecord } from "./store.js";
 import type { Policy } from "../tools/policy.js";
 import type { SkillsPath } from "../skills/locate.js";
 import type { RoutineScriptRunner } from "./script-runner.js";
+import type { WakeAgent } from "./script-failure.js";
 
 export interface RoutineRunnerTick {
   exhausted?: boolean;
@@ -64,6 +65,8 @@ export interface RoutineRunnerDeps {
   /** The failure that left the person without what they expected, with the same event as a turn
    * failed: the app draws it as a card. Absent, the failure stays only in the log. */
   reportError?: (error: TurnError) => Promise<void> | void;
+  /** Opens a turn in the routine's chat when its script breaks. */
+  wakeAgent?: WakeAgent;
   /** Pre-run script runner (default: system shell). */
   runScript?: RoutineScriptRunner;
   /** Headless: a denied command must not run, and no policy means no proof — both deny. */

@@ -286,15 +286,18 @@ it("runs a codemode collector with the routine's tools and wakes the routine on 
   withDir("kou-notification-codemode-tools-", async (dir) => {
     await writeFile(join(dir, "collect.mjs"), [
       'const result = await tools.srv.ping({});',
-      'return { cursor: "codemode-seen", events: cursor === "" ? [{ id: "cm-1", group: "g1", at: "2026-12-02T10:00:00Z", snapshot: "CODEX:" + result.pong }] : [] };',
+      'const { answers } = await tools.classify({ state: result.pong, questions: { keep: { type: "binary" } } });',
+      'return { cursor: "codemode-seen", events: cursor === "" ? [{ id: "cm-1", group: "g1", at: "2026-12-02T10:00:00Z", snapshot: "CODEX:" + result.pong + ":" + answers.keep }] : [] };',
     ].join("\n"));
     const job = jobFor(config({ runtime: "codemode", cooldownMs: undefined, maxWaitMs: undefined }));
     await saveRoutineJobs(dir, [job]);
     const seen: string[] = [];
     const routine = await setupRoutine(routineSetupDeps(dir, {
       mcpCatalog: () => buildMcpCatalog([{ server: "srv", name: "ping", call: async () => ({ pong: "from-mcp" }) }]),
+      classify: async () => ({ model: "decision", answers: { keep: "yes" } }) as never,
       runOnce: (async (opts: { messages?: Array<{ content: unknown }>; tools?: Record<string, unknown> }) => {
         seen.push(String(opts.messages?.[0]?.content ?? ""));
+        assert.equal(opts.tools?.["classify"], undefined, "classify is never a native tool");
         assert.equal((await runExecute(opts.tools?.["routine"], { action: "log", name: "watch", status: "success", summary: "Codemode case reviewed." }) as { ok?: boolean }).ok, true);
         return { text: SILENT_TOKEN };
       }) as never,
@@ -302,7 +305,7 @@ it("runs a codemode collector with the routine's tools and wakes the routine on 
     try {
       await until(() => seen.length === 1, 6_000);
       assert.match(seen[0] ?? "", /## Notification case/);
-      assert.match(seen[0] ?? "", /CODEX:from-mcp/);
+      assert.match(seen[0] ?? "", /CODEX:from-mcp:yes/);
       assert.equal(await getNotificationCursor(dir, job), "codemode-seen");
       await until(() => latestRoutineSession(dir, "watch")?.phase === "complete", 3_000);
     } finally {

@@ -119,6 +119,43 @@ describe("the output", () => {
       assert.deepEqual([r.ok, r.delivered, bubbles, errors], [false, false, [], []], "nobody was waiting for it");
     }));
 
+  it("wakes the chat's agent once when a script breaks, with or without a model behind it, and never for a model failure", () =>
+    withDir("kou-run-broken-script-", async (dir) => {
+      const woken: string[] = [];
+      let exitCode = 1, available = false, models = 0;
+      const { deps } = routineDeps(dir, {
+        recoverSessions: true,
+        runScript: async () => ({ stdout: "", stderr: "page changed", exitCode }),
+        execute: async () => { models += 1; throw new Error("provider down"); },
+        wakeAgent: async (sessionId, _text, started) => {
+          if (!available) return false;
+          started();
+          woken.push(sessionId);
+          return true;
+        },
+      });
+      const failed = async (): Promise<number> => (await loadTranscript(dir, "kou")).filter((row) => /Failed: .+Script failed/.test(row.content)).length;
+      const plain = routineRecord({ name: "plain", script: "check", noAgent: true });
+      const hybrid = routineRecord({ name: "hybrid", script: "check" });
+      const edited = { ...hybrid, prompt: "Another assignment.", updatedAt: "2026-02-01T00:00:00.000Z" };
+      const steps: Array<[string, typeof plain, number, number, number]> = [
+        ["the agent's model is down, so the failure only waits in the chat", plain, 0, 1, 0],
+        ["the model is back and the script is still broken", plain, 1, 1, 0],
+        ["the same breakdown stays in the history", plain, 1, 1, 0],
+        ["a script in front of a model wakes the chat and not that model", hybrid, 2, 2, 0],
+        ["an edited routine that is still broken is a new breakdown", edited, 3, 3, 0],
+      ];
+      for (const [label, job, wakes, rows, runs] of steps) {
+        assert.equal((await runRoutineTick(job, deps)).ok, false, label);
+        assert.deepEqual([woken.length, await failed(), models], [wakes, rows, runs], label);
+        available = true;
+      }
+      exitCode = 0;
+      assert.deepEqual([(await runRoutineTick(edited, deps)).ok, woken.length, models], [false, 3, 1], "the model failed, not the script");
+      exitCode = 1; await runRoutineTick(edited, deps);
+      assert.equal(woken.length, 4, "it had worked again, so this is a new breakdown");
+    }));
+
   it("separates task failures, empty output and script exits without delivering them", () =>
     withDir("kou-run-record-failure-", async (dir) => {
       const { deps, notes } = routineDeps(dir, {

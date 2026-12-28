@@ -6,7 +6,8 @@ import { readConversation, type ConversationEntry } from "../session/conversatio
 import { loadState, formatStateForPrompt } from "./state.js";
 import type { RoutineJobRecord } from "./store.js";
 import { parseWakeGate, defaultScriptRunner, authorizedScriptRunner } from "./runner.js";
-import { truncate } from "../tools/context/context.js";
+import { closeScriptFailure } from "./script-failure.js";
+import { scriptFailureText } from "./script-runner.js";
 import { appendExecution, buildDreamingEvidence } from "./executions.js";
 import { DREAMING_NAME } from "./defaults.js";
 import { activeRoutineSession, beginRoutineSession, endManualRoutine, saveRoutineSession, startManualRoutine } from "./sessions.js";
@@ -71,7 +72,7 @@ export async function runManualRoutine(
 
     // Run the script (if any), unless an interrupted session already ran it or was mid-run.
     let scriptOutput: string | undefined = resume?.scriptOutput;
-    let scriptFailed = resume?.scriptFailed ?? false;
+    const scriptFailed = resume?.scriptFailed ?? false;
     const script = (current.script ?? "").trim();
     if (resume !== undefined && resume.phase === "script_running") {
       scriptOutput = "The process stopped while the routine script was running. Its effects are unknown; inspect them before deciding what to do. Do not run it again blindly.";
@@ -81,14 +82,11 @@ export async function runManualRoutine(
       try {
         if (session !== undefined) { session.phase = "script_running"; save(); }
         const res = await runner(script, { cwd, timeoutMs });
-        if (res.exitCode === 0) {
-          scriptOutput = res.stdout;
-        } else {
-          scriptFailed = true;
-          const detail = (res.stderr || res.stdout).trim();
-          scriptOutput = `Script failed (exit ${res.exitCode})${detail !== "" ? `:\n${truncate(detail, 2000)}` : ""}`;
-        }
-        if (session !== undefined) { session.phase = "script_done"; session.scriptOutput = scriptOutput; session.scriptFailed = scriptFailed; save(); }
+        // The agent that asked for the run is awake and gets the error.
+        if (res.exitCode !== 0) return recordFailure(`${name} failed: ${scriptFailureText(res)}`);
+        scriptOutput = res.stdout;
+        closeScriptFailure(deps.dataDir, name);
+        if (session !== undefined) { session.phase = "script_done"; session.scriptOutput = scriptOutput; save(); }
       } catch (err: unknown) {
         return recordFailure(`${name} failed: (script) ${(err as Error).message}`);
       }

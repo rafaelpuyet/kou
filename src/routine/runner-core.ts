@@ -1,6 +1,5 @@
 import { appendEvent, recordTurn } from "../session/index.js";
 import { readConversation, type ConversationEntry } from "../session/conversation.js";
-import { truncate } from "../tools/context/context.js";
 import { isSilentText } from "../tools/send-message.js";
 import type { ChannelDelivery } from "../gateway/channel.js";
 import { log } from "../logger.js";
@@ -14,7 +13,8 @@ import { DREAMING_NAME } from "./defaults.js";
 import { NO_MODEL_CONFIGURED } from "../app/config.js";
 import { beginRoutineSession, saveRoutineSession } from "./sessions.js";
 import { buildDreamingEvidence, type RoutineFailureKind } from "./executions.js";
-import { defaultScriptRunner, authorizedScriptRunner, parseWakeGate, type RoutineScriptResult } from "./script-runner.js";
+import { defaultScriptRunner, authorizedScriptRunner, parseWakeGate, scriptFailureText, type RoutineScriptResult } from "./script-runner.js";
+import { closeScriptFailure, reportScriptFailure } from "./script-failure.js";
 import { getMainModel, recoverableRoutineSession, routineFailure } from "./runner-helpers.js";
 import type { RoutineExecuteOptions, RoutineRunnerDeps, RoutineRunnerTick } from "./runner-types.js";
 
@@ -65,9 +65,13 @@ export async function runRoutineTick(
   /** A run failure is not delivered: it stays in the routine log and in the
    * agent conversation, which is who can investigate it. Nobody asked for it then, so
    * it does not take the thread; a delivery that did not go out is another case and does notify. */
-  const fail = async (message: string, failureKind: RoutineFailureKind | "delivery" | "waiting" = "runtime"): Promise<RoutineRunnerTick> => {
+  const fail = async (message: string, failureKind: RoutineFailureKind | "delivery" | "waiting" | "script" = "runtime"): Promise<RoutineRunnerTick> => {
     let text = message;
-    if (!(await mirror("Failed", text))) text += `\n${name} could not record the notice`;
+    const stopping = deps.stopping?.() === true;
+    const record = () => mirror("Failed", [text, opts?.notificationCase?.trim()].filter(Boolean).join("\n\n"));
+    if (failureKind === "script") {
+      if (!stopping) await reportScriptFailure({ dataDir: deps.dataDir, job, sessionId: destination, record, wake: deps.wakeAgent });
+    } else if (!(await record())) text += `\n${name} could not record the notice`;
     try {
       await tracer(failureKind === "task" ? "routine_failed" : "routine_error", text);
     } catch (err) {
@@ -75,8 +79,9 @@ export async function runRoutineTick(
       log.error(`[routine] ${text}`);
     }
     if (failureKind === "task" && session) session.report = { ...session.report, status: "failed" };
-    const retried = job.schedule.kind === "once" || opts?.notification !== undefined;
-    if (manual || failureKind === "task" || (failureKind !== "waiting" && !retried && !deps.stopping?.())) complete();
+    const resumable = opts?.notification === undefined && failureKind !== "script"
+      && (failureKind === "waiting" || job.schedule.kind === "once");
+    if (manual || failureKind === "task" || (!resumable && !stopping)) complete();
     const summary = session?.report?.summary;
     return { ok: false, silent: false, message: text, delivered: false, failureKind: failureKind === "task" ? "task" : "runtime", ...((session?.modelFailures ?? 0) >= 3 ? { exhausted: true } : {}), ...(summary !== undefined ? { summary } : {}) };
   };
@@ -127,8 +132,7 @@ export async function runRoutineTick(
       if (status === "failed" && session !== undefined) { session.phase = "output"; save(); }
       return status !== "failed";
     };
-    // A notification case has its own queue with its own retries.
-    if (deps.retryDelivery !== undefined && session !== undefined && opts?.notification === undefined) {
+    if (deps.retryDelivery !== undefined && session !== undefined) {
       await deps.retryDelivery(session, send).catch((err: unknown) => {
         deliveryError ??= err instanceof Error ? err.message : String(err);
       });
@@ -212,7 +216,8 @@ export async function runRoutineTick(
   const cwd = deps.workdirRoot ?? process.cwd();
 
   let scriptOutput: string | undefined = prior?.scriptOutput;
-  let scriptFailed = prior?.scriptFailed ?? false;
+  // Only a run saved by an earlier version continues after its script failed.
+  const scriptFailed = prior?.scriptFailed ?? false;
   const script = (job.script ?? "").trim();
   if (uncertainScript) {
     scriptOutput = "The process stopped while the routine script was running. Its effects are unknown; inspect them before deciding what to do. Do not run it again blindly.";
@@ -224,22 +229,16 @@ export async function runRoutineTick(
       if (session !== undefined) { session.phase = "script_running"; save(); }
       res = await runner(script, { cwd, timeoutMs, ...(opts?.signal !== undefined ? { signal: opts.signal } : {}) });
     } catch (err: unknown) {
-      return fail(`${name} failed: (script) ${(err as Error).message}`);
+      return fail(`${name} failed: (script) ${(err as Error).message}`, "script");
     }
-    if (res.exitCode === 0) {
-      scriptOutput = res.stdout;
-    } else {
-      // Script failure is not fatal: the agent still runs so it can report it.
-      scriptFailed = true;
-      const detail = (res.stderr || res.stdout).trim();
-      scriptOutput = `Script failed (exit ${res.exitCode})${detail !== "" ? `:\n${truncate(detail, 2000)}` : ""}`;
-    }
-    if (session !== undefined) { session.phase = "script_done"; session.scriptOutput = scriptOutput; session.scriptFailed = scriptFailed; save(); }
+    if (res.exitCode !== 0) return fail(`${name} failed: ${scriptFailureText(res)}`, "script");
+    scriptOutput = res.stdout;
+    closeScriptFailure(deps.dataDir, name);
+    if (session !== undefined) { session.phase = "script_done"; session.scriptOutput = scriptOutput; save(); }
   }
 
   if (!isAgentJob) {
     const out = (scriptOutput ?? "").trim();
-    if (scriptFailed) return fail(`${name} failed: ${out}`);
     if (out === "") {
       await tracer("routine_silent", `[routine:${name}] no_agent script produced no output`);
       complete();

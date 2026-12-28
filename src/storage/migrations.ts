@@ -169,6 +169,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 11, name: "published model context windows", up: (db) => {
     db.exec("ALTER TABLE model_capabilities ADD COLUMN context_window INTEGER");
   } },
+  { version: 12, name: "open routine script failures", up: (db) => {
+    db.exec("CREATE TABLE routine_script_failures(job TEXT PRIMARY KEY, version TEXT NOT NULL, woken INTEGER NOT NULL)");
+  } },
 ];
 
 function schemaVersion(db: DatabaseSync): number {
