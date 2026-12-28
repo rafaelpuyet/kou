@@ -1,4 +1,5 @@
 import { Icon } from "../../components/Icon";
+import { OptionRow } from "../../components/screens/OptionRow";
 import type { OnboardingController } from "./OnboardingScreen";
 
 const PURPOSES = ["personal", "work", "unsure"] as const;
@@ -27,23 +28,23 @@ export function OnboardingFinishSteps({ state }: { state: OnboardingController }
                 {!remote && <p className="onboarding-subtitle">{t("welcome.purposeHint")}</p>}
               </div>
               {!remote && (
-                <div className="welcome-purposes">
+                <div className="option-list" role="radiogroup" aria-label={t("welcome.purpose")}>
                   {PURPOSES.map((purpose) => {
                     const name = t(`welcome.${purpose}Session`);
                     return (
-                      <button
+                      <OptionRow
                         key={purpose}
-                        type="button"
-                        aria-pressed={sessionName === name}
+                        type="radio"
+                        name="onboarding-purpose"
+                        checked={sessionName === name}
                         disabled={busy}
-                        onClick={() => {
+                        title={t(`welcome.${purpose}`)}
+                        hint={t(`welcome.${purpose}Hint`)}
+                        onChange={() => {
                           setSessionName(name);
                           setError(null);
                         }}
-                      >
-                        <strong>{t(`welcome.${purpose}`)}</strong>
-                        <small>{t(`welcome.${purpose}Hint`)}</small>
-                      </button>
+                      />
                     );
                   })}
                 </div>

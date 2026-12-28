@@ -34,30 +34,30 @@ export function OnboardingTalkSteps({ state }: { state: OnboardingController }) 
         </p>
       ) : (
         <>
-          <div className="welcome-say" role="alert">
-            <strong>{t("welcome.testFailed")}</strong> {testError}
+          <div className="welcome-say is-error" role="alert">
+            <Icon name="alert" size={18} />
+            <span>
+              <strong>{t("welcome.testFailed")}</strong> {testError}
+            </span>
           </div>
-          <div className="welcome-purposes welcome-ways">
-            <button type="button" onClick={() => void testModel()}>
-              <Icon name="refresh" size={18} />
-              <strong>{t("welcome.testAgain")}</strong>
+          <div className="onboarding-actions">
+            <button type="button" className="btn btn-primary" onClick={() => void testModel()}>
+              {t("welcome.testAgain")}
             </button>
             {!remote && (
               <>
-                <button type="button" onClick={changeModel}>
-                  <Icon name="cpu" size={18} />
-                  <strong>{t("welcome.otherModel")}</strong>
+                <button type="button" className="btn btn-ghost" onClick={changeModel}>
+                  {t("welcome.otherModel")}
                 </button>
-                <button type="button" onClick={() => setStep("providers")}>
-                  <Icon name="link" size={18} />
-                  <strong>{t("welcome.otherProvider")}</strong>
+                <button type="button" className="btn btn-ghost" onClick={() => setStep("providers")}>
+                  {t("welcome.otherProvider")}
                 </button>
               </>
             )}
+            <button type="button" className="btn btn-ghost" onClick={() => setStep("session")}>
+              {t("welcome.withoutModel")}
+            </button>
           </div>
-          <button type="button" className="welcome-change" onClick={() => setStep("session")}>
-            {t("welcome.withoutModel")}
-          </button>
         </>
       )}
     </>

@@ -160,7 +160,7 @@ export function InstanceProfile() {
                           <ProviderLogo
                             provider={defaultProfile.primary.provider}
                             label={defaultProfile.primary.provider}
-                            className="provider-mark"
+                            size={40}
                           />
                           <div>
                             <strong>{providerLabel({ provider: defaultProfile.primary.provider, name: providerName ?? "" })}</strong>

@@ -6,8 +6,8 @@ import { useI18n } from "../../i18n";
 const HEIGHTS = [30, 14, 34];
 
 export function OnboardingStars({ labels, current, label }: { labels: string[]; current: number; label: string }) {
-  const at = (index: number) => ({ x: 60 + index * 120, y: HEIGHTS[index % HEIGHTS.length]! });
-  const width = 120 * labels.length;
+  const at = (index: number) => ({ x: 80 + index * 160, y: HEIGHTS[index % HEIGHTS.length]! });
+  const width = 160 * labels.length;
   return (
     <div
       className="welcome-stars"

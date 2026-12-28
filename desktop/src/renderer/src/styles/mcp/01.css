@@ -253,11 +253,11 @@
   flex: 0 0 auto;
   max-width: 50%;
   height: 32px;
-  padding: 0 32px 0 10px;
-  border: 1px solid var(--border-field);
-  border-radius: var(--radius-md);
+  padding: 0 24px 0 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-field);
   appearance: none;
-  background: var(--surface) var(--select-chevron) no-repeat right 9px center;
+  background: transparent var(--select-chevron) no-repeat right center;
   color: var(--text);
   font: inherit;
   font-size: var(--text-meta);

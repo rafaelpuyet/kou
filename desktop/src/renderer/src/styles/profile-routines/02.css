@@ -112,14 +112,6 @@
   }
 }
 
-.profile-screen :is(.field-label-icon > svg, .picker-trigger-icon, .input-with-icon > svg, .reasoning-option > svg) {
-  display: none;
-}
-
-.profile-screen .input-with-icon .input {
-  padding-inline-start: var(--air-md);
-}
-
 .routine-group { margin-top: 26px; min-width: 0; }
 .routine-group h2 {
   display: flex;

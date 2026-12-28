@@ -58,7 +58,7 @@ export function FileRow({
   const content = (
     <>
       <span className="file-glyph" aria-hidden="true">
-        <svg viewBox="0 0 32 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 32 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
           <path d="M5 1.5h15l10 10V36a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 2 36V4a2.5 2.5 0 0 1 2.5-2.5zM20 1.5v10h10" />
         </svg>
         {busy === "open" ? <span className="spinner" /> : <span>{kind}</span>}

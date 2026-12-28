@@ -1,5 +1,5 @@
 import type { VoiceDraft } from "../voice";
-import { Icon } from "../../Icon";
+import { KeyInput } from "../KeyInput";
 import { useI18n } from "../../../i18n";
 
 export function KeyControls({
@@ -32,25 +32,20 @@ export function KeyControls({
   const setPatch = (patch: Partial<VoiceDraft>) => onChange(patch);
   return (
     <div className="field">
-      <label className="field-label field-label-icon" htmlFor={id}>
-        <Icon name="key" size={14} />
+      <label className="field-label" htmlFor={id}>
         {keyLabel}
       </label>
       <div className="input-row">
-        <input
+        <KeyInput
           id={id}
-          className="input"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
           placeholder={placeholder}
           value={value}
           disabled={disabled || clearKey}
-          onChange={(event) =>
+          onChange={(next) =>
             setPatch(
               kind === "openai"
-                ? { openaiApiKey: event.target.value, openaiClearKey: false }
-                : { sttApiKey: event.target.value, sttClearKey: false },
+                ? { openaiApiKey: next, openaiClearKey: false }
+                : { sttApiKey: next, sttClearKey: false },
             )
           }
         />

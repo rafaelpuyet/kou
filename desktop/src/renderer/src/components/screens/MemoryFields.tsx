@@ -1,7 +1,6 @@
 import type { LocalModelStatus, MemoryModelsStatus } from "../../api/models";
 import { DEFAULT_EMBEDDING_MODEL, DEFAULT_RERANKER_MODEL } from "../../api/models";
 import { useI18n } from "../../i18n";
-import { Icon } from "../Icon";
 import { SwitchRow } from "../../screens/settings/SwitchRow";
 import { Advanced } from "./Advanced";
 import { Segmented } from "./Segmented";
@@ -16,6 +15,7 @@ import {
   type MemoryDraft,
   type MemoryPrepareOptions,
 } from "./memory";
+import { KeyInput } from "./KeyInput";
 
 interface MemoryFieldsProps {
   idPrefix: string;
@@ -58,25 +58,20 @@ export function MemoryFields({
     const removed = kind === "embedder" ? draft.embedderClearKey : draft.rerankerClearKey;
     return (
       <div className="field">
-        <label className="field-label field-label-icon" htmlFor={id}>
-          <Icon name="key" size={14} />
+        <label className="field-label" htmlFor={id}>
           {t("settings.memoryApiKey")}
         </label>
         <div className="input-row">
-          <input
+          <KeyInput
             id={id}
-            className="input"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
             placeholder={placeholder}
             value={value}
             disabled={disabled || clearKey}
-            onChange={(event) =>
+            onChange={(next) =>
               onChange(
                 kind === "embedder"
-                  ? { embedderApiKey: event.target.value, embedderClearKey: false }
-                  : { rerankerApiKey: event.target.value, rerankerClearKey: false },
+                  ? { embedderApiKey: next, embedderClearKey: false }
+                  : { rerankerApiKey: next, rerankerClearKey: false },
               )
             }
           />
@@ -139,8 +134,7 @@ export function MemoryFields({
   return (
     <>
       <div className="voice-section">
-        <span className="field-label field-label-icon voice-heading">
-          <Icon name="layers" size={14} />
+        <span className="field-label voice-heading">
           {t("settings.memoryEmbedding")}
         </span>
         <span className="field-hint">{t("settings.memoryEmbeddingHint")}</span>

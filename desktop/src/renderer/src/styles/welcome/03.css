@@ -64,12 +64,6 @@
   align-self: center;
 }
 
-.welcome-ways button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .welcome-proposal {
   display: grid;
   margin: 0;

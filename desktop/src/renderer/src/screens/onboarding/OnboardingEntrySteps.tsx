@@ -1,6 +1,6 @@
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
-import { normalizeHttpUrl, providerLabel, providerName, providerService } from "../../components/screens/helpers";
+import { normalizeHttpUrl, providerLabel, providerName } from "../../components/screens/helpers";
 import { useAppStore } from "../../store/app";
 import type { OnboardingController } from "./OnboardingScreen";
 
@@ -56,7 +56,7 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                   <label className="field-label" htmlFor="onboarding-code">
                     {t("onboarding.code")}
                   </label>
-                  <div className="input-row">
+                  <div className="key-input">
                     <input
                       id="onboarding-code"
                       className="input onboarding-code-input"
@@ -75,7 +75,7 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                     />
                     <button
                       type="button"
-                      className="btn btn-soft btn-sm"
+                      className="link-btn"
                       onClick={() => void pasteCode()}
                       disabled={busy}
                     >
@@ -161,7 +161,7 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                         const base = item.baseUrl ? normalizeHttpUrl(item.baseUrl) : null;
                         const detail = [
                           item.name?.trim() ? providerName(item.provider) : "",
-                          (providerService(item.provider) ? item.model.replace(`${item.provider}/`, "") : item.model) || t("settings.providerNoModel"),
+                          item.model.replace(`${item.provider}/`, "") || t("settings.providerNoModel"),
                           base ? new URL(base).host : "",
                         ].filter(Boolean);
                         const key = String(item.slot);
@@ -209,13 +209,13 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                   <span>{t("common.loading")}</span>
                 </div>
               ) : (
-                <div className="provider-grid">
+                <>
                   {error ? (
                     notice(error)
                   ) : (
                     <>
                       {ready.length > 0 ? (
-                        ready.map(providerRow)
+                        <div className="option-list">{ready.map(providerRow)}</div>
                       ) : (
                         <p className="section-hint">{t("onboarding.providerNoneDetected")}</p>
                       )}
@@ -225,12 +225,12 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                             <Icon name="chevronRight" size={16} />
                             {t("welcome.unavailable", { count: unavailable.length })}
                           </summary>
-                          {unavailable.map(providerRow)}
+                          <div className="option-list">{unavailable.map(providerRow)}</div>
                         </details>
                       )}
                     </>
                   )}
-                </div>
+                </>
               )}
               <div className="onboarding-actions">
                 {ready.length > 0 && (

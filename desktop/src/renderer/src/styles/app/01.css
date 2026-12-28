@@ -364,11 +364,23 @@
 
 select:is(.input, .select) {
   appearance: none;
-  padding-right: 36px;
-  background-image: var(--select-chevron);
-  background-repeat: no-repeat;
-  background-position: right 12px center;
+  padding: 9px 24px 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-field);
+  border-radius: 0;
+  background: transparent var(--select-chevron) no-repeat right center;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select:is(.input, .select):focus {
+  box-shadow: none;
+}
+
+select:is(.input, .select):focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 :is(.input, .textarea, .select, .picker-trigger, .routines-search-input, .sidebar-search, .settings-find):hover:not(:disabled, :focus, :focus-within) {

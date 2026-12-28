@@ -107,51 +107,19 @@
 
 /* Model, reasoning and fallback fields */
 
-.field-label-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.field-label-icon svg {
-  color: var(--text-3);
-}
-
-.input-with-icon {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.input-with-icon > svg {
-  position: absolute;
-  left: 12px;
-  color: var(--text-3);
-  pointer-events: none;
-}
-
-.input-with-icon .input {
-  padding-left: 36px;
-}
-
 .picker {
   position: relative;
 }
 
+/* What is chosen reads as text on a line; only what is typed goes in a box. */
 .picker-trigger {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 46px;
-  padding: 6px 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-field);
-  background: var(--surface);
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-field);
   text-align: left;
-  transition:
-    border-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease,
-    background var(--motion-fast) ease;
+  transition: border-color var(--motion-fast) ease;
 }
-

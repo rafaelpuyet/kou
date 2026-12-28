@@ -55,10 +55,6 @@
   margin-top: 12px;
 }
 
-.settings-screen .field-label-icon > svg {
-  display: none;
-}
-
 .settings-screen .settings-panel {
   background: transparent;
   border: none;

@@ -211,7 +211,6 @@ export function DecisionModelManager({
             <ModelPicker
               id="settings-decision-model-picker"
               labelledBy="settings-decision-model"
-              triggerIcon="cpu"
               value={pickerValue}
               catalog={catalog}
               options={options}

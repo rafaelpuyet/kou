@@ -1,5 +1,4 @@
 import { useI18n } from "../../i18n";
-import { Icon } from "../Icon";
 import { ModelPicker } from "./model-fields/picker";
 import { ReasoningField } from "./model-fields/reasoning";
 import { modelLevels } from "./helpers";
@@ -31,15 +30,13 @@ export function ModelFields({
   return (
     <>
       {onModel && <div className="field">
-        <span className="field-label field-label-icon" id={modelLabelId}>
-          <Icon name="cpu" size={14} />
+        <span className="field-label" id={modelLabelId}>
           {t("settings.model")}
         </span>
         {hasProviders && catalog ? (
           <ModelPicker
             id={modelId}
             labelledBy={modelLabelId}
-            triggerIcon="cpu"
             value={model}
             catalog={catalog}
             placeholder={t("settings.modelPlaceholder")}
@@ -50,24 +47,21 @@ export function ModelFields({
             }}
           />
         ) : (
-          <div className="input-with-icon">
-            <Icon name="cpu" size={16} />
-            <input
-              id={modelId}
-              className="input"
-              value={model}
-              disabled={disabled}
-              aria-labelledby={modelLabelId}
-              placeholder={t("settings.modelPlaceholder")}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                const next = event.target.value;
-                onModel?.(next);
-                if (fallback === next) onFallback("");
-              }}
-            />
-          </div>
+          <input
+            id={modelId}
+            className="input"
+            value={model}
+            disabled={disabled}
+            aria-labelledby={modelLabelId}
+            placeholder={t("settings.modelPlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              const next = event.target.value;
+              onModel?.(next);
+              if (fallback === next) onFallback("");
+            }}
+          />
         )}
       </div>}
 
@@ -83,15 +77,13 @@ export function ModelFields({
       />
 
       <div className="field">
-        <span className="field-label field-label-icon" id={fallbackLabelId}>
-          <Icon name="sliders" size={14} />
+        <span className="field-label" id={fallbackLabelId}>
           {t("settings.fallback")}
         </span>
         {hasProviders && catalog ? (
           <ModelPicker
             id={fallbackId}
             labelledBy={fallbackLabelId}
-            triggerIcon="layers"
             value={fallback}
             catalog={catalog}
             placeholder={t("settings.fallbackPlaceholder")}
@@ -101,23 +93,20 @@ export function ModelFields({
             onChange={(next) => onFallback(next.trim() === model.trim() ? "" : next)}
           />
         ) : (
-          <div className="input-with-icon">
-            <Icon name="sliders" size={16} />
-            <input
-              id={fallbackId}
-              className="input"
-              value={fallback}
-              disabled={disabled}
-              aria-labelledby={fallbackLabelId}
-              placeholder={t("settings.fallbackPlaceholder")}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                const next = event.target.value;
-                onFallback(next.trim() === model.trim() ? "" : next);
-              }}
-            />
-          </div>
+          <input
+            id={fallbackId}
+            className="input"
+            value={fallback}
+            disabled={disabled}
+            aria-labelledby={fallbackLabelId}
+            placeholder={t("settings.fallbackPlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              const next = event.target.value;
+              onFallback(next.trim() === model.trim() ? "" : next);
+            }}
+          />
         )}
       </div>
 

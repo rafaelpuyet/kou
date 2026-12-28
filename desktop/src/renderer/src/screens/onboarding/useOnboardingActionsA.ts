@@ -11,7 +11,7 @@ import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../.
 import { DEFAULT_HOST_CONFIG, waitForHostRunning } from "./types";
 
 export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
-  const { page, addInstance, address, busy, codeInput, enterSessions, firstRun, localRef, onboardingTarget, pendingRef, profileName, refreshSetup, sessionName, setBusy, setCodeInput, setError, setExpanded, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setSources, setStep, setup, startedRef, t } = ctx;
+  const { page, addInstance, address, busy, codeInput, enterSessions, firstRun, localRef, onboardingTarget, pendingRef, profileName, refreshSetup, sessionName, setBusy, setCodeInput, setError, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setSources, setStep, setup, startedRef, t } = ctx;
   /** Local voice and memory models download on the server while setup goes on. */
   async function prepareLocalModels(api: KouApi) {
     try {
@@ -39,7 +39,6 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
     void prepareLocalModels(context.api);
     setProfileName(context.instanceName);
     setSessionFrom(from);
-    setExpanded(false);
     await enterSessions(from === "providers");
   }
 

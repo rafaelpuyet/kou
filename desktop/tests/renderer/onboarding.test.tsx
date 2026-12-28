@@ -197,12 +197,12 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   await waitFor(() => expect(saveConfig).toHaveBeenCalled());
   expect(imported).toEqual(["opencode:opencode"]);
   expect(saveConfig.mock.calls[0]?.[0]).toMatchObject({ provider: "opencode", model: "opencode/a-model", source: "opencode:opencode" });
-  await screen.findByRole("button", { name: /Work or business/ });
+  await screen.findByRole("radio", { name: /Work or business/ });
   cleanup();
 
   // Closed before the end: the next start goes on from the session because the model is already saved.
   render(<OnboardingScreen />);
-  fireEvent.click(await screen.findByRole("button", { name: /Work or business/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Work or business/ }));
   expect((screen.getByLabelText("Session name") as HTMLInputElement).value).toBe("Work");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(add).toHaveBeenCalledTimes(1));

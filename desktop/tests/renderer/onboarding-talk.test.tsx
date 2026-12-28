@@ -170,7 +170,7 @@ it("does not repeat a message whose connection was cut, and can go on without a 
   kou.state.model = { provider: "opencode", model: "opencode/broken" };
   render(<OnboardingScreen />);
   fireEvent.click(await screen.findByRole("button", { name: "Continue without a model" }));
-  fireEvent.click(await screen.findByRole("button", { name: /Work or business/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Work or business/ }));
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
   expect(kou.finished).toEqual([{ sessions: [{ name: "Work" }] }]);

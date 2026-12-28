@@ -16,8 +16,7 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
 
   return (
       <div className="voice-section">
-        <span className="field-label field-label-icon voice-heading">
-          <Icon name="waveform" size={14} />
+        <span className="field-label voice-heading">
           {t("settings.voiceOutput")}
         </span>
         {isPhonon ? (
@@ -101,7 +100,7 @@ export function VoiceTtsSection(props: ReturnType<typeof useVoiceFields> & { idP
               </button>
               {ttsResult ? (
                 <span
-                  className={`test-result ${ttsResult.ok ? "is-ok" : "is-fail"}`}
+                  className={ttsResult.ok ? "section-hint" : "error-text"}
                   role={ttsResult.ok ? "status" : "alert"}
                 >
                   {ttsResult.text}

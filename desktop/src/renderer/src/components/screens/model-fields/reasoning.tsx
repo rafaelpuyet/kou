@@ -1,5 +1,4 @@
 import { useI18n } from "../../../i18n";
-import { Icon } from "../../Icon";
 import { levelLabel } from "../helpers";
 
 export function ReasoningControl({
@@ -37,7 +36,6 @@ export function ReasoningControl({
           disabled={disabled}
           onChange={() => onChange("provider-default")}
         />
-        <Icon name="brain" size={13} />
         <span>{t("settings.reasoningDefault")}</span>
       </label>
       {allLevels.map((level) => (
@@ -81,8 +79,7 @@ export function ReasoningField({
 }) {
   return (
     <div className="field">
-      <span className="field-label field-label-icon" id={labelId}>
-        <Icon name="brain" size={14} />
+      <span className="field-label" id={labelId}>
         {label}
       </span>
       {levels.length > 0 ? (
@@ -95,20 +92,17 @@ export function ReasoningField({
           onChange={onChange}
         />
       ) : (
-        <div className="input-with-icon">
-          <Icon name="brain" size={16} />
-          <input
-            id={id}
-            className="input"
-            value={value}
-            disabled={disabled}
-            aria-labelledby={labelId}
-            placeholder={placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        </div>
+        <input
+          id={id}
+          className="input"
+          value={value}
+          disabled={disabled}
+          aria-labelledby={labelId}
+          placeholder={placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => onChange(event.target.value)}
+        />
       )}
     </div>
   );

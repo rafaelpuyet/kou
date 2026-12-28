@@ -9,7 +9,7 @@ import { updateDefaultModelProfile } from "../../lib/modelProfiles";
 import { DEFAULT_HOST_CONFIG, HOSTED_BASE_URLS, type SyncResult, type ManualFrom } from "./types";
 
 export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { busy, fallbackReasoning, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setExpanded, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
+  const { busy, fallbackReasoning, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
   async function runSync() {
     const context = localRef.current;
     if (!context || busy) return;
@@ -59,7 +59,6 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
   async function loadCatalog() {
     const context = localRef.current;
     if (!context) return;
-    setExpanded(false);
     setStep("models");
     setBusy(true);
     setError(null);
@@ -76,7 +75,6 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
         current !== "" &&
         providers.some((provider) => provider.models.some((entry) => entry.id === current));
       setPrimary(hasCurrent ? current : firstModel);
-      if (!hasCurrent && !firstModel) setExpanded(true);
       setFallback("");
       setFallbackReasoning("");
       setReasoning("");
@@ -89,7 +87,6 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
 
   function changeModel() {
     if (sessionFrom === "manual") {
-      setExpanded(true);
       setStep("manual");
     } else void loadCatalog();
   }
@@ -107,7 +104,6 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
     setManualModelsError(null);
     setManualTest(null);
     setError(null);
-    setExpanded(Boolean(setup) || !optionalKey);
     setStep("manual");
   }
 

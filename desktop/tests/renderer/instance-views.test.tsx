@@ -102,7 +102,7 @@ it.each(["manual", "saved", "rollback"])(
       fireEvent.click(await screen.findByText("Change or add"));
       if (mode === "manual") {
         fireEvent.click(await screen.findByText("Set up a provider manually"));
-        fireEvent.click(await screen.findByText("OpenAI compatible"));
+        fireEvent.click(await screen.findByText("Another provider"));
         fireEvent.change(document.querySelector("#onboarding-provider-name")!, {
           target: { value: "Local test" },
         });

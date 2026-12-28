@@ -78,7 +78,6 @@ function TargetFields({
         <ModelPicker
           id={`${prefix}-picker`}
           labelledBy={`${prefix}-legend`}
-          triggerIcon={fallback ? "layers" : "cpu"}
           value={catalogModelValue(target, catalog)}
           catalog={catalog}
           placeholder={

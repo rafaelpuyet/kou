@@ -8,7 +8,7 @@ import { updateDefaultModelProfile } from "../../lib/modelProfiles";
 import { waitForHostRunning } from "./types";
 
 export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA & OnboardingActionsB) {
-  const { activate, busy, catalog, fallback, fallbackReasoning, fetchManualModels, keyOptional, localRef, manualApiKey, manualFound, manualBaseUrl, manualModel, manualName, manualProvider, openLocalSession, primary, reasoning, setBusy, setError, setExpanded, setup, sources, t } = ctx;
+  const { activate, busy, catalog, fallback, fallbackReasoning, fetchManualModels, keyOptional, localRef, manualApiKey, manualFound, manualBaseUrl, manualModel, manualName, manualProvider, openLocalSession, primary, reasoning, setBusy, setError, setup, sources, t } = ctx;
   async function applyHostConfig(
     config: HostConfig,
     from: "models" | "manual",
@@ -113,8 +113,8 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     if (!modelValue && apiKey) {
       const found = manualFound.length > 0 ? manualFound : await fetchManualModels();
       if (found.length > 0) {
-        setExpanded(true);
-        setError(t("onboarding.providerModelRequired"));
+        // The first time the list only appears; from then on, choosing from it is what is missing.
+        setError(manualFound.length > 0 ? t("onboarding.providerModelRequired") : null);
         return;
       }
     }

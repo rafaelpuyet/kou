@@ -16,8 +16,7 @@ export function VoiceSttSection(props: ReturnType<typeof useVoiceFields> & { idP
 
   return (
       <div className="voice-section">
-        <span className="field-label field-label-icon voice-heading">
-          <Icon name="mic" size={14} />
+        <span className="field-label voice-heading">
           {t("settings.voiceStt")}
         </span>
         {sttProvider === "local" ? (
@@ -90,7 +89,7 @@ export function VoiceSttSection(props: ReturnType<typeof useVoiceFields> & { idP
             )}
             {sttResult ? (
               <span
-                className={`test-result ${sttResult.ok ? "is-ok" : "is-fail"}`}
+                className={sttResult.ok ? "section-hint" : "error-text"}
                 role={sttResult.ok ? "status" : "alert"}
               >
                 {sttResult.text}

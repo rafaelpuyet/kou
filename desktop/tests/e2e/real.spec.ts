@@ -95,7 +95,7 @@ test.describe("real harness", () => {
       await settle(page);
       await capture(page, "saved-providers");
       await providers.getByText("Set up a provider manually").click();
-      await providers.getByText("OpenAI compatible", { exact: true }).click();
+      await providers.getByText("Another provider", { exact: true }).click();
       await providers.locator("#onboarding-provider-name").fill("Local test");
       await providers.locator("#onboarding-base-url").fill("http://127.0.0.1:12345/v1");
       await expect(providers.locator("#onboarding-model")).toBeHidden();

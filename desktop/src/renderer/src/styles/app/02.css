@@ -13,11 +13,6 @@
   flex: 1;
 }
 
-.input-row .input-with-icon {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Switch */
 .switch {
   position: relative;

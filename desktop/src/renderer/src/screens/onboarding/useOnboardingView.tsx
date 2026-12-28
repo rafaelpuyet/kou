@@ -1,18 +1,18 @@
 import type { ConnectorReport } from "../../api/models";
 import { Icon } from "../../components/Icon";
 import { ProviderLogo } from "../../components/ProviderLogo";
-import { connectorStateText, normalizeHttpUrl } from "../../components/screens/helpers";
+import { OptionRow } from "../../components/screens/OptionRow";
+import { connectorStateText } from "../../components/screens/helpers";
 import { useEffect } from "react";
 import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 
 export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, firstRun, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, setup, startLocal, step, t, testError, toggleReport } = ctx;
+  const { page, busy, catalog, error, finishOnboarding, firstRun, manualFrom, manualProvider, onboardingTarget, pendingRef, reports, selected, sessionFrom, setError, setStep, setup, startLocal, step, t, testError, toggleReport } = ctx;
   function goBack() {
     if (busy) return;
     setError(null);
-    setExpanded(false);
     switch (step) {
       case "remote":
         if (onboardingTarget === "remote") {
@@ -33,7 +33,6 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
           setStep(testError === null ? "talk" : "test");
           break;
         }
-        setExpanded(sessionFrom === "manual" && !keyOptional);
         setStep(sessionFrom);
         break;
       default:
@@ -84,81 +83,22 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
   function providerRow(report: ConnectorReport) {
     const available = ready.includes(report);
     const stateText = connectorStateText(report, t);
-    const mark = (
-      <ProviderLogo provider={report.id} label={report.label} className="provider-mark" />
-    );
-    const body = (
-      <span className="provider-body">
-        <span className="provider-name">{report.label}</span>
-        <span className="provider-state">
-          {available && report.id === "opencode" ? `${stateText} · ${t("onboarding.opencodeAccount")}` : stateText}
-        </span>
-      </span>
-    );
-    if (!available) {
-      return (
-        <div className="provider-card is-disabled" key={report.id}>
-          {mark}
-          {body}
-        </div>
-      );
-    }
     return (
-      <label
-        className={`provider-card is-available${selected.has(report.id) ? " is-selected" : ""}`}
+      <OptionRow
         key={report.id}
-      >
-        <input
-          type="checkbox"
-          className="sr-only provider-checkbox"
-          checked={selected.has(report.id)}
-          onChange={() => toggleReport(report.id)}
-          disabled={busy}
-        />
-        {mark}
-        {body}
-        <span className="provider-tick" aria-hidden="true">
-          {selected.has(report.id) && <Icon name="check" size={13} />}
-        </span>
-      </label>
+        type={available ? "checkbox" : undefined}
+        checked={selected.has(report.id)}
+        disabled={busy}
+        logo={<ProviderLogo provider={report.id} label={report.label} />}
+        title={report.label}
+        hint={available && report.id === "opencode" ? `${stateText} · ${t("onboarding.opencodeAccount")}` : stateText}
+        onChange={() => toggleReport(report.id)}
+      />
     );
   }
 
   const providers = catalog?.providers ?? [];
   const isCustomProvider = manualProvider === "openai-compatible";
-
-  const canSummarizeModel = Boolean(primary.trim() && providers.length > 0 && !catalogError);
-  const canSummarizeManual = Boolean(normalizeHttpUrl(manualBaseUrl) && manualModel.trim());
-
-  function changeOptions(label: string) {
-    return (
-      <button
-        type="button"
-        className="welcome-change"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-        disabled={busy}
-      >
-        <Icon name={expanded ? "check" : "sliders"} size={16} />
-        {expanded ? t("welcome.done") : label}
-      </button>
-    );
-  }
-
-  function modelSummary(model: string, provider: string) {
-    return (
-      <div className="welcome-model">
-        <ProviderLogo provider={provider} label={provider} size={32} />
-        <div>
-          <strong>{model}</strong>
-          {step === "manual" && (
-            <span>{new URL(normalizeHttpUrl(manualBaseUrl)!).host}</span>
-          )}
-        </div>
-        {changeOptions(t("welcome.change"))}
-      </div>
-    );
-  }
 
   function notice(message: string) {
     return (
@@ -169,7 +109,7 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
     );
   }
 
-  return { canSummarizeManual, canSummarizeModel, changeOptions, goBack, isCustomProvider, modelSummary, notice, page, providerRow, providers, ready, remote, stage, stages, stepLabel, unavailable };
+  return { goBack, isCustomProvider, notice, page, providerRow, providers, ready, remote, stage, stages, stepLabel, unavailable };
 }
 
 export type OnboardingView = ReturnType<typeof useOnboardingView>;

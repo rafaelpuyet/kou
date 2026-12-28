@@ -2,11 +2,11 @@ import { Icon } from "../../components/Icon";
 import { Advanced } from "../../components/screens/Advanced";
 import { ModelPicker } from "../../components/screens/model-fields/picker";
 import { ModelFields } from "../../components/screens/ModelFields";
-import { modelName, providerOfModel, providerService } from "../../components/screens/helpers";
+import { providerName, providerService } from "../../components/screens/helpers";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingSyncSteps({ state }: { state: OnboardingController }) {
-  const { busy, canSummarizeModel, catalog, catalogError, changeOptions, error, expanded, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, modelSummary, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, setup, sources, step, t } = state;
+  const { busy, catalog, catalogError, error, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, setup, sources, step, t } = state;
   return (
     <>
           {step === "sync" ? (
@@ -36,7 +36,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       <Icon name={result.ok ? "check" : "alert"} size={16} />
                       <span className="onboarding-result-body">
                         <span className="onboarding-result-label">
-                          {result.label} · {providerService(result.provider) ? t("onboarding.opencodeAccount") : result.provider}
+                          {result.label} · {providerService(result.provider) ? t("onboarding.opencodeAccount") : providerName(result.provider)}
                         </span>
                         {result.reason ? (
                           <span className="onboarding-result-reason">{result.reason}</span>
@@ -99,9 +99,6 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                 <h1 className="onboarding-title" id="onboarding-models-title" tabIndex={-1}>
                   {t("onboarding.providerModelsTitle")}
                 </h1>
-                {setup && (expanded || !canSummarizeModel) && (
-                  <p className="onboarding-subtitle">{t("onboarding.providerModelsSubtitle")}</p>
-                )}
               </div>
               {busy ? (
                 <div className="onboarding-progress" role="status" aria-live="polite">
@@ -116,12 +113,11 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                     ) : providers.length === 0 ? (
                       <p className="section-hint">{t("onboarding.providerNoProviders")}</p>
                     ) : null}
-                    {catalog && canSummarizeModel && !setup ? (
+                    {catalog && providers.length > 0 ? (
                       <>
                         <ModelPicker
                           id="onboarding-model"
                           labelledBy="onboarding-models-title"
-                          triggerIcon="cpu"
                           value={primary}
                           catalog={catalog}
                           placeholder={t("settings.modelPlaceholder")}
@@ -144,12 +140,10 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                           />
                         </Advanced>
                       </>
-                    ) : canSummarizeModel && !expanded ? (
-                      modelSummary(modelName(primary), providerOfModel(primary, ""))
                     ) : (
                       <ModelFields
                         idPrefix="onboarding"
-                        catalog={providers.length > 0 ? catalog : null}
+                        catalog={null}
                         model={primary}
                         reasoning={reasoning}
                         fallback={fallback}
@@ -161,7 +155,6 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                         disabled={busy}
                       />
                     )}
-                    {setup && expanded && canSummarizeModel && changeOptions(t("welcome.change"))}
                   </div>
                   {error ? notice(error) : null}
                   <div className="onboarding-actions">
@@ -174,8 +167,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       {busy ? <span className="spinner" aria-hidden="true" /> : null}
                       {busy ? t("onboarding.providerSaving") : t(setup ? "settings.activateProvider" : firstRun ? "welcome.testModel" : "onboarding.providerSave")}
                     </button>
-                    {(!setup || expanded || !canSummarizeModel) && (
-                      <button
+                    <button
                         type="button"
                         className="btn btn-ghost"
                         onClick={() => openManual(false, "models")}
@@ -183,7 +175,6 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       >
                         {t("onboarding.providerManual")}
                       </button>
-                    )}
                   </div>
                 </>
               )}

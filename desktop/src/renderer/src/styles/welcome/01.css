@@ -110,93 +110,10 @@
   text-wrap: pretty;
 }
 
-.onboarding-screen .onboarding-panel {
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  gap: var(--air-lg);
-  margin-block: var(--air-xs);
-}
-
-.onboarding-screen .input {
-  background: var(--surface);
-  min-height: 44px;
-  border-radius: var(--radius-lg);
-  min-width: 0;
-}
-
-.onboarding-screen .input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.onboarding-screen .input-row {
-  align-items: center;
-}
-
 .onboarding-screen .onboarding-code-input {
   letter-spacing: 0.22em;
   font-size: var(--text-bar);
   font-weight: 500;
-}
-
-.onboarding-screen .provider-choice-card,
-.onboarding-screen .provider-card {
-  padding: var(--air-lg);
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-}
-
-.onboarding-screen .provider-choice-card.is-selected,
-.onboarding-screen .provider-card.is-selected {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-}
-
-.onboarding-screen .provider-choice-hint {
-  font-size: var(--text-meta);
-}
-
-.onboarding-screen .provider-card.is-selected .provider-tick,
-.onboarding-screen .provider-choice-card.is-selected .provider-choice-tick {
-  background: var(--kou-clay);
-  border-color: transparent;
-  color: var(--kou-ink-on-clay);
-}
-
-.welcome-unavailable .provider-card {
-  padding: var(--air-md) var(--air-sm);
-  border: none;
-  border-bottom: 1px solid var(--hair);
-  background: none;
-  border-radius: 0;
-}
-
-.onboarding-screen .onboarding-progress {
-  background: var(--soft-action);
-  padding: var(--air-lg);
-  border-radius: var(--radius-lg);
-  gap: var(--air-md);
-}
-
-.onboarding-screen .onboarding-actions {
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: center;
-}
-
-.onboarding-screen .onboarding-actions .btn-lg {
-  min-height: 46px;
-  gap: var(--air-sm);
-}
-
-.onboarding-screen .onboarding-actions .btn:not(.btn-lg) {
-  flex: auto;
-  white-space: normal;
-  text-align: center;
-  min-height: 42px;
-  height: auto;
 }
 
 .is-welcome .onboarding-center {
@@ -234,82 +151,6 @@
   position: static;
 }
 
-.is-welcome .onboarding-actions {
-  justify-content: flex-start;
-}
-
-.is-welcome .onboarding-actions :is(.btn, .btn:not(.btn-lg)) {
-  flex: none;
-  width: auto;
-}
-
-.welcome-purposes {
-  display: grid;
-  gap: 8px;
-}
-
-.welcome-purposes button {
-  display: grid;
-  gap: 2px;
-  padding: 12px 15px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  text-align: left;
-}
-
-.welcome-purposes button:hover {
-  border-color: var(--border-strong);
-}
-
-.welcome-purposes button[aria-pressed="true"] {
-  border-color: var(--accent);
-}
-
-.welcome-purposes strong {
-  font-weight: 600;
-}
-
-.welcome-purposes small {
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.welcome-model {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--lift-shadow);
-  padding-inline: var(--air-lg);
-}
-
-.welcome-model {
-  display: flex;
-  gap: var(--air-md);
-  align-items: center;
-  padding-block: var(--air-lg);
-  overflow-wrap: anywhere;
-}
-
-.welcome-model > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.welcome-model > div {
-  display: grid;
-  gap: var(--air-xs);
-}
-
-.welcome-model strong {
-  font-weight: 500;
-}
-
-.welcome-model > div span {
-  font-size: var(--text-meta);
-  color: var(--text-3);
-}
-
 .welcome-change {
   display: inline-flex;
   align-items: center;
@@ -326,8 +167,4 @@
   text-decoration: underline;
 }
 
-.welcome-options {
-  display: grid;
-  gap: var(--air-lg);
-}
 

@@ -2,7 +2,6 @@ import type { ModelOption } from "./types";
 import { buildOptions } from "./types";
 import type { ModelCatalog } from "../../../api/models";
 import { useI18n } from "../../../i18n";
-import type { IconName } from "../../Icon";
 import { Icon } from "../../Icon";
 import { modelName, PAY_PER_USE_PROVIDER, providerGroup, providerName, providerService } from "../helpers";
 import { ProviderLogo, providerLogoKind } from "../../ProviderLogo";
@@ -11,7 +10,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 export function ModelPicker({
   id,
   labelledBy,
-  triggerIcon,
   value,
   catalog,
   options: givenOptions,
@@ -23,9 +21,8 @@ export function ModelPicker({
 }: {
   id: string;
   labelledBy: string;
-  triggerIcon: IconName;
   value: string;
-  catalog: ModelCatalog;
+  catalog?: ModelCatalog;
   options?: ModelOption[];
   placeholder: string;
   disabled?: boolean;
@@ -41,7 +38,7 @@ export function ModelPicker({
 
   const withFree = (name: string, free?: boolean) => (free ? `${name} · ${t("settings.freeModel")}` : name);
   const allOptions = useMemo(
-    () => givenOptions ?? buildOptions(catalog),
+    () => givenOptions ?? (catalog ? buildOptions(catalog) : []),
     [catalog, givenOptions],
   );
   const selected = allOptions.find((option) => option.id === value) ?? null;
@@ -128,18 +125,7 @@ export function ModelPicker({
           }
         }}
       >
-        {showTriggerLogo ? (
-          <ProviderLogo
-            provider={triggerProvider}
-            label={selected?.label}
-            size={28}
-            className="picker-trigger-logo"
-          />
-        ) : (
-          <span className="picker-trigger-icon" aria-hidden="true">
-            <Icon name={triggerIcon} size={16} />
-          </span>
-        )}
+        {showTriggerLogo && <ProviderLogo provider={triggerProvider} label={selected?.label} size={24} />}
         <span className="picker-trigger-text">
           <span className={`picker-value${selected ? "" : " is-placeholder"}`}>
             {selected ? selected.label : placeholder}
@@ -232,11 +218,6 @@ export function ModelPicker({
                       className={`picker-option${active ? " is-selected" : ""}`}
                       onClick={() => choose(option.id)}
                     >
-                      <ProviderLogo
-                        provider={option.provider || option.id}
-                        size={20}
-                        className="picker-option-icon"
-                      />
                       <span className="picker-option-label">{option.label}</span>
                       {providerService(option.provider) ? (
                         <span className="picker-option-service">{withFree(providerService(option.provider), option.free)}</span>
