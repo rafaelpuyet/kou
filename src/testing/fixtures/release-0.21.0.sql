@@ -177,6 +177,7 @@ CREATE TABLE model_capabilities(
     updated_at TEXT NOT NULL
   , context_window INTEGER);
 CREATE TABLE setup(finished_at TEXT NOT NULL);
+CREATE TABLE routine_script_failures(job TEXT PRIMARY KEY, version TEXT NOT NULL, woken INTEGER NOT NULL);
 INSERT INTO messages(agent, role, content, at) VALUES('main', 'user', 'Remind me to call at noon', '2026-12-22T12:00:00.000Z'), ('main', 'assistant', 'Done', '2026-12-22T12:00:00.000Z');
 INSERT INTO sessions(id, name, is_default, created_at, last_at, model_profile) VALUES('main', 'Personal', 1, '2026-12-22T12:00:00.000Z', '2026-12-22T12:00:00.000Z', 'default');
 INSERT INTO sets(name, created_at, updated_at) VALUES('people', '2026-12-22T12:00:00.000Z', '2026-12-22T12:00:00.000Z');
@@ -186,4 +187,5 @@ INSERT INTO routine_sessions(id, job, state, active) VALUES('run-1', 'morning', 
 INSERT INTO push_devices(id, name, token_hash, created_at) VALUES('device-1', 'phone', 'synthetic-hash', 1);
 INSERT INTO setup(finished_at) VALUES('2026-12-27T12:00:00.000Z');
 INSERT INTO model_capabilities(ref, vision, updated_at, context_window) VALUES('example/model', 1, '2026-12-27T12:00:00.000Z', 128000);
-PRAGMA user_version = 11;
+INSERT INTO routine_script_failures(job, version, woken) VALUES('morning', 'synthetic-version', 1);
+PRAGMA user_version = 12;
