@@ -223,7 +223,7 @@ it("keeps the recipient of a call too long to show, says it was shortened and le
     assert.deepEqual([crowd.shortened, crowd.missing], [true, true]);
 
     const secret = ask({ attendees: ["ana@example.com"], url: "db://user:synthetic@example.com/a", token: "synthetic" });
-    assert.deepEqual(secret.shown, { attendees: ["ana@example.com"], url: "db://[REDACTED]@example.com/a", token: "[REDACTED]" });
+    assert.deepEqual(secret.shown, { attendees: ["ana@example.com"], url: "db://user:[REDACTED]@example.com/a", token: "[REDACTED]" });
     assert.equal(secret.shortened, undefined);
 
     const urls = ["?x:y@fake.example/a", "#x:y@fake.example/a", "\\x:y@fake.example/a"].map((rest) => `https://real.example${rest}`)
@@ -232,6 +232,18 @@ it("keeps the recipient of a call too long to show, says it was shortened and le
       assert.equal(new URL(url).host, new URL(urls[i] ?? "").host, "the host in view is where the call goes");
       assert.ok(url.includes("real.example") && !/synth|etic/.test(url));
     }
+
+    const letters = "a".repeat(200_000);
+    const { shown } = ask({
+      command: "curl https://real.example;x@fake.example",
+      database: "postgres://user:pa#ss?1@db.example/x",
+      link: "https://user:synthetic@real.example/a",
+      note: letters,
+    });
+    assert.equal(shown.command, "curl https://real.example;x@fake.example");
+    assert.equal(shown.database, "postgres://user:[REDACTED]@db.example/x");
+    assert.equal(shown.link, "https://user:[REDACTED]@real.example/a");
+    assert.match(String(shown.note), /^a+…$/);
 
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;

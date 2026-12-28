@@ -6,8 +6,8 @@ export const SECRET_FIELD =
   /^(?:password|passphrase|secret|token|(?:api|private)[_-]?key|(?:access|refresh)[_-]?token|authorization|cookie)$/i;
 const RECIPIENT_FIELD = /^(?:to|cc|bcc|recipients?)$/i;
 
-/** Stops where the authority of a URL ends, so that the host left in view is the real one. */
-const URL_USERINFO = /([a-z][a-z0-9+.-]*:\/\/)[^/\\\s"?#]*@/gi;
+/** Only the password: whatever stands before it stays in view, since it may be the real host. Bounded to stay linear. */
+const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/[^/\\\s"'?#:@[]{0,300}):[^/\s"'`;&|$()<>]{0,1000}@/gi;
 
 /** Tried in order until the arguments fit; the last one bounds any input. */
 const LIMITS = [
@@ -23,7 +23,7 @@ type Limit = (typeof LIMITS)[number] & { keepRecipients: boolean };
 
 /** Addresses stay, because the person decides on where something goes; the masks for logs hide them. */
 function safe(value: unknown): unknown {
-  if (typeof value === "string") return redactSecrets(value.replace(URL_USERINFO, "$1[REDACTED]@"));
+  if (typeof value === "string") return redactSecrets(value.replace(URL_PASSWORD, "$1:[REDACTED]@"));
   if (Array.isArray(value)) return value.map(safe);
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, SECRET_FIELD.test(key) ? "[REDACTED]" : safe(item)]));
