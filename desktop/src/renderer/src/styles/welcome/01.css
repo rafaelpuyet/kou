@@ -6,6 +6,9 @@
   overflow: hidden;
 }
 
+.onboarding-screen { --thread-clear: #f8f7f4; }
+[data-theme="dark"] .onboarding-screen { --thread-clear: #1c1c1b; }
+
 .welcome-stars {
   z-index: 1;
   display: grid;
