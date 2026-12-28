@@ -168,7 +168,7 @@
   margin: 0 0 8px;
   padding: 0 12px;
   border-radius: var(--radius-control);
-  border: 1px solid var(--border-field);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-3);
   transition:
