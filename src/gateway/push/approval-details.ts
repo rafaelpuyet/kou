@@ -7,7 +7,7 @@ export const SECRET_FIELD =
 const RECIPIENT_FIELD = /^(?:to|cc|bcc|recipients?)$/i;
 
 /** Only the password: whatever stands before it stays in view, since it may be the real host. Bounded to stay linear. */
-const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/[^/\\\s"'?#:@[]{0,300}):[^/\s"'`;&|$()<>]{0,1000}@/gi;
+const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/[^/\\\s"'?#:@[]{0,300}):(?!\d{0,5}[?#\\])[^/\s"'`;&|$()<>]{0,1000}@/gi;
 
 /** Tried in order until the arguments fit; the last one bounds any input. */
 const LIMITS = [

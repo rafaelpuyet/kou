@@ -226,7 +226,7 @@ it("keeps the recipient of a call too long to show, says it was shortened and le
     assert.deepEqual(secret.shown, { attendees: ["ana@example.com"], url: "db://user:[REDACTED]@example.com/a", token: "[REDACTED]" });
     assert.equal(secret.shortened, undefined);
 
-    const urls = ["?x:y@fake.example/a", "#x:y@fake.example/a", "\\x:y@fake.example/a"].map((rest) => `https://real.example${rest}`)
+    const urls = [":443?x@fake.example/a", "?x:y@fake.example/a", "#x:y@fake.example/a", "\\x:y@fake.example/a"].map((rest) => `https://real.example${rest}`)
       .concat("https://user:synthetic@real.example/a", "https://user:synth@etic@real.example/a", "https://real.example/a");
     for (const [i, url] of (ask({ cc: "ana@example.com", urls }).shown.urls as string[]).entries()) {
       assert.equal(new URL(url).host, new URL(urls[i] ?? "").host, "the host in view is where the call goes");
