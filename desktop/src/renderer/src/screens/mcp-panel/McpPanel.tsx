@@ -139,7 +139,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
     ) : null}
 
     {initialLoading ? (
-      <div className="mcp-loading" role="status" aria-live="polite">
+      <div className="settings-loading" role="status" aria-live="polite">
         <span className="spinner" aria-hidden="true" />
         <span>{t("mcp.loading")}</span>
       </div>

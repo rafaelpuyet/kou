@@ -158,15 +158,6 @@
   margin: 0;
 }
 
-.mcp-loading {
-  display: flex;
-  align-items: center;
-  gap: var(--air-sm);
-  padding: var(--air-lg) 0;
-  color: var(--text-3);
-  font-size: var(--text-meta);
-}
-
 .mcp-empty {
   margin: 0;
   padding: var(--air-lg) 0;
