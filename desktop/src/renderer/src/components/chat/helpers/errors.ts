@@ -19,8 +19,6 @@ export function errorIconName(error: AgentError): IconName {
       return "wifiOff";
     case "chat.errorAuth":
       return "key";
-    case "chat.errorRateLimit":
-      return "gauge";
     case "chat.errorModel":
       return "cpu";
     case "chat.errorServer":

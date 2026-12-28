@@ -164,7 +164,17 @@
   margin: 6px 0 0 var(--error-inset);
 }
 
-.error-detail summary { cursor: pointer; font-size: var(--text-meta); }
+.error-detail summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+.error-detail summary svg { margin-left: -4px; }
+.error-detail summary:hover { color: var(--text); }
+.error-detail[open] summary svg { transform: rotate(90deg); }
 .error-detail p {
   white-space: pre-wrap;
   margin-block: var(--air-sm);

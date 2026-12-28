@@ -60,7 +60,10 @@ export function ErrorCard({
       </div>
       {expandable && (
         <details className="error-detail">
-          <summary>{t("chat.errorDetails")}</summary>
+          <summary>
+            <Icon name="chevronRight" size={14} />
+            {t("chat.errorDetails")}
+          </summary>
           <p>{detail}</p>
         </details>
       )}
