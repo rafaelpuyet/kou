@@ -187,7 +187,7 @@ export function ApprovalCard({
         <Icon name="permission" size={20} />
         {t("chat.approvalTitle")}
       </div>
-      <div className="approval-text">{primary}</div>
+      <div className="approval-text" title={event.tool === "mcp" ? String(event.reasonParams.tool ?? "") : undefined}>{primary}</div>
       <ApprovalRequest event={event} />
       {options.length > 0 && (
         <div className="approval-options">

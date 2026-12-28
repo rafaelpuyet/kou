@@ -28,6 +28,11 @@ export function localizedError(error: AgentError): string {
   return message || translateNow(ERROR_BODY_KEYS[error.code] ?? "chat.errorUnknown");
 }
 
+/** The words inside an external tool's name, which has no translation. */
+function readableName(name: string): string {
+  return name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
+}
+
 export function approvalReasonText(code: string, params: Params, fallback: string): string {
   switch (code) {
     case "tool.ask": {
@@ -40,12 +45,12 @@ export function approvalReasonText(code: string, params: Params, fallback: strin
       return translateNow("approval.reason.commandAsk", { pattern: param(params, "pattern") });
     case "mcp.ask":
       return translateNow("approval.reason.mcpAsk", {
-        tool: param(params, "tool"),
+        tool: readableName(param(params, "tool")),
         server: param(params, "server"),
       });
     case "mcp.ask-global":
       return translateNow("approval.reason.mcpAskGlobal", {
-        tool: param(params, "tool"),
+        tool: readableName(param(params, "tool")),
         server: param(params, "server"),
       });
     case "vault.login":
