@@ -135,7 +135,6 @@
 .welcome-downloads summary progress {
   width: 60px;
   height: 4px;
-  accent-color: var(--accent);
 }
 
 .welcome-downloads > div {
