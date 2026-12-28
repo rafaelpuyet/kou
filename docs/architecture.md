@@ -1625,8 +1625,8 @@ process through the typed `window.kou` bridge (`contextIsolation`, `sandbox`,
   and without a working model, or on a server without that route, it names a single session instead),
   where Kou says its lines aloud once its local voice is ready unless muted, and a dialog to link
   another Kou (address + code + names), chat
-(timeline with virtualized rendering, markdown with section hierarchy, tasks, proportional tables, callouts, copyable code blocks and remote images that load only when tapped, attachments — including an inline PDF preview
-for received and pending attachments rendered page by page in the app, with a full-screen viewer
+(timeline with virtualized rendering, markdown with section hierarchy, tasks, proportional tables, callouts, copyable code blocks and remote images that load only when tapped, attachments — including PDFs, received or pending, as file rows
+with name and size that open, page by page, in a full-screen viewer
 to zoom, pan and move between pages, audio and video players — voice
 notes, tasks, approvals, questions, search, selection), session list (create, rename, delete with confirmation, recently deleted sessions to restore or purge), calls
   (live WebSocket `/call/live`; a finished one replays its recording along the transcript), routines,
