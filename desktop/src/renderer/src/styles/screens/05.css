@@ -129,7 +129,7 @@
 }
 
 .picker-option:hover {
-  background: var(--soft-action);
+  background: var(--nav-hover);
 }
 
 .picker-option:focus-visible {
@@ -267,17 +267,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--air-sm);
-}
-
-.settings-qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--air-sm);
-  padding: var(--air-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--band);
 }
 
 .qr-frame {

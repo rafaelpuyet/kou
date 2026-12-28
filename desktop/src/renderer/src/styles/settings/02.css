@@ -77,24 +77,6 @@
   font-weight: 500;
 }
 
-.settings-provider,
-.settings-provider-name {
-  display: flex;
-  align-items: center;
-  gap: var(--air-sm);
-}
-
-.settings-provider {
-  flex-wrap: wrap;
-  user-select: text;
-  overflow-wrap: anywhere;
-}
-
-.settings-provider-name {
-  font-weight: 500;
-  min-width: 0;
-}
-
 .settings-updates {
   display: flex;
   align-items: center;

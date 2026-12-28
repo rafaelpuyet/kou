@@ -343,12 +343,11 @@
   font-size: var(--text-meta);
   font-weight: 500;
   color: var(--text-2);
-  transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
+  transition: color var(--motion-fast) ease;
 }
 
 .chat-screen .markdown .md-code-copy:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
+  color: var(--accent);
 }
 
 .chat-screen .markdown .md-code-copy:focus-visible {

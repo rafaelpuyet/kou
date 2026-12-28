@@ -149,7 +149,7 @@
   width: min(var(--reading-width), calc(100% - 2 * (var(--thread-margin) + 10px)));
   max-height: min(32vh, 280px);
   overflow-y: auto;
-  padding: 6px;
+  padding: 6px 0;
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-menu);
@@ -162,13 +162,15 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px;
-  border-radius: var(--radius-control);
+  padding: 12px 18px;
 }
 
-.search-matches button[aria-current],
 .search-matches button:hover {
-  background: var(--soft-action);
+  background: var(--nav-hover);
+}
+
+.search-matches button[aria-current] {
+  background: var(--nav-current);
 }
 
 .search-matches button > span {

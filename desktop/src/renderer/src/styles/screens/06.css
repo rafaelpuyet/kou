@@ -66,10 +66,6 @@
   color: var(--risk);
 }
 
-.voice-waiting {
-  display: block;
-}
-
 .voice-test-row {
   display: flex;
   align-items: center;

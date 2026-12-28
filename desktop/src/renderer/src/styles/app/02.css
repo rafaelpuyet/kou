@@ -62,12 +62,6 @@
   box-shadow: var(--card-shadow);
 }
 
-.card-soft {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
 /* Chips and badges */
 .chip {
   display: inline-flex;
@@ -393,31 +387,10 @@
     var(--paper-canvas);
 }
 
-.screen-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: var(--air-sm);
-  height: var(--header-height);
-  padding: 0 var(--air-lg);
-  background: color-mix(in srgb, var(--paper-canvas) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--hair);
-}
-
 .screen-title {
   margin: 0;
   font-size: var(--text-thread-title);
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-.screen-body {
-  max-width: var(--reading-width);
-  margin: 0 auto;
-  padding: var(--air-xl) var(--air-lg) 96px;
 }
 

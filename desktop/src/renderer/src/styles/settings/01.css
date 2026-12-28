@@ -72,7 +72,7 @@
   width: min(360px, 91vw);
   max-height: 55vh;
   overflow: auto;
-  padding: var(--air-sm);
+  padding: 6px 0;
   background: var(--surface-raised);
   color: var(--text);
   border: 1px solid var(--border);
@@ -86,16 +86,19 @@
   justify-content: space-between;
   gap: var(--air-sm);
   width: 100%;
-  padding: 10px;
-  border-radius: var(--radius-md);
+  padding: 10px 18px;
 }
 
 .settings-matches small {
   color: var(--text-3);
 }
 
-.settings-matches button:is(:hover, [aria-selected="true"]) {
-  background: var(--soft-action);
+.settings-matches button:hover {
+  background: var(--nav-hover);
+}
+
+.settings-matches button[aria-selected="true"] {
+  background: var(--nav-current);
 }
 
 .settings-nav {

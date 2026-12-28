@@ -1,5 +1,4 @@
 @media (prefers-reduced-motion: no-preference) {
-  .screen-body,
   .profile-body,
   .routines-body,
   .settings-content,
@@ -8,13 +7,11 @@
     animation: view-enter var(--motion-routines) var(--motion-settle);
   }
 
-  .icon-btn:active:not(:disabled),
-  .chat-switch button:active {
+  .icon-btn:active:not(:disabled) {
     scale: 0.94;
   }
 
-  .icon-btn,
-  .chat-switch button {
+  .icon-btn {
     transition: background var(--motion-fast), color var(--motion-fast), scale var(--motion-fast);
   }
 }
