@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openSessionById } from "../../src/renderer/src/session/manager";
 import { Sidebar } from "../../src/renderer/src/components/sidebar/Sidebar";
-import { parsePushEvent, type Session } from "../../src/renderer/src/api/models";
+import { parsePushEvent, parseSessionList, type Session } from "../../src/renderer/src/api/models";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { applyServerEvent, emptyChat, useChatStore } from "../../src/renderer/src/store/chat";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
@@ -274,6 +274,23 @@ describe("sidebar sessions", () => {
     expect(container.querySelector(".sidebar-session-preview")?.textContent).toContain(
       "**draft** _literal_",
     );
+  });
+
+  it("previews chats it has not opened with what the server last told", () => {
+    const listed = parseSessionList({ sessions: [
+      { id: "s-1", name: "Kou", lastMessage: { id: 4, role: "assistant", text: "Server words", at: "2026-01-02T00:00:00.000Z" } },
+      { id: "s-2", name: "Work", lastMessage: { id: 5, role: "user", text: "", at: "2026-01-02T00:00:00.000Z", attachment: { mime: "audio/ogg", name: "a.ogg" } } },
+      { id: "s-3", name: "Old server" },
+    ] });
+    setup(listed);
+    const { container } = render(<Sidebar />);
+    const previews = () => Array.from(container.querySelectorAll(".sidebar-session")).map((row) =>
+      [row.querySelector(".sidebar-session-name")?.textContent, row.querySelector(".sidebar-session-preview")?.textContent?.trim()]);
+    expect(previews()).toEqual([["Kou", "Server words"], ["Work", "Voice note"], ["Old server", undefined]]);
+    const chat = emptyChat();
+    chat.items.push({ id: 6, key: "e-6", kind: "assistant", at: Date.parse("2026-01-03T00:00:00.000Z"), text: "Newer here", attachments: [] });
+    act(() => useChatStore.setState({ chats: { "inst-1:s-1": chat } }));
+    expect(previews()[0]).toEqual(["Kou", "Newer here"]);
   });
 
   it("shows only the waiting mark when a session also has unread messages", () => {

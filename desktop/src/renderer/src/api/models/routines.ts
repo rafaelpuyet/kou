@@ -22,6 +22,8 @@ export interface Session {
   createdAt: string;
   lastAt: string;
   modelProfile?: string;
+  /** Absent on servers that do not send it and in sessions with nothing said. */
+  lastMessage?: { text: string; at: number; mime?: string; name?: string };
   /** Shared count; absent until a client marks the session as read. */
   unread?: number;
 }
@@ -53,8 +55,17 @@ export function parseRoutine(raw: unknown): Routine {
   };
 }
 
+function parseLastMessage(raw: unknown): Session["lastMessage"] {
+  const json = asObject(raw);
+  const at = toEpoch(json.at);
+  if (!at) return undefined;
+  const { mime, name } = asObject(json.attachment);
+  return { text: str(json.text), at, ...(mime ? { mime: str(mime), name: str(name) } : {}) };
+}
+
 export function parseSession(raw: unknown): Session {
   const json = asObject(raw);
+  const lastMessage = parseLastMessage(json.lastMessage);
   const modelProfile = str(json.modelProfile).trim();
   return {
     id: str(json.id),
@@ -64,6 +75,7 @@ export function parseSession(raw: unknown): Session {
     lastAt: instantString(json.lastAt),
     ...(modelProfile ? { modelProfile } : {}),
     ...(typeof json.unread === "number" ? { unread: json.unread } : {}),
+    ...(lastMessage ? { lastMessage } : {}),
   };
 }
 

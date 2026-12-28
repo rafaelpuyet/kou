@@ -95,6 +95,30 @@ describe("chat sessions", () => {
       }
     }));
 
+  it("tells the last thing said in each session without a clarification the chat hides", () =>
+    withDir("kou-sessions-last-", async (dir) => {
+      ensureSessions(dir);
+      const { id } = createSession(dir, "Work");
+      const { id: empty } = createSession(dir, "Empty");
+      const r = await rig(dir);
+      try {
+        const queue = r.channel.events;
+        queue.push({ kind: "user", text: "First", at: 1 });
+        queue.push({ kind: "message", sessionId: "kou", text: "x".repeat(500), at: 2 });
+        queue.push({ kind: "user", sessionId: id, text: "Is it ready?", at: 3 });
+        const photo = queue.push({ kind: "message", sessionId: id, text: "", at: 4, attachment: { path: "/private/a.png", mime: "image/png", name: "a.png" } });
+        queue.push({ kind: "user", sessionId: id, text: "Hidden", clarificationId: 9, at: 5 });
+        queue.push({ kind: "progress", sessionId: id, tool: "shell", detail: "ls", at: 6 });
+        const { sessions } = (await (await r.get("/sessions")).json()) as { sessions: Array<{ id: string; lastMessage?: { text: string } }> };
+        const of = (wanted: string) => sessions.find((session) => session.id === wanted)?.lastMessage;
+        assert.equal(of("kou")?.text, "x".repeat(200));
+        assert.deepEqual(of(id), { id: photo.id, role: "assistant", text: "", at: "1970-01-01T00:00:00.004Z", attachment: { mime: "image/png", name: "a.png" } });
+        assert.equal(of(empty), undefined);
+      } finally {
+        r.close();
+      }
+    }));
+
   it("ends the ringing invitation of a session deleted meanwhile", () =>
     withDir("kou-sessions-ringing-", async (dir) => {
       ensureSessions(dir);

@@ -8,7 +8,7 @@ import { matchesQuery } from "../../chat/helpers";
 import { UpdateBanner } from "../../UpdateBanner";
 import { DeletedSessions } from "./DeletedSessions";
 import { SidebarMark } from "./SidebarMark";
-import { MessagePreview, lastMessageOf } from "./helpers";
+import { MessagePreview, lastMessageOf, previewOf } from "./helpers";
 import { chatKey } from "../../../store/chat";
 import type { useSidebar } from "./useSidebar";
 
@@ -93,7 +93,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
             ? sessionsOf(instance.id)
             : [];
         const visibleSessions = matches.map((session) => {
-          const message = lastMessageOf(chatKey(instance.id, session.id));
+          const message = lastMessageOf(chatKey(instance.id, session.id), session);
           const lastAt = Math.max(message?.at ?? 0, Date.parse(session.lastAt) || Date.parse(session.createdAt) || 0);
           return { session, message, lastAt };
         }).sort((a, b) => b.lastAt - a.lastAt);
@@ -200,7 +200,7 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                     const selected = active && (view === "chat" || view === "session") && session.id === activeSessionId;
                     const key = chatKey(instance.id, session.id);
                     const draft = chats[key]?.draftText.trim();
-                    const preview = draft || message?.text.trim();
+                    const preview = draft || previewOf(message, t);
                     const working = Boolean(chats[key]?.working);
                     const count = sessionUnread[key] ?? 0;
                     const attention = chats[key] ? pendingActionCount(chats[key]) : 0;

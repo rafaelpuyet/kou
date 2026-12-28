@@ -278,6 +278,15 @@ export class EventQueue {
     });
   }
 
+  /** The newest thing said in a session, one index lookup per kind; a clarification stays out of the chat. */
+  lastMessage(session: string, defaultId: string): Extract<PushEvent, { kind: "user" | "message" }> | undefined {
+    const newest = this.store.read(db => sessionScope(session,defaultId).flatMap(scope => (["user","message"] as const).flatMap(kind =>
+      query(db,`SELECT body FROM events INDEXED BY by_kind WHERE session=? AND kind=?
+        AND (kind!='user' OR json_extract(body, '$.clarificationId') IS NULL) ORDER BY id DESC LIMIT 1`,scope,kind))))
+      .sort((a, b) => b.id - a.id)[0];
+    return newest?.kind === "user" || newest?.kind === "message" ? newest : undefined;
+  }
+
   byReference(kind: PushEvent["kind"], key: string | number): PushEvent | undefined {
     return this.store.read(db => query(db,"SELECT body FROM events WHERE kind=? AND ref=? ORDER BY id DESC LIMIT 1",kind,String(key))[0]);
   }

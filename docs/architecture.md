@@ -772,7 +772,10 @@ schemas, not just message text.
 - **Read state** is shared by every client. `POST /sessions/read` (`id`, `through`: the last event id
   shown) moves the session's mark forward only, returns `{ unread }` and, when there was something new,
   pushes `{kind: "read", sessionId, through}` so the others clear their count. The mark is that event;
-  `GET /sessions` adds `unread` (messages and views after it) once a session has one. Writing in a
+  `GET /sessions` adds `unread` (messages and views after it) once a session has one, and the optional
+  `lastMessage` once something was said: `{ id, role, text, at, attachment? }`, with `role` `user` or
+  `assistant`, `text` cut to 200 characters and `attachment` (`mime`, `name`) for the first file. A client
+  that already holds a newer message shows its own. Writing in a
   marked session also reads it. Message, view and question notifications wait 800 ms and are skipped
   if the event is read meanwhile; a later read sends a `read` notification that withdraws them.
 - **Console** is delivery-only (routine output, tests); it is not a chat surface.

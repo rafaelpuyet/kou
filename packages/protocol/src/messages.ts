@@ -46,6 +46,15 @@ export const UploadQuerySchema = z.strictObject({
 });
 export type UploadQuery = z.infer<typeof UploadQuerySchema>;
 
+export const LastMessageSchema = z.looseObject({
+  id: z.number(),
+  role: z.enum(["user", "assistant"]),
+  text: z.string(),
+  at: z.string(),
+  attachment: z.looseObject({ mime: z.string(), name: z.string() }).optional(),
+});
+export type LastMessage = z.infer<typeof LastMessageSchema>;
+
 export const SessionSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
@@ -54,6 +63,7 @@ export const SessionSchema = z.looseObject({
   lastAt: z.string(),
   modelProfile: z.string().optional(),
   unread: z.number().optional(),
+  lastMessage: LastMessageSchema.optional(),
 });
 export type SessionInfo = z.infer<typeof SessionSchema>;
 

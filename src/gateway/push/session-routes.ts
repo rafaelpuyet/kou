@@ -5,6 +5,7 @@ import {
   ReadSessionRequestSchema,
   RenameSessionRequestSchema,
   SetSessionProfileRequestSchema,
+  type LastMessage,
 } from "@kou/protocol";
 import { deleteChat, listDeletedChats, purgeChat, restoreChat } from "../../trash/deleted-chats.js";
 import {
@@ -16,18 +17,37 @@ import {
   setSessionProfile,
 } from "../../session/sessions.js";
 import type { PushChannelContext } from "./context.js";
+import { restoreUserAttachments } from "./events.js";
 import { json, readJson, validate } from "./http.js";
 import { profileIdFor } from "./live-config.js";
 import { sessionsChanged } from "./messages.js";
 import { markRead } from "./read-state.js";
 import { sessionOf } from "./session.js";
 
+const PREVIEW_CHARS = 200;
+
+function lastMessage(ctx: PushChannelContext, id: string, defaultId: string): LastMessage | undefined {
+  const found = ctx.queue.lastMessage(id, defaultId);
+  if (found === undefined) return undefined;
+  const event = restoreUserAttachments(found);
+  if (event.kind !== "user" && event.kind !== "message") return undefined;
+  const attachment = event.attachments?.[0] ?? event.attachment;
+  return {
+    id: event.id,
+    role: event.kind === "user" ? "user" : "assistant",
+    text: [...event.text.trim().slice(0, PREVIEW_CHARS * 2)].slice(0, PREVIEW_CHARS).join(""),
+    at: new Date(event.at).toISOString(),
+    ...(attachment !== undefined ? { attachment: { mime: attachment.mime, name: attachment.name } } : {}),
+  };
+}
+
 /** Sessions no client has marked yet omit the count, so each client keeps its own. */
-function withUnread(ctx: PushChannelContext, sessions: SessionInfo[]) {
+function withActivity(ctx: PushChannelContext, sessions: SessionInfo[]) {
   const defaultId = sessionOf(ctx, undefined);
   return sessions.map((session) => {
     const { through, unread } = ctx.queue.readState(session.id, defaultId);
-    return through === undefined ? session : { ...session, unread };
+    const last = lastMessage(ctx, session.id, defaultId);
+    return { ...session, ...(through === undefined ? {} : { unread }), ...(last === undefined ? {} : { lastMessage: last }) };
   });
 }
 
@@ -44,7 +64,7 @@ export async function handleSessionRoutes(
       json(res, 503, { error: "sessions unavailable" });
       return true;
     }
-    json(res, 200, { sessions: url.pathname === "/sessions" ? withUnread(ctx, listSessions(dataDir)) : listDeletedChats(dataDir) });
+    json(res, 200, { sessions: url.pathname === "/sessions" ? withActivity(ctx, listSessions(dataDir)) : listDeletedChats(dataDir) });
     return true;
   }
   if (
