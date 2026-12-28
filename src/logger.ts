@@ -25,16 +25,17 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
   /\bBearer\s+[A-Za-z0-9._-]{8,}/gi,
   /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi,
-  /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi,
   /\bghp_[A-Za-z0-9]{20,}\b/g, // GitHub personal access token
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g, // AWS access key id
   /(["']?(?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]\s*)["']?[^\s"',;}]{8,}["']?/gi,
 ];
 
+/** Too broad for the screen: it can take the real host for a credential. */
+const URL_CREDENTIALS = /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi;
 const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
-/** Only for what the owner reads on screen to decide: an address stays, a secret does not. */
+/** Only for what the owner reads on screen to decide: addresses and URLs stay, other secrets do not. */
 export function redactSecrets(text: string): string {
   let out = text;
   for (const re of SECRET_PATTERNS) out = out.replace(re, "[REDACTED]");
@@ -42,7 +43,7 @@ export function redactSecrets(text: string): string {
 }
 
 export function redact(text: string): string {
-  return redactSecrets(text).replace(EMAIL, "[REDACTED]");
+  return redactSecrets(text.replace(URL_CREDENTIALS, "[REDACTED]")).replace(EMAIL, "[REDACTED]");
 }
 
 function safeStringify(v: unknown): string {

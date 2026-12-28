@@ -6,7 +6,8 @@ export const SECRET_FIELD =
   /^(?:password|passphrase|secret|token|(?:api|private)[_-]?key|(?:access|refresh)[_-]?token|authorization|cookie)$/i;
 const RECIPIENT_FIELD = /^(?:to|cc|bcc|recipients?)$/i;
 
-const URL_USERINFO = /([a-z][a-z0-9+.-]*:\/\/)(?:[^/\s"@:]*:[^/\s"]*|[^/\s"?#@]+)@/gi;
+/** Stops where the authority of a URL ends, so that the host left in view is the real one. */
+const URL_USERINFO = /([a-z][a-z0-9+.-]*:\/\/)[^/\\\s"?#]*@/gi;
 
 /** Tried in order until the arguments fit; the last one bounds any input. */
 const LIMITS = [
