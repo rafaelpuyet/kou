@@ -21,9 +21,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
   const hosted = HOSTED_BASE_URLS[manualProvider];
   const keyHint = [
     hosted && t("onboarding.providerKeyWhere", { host: new URL(hosted).host }),
-    keyOptional && !manualApiKey.trim()
-      ? t(isCustomProvider ? "onboarding.providerSkipHint" : "welcome.noKey")
-      : t("onboarding.providerApiKeyHint"),
+    keyOptional && t("onboarding.providerSkipHint"),
   ].filter(Boolean).join(" ");
   const providers = [
     { value: "oc-go", label: t("onboarding.providerOcGo"), hint: t("onboarding.providerOcGoHint") },
@@ -128,7 +126,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
             onPaste={() => void pasteApiKey()}
             onEnter={() => void saveManual()}
           />
-          <span className="field-hint">{keyHint}</span>
+          {keyHint && <span className="field-hint">{keyHint}</span>}
         </div>
         {manualFound.length > 0 && (
           <div className="field">

@@ -1,7 +1,6 @@
 export const welcomeEn = {
   "welcome.choose": "Use an account from this computer or continue with an API key.",
   "welcome.change": "Change",
-  "welcome.noKey": "You’ll need a key to chat. You can add it later in Settings.",
   "welcome.pair": "Link a device",
   "welcome.provider": "Provider",
   "welcome.hello": "Hi, I'm Kou. Let's get me ready.",
@@ -55,7 +54,6 @@ export const welcomeEn = {
 export const welcomeEs: typeof welcomeEn = {
   "welcome.choose": "Usa una cuenta de este equipo o continúa con una clave de API.",
   "welcome.change": "Cambiar",
-  "welcome.noKey": "Para conversar necesitarás una clave. Puedes agregarla después en Ajustes.",
   "welcome.pair": "Vincular un dispositivo",
   "welcome.provider": "Proveedor",
   "welcome.hello": "Hola, soy Kou. Te ayudo a dejarme listo.",
