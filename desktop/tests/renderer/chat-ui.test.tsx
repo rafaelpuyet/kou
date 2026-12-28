@@ -208,7 +208,7 @@ it("groups tasks by session, opens one to read it and attaches it only on reques
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-it("shows a short provider message directly with its recovery actions", () => {
+it("explains a known failure and folds what the provider said, with its recovery actions", () => {
   render(
     <ErrorCard
       activeId="a"
@@ -223,8 +223,8 @@ it("shows a short provider message directly with its recovery actions", () => {
     />,
   );
   expect(screen.getByRole("status").textContent).toContain("The provider isn't taking more messages for now.");
-  expect(screen.getByRole("status").textContent).toContain("High demand for free models right now. Please try again shortly.");
-  expect(screen.queryByText("Error details")).toBeNull();
+  expect(screen.getByRole("status").textContent).not.toContain("High demand");
+  expect(screen.getByText("Error details").closest("details")?.textContent).toContain("High demand for free models right now. Please try again shortly.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Change model" })).toBeTruthy();
 });

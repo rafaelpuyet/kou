@@ -27,11 +27,9 @@ export function ErrorCard({
   const [retryFailed, setRetryFailed] = useState(false);
   const key = errorTextKey(item.error);
   const detail = item.error.message.trim();
-  const expandable = detail.length > 135 || detail.includes("\n");
-  const short = expandable ? "" : detail;
   const known = key !== null && key !== "chat.errorUnknown";
-  const message = known ? t(key) : short || t("chat.errorUnknown");
-  const reason = known ? short : "";
+  const expandable = detail !== "" && (known || detail.length > 135 || detail.includes("\n"));
+  const message = known ? t(key) : (!expandable && detail) || t("chat.errorUnknown");
   const title = t(errorTitleKey(item.error));
   const icon = errorIconName(item.error);
   const canRetry = errorCanRetry(item.error);
@@ -58,7 +56,6 @@ export function ErrorCard({
         <div className="error-card-text">
           <span className="error-card-title">{title}</span>
           <span className="error-card-message">{message}</span>
-          {reason && <span className="error-card-message">{reason}</span>}
         </div>
       </div>
       {expandable && (
