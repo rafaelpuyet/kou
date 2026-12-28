@@ -44,22 +44,21 @@
   font-weight: 500;
 }
 
-/* Text outside a bubble clears the drawing behind it without becoming a box. */
+/* Text outside a bubble clears the drawing behind it with a halo that follows its letters. */
 :is(.chat-day, .chat-notice, .chat-outcome, .error-card, .tool-group, .tool-item > .tool-row) {
   width: fit-content;
 }
 
-:is(.chat-day, .chat-notice, .chat-outcome, .error-card, .tool-group, .tool-item > .tool-row, .welcome-note, .welcome-proposal, .welcome-change:not(.welcome-mine *)) {
-  position: relative;
+:is(.chat-day, .chat-notice, .chat-outcome, .error-card, .tool-group, .tool-item > .tool-row, .is-welcome .onboarding-card) {
+  text-shadow:
+    0 0 2px var(--thread-clear),
+    0 0 4px var(--thread-clear),
+    0 0 7px var(--thread-clear),
+    0 0 10px var(--thread-clear);
 }
 
-:is(.chat-day, .chat-notice, .chat-outcome, .error-card, .tool-group, .tool-item > .tool-row, .welcome-note, .welcome-proposal, .welcome-change:not(.welcome-mine *))::before {
-  content: "";
-  position: absolute;
-  inset: -2px -8px;
-  z-index: -1;
-  background: var(--thread-clear);
-  filter: blur(6px);
+.is-welcome .onboarding-card :is(.welcome-say, .welcome-mine, .onboarding-title, .onboarding-subtitle, .btn-primary, .input, .picker-popover) {
+  text-shadow: none;
 }
 
 /* Items */
