@@ -2,10 +2,11 @@ import { AnswerRequestSchema, type TextParams } from "@kou/protocol";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { approvalTimeoutMs } from "../../llm/loop.js";
-import { redact, redactSecrets } from "../../logger.js";
+import { redact } from "../../logger.js";
 import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
+import { SECRET_FIELD, approvalDetails } from "./approval-details.js";
 import { json, readBody } from "./http.js";
 import type { PushChannelContext, SettleApproval } from "./context.js";
 import type { PushApproval, PushOption } from "./queue.js";
@@ -16,17 +17,12 @@ import { vaultDir } from "./vault-routes.js";
 
 export const APPROVAL_EXPIRED = "The approval request expired without an answer";
 
-const SECRET_FIELD =
-  /^(?:password|passphrase|secret|token|(?:api|private)[_-]?key|(?:access|refresh)[_-]?token|authorization|cookie)$/i;
-
 const PREVIEW_CHARS = 180;
-const DETAILS_CHARS = 20_000;
-
-const clipped = (text: string, limit: number): string => (text.length > limit ? `${text.slice(0, limit)}…` : text);
 
 function approvalSnapshot(req: PreApprovalRequest): {
   preview: string;
   details?: string;
+  detailsShortened?: true;
   args?: unknown;
   recovery?: PreApprovalRequest["recovery"];
 } {
@@ -46,12 +42,12 @@ function approvalSnapshot(req: PreApprovalRequest): {
     const recoveryJson = JSON.stringify(req.recovery, safeValue);
     const recovery = redacted || recoveryJson === undefined ? undefined : JSON.parse(recoveryJson);
     const shown = req.shown === undefined ? args : (JSON.stringify(req.shown, safeValue) ?? "");
-    const preview = clipped(shown, PREVIEW_CHARS);
-    const details = JSON.stringify(req.shown ?? req.args, (key, value: unknown) =>
-      SECRET_FIELD.test(key) ? "[REDACTED]" : typeof value === "string" ? redactSecrets(value) : value) ?? "";
+    const preview = shown.length > PREVIEW_CHARS ? `${shown.slice(0, PREVIEW_CHARS)}…` : shown;
+    const { details, detailsShortened } = approvalDetails(req.shown ?? req.args);
     return {
       preview,
-      ...(details !== preview ? { details: clipped(details, DETAILS_CHARS) } : {}),
+      ...(details !== preview ? { details } : {}),
+      ...(detailsShortened ? { detailsShortened } : {}),
       args: persistArgs,
       recovery,
     };
@@ -85,7 +81,7 @@ export function requestApproval(
     { id: "once", text: "Allow" },
     { id: "no", text: "No" },
   ];
-  const { preview, details, args, recovery } = approvalSnapshot(req);
+  const { preview, details, detailsShortened, args, recovery } = approvalSnapshot(req);
   const text = `${req.tool}: ${preview} ${req.reason}`.trim();
   const timeout = ctx.opts.approvalTimeout ?? approvalTimeoutMs();
   // The expiry travels with the event: a phone opening later knows how much is left, and the
@@ -102,6 +98,7 @@ export function requestApproval(
     recovery,
     preview,
     ...(details !== undefined ? { details } : {}),
+    ...(detailsShortened === true ? { detailsShortened } : {}),
     ...(req.reasonCode !== undefined ? { reasonCode: req.reasonCode } : {}),
     ...(req.reasonParams !== undefined ? { reasonParams: req.reasonParams } : {}),
     ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
@@ -253,6 +250,7 @@ export function waiting(
   reasonParams?: TextParams;
   preview?: string;
   details?: string;
+  detailsShortened?: boolean;
   callId?: string;
 }> {
   const now = Date.now();
@@ -274,6 +272,7 @@ export function waiting(
             ...(e.reasonParams !== undefined ? { reasonParams: e.reasonParams } : {}),
             ...(e.preview !== undefined ? { preview: e.preview } : {}),
             ...(e.details !== undefined ? { details: e.details } : {}),
+            ...(e.detailsShortened === true ? { detailsShortened: true } : {}),
             ...(e.callId !== undefined ? { callId: e.callId } : {}),
           },
         ]

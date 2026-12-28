@@ -1,6 +1,7 @@
 import type { PushEvent } from "../../api/models";
 import { type MessageKey, useI18n } from "../../i18n";
 import { toolDisplayName } from "../../lib/tools";
+import { Icon } from "../Icon";
 
 const RECIPIENTS: Record<string, MessageKey> = {
   to: "approval.to",
@@ -41,31 +42,37 @@ function requestLines(json: string): Array<[string, string]> | null {
 /** What the call carries: who it goes to apart from what it says, and always every argument. */
 export function ApprovalRequest({ event }: { event: PushEvent }) {
   const { t } = useI18n();
+  // A server without `details` cuts `preview` with an ellipsis.
+  const cut = event.detailsShortened || (!event.details && event.preview.endsWith("…"));
+  const notice = cut ? (
+    <p className="approval-cut">
+      <Icon name="alert" size={15} />
+      {t("approval.shortened")}
+    </p>
+  ) : null;
   const tool = event.tool ? toolDisplayName(event.tool, t) : "";
   const lines = requestLines(event.details || event.preview);
   if (lines) {
     return (
-      <dl className="approval-request">
-        {lines.map(([key, value]) => (
-          <div key={key}>
-            <dt>{Object.hasOwn(LABELS, key) ? t(LABELS[key as keyof typeof LABELS] as MessageKey) : key.replaceAll("_", " ")}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <>
+        <dl className="approval-request">
+          {lines.map(([key, value]) => (
+            <div key={key}>
+              <dt>{Object.hasOwn(LABELS, key) ? t(LABELS[key as keyof typeof LABELS] as MessageKey) : key.replaceAll("_", " ")}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {notice}
+      </>
     );
   }
-  const said = event.reasonCode || event.preview ? event.preview : event.reason !== event.text ? event.reason : "";
+  const said = event.details || event.preview || event.reasonCode ? event.details || event.preview : event.reason !== event.text ? event.reason : "";
   const detail = [tool, said].filter(Boolean).join(" · ");
   return (
     <>
       {detail && <div className="approval-detail">{detail}</div>}
-      {event.details && (
-        <details className="approval-all">
-          <summary>{t("chat.approvalDetails")}</summary>
-          <pre>{event.details}</pre>
-        </details>
-      )}
+      {notice}
     </>
   );
 }

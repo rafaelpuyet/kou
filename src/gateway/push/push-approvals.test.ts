@@ -193,6 +193,31 @@ it("keeps independent multi-question cards across restart and consumes a complet
       r.close();
     }
   }));
+it("keeps the recipient of a call too long to show, says it was shortened and lets no credential through", () =>
+  withDir("kou-push-approval-long-", async (dir) => {
+    const r = await rig(dir, { approvalTimeout: 4000 });
+    const done = new AbortController();
+    const ask = (shown: unknown) => {
+      void r.channel.requestApproval("owner", { tool: "mcp", args: {}, shown, reason: "asks" }, done.signal);
+      const event = r.channel.events.since(0).filter((item) => item.kind === "approval").at(-1);
+      assert.ok(event?.kind === "approval" && event.details !== undefined && event.details.length <= 20_000);
+      return { shown: JSON.parse(event.details) as Record<string, unknown>, shortened: event.detailsShortened };
+    };
+    const long = ask({ body: "word ".repeat(9_000), path: "report.pdf", to: ["ana@example.com"] });
+    assert.deepEqual([long.shown.to, long.shown.path, long.shortened], [["ana@example.com"], "report.pdf", true]);
+    assert.match(String(long.shown.body), /^word .*…$/s);
+
+    const many = Object.fromEntries(Array.from({ length: 5_000 }, (_, i) => [`field${i}`, [i, "value"]]));
+    const wide = ask({ ...many, to: "ana@example.com" });
+    assert.deepEqual([wide.shown.to, wide.shortened], ["ana@example.com", true]);
+
+    const secret = ask({ cc: "ana@example.com", to: "db://user:synthetic@example.com", note: "db://user:synthetic@example.com", token: "synthetic" });
+    assert.doesNotMatch(JSON.stringify(secret.shown), /synthetic/);
+    assert.equal(secret.shortened, undefined);
+    done.abort();
+    r.close();
+  }));
+
 it("an approval that arrived while the app was closed is waiting when it opens", async () => {
   await withDir("kou-push-approval-history-", async (dir) => {
     const r = await rig(dir, { approvalTimeout: 4000 });
@@ -201,7 +226,7 @@ it("an approval that arrived while the app was closed is waiting when it opens",
       tool: "exec", args: { cmd: "rm -rf build" }, shown: { to: "ana@example.com", token: "synthetic", body }, reason: "deletes",
     });
 
-    type Waiting = { approvals: Array<{ requestId: string; text: string; preview: string; details: string; options: Array<{ id: string }>; expiresAt: string }> };
+    type Waiting = { approvals: Array<{ requestId: string; text: string; preview: string; details: string; detailsShortened?: boolean; options: Array<{ id: string }>; expiresAt: string }> };
     const read = async (): Promise<Waiting> =>
       (await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as Waiting;
 
@@ -211,6 +236,7 @@ it("an approval that arrived while the app was closed is waiting when it opens",
     assert.match(approval.text, /^exec: .*deletes/, "with what it is asking for");
     assert.equal(approval.preview.length, 181, "a short view of the arguments");
     assert.doesNotMatch(approval.preview + approval.text, /example\.com/, "without the address, which only the details show");
+    assert.equal(approval.detailsShortened, undefined);
     assert.deepEqual(JSON.parse(approval.details), { to: "ana@example.com", token: "[REDACTED]", body }, "and all of them, without secrets");
     assert.deepEqual(approval.options.map((o) => o.id), ["once", "no"], "and its options");
     assert.ok(Date.parse(approval.expiresAt) > Date.now(), "and how long it has left");

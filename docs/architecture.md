@@ -812,9 +812,12 @@ schemas, not just message text.
   `mcp.ask-global`, `vault.login`, `vault.card`, `vault.ask`, `generic`), `reasonParams` and
   `preview` next to `text`, and the same fields appear in `/history` `approvals`. `preview` holds the
   first 180 characters of the JSON arguments with secrets and email addresses redacted; for an external
-  tool they are the arguments of that call. `details`, present only when it differs from `preview`, holds
-  them complete up to 20,000 characters, with secrets redacted and addresses visible, because the person
-  decides on who receives it. Thread notices
+  tool they are the arguments of that call. `details`, present only when it differs from `preview`, is
+  always valid JSON of up to 20,000 characters, redacted like `preview` except that recipient fields
+  (`to`, `cc`, `bcc`, `recipient`, `recipients`) keep their addresses. Arguments that do not fit lose the
+  end of their long strings first, and entries of very large lists or objects only after that, never the
+  recipient fields; `detailsShortened: true` then tells the client to say on the card that part of the
+  content is not shown. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,

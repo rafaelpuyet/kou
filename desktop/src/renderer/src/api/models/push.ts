@@ -114,6 +114,7 @@ export interface PushEvent {
   reasonParams: TextParams;
   preview: string;
   details: string;
+  detailsShortened: boolean;
   noticeCode: string;
   noticeParams: TextParams;
   requestId: string;
@@ -290,6 +291,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     reasonParams: parseParams(json.reasonParams),
     preview: str(json.preview),
     details: str(json.details),
+    detailsShortened: json.detailsShortened === true,
     noticeCode: kind === "notice" ? str(json.code) : "",
     noticeParams: kind === "notice" ? parseParams(json.params) : {},
     requestId: str(json.requestId),

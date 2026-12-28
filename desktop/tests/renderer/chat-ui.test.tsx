@@ -256,8 +256,9 @@ it("keeps long provider failures folded and recovery actions in reach", () => {
 });
 
 it("tells who a permission is for apart from what it says, and keeps other calls as they came", () => {
-  const event = (details: object) =>
-    parsePushEvent({ id: 1, kind: "approval", requestId: "r", text: "mcp", reasonCode: "mcp.ask", details: JSON.stringify(details), preview: "{…" });
+  const event = (details: object, extra: object = {}) =>
+    parsePushEvent({ id: 1, kind: "approval", requestId: "r", text: "mcp", reasonCode: "mcp.ask", details: JSON.stringify(details), preview: "{…", ...extra });
+  const notice = () => screen.queryByText(/Part of the content is not shown/);
   const { container, rerender } = render(
     <ApprovalRequest event={event({ body: "The report is ready", confirm: true, to: ["ana@example.com", "leo@example.com"] })} />,
   );
@@ -266,7 +267,13 @@ it("tells who a permission is for apart from what it says, and keeps other calls
     "MessageThe report is ready",
     "confirmtrue",
   ]);
+  expect(notice()).toBeNull();
+  rerender(<ApprovalRequest event={event({ body: "Long…", to: "ana@example.com" }, { detailsShortened: true })} />);
+  expect(container.querySelector("dl")?.textContent).toContain("ana@example.com");
+  expect(notice()).toBeTruthy();
+  rerender(<ApprovalRequest event={event({}, { details: undefined, preview: '{"body":"Lo…' })} />);
+  expect(notice()).toBeTruthy();
   rerender(<ApprovalRequest event={event({ path: "notes.md" })} />);
   expect(container.querySelector("dl")).toBeNull();
-  expect(screen.getByText("Details").closest("details")?.textContent).toContain("notes.md");
+  expect(container.textContent).toContain("notes.md");
 });

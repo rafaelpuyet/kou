@@ -107,8 +107,10 @@ export type PushEvent = {
       reasonCode?: ApprovalReasonCode;
       reasonParams?: TextParams;
       preview?: string;
-      /** The complete arguments, only when `preview` cuts them or hides an address. */
+      /** The arguments as valid JSON, only when they say more than `preview`. */
       details?: string;
+      /** Even `details` leaves something out, and the person has to know. */
+      detailsShortened?: boolean;
     }
   | { id: number; kind: "approval-done"; at: number; sessionId?: string; requestId: string; side: ApprovalAnswer; reason?: string }
   | { id: number; kind: "question"; at: number; sessionId?: string; question: string; options: readonly string[]; questions?: import("../../tools/ask-user.js").AskQuestion["questions"]; expiresAt?: number }
