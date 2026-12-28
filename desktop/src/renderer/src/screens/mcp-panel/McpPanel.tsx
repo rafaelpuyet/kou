@@ -278,7 +278,6 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
                               </select>
                             </label>
                           ))}
-                          <p className="mcp-field-hint">{t("mcp.accessInheritHint")}</p>
                         </div>
                       ) : (
                         <p className="mcp-field-hint">{t("mcp.accessNoTools")}</p>
