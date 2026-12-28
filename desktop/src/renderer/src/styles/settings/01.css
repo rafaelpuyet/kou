@@ -287,7 +287,7 @@
   display: none;
 }
 
-.settings-content :is(.provider-change, :is(.settings-shortcut-controls, .vault-row, .device-item, .model-profile-picker-row, .model-profile-target-head) > .btn-ghost:last-child) {
+.settings-content :is(.provider-change, :is(.settings-shortcut-controls, .vault-row, .device-item, .model-profile-target-head) > .btn-ghost:last-child) {
   margin-right: calc(-1 * var(--air-md));
 }
 

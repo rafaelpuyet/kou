@@ -1,4 +1,5 @@
 import { ProviderManager } from "../OnboardingScreen";
+import { Advanced } from "../../components/screens/Advanced";
 import { DecisionModelManager } from "../../components/screens/DecisionModelManager";
 import { ModelProfilesManager } from "../../components/screens/ModelProfilesManager";
 import { PermissionsSettings } from "../../components/screens/PermissionsSettings";
@@ -34,11 +35,13 @@ export function SettingsAgentSections({ state }: { state: SettingsState }) {
               />
             ) : null}
             {activeId ? (
-              <DecisionModelManager
-                key={`decision:${activeId}:${providerRevision}`}
-                activeId={activeId}
-                onDirtyChange={setDecisionDirty}
-              />
+              <Advanced label={t("welcome.advanced")}>
+                <DecisionModelManager
+                  key={`decision:${activeId}:${providerRevision}`}
+                  activeId={activeId}
+                  onDirtyChange={setDecisionDirty}
+                />
+              </Advanced>
             ) : null}
             {!activeId && <p className="empty-note">{t("settings.agentUnavailable")}</p>}
           </section>

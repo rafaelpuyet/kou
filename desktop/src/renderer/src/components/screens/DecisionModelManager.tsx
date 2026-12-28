@@ -4,6 +4,7 @@ import type { DecisionModel, ModelCatalog } from "../../api/models";
 import { useI18n } from "../../i18n";
 import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
+import { Advanced } from "./Advanced";
 import { ModelPicker } from "./model-fields/picker";
 import { buildDecisionOptions } from "./model-fields/types";
 
@@ -25,7 +26,6 @@ export function DecisionModelManager({
   const [decision, setDecision] = useState<DecisionModel>(EMPTY);
   const [saved, setSaved] = useState<DecisionModel>(EMPTY);
   const [catalog, setCatalog] = useState<ModelCatalog | null>(null);
-  const [manual, setManual] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -70,7 +70,6 @@ export function DecisionModelManager({
         const next = trimmed(model);
         setDecision(next);
         setSaved(next);
-        setManual(!nextCatalog || buildDecisionOptions(nextCatalog).length === 0);
       } catch {
         if (!cancelled) {
           setLoadFailed(true);
@@ -208,75 +207,52 @@ export function DecisionModelManager({
         </div>
       ) : (
         <>
-          {!manual && catalog ? (
-            <div className="model-profile-picker-row">
-              <ModelPicker
-                id="settings-decision-model-picker"
-                labelledBy="settings-decision-model"
-                triggerIcon="cpu"
-                value={pickerValue}
-                catalog={catalog}
-                options={options}
-                placeholder={t("settings.decisionModelPlaceholder")}
-                disabled={saving}
-                allowEmpty
-                onChange={chooseOption}
-              />
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={saving}
-                onClick={() => setManual(true)}
-              >
-                {t("settings.modelProfileCustomToggle")}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="model-profile-grid-2">
-                <div className="field">
-                  <label className="field-label" htmlFor="settings-decision-model-provider">
-                    {t("settings.modelProfileProvider")}
-                  </label>
-                  <input
-                    id="settings-decision-model-provider"
-                    className="input"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={decision.provider}
-                    disabled={saving}
-                    onChange={(event) => update({ provider: event.target.value })}
-                  />
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="settings-decision-model-model">
-                    {t("settings.modelProfileModel")}
-                  </label>
-                  <input
-                    id="settings-decision-model-model"
-                    className="input"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={decision.model}
-                    disabled={saving}
-                    onChange={(event) => update({ model: event.target.value })}
-                  />
-                </div>
+          {catalog && options.length > 0 ? (
+            <ModelPicker
+              id="settings-decision-model-picker"
+              labelledBy="settings-decision-model"
+              triggerIcon="cpu"
+              value={pickerValue}
+              catalog={catalog}
+              options={options}
+              placeholder={t("settings.decisionModelPlaceholder")}
+              disabled={saving}
+              allowEmpty
+              onChange={chooseOption}
+            />
+          ) : null}
+          <Advanced label={t("settings.modelProfileIds")} open={!catalog || options.length === 0}>
+            <div className="model-profile-grid-2">
+              <div className="field">
+                <label className="field-label" htmlFor="settings-decision-model-provider">
+                  {t("settings.modelProfileProvider")}
+                </label>
+                <input
+                  id="settings-decision-model-provider"
+                  className="input"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={decision.provider}
+                  disabled={saving}
+                  onChange={(event) => update({ provider: event.target.value })}
+                />
               </div>
-              {options.length > 0 ? (
-                <div className="model-profile-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={saving}
-                    onClick={() => setManual(false)}
-                  >
-                    {t("settings.modelProfileCatalogToggle")}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          )}
+              <div className="field">
+                <label className="field-label" htmlFor="settings-decision-model-model">
+                  {t("settings.modelProfileModel")}
+                </label>
+                <input
+                  id="settings-decision-model-model"
+                  className="input"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={decision.model}
+                  disabled={saving}
+                  onChange={(event) => update({ model: event.target.value })}
+                />
+              </div>
+            </div>
+          </Advanced>
           {incomplete ? (
             <p className="error-text" role="alert">
               {t("settings.decisionModelIncomplete")}

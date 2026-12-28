@@ -4,6 +4,7 @@ import type { MessageKey } from "../../../i18n";
 import { useI18n } from "../../../i18n";
 import { Icon } from "../../Icon";
 import { ProviderLogo } from "../../ProviderLogo";
+import { Advanced } from "../Advanced";
 import { ModelPicker } from "../model-fields/picker";
 import {
   catalogModelValue,
@@ -28,8 +29,6 @@ function TargetFields({
   rowKey,
   catalog,
   hasCatalog,
-  manual,
-  onManual,
   saving,
   fallback,
   exclude,
@@ -41,8 +40,6 @@ function TargetFields({
   rowKey: number;
   catalog: ModelCatalog | null;
   hasCatalog: boolean;
-  manual: boolean;
-  onManual: (manual: boolean) => void;
   saving: boolean;
   fallback: boolean;
   exclude?: string;
@@ -62,7 +59,7 @@ function TargetFields({
         model: t("settings.modelProfileModel"),
         reasoning: t("settings.modelProfileReasoning"),
       };
-  const usePicker = hasCatalog && catalog !== null && !manual;
+  const usePicker = hasCatalog && catalog !== null;
 
   function changeFromPicker(value: string) {
     if (value === "" && fallback) {
@@ -78,78 +75,23 @@ function TargetFields({
   return (
     <>
       {usePicker ? (
-        <div className="model-profile-picker-row">
-          <ModelPicker
-            id={`${prefix}-picker`}
-            labelledBy={`${prefix}-legend`}
-            triggerIcon={fallback ? "layers" : "cpu"}
-            value={catalogModelValue(target, catalog)}
-            catalog={catalog}
-            placeholder={
-              fallback
-                ? t("settings.fallbackPlaceholder")
-                : t("settings.modelProfileSelectModel")
-            }
-            disabled={saving}
-            allowEmpty={fallback}
-            exclude={fallback ? exclude : undefined}
-            onChange={changeFromPicker}
-          />
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={saving}
-            onClick={() => onManual(true)}
-          >
-            {t("settings.modelProfileCustomToggle")}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="model-profile-grid-2">
-            <div className="field">
-              <label className="field-label" htmlFor={`${prefix}-provider`}>
-                {labels.provider}
-              </label>
-              <input
-                id={`${prefix}-provider`}
-                className="input"
-                autoComplete="off"
-                spellCheck={false}
-                value={target.provider}
-                disabled={saving}
-                onChange={(event) => onTargetChange(side, { provider: event.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label" htmlFor={`${prefix}-model`}>
-                {labels.model}
-              </label>
-              <input
-                id={`${prefix}-model`}
-                className="input"
-                autoComplete="off"
-                spellCheck={false}
-                value={target.model}
-                disabled={saving}
-                onChange={(event) => onTargetChange(side, { model: event.target.value })}
-              />
-            </div>
-          </div>
-          {hasCatalog ? (
-            <div className="model-profile-actions">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={saving}
-                onClick={() => onManual(false)}
-              >
-                {t("settings.modelProfileCatalogToggle")}
-              </button>
-            </div>
-          ) : null}
-        </>
-      )}
+        <ModelPicker
+          id={`${prefix}-picker`}
+          labelledBy={`${prefix}-legend`}
+          triggerIcon={fallback ? "layers" : "cpu"}
+          value={catalogModelValue(target, catalog)}
+          catalog={catalog}
+          placeholder={
+            fallback
+              ? t("settings.fallbackPlaceholder")
+              : t("settings.modelProfileSelectModel")
+          }
+          disabled={saving}
+          allowEmpty={fallback}
+          exclude={fallback ? exclude : undefined}
+          onChange={changeFromPicker}
+        />
+      ) : null}
       <div className="field">
         <label className="field-label" htmlFor={`${prefix}-reasoning`}>
           {labels.reasoning}
@@ -168,6 +110,38 @@ function TargetFields({
           ))}
         </select>
       </div>
+      <Advanced label={t("settings.modelProfileIds")} open={!usePicker}>
+        <div className="model-profile-grid-2">
+          <div className="field">
+            <label className="field-label" htmlFor={`${prefix}-provider`}>
+              {labels.provider}
+            </label>
+            <input
+              id={`${prefix}-provider`}
+              className="input"
+              autoComplete="off"
+              spellCheck={false}
+              value={target.provider}
+              disabled={saving}
+              onChange={(event) => onTargetChange(side, { provider: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor={`${prefix}-model`}>
+              {labels.model}
+            </label>
+            <input
+              id={`${prefix}-model`}
+              className="input"
+              autoComplete="off"
+              spellCheck={false}
+              value={target.model}
+              disabled={saving}
+              onChange={(event) => onTargetChange(side, { model: event.target.value })}
+            />
+          </div>
+        </div>
+      </Advanced>
     </>
   );
 }
@@ -195,8 +169,6 @@ export function ModelProfileRow({
 }) {
   const { t } = useI18n();
   const hasCatalog = Boolean(catalog && catalog.providers.length > 0);
-  const [manualPrimary, setManualPrimary] = useState(false);
-  const [manualFallback, setManualFallback] = useState(false);
   const [fallbackOpen, setFallbackOpen] = useState(() => targetPresent(row.fallback));
 
   useEffect(() => {
@@ -294,8 +266,6 @@ export function ModelProfileRow({
               rowKey={row.key}
               catalog={catalog}
               hasCatalog={hasCatalog}
-              manual={manualPrimary}
-              onManual={setManualPrimary}
               saving={saving}
               fallback={false}
               otherPrimaryProvider={row.primary.provider.trim()}
@@ -334,8 +304,6 @@ export function ModelProfileRow({
                 rowKey={row.key}
                 catalog={catalog}
                 hasCatalog={hasCatalog}
-                manual={manualFallback}
-                onManual={setManualFallback}
                 saving={saving}
                 fallback
                 exclude={catalogModelValue(row.primary, catalog)}

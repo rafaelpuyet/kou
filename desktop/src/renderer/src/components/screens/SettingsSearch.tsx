@@ -40,8 +40,7 @@ export function SettingsSearch({ onReveal }: { onReveal?: (sectionId: string) =>
       "input:checked, input:not([type=radio]), select, textarea, button:enabled",
     );
     if (!control) target.tabIndex = -1;
-    const advanced = target.closest("details");
-    if (advanced) advanced.open = true;
+    for (let fold = target.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
     setQuery("");
     if (sectionId) onReveal?.(sectionId);
     (control ?? target).focus({ preventScroll: true });

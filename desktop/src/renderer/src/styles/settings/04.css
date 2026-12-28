@@ -197,7 +197,6 @@
   line-height: 1.4;
 }
 
-.model-profile-picker-row,
 .model-profile-provider-row {
   display: flex;
   align-items: center;
@@ -225,14 +224,9 @@
   min-height: 44px;
 }
 
-.model-profile-picker-row .picker,
 .model-profile-provider-row .select {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.model-profile-picker-row .btn {
-  flex: none;
 }
 
 @container (max-width: 560px) {
