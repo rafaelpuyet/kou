@@ -90,7 +90,7 @@ export function ProfileDevices({
           <span>{t("common.loading")}</span>
         </div>
       ) : failed ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           <span>{offline ? t("profile.devicesOffline") : t("profile.devicesLoadFailed")}</span>
           <button
             type="button"

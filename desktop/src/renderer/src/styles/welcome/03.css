@@ -17,6 +17,17 @@
   color: var(--text-2);
 }
 
+.welcome-say.is-error {
+  display: flex;
+  gap: 10px;
+}
+
+.welcome-say.is-error > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--risk);
+}
+
 .welcome-mine {
   display: flex;
   align-items: baseline;

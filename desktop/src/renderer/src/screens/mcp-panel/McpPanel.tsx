@@ -2,6 +2,7 @@ import { Icon } from "../../components/Icon";
 import { AccessOptions, type ToolChoice } from "./helpers";
 import { McpAddForm } from "./McpAddForm";
 import { useMcpPanel } from "./useMcpPanel";
+import { ErrorState } from "../../components/ErrorState";
 
 export function McpPanel({ activeId, local }: { activeId: string; local: boolean }) {
   const state = useMcpPanel({ activeId, local });
@@ -103,20 +104,20 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
       <McpAddForm {...state} />
 
     {namesUnavailable ? (
-      <div className="notice-error" role="alert">
+      <div className="error-text" role="alert">
         {t("mcp.error.unavailable")}
       </div>
     ) : null}
     {namesFailed ? (
-      <div className="notice-error" role="alert">
+      <div className="error-text" role="alert">
         <span>{t("mcp.namesError")}</span>
         <button type="button" className="link-btn" onClick={() => setRefreshKey((key) => key + 1)}>
           {t("mcp.retry")}
         </button>
       </div>
     ) : null}
-    {failed ? (
-      <div className="notice-error" role="alert">
+    {failed && rows.some((row) => row.integration) ? (
+      <div className="error-text" role="alert">
         <span>{t("mcp.inventoryError")}</span>
         <button type="button" className="link-btn" onClick={() => setRefreshKey((key) => key + 1)}>
           {t("mcp.retry")}
@@ -128,7 +129,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
     ) : null}
     {notice ? (
       notice.tone === "error" ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           {t(notice.key)}
         </div>
       ) : (
@@ -143,7 +144,9 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
         <span className="spinner" aria-hidden="true" />
         <span>{t("mcp.loading")}</span>
       </div>
-    ) : failed && !rows.some((row) => row.integration) ? null : rows.length > 0 ? (
+    ) : failed && !rows.some((row) => row.integration) ? (
+      <ErrorState title={t("mcp.inventoryError")} onRetry={() => setRefreshKey((key) => key + 1)} />
+    ) : rows.length > 0 ? (
       sections.filter(({ items }) => items.length > 0).map(({ title, items }) => (
       <section key={title} className="routine-group">
       <h2>{t(title)}</h2>
@@ -238,7 +241,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
                       <span>{t("mcp.accessLoading")}</span>
                     </div>
                   ) : editor.error ? (
-                    <div className="notice-error" role="alert">
+                    <div className="error-text" role="alert">
                       <span>{t(editor.error)}</span>
                       <button
                         type="button"

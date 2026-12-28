@@ -133,7 +133,7 @@ export function InstanceProfile() {
             )}
 
             {loadError ? (
-              <div className="notice-error" role="alert">
+              <div className="error-text" role="alert">
                 <span>{t("profile.loadFailed")}</span>
                 <button
                   type="button"

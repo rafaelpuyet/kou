@@ -152,7 +152,7 @@ export function TargetSelector({ value, disabled = false, onChange }: TargetSele
           <span>{t("capture.targetLoading")}</span>
         </div>
       ) : status === "error" ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           <span>{t("capture.targetError")}</span>
           <button
             type="button"

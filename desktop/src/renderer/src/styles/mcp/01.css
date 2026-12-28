@@ -62,10 +62,6 @@
   font-size: var(--text-meta);
 }
 
-.mcp-panel .notice-error {
-  margin-top: var(--air-md);
-}
-
 .mcp-form {
   display: flex;
   flex-direction: column;
@@ -202,10 +198,6 @@
   gap: var(--air-sm);
   color: var(--text-3);
   font-size: var(--text-meta);
-}
-
-.mcp-access .notice-error {
-  margin-top: 0;
 }
 
 .mcp-access-options {

@@ -1,5 +1,6 @@
 import { VaultContent } from "./vault/VaultContent";
 import { useVaultSettings } from "./vault/useVaultSettings";
+import { ErrorState } from "../ErrorState";
 
 export function VaultSettings() {
   const settings = useVaultSettings();
@@ -21,12 +22,7 @@ export function VaultSettings() {
   }
   if (loadFailed) {
     return (
-      <div className="notice-error" role="alert">
-        <span>{t("settings.vaultLoadFailed")}</span>
-        <button type="button" className="link-btn" onClick={() => setReloadKey((value) => value + 1)}>
-          {t("common.retry")}
-        </button>
-      </div>
+      <ErrorState title={t("settings.vaultLoadFailed")} onRetry={() => setReloadKey((value) => value + 1)} />
     );
   }
   if (status === null || status === undefined) {

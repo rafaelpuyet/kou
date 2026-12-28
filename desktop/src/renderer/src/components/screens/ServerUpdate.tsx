@@ -141,11 +141,11 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
       ) : (
         <>
           {loadError ? (
-            <div className="notice-error" role="alert">
+            <div className="error-text" role="alert">
               <span>{t("settings.serverUpdateLoadFailed", { error: loadError })}</span>
               <button
                 type="button"
-                className="btn btn-soft btn-sm"
+                className="link-btn"
                 onClick={() => void refresh(true)}
               >
                 {t("common.retry")}
@@ -190,7 +190,7 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
                 <p className="section-hint">{t("settings.serverUpdateUnavailable")}</p>
               ) : null}
               {status.state === "failed" ? (
-                <div className="notice-error" role="alert">
+                <div className="error-text" role="alert">
                   <span>
                     {t("settings.serverUpdateFailed", {
                       error: status.error ?? t("update.failed"),
@@ -198,7 +198,7 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
                   </span>
                   <button
                     type="button"
-                    className="btn btn-soft btn-sm"
+                    className="link-btn"
                     disabled={busy}
                     onClick={() => void refresh(true)}
                   >
@@ -207,11 +207,11 @@ export function ServerUpdate({ activeId }: { activeId: string }) {
                 </div>
               ) : null}
               {actionError ? (
-                <div className="notice-error" role="alert">
+                <div className="error-text" role="alert">
                   <span>{t("settings.serverUpdateFailed", { error: actionError })}</span>
                   <button
                     type="button"
-                    className="btn btn-soft btn-sm"
+                    className="link-btn"
                     disabled={busy}
                     onClick={() => void refresh(true)}
                   >

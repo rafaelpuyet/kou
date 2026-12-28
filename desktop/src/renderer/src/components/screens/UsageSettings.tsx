@@ -9,6 +9,7 @@ import { UsageLead } from "./usage/UsageLead";
 import { UsageModelDetail } from "./usage/UsageModelDetail";
 import { type UsageModel, UsageTable } from "./usage/UsageTable";
 import { compactNumber, previousTokens, totalTokens } from "./usage/usage";
+import { ErrorState } from "../ErrorState";
 
 type Period = "7" | "30" | "all";
 
@@ -118,16 +119,7 @@ export function UsageSettings({
           <span>{t("common.loading")}</span>
         </div>
       ) : failed ? (
-        <div className="notice-error usage-state" role="alert">
-          <span>{t("settings.usageLoadFailed")}</span>
-          <button
-            type="button"
-            className="btn btn-soft btn-sm"
-            onClick={() => setReloadKey((value) => value + 1)}
-          >
-            {t("common.retry")}
-          </button>
-        </div>
+        <ErrorState title={t("settings.usageLoadFailed")} onRetry={() => setReloadKey((value) => value + 1)} />
       ) : snapshot === null || snapshot === undefined ? (
         <p className="section-hint usage-state">{t("settings.usageUnavailable")}</p>
       ) : (

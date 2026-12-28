@@ -16,43 +16,6 @@
   line-height: 1.45;
 }
 
-.notice-error {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--air-sm);
-  padding: var(--air-sm) var(--air-md);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--risk) 10%, transparent);
-  color: var(--risk);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.notice-error:has(> button) {
-  align-items: center;
-}
-
-.notice-error > button {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 2px 0;
-  min-height: 0;
-  height: auto;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-}
-
-.notice-error > button:hover {
-  background: none;
-  text-decoration: underline;
-}
-
-.notice-error > svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
 .chip-accent {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);

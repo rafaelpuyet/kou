@@ -88,7 +88,7 @@ export function ProfileInventory({ activeId }: { activeId: string }) {
           <Icon name="refresh" size={16} />
         </button>
       </h2>
-      {failed && <p className="notice-error" role="alert">{t("inventory.error")}</p>}
+      {failed && <p className="error-text" role="alert">{t("inventory.error")}</p>}
       {inventory === null && !failed && <p className="section-hint">{t("inventory.unavailable")}</p>}
       {inventory && (
         <>

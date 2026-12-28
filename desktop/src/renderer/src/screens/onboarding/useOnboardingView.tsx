@@ -8,7 +8,7 @@ import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 
 export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, firstRun, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, startLocal, step, t, testError, toggleReport } = ctx;
+  const { page, busy, catalog, catalogError, error, expanded, finishOnboarding, firstRun, keyOptional, manualBaseUrl, manualFrom, manualModel, manualProvider, onboardingTarget, pendingRef, primary, reports, selected, sessionFrom, setError, setExpanded, setStep, setup, startLocal, step, t, testError, toggleReport } = ctx;
   function goBack() {
     if (busy) return;
     setError(null);
@@ -72,7 +72,7 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
 
   useEffect(() => {
     if (error)
-      page.current?.querySelector(".notice-error")?.scrollIntoView?.({ block: "nearest" });
+      page.current?.querySelector("[role=alert]")?.scrollIntoView?.({ block: "nearest" });
   }, [error]);
 
   const ready: ConnectorReport[] = [];
@@ -162,10 +162,10 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
 
   function notice(message: string) {
     return (
-      <div className="notice-error" role="alert">
-        <Icon name="alert" size={16} />
+      <p className={setup ? "error-text" : "welcome-say is-error"} role="alert">
+        {!setup && <Icon name="alert" size={18} />}
         <span>{message}</span>
-      </div>
+      </p>
     );
   }
 

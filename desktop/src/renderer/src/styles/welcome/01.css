@@ -199,13 +199,6 @@
   height: auto;
 }
 
-.onboarding-screen .notice-error {
-  align-items: center;
-  padding: var(--air-lg);
-  border-radius: var(--radius-lg);
-  overflow-wrap: anywhere;
-}
-
 .is-welcome .onboarding-center {
   align-items: flex-start;
 }

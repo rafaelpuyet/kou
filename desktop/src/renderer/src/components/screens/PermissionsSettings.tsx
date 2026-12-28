@@ -7,6 +7,7 @@ import { Advanced } from "./Advanced";
 import { RuleControl } from "./permissions/RuleControl";
 import { ruleLabelKey } from "./permissions/helpers";
 import { usePermissionsSettings } from "./permissions/usePermissionsSettings";
+import { ErrorState } from "../ErrorState";
 
 function humanize(value: string) {
   const text = value.replace(/_/g, " ");
@@ -64,12 +65,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
           <span>{t("common.loading")}</span>
         </div>
       ) : loadError ? (
-        <div className="notice-error" role="alert">
-          <span>{t("settings.permissionsLoadError")}</span>
-          <button type="button" className="btn btn-soft btn-sm" onClick={() => setLoadKey((key) => key + 1)}>
-            {t("common.retry")}
-          </button>
-        </div>
+        <ErrorState title={t("settings.permissionsLoadError")} onRetry={() => setLoadKey((key) => key + 1)} />
       ) : unsupported || !snapshot ? (
         <p className="empty-note">{t("settings.permissionsUnavailable")}</p>
       ) : (
@@ -154,11 +150,11 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                 <span>{t("common.loading")}</span>
               </div>
             ) : mcpLoadError ? (
-              <div className="notice-error" role="alert">
+              <div className="error-text" role="alert">
                 <span>{t("settings.mcpLoadError")}</span>
                 <button
                   type="button"
-                  className="btn btn-soft btn-sm"
+                  className="link-btn"
                   onClick={() => setLoadKey((key) => key + 1)}
                 >
                   {t("common.retry")}
@@ -196,11 +192,11 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
                           {!local || !getBridge()?.mcp?.access ? (
                             <p className="field-hint">{t("settings.mcpUnsupported")}</p>
                           ) : accessError[server.name] ? (
-                            <div className="notice-error" role="alert">
+                            <div className="error-text" role="alert">
                               <span>{t("settings.mcpServerAccessError", { name: server.name })}</span>
                               <button
                                 type="button"
-                                className="btn btn-soft btn-sm"
+                                className="link-btn"
                                 onClick={() => void loadMcpAccess(server.name)}
                               >
                                 {t("common.retry")}

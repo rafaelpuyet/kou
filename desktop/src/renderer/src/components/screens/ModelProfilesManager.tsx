@@ -245,11 +245,11 @@ export function ModelProfilesManager({
       <span className="field-label voice-heading">{t("settings.modelProfiles")}</span>
       <p className="field-hint">{t("settings.modelProfilesHint")}</p>
       {loadFailed ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           <span>{t("settings.modelProfilesLoadError")}</span>
           <button
             type="button"
-            className="btn btn-soft btn-sm"
+            className="link-btn"
             onClick={() => setLoadKey((key) => key + 1)}
           >
             {t("common.retry")}

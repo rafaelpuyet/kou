@@ -14,6 +14,7 @@ import { apiFor } from "../session/manager";
 import { RoutineRow } from "./routines/RoutineRow";
 import { useAppStore } from "../store/app";
 import { useSessionsStore } from "../store/sessions";
+import { ErrorState } from "../components/ErrorState";
 
 const EMPTY_SESSIONS: Session[] = [];
 
@@ -166,19 +167,15 @@ function Agenda({ activeId }: { activeId: string | null }) {
             <span>{t("common.loading")}</span>
           </div>
         ) : offline || (failed && routines === null) ? (
-          <div className="routines-state">
-            <Icon name="wifiOff" size={32} />
-            <p role="alert">{t(status === "unpaired" ? "error.401" : offline ? "common.profileOffline" : "routines.loadFailed")}</p>
-            {!offline && (
-              <button type="button" className="btn btn-soft btn-sm" onClick={() => void load()}>
-                {t("common.retry")}
-              </button>
-            )}
-          </div>
+          <ErrorState
+            title={t(status === "unpaired" ? "error.401" : offline ? "error.offline" : "routines.loadFailed")}
+            hint={status === "unpaired" ? "" : offline ? t("error.offlineHint") : undefined}
+            onRetry={offline ? undefined : () => void load()}
+          />
         ) : (
           <>
             {failed ? (
-              <div className="notice-error" role="alert">
+              <div className="error-text" role="alert">
                 <span>{t("routines.loadFailed")}</span>
                 <button type="button" className="link-btn" onClick={() => void load()}>
                   {t("common.retry")}

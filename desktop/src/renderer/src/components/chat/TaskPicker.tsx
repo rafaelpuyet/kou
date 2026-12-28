@@ -10,6 +10,7 @@ import { Icon } from "../Icon";
 import { SessionEmblem, useEmblems } from "../SessionEmblem";
 import { HighlightedText } from "./HighlightedText";
 import { normalizeSearch } from "./helpers";
+import { ErrorState } from "../ErrorState";
 
 interface TaskPickerProps {
   activeId: string;
@@ -172,23 +173,11 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
           </div>
         )}
         {!loading && error && (
-          <div className="routines-state">
-            <Icon name="wifiOff" size={32} />
-            <p role="alert">
-              {t(
-                status === "unpaired"
-                  ? "error.401"
-                  : offline
-                    ? "common.profileOffline"
-                    : "chat.tasksLoadFailed",
-              )}
-            </p>
-            {!offline && (
-              <button type="button" className="btn btn-soft btn-sm" onClick={() => void load()}>
-                {t("common.retry")}
-              </button>
-            )}
-          </div>
+          <ErrorState
+            title={t(status === "unpaired" ? "error.401" : offline ? "error.offline" : "chat.tasksLoadFailed")}
+            hint={status === "unpaired" ? "" : offline ? t("error.offlineHint") : undefined}
+            onRetry={offline ? undefined : () => void load()}
+          />
         )}
         {!loading && !error && todos.length === 0 && (
           <div className="routines-state">

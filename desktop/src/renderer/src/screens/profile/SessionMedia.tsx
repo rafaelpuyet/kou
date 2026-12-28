@@ -121,7 +121,7 @@ export function SessionMedia({ instanceId, sessionId, offline }: { instanceId: s
           {t("common.loading")}
         </div>
       ) : failed || offline ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           <span>{t(offline ? "common.profileOffline" : "profile.mediaFailed")}</span>
           {!offline && (
             <button type="button" className="link-btn" onClick={() => void load()}>

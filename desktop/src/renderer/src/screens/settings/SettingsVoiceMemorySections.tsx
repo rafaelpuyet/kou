@@ -6,16 +6,12 @@ import { draftFromSettings, sttTestSettings, ttsTestSettings } from "../../compo
 import { draftFromMemorySettings } from "../../components/screens/memory";
 import { apiFor } from "../../session/manager";
 import type { SettingsState } from "./useSettingsScreen";
+import { ErrorState } from "../../components/ErrorState";
 
 export function SettingsVoiceMemorySections({ state }: { state: SettingsState }) {
   const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setProviderRevision, setVoiceDraft, setVoiceError, settings, t, voiceDraft, voiceError } = state;
   const unavailable = activeId ? (
-    <div className="notice-error" role="alert">
-      <span>{t("settings.loadError")}</span>
-      <button type="button" className="link-btn" onClick={() => setProviderRevision((revision) => revision + 1)}>
-        {t("common.retry")}
-      </button>
-    </div>
+    <ErrorState title={t("settings.loadError")} onRetry={() => setProviderRevision((revision) => revision + 1)} />
   ) : (
     <p className="empty-note">{t("settings.agentUnavailable")}</p>
   );

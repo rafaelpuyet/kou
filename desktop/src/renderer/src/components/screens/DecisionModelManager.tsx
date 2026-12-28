@@ -195,11 +195,11 @@ export function DecisionModelManager({
       <span className="field-label voice-heading">{t("settings.decisionModel")}</span>
       <p className="field-hint">{t("settings.decisionModelHint")}</p>
       {loadFailed ? (
-        <div className="notice-error" role="alert">
+        <div className="error-text" role="alert">
           <span>{t("settings.decisionModelLoadError")}</span>
           <button
             type="button"
-            className="btn btn-soft btn-sm"
+            className="link-btn"
             onClick={() => setLoadKey((key) => key + 1)}
           >
             {t("common.retry")}

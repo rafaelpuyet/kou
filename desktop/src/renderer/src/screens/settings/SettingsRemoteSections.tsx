@@ -11,6 +11,7 @@ import { useSessionsStore } from "../../store/sessions";
 import { ProfileDevices } from "../profile/ProfileDevices";
 import { SwitchRow } from "./SwitchRow";
 import type { SettingsState } from "./useSettingsScreen";
+import { ErrorState } from "../../components/ErrorState";
 
 export function SettingsRemoteSections({ state }: { state: SettingsState }) {
   const { activeId, activeInstance, activeSection, applyUpdate, checkUpdates, copy, enableLocalHost, hostBusy, hostError, hostStatus, info, now, pairingVisible, refreshTunnel, serverRef, setPairingVisible, setSettings, settings, t, toggleTunnel, tunnel, tunnelBusy, tunnelBusyText, tunnelError, tunnelLoadFailed, tunnelLoading, updateStatus, updateStorm } = state;
@@ -40,12 +41,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                 <span>{t("common.loading")}</span>
               </div>
             ) : tunnelLoadFailed ? (
-              <div className="notice-error" role="alert">
-                <span>{t("settings.remoteLoadFailed")}</span>
-                <button type="button" className="link-btn" onClick={() => void refreshTunnel()}>
-                  {t("common.retry")}
-                </button>
-              </div>
+              <ErrorState title={t("settings.remoteLoadFailed")} onRetry={() => void refreshTunnel()} />
             ) : tunnel === null ? (
               <p className="empty-note">{t("settings.remoteUnavailable")}</p>
             ) : tunnel ? (
@@ -176,7 +172,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                   </span>
                 </div>
                 {hostStatus.error ? (
-                  <div className="notice-error" role="alert">
+                  <div className="error-text" role="alert">
                     <span>{hostErrorText(hostStatus.error, t) || hostStatus.error}</span>
                   </div>
                 ) : null}
