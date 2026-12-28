@@ -52,7 +52,7 @@ export function IncomingCall({
         header={
           <div className="call-heading">
             <h2 id="call-title">{title}</h2>
-            <p>{t("call.from", { origin })}</p>
+            {origin && <p>{t("call.from", { origin })}</p>}
           </div>
         }
         talk={
