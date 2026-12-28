@@ -83,6 +83,7 @@ function Harness({ telemetryEnabled = true }: { telemetryEnabled?: boolean }) {
 
 beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
+  api.usage.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -111,6 +112,20 @@ describe("usage settings panel", () => {
     await waitFor(() => expect(api.usage).toHaveBeenCalledWith(30));
     fireEvent.click(screen.getByLabelText("All"));
     await waitFor(() => expect(api.usage).toHaveBeenCalledWith(0));
+  });
+
+  it("opens with the change against the period before, only when the record covers it", async () => {
+    const base = usageSnapshot();
+    const history = [{ day: "2026-01-25", ...base.totals, inputTokens: 1000, outputTokens: 0 }, ...base.byDay];
+    api.usage.mockImplementation(async (days: number) => (days === 0 ? usageSnapshot({ from: null, byDay: history }) : base));
+    const { unmount } = render(<Harness />);
+    expect(await screen.findByText("You used 54% more than the 7 days before")).toBeTruthy();
+    expect(screen.getByText(/“Work” is the session that used the most: 100%/)).toBeTruthy();
+    unmount();
+
+    api.usage.mockImplementation(async (days: number) => (days === 0 ? usageSnapshot({ from: null }) : base));
+    render(<Harness />);
+    expect(await screen.findByText("Kou turned to its models 3 times")).toBeTruthy();
   });
 
   it("opens a model with the sessions that used it, unless the server does not cross them", async () => {

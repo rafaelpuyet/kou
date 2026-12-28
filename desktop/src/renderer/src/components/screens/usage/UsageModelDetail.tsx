@@ -26,7 +26,7 @@ export function UsageModelDetail({ snapshot, model, onBack }: { snapshot: UsageS
           <small>{providerName(model.provider)}</small>
         </span>
       </h3>
-      <p className="usage-total">
+      <p className="usage-lead">
         <strong>{t("settings.usageTokens", { tokens: compactNumber(total, locale) })}</strong>
         {t("settings.usageModelSummary", {
           requests: model.requests.toLocaleString(locale),

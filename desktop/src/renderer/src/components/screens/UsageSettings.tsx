@@ -5,9 +5,10 @@ import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
 import { Segmented } from "./Segmented";
 import { UsageDays, UsageSplit } from "./usage/UsageBars";
+import { UsageLead } from "./usage/UsageLead";
 import { UsageModelDetail } from "./usage/UsageModelDetail";
 import { type UsageModel, UsageTable } from "./usage/UsageTable";
-import { compactNumber, totalTokens } from "./usage/usage";
+import { compactNumber, previousTokens, totalTokens } from "./usage/usage";
 
 type Period = "7" | "30" | "all";
 
@@ -24,6 +25,7 @@ export function UsageSettings({
   const toast = useAppStore((state) => state.toast);
   const [period, setPeriod] = useState<Period>("7");
   const [snapshot, setSnapshot] = useState<UsageSnapshot | null | undefined>(undefined);
+  const [previous, setPrevious] = useState<number | null>(null);
   const [model, setModel] = useState<Pick<UsageModel, "provider" | "model"> | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -46,13 +48,15 @@ export function UsageSettings({
     setLoading(true);
     setFailed(false);
     setSnapshot(undefined);
+    setPrevious(null);
     const days: 7 | 30 | 0 = period === "all" ? 0 : Number(period) as 7 | 30;
     void (async () => {
       try {
         const api = await apiFor(activeId);
-        const result = await api.usage(days);
+        const [result, history] = await Promise.all([api.usage(days), days > 0 ? api.usage(0).catch(() => null) : null]);
         if (cancelled) return;
         setSnapshot(result ?? null);
+        setPrevious(result?.from && history ? previousTokens(history.byDay, result.from, days) : null);
         setFailed(false);
       } catch {
         if (cancelled) return;
@@ -134,6 +138,7 @@ export function UsageSettings({
             <UsageModelDetail snapshot={snapshot} model={opened} onBack={() => setModel(null)} />
           ) : (
             <>
+              <UsageLead snapshot={snapshot} previous={previous} days={Number(period)} />
               <p className="usage-total">
                 <strong>{t("settings.usageTokens", { tokens: compactNumber(totalTokens(snapshot.totals), locale) })}</strong>
                 {t("settings.usageSummary", { requests: requests.toLocaleString(locale), failed: failures.toLocaleString(locale) })}

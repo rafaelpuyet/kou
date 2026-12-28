@@ -26,15 +26,22 @@
   clip-path: inset(50%);
 }
 
+.usage-lead,
 .usage-total {
   margin: 8px 0 0;
   color: var(--text-2);
 }
 
 .usage-total strong {
+  margin-right: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.usage-lead strong {
   display: block;
   color: var(--text);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: -.035em;
   line-height: 1.2;

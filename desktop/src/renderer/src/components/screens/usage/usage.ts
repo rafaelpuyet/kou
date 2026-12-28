@@ -1,4 +1,4 @@
-import type { UsageTotals } from "../../../api/models";
+import type { UsageSnapshot, UsageTotals } from "../../../api/models";
 import { intlLocale } from "../../../lib/format";
 
 export const PARTS = ["fresh", "read", "output", "write"] as const;
@@ -36,6 +36,15 @@ export function addTotals(a: UsageTotals, b: UsageTotals): UsageTotals {
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
   };
+}
+
+/** What the same number of days just before `from` used; null when the record does not reach that far back. */
+export function previousTokens(history: UsageSnapshot["byDay"], from: string, days: number): number | null {
+  const start = new Date(`${from}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - days);
+  const first = start.toISOString().slice(0, 10);
+  if (!history.some(({ day }) => day <= first)) return null;
+  return history.reduce((sum, row) => (row.day >= first && row.day < from ? sum + totalTokens(row) : sum), 0);
 }
 
 /** Merges the entries that share a key and keeps their order. */
