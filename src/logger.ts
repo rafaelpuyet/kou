@@ -29,14 +29,20 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bghp_[A-Za-z0-9]{20,}\b/g, // GitHub personal access token
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g, // AWS access key id
-  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, // email address
   /(["']?(?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]\s*)["']?[^\s"',;}]{8,}["']?/gi,
 ];
 
-export function redact(text: string): string {
+const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+
+/** Only for what the owner reads on screen to decide: an address stays, a secret does not. */
+export function redactSecrets(text: string): string {
   let out = text;
   for (const re of SECRET_PATTERNS) out = out.replace(re, "[REDACTED]");
   return out;
+}
+
+export function redact(text: string): string {
+  return redactSecrets(text).replace(EMAIL, "[REDACTED]");
 }
 
 function safeStringify(v: unknown): string {

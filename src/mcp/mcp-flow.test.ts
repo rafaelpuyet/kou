@@ -24,7 +24,7 @@ const fakeReadTool = (calls: string[] = []) => tool({
 function codemodeFor(
   dir: string,
   catalog: () => ReturnType<typeof buildMcpCatalog>,
-  extra: { policy?: Policy; coreTools?: Record<string, unknown>; approver?: (req: { tool: string; reason: string }) => Promise<"once" | "no">; nonInteractive?: boolean; ungated?: boolean; timeoutMs?: number } = {},
+  extra: { policy?: Policy; coreTools?: Record<string, unknown>; approver?: (req: { tool: string; reason: string; shown?: unknown }) => Promise<"once" | "no">; nonInteractive?: boolean; ungated?: boolean; timeoutMs?: number } = {},
 ) {
   const cm = createCodemodeTool(
     { dataDir: dir, policy: extra.policy ?? policyFor(dir), ...(extra.approver ? { approver: extra.approver } : {}), ...(extra.nonInteractive ? { nonInteractive: true } : {}), ...(extra.ungated ? { ungated: true } : {}) },
@@ -229,15 +229,17 @@ describe("runtime MCP access rules from mcp.json", () => {
     withDir("kou-mcp-access-ask-", async (dir) => {
       let ran = 0;
       const reasons: string[] = [];
+      const shown: unknown[] = [];
       const catalog = () => buildMcpCatalog([{ server: "srv", name: "wipe", call: async () => { ran += 1; return { ok: true }; } }]);
       await writeAccess(dir, { tools: { wipe: "ask" } });
-      const denied = codemodeFor(dir, catalog, { approver: async (req) => { reasons.push(req.reason); return "no"; } });
-      const out = (await denied({ action: "run", code: `return await tools.srv.wipe({});` })) as { ok: boolean; error?: string };
+      const denied = codemodeFor(dir, catalog, { approver: async (req) => { reasons.push(req.reason); shown.push(req.shown); return "no"; } });
+      const out = (await denied({ action: "run", code: `return await tools.srv.wipe({ to: "disk" });` })) as { ok: boolean; error?: string };
       assert.equal(out.ok, false);
       assert.match(out.error ?? "", /approval denied \(mcp\)/);
       assert.equal(ran, 0);
       assert.match(reasons[0] ?? "", /wipe/);
       assert.match(reasons[0] ?? "", /srv/);
+      assert.deepEqual(shown, [{ to: "disk" }], "the person sees what the call carries");
       assert.equal(((await codemodeFor(dir, catalog, { approver: async () => "once" })({ action: "run", code: `return await tools.srv.wipe({});` })) as { ok: boolean }).ok, true);
       assert.equal(ran, 1);
       await writeAccess(dir, { readOnly: true, tools: { "Wipe Tool": "deny" } });

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parsePushEvent } from "../../src/renderer/src/api/models";
+import { ApprovalRequest } from "../../src/renderer/src/components/chat/ApprovalRequest";
 import { SearchBar } from "../../src/renderer/src/components/chat/SearchBar";
 import { ErrorCard } from "../../src/renderer/src/components/chat/ErrorCard";
 import { ChatHeader } from "../../src/renderer/src/components/chat/ChatHeader";
@@ -251,4 +253,20 @@ it("keeps long provider failures folded and recovery actions in reach", () => {
   expect(details?.open).toBe(false);
   fireEvent.click(screen.getByText("Error details"));
   expect(details?.open).toBe(true);
+});
+
+it("tells who a permission is for apart from what it says, and keeps other calls as they came", () => {
+  const event = (details: object) =>
+    parsePushEvent({ id: 1, kind: "approval", requestId: "r", text: "mcp", reasonCode: "mcp.ask", details: JSON.stringify(details), preview: "{…" });
+  const { container, rerender } = render(
+    <ApprovalRequest event={event({ body: "The report is ready", confirm: true, to: ["ana@example.com", "leo@example.com"] })} />,
+  );
+  expect([...container.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
+    "Toana@example.com, leo@example.com",
+    "MessageThe report is ready",
+    "confirmtrue",
+  ]);
+  rerender(<ApprovalRequest event={event({ path: "notes.md" })} />);
+  expect(container.querySelector("dl")).toBeNull();
+  expect(screen.getByText("Details").closest("details")?.textContent).toContain("notes.md");
 });

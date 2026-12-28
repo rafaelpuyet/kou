@@ -196,9 +196,12 @@ it("keeps independent multi-question cards across restart and consumes a complet
 it("an approval that arrived while the app was closed is waiting when it opens", async () => {
   await withDir("kou-push-approval-history-", async (dir) => {
     const r = await rig(dir, { approvalTimeout: 4000 });
-    const pending = r.channel.requestApproval("owner", { tool: "exec", args: { cmd: "rm -rf build" }, reason: "deletes" });
+    const body = "Hello. ".repeat(40);
+    const pending = r.channel.requestApproval("owner", {
+      tool: "exec", args: { cmd: "rm -rf build" }, shown: { to: "ana@example.com", token: "synthetic", body }, reason: "deletes",
+    });
 
-    type Waiting = { approvals: Array<{ requestId: string; text: string; options: Array<{ id: string }>; expiresAt: string }> };
+    type Waiting = { approvals: Array<{ requestId: string; text: string; preview: string; details: string; options: Array<{ id: string }>; expiresAt: string }> };
     const read = async (): Promise<Waiting> =>
       (await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as Waiting;
 
@@ -206,6 +209,9 @@ it("an approval that arrived while the app was closed is waiting when it opens",
     const approval = opening.approvals[0];
     assert.ok(approval !== undefined, "the waiting approval is in what the phone reads on open");
     assert.match(approval.text, /^exec: .*deletes/, "with what it is asking for");
+    assert.equal(approval.preview.length, 181, "a short view of the arguments");
+    assert.doesNotMatch(approval.preview + approval.text, /example\.com/, "without the address, which only the details show");
+    assert.deepEqual(JSON.parse(approval.details), { to: "ana@example.com", token: "[REDACTED]", body }, "and all of them, without secrets");
     assert.deepEqual(approval.options.map((o) => o.id), ["once", "no"], "and its options");
     assert.ok(Date.parse(approval.expiresAt) > Date.now(), "and how long it has left");
 

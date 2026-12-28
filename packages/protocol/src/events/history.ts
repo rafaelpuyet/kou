@@ -28,6 +28,7 @@ export const HistoryApprovalSchema = z.looseObject({
   reasonCode: ApprovalReasonCodeSchema.optional(),
   reasonParams: TextParamsSchema.optional(),
   preview: z.string().optional(),
+  details: z.string().optional(),
 });
 export type HistoryApproval = z.infer<typeof HistoryApprovalSchema>;
 

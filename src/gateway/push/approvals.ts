@@ -2,7 +2,7 @@ import { AnswerRequestSchema, type TextParams } from "@kou/protocol";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { approvalTimeoutMs } from "../../llm/loop.js";
-import { redact } from "../../logger.js";
+import { redact, redactSecrets } from "../../logger.js";
 import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
@@ -19,8 +19,14 @@ export const APPROVAL_EXPIRED = "The approval request expired without an answer"
 const SECRET_FIELD =
   /^(?:password|passphrase|secret|token|(?:api|private)[_-]?key|(?:access|refresh)[_-]?token|authorization|cookie)$/i;
 
+const PREVIEW_CHARS = 180;
+const DETAILS_CHARS = 20_000;
+
+const clipped = (text: string, limit: number): string => (text.length > limit ? `${text.slice(0, limit)}…` : text);
+
 function approvalSnapshot(req: PreApprovalRequest): {
   preview: string;
+  details?: string;
   args?: unknown;
   recovery?: PreApprovalRequest["recovery"];
 } {
@@ -36,13 +42,18 @@ function approvalSnapshot(req: PreApprovalRequest): {
   };
   try {
     const args = JSON.stringify(req.args, safeValue) ?? "";
-    const preview = args.length > 180 ? `${args.slice(0, 180)}…` : args;
     const persistArgs: unknown = redacted || args === "" ? undefined : JSON.parse(args);
-    const recovery = JSON.stringify(req.recovery, safeValue);
+    const recoveryJson = JSON.stringify(req.recovery, safeValue);
+    const recovery = redacted || recoveryJson === undefined ? undefined : JSON.parse(recoveryJson);
+    const shown = req.shown === undefined ? args : (JSON.stringify(req.shown, safeValue) ?? "");
+    const preview = clipped(shown, PREVIEW_CHARS);
+    const details = JSON.stringify(req.shown ?? req.args, (key, value: unknown) =>
+      SECRET_FIELD.test(key) ? "[REDACTED]" : typeof value === "string" ? redactSecrets(value) : value) ?? "";
     return {
       preview,
+      ...(details !== preview ? { details: clipped(details, DETAILS_CHARS) } : {}),
       args: persistArgs,
-      recovery: redacted || recovery === undefined ? undefined : JSON.parse(recovery),
+      recovery,
     };
   } catch {
     return { preview: "" };
@@ -74,7 +85,7 @@ export function requestApproval(
     { id: "once", text: "Allow" },
     { id: "no", text: "No" },
   ];
-  const { preview, args, recovery } = approvalSnapshot(req);
+  const { preview, details, args, recovery } = approvalSnapshot(req);
   const text = `${req.tool}: ${preview} ${req.reason}`.trim();
   const timeout = ctx.opts.approvalTimeout ?? approvalTimeoutMs();
   // The expiry travels with the event: a phone opening later knows how much is left, and the
@@ -90,6 +101,7 @@ export function requestApproval(
     args,
     recovery,
     preview,
+    ...(details !== undefined ? { details } : {}),
     ...(req.reasonCode !== undefined ? { reasonCode: req.reasonCode } : {}),
     ...(req.reasonParams !== undefined ? { reasonParams: req.reasonParams } : {}),
     ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
@@ -240,6 +252,7 @@ export function waiting(
   reasonCode?: PushApproval["reasonCode"];
   reasonParams?: TextParams;
   preview?: string;
+  details?: string;
   callId?: string;
 }> {
   const now = Date.now();
@@ -260,6 +273,7 @@ export function waiting(
             ...(e.reasonCode !== undefined ? { reasonCode: e.reasonCode } : {}),
             ...(e.reasonParams !== undefined ? { reasonParams: e.reasonParams } : {}),
             ...(e.preview !== undefined ? { preview: e.preview } : {}),
+            ...(e.details !== undefined ? { details: e.details } : {}),
             ...(e.callId !== undefined ? { callId: e.callId } : {}),
           },
         ]

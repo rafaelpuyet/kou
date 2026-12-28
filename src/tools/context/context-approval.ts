@@ -32,7 +32,7 @@ function jsonArgs(args: unknown): unknown {
 
 type BlockApproval = (status: ToolBlockedError["status"], reason: string) => Promise<never>;
 
-async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval): Promise<ApprovalAnswer> {
+async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval, shown?: unknown): Promise<ApprovalAnswer> {
   const scope = currentRunScope();
   const resumed = scope?.resumedApproval;
   const approver = scope?.approver ?? ctx.approver;
@@ -60,6 +60,7 @@ async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, ver
     const ask = () => approver({
       tool: name,
       args,
+      ...(shown !== undefined ? { shown } : {}),
       reason: verdict.reason,
       ...(verdict.reasonCode !== undefined ? { reasonCode: verdict.reasonCode } : {}),
       ...(verdict.reasonParams !== undefined ? { reasonParams: verdict.reasonParams } : {}),
@@ -77,7 +78,7 @@ export async function gated<T>(
   ctx: ToolContext,
   args: unknown,
   fn: () => Promise<T>,
-  validation?: { path?: () => void | Promise<void> },
+  validation?: { path?: () => void | Promise<void>; shown?: unknown },
 ): Promise<T> {
   // Spill any inline image so raw base64 never reaches the model.
   assertTurnOpen(name, args);
@@ -116,7 +117,7 @@ export async function gated<T>(
     return run();
   }
 
-  const answer = await approvalAnswer(name, ctx, args, verdict, block);
+  const answer = await approvalAnswer(name, ctx, args, verdict, block, validation?.shown);
   if (answer !== "once") {
     const reason = NON_APPROVAL_REASONS[answer] ?? NON_APPROVAL_REASONS.unrecognized;
     return block(answer === "no" ? "user-denied" : "no-response", reason);

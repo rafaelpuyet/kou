@@ -81,6 +81,8 @@ export interface ToolContext {
 export interface PreApprovalRequest {
   tool: string;
   args: unknown;
+  /** What the person decides on when `args` only name the external tool being called. */
+  shown?: unknown;
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;

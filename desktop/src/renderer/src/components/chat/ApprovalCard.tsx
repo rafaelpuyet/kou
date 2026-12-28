@@ -4,10 +4,10 @@ import { toEpoch } from "../../api/models";
 import { useI18n } from "../../i18n";
 import { formatCountdown } from "../../lib/format";
 import { approvalErrorText, approvalReasonText } from "../../lib/serverText";
-import { toolDisplayName } from "../../lib/tools";
 import { answerApproval, apiFor } from "../../session/manager";
 import type { ApprovalItem } from "../../store/chat";
 import { Icon } from "../Icon";
+import { ApprovalRequest } from "./ApprovalRequest";
 import { approvalOptionKey } from "./helpers";
 import { useNow } from "./useNow";
 
@@ -176,12 +176,6 @@ export function ApprovalCard({
   const primary = event.reasonCode
     ? approvalReasonText(event.reasonCode, event.reasonParams, rawText)
     : rawText;
-  const detail =
-    event.reasonCode || event.preview
-      ? [event.tool ? toolDisplayName(event.tool, t) : "", event.preview].filter(Boolean).join(" · ")
-      : [event.tool ? toolDisplayName(event.tool, t) : "", event.reason && event.reason !== event.text ? event.reason : null]
-          .filter(Boolean)
-          .join(" · ");
 
   return (
     <div
@@ -194,7 +188,7 @@ export function ApprovalCard({
         {t("chat.approvalTitle")}
       </div>
       <div className="approval-text">{primary}</div>
-      {detail && <div className="approval-detail">{detail}</div>}
+      <ApprovalRequest event={event} />
       {options.length > 0 && (
         <div className="approval-options">
           {options.map((option) => {

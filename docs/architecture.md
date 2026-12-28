@@ -810,7 +810,11 @@ schemas, not just message text.
   "assistant"`, `text` set to `message` and the same `code`, `retryable` and `actions`.
   Approvals carry additive copy keys: `reasonCode` (`tool.ask`, `command.ask`, `mcp.ask`,
   `mcp.ask-global`, `vault.login`, `vault.card`, `vault.ask`, `generic`), `reasonParams` and
-  `preview` next to `text`, and the same fields appear in `/history` `approvals`. Thread notices
+  `preview` next to `text`, and the same fields appear in `/history` `approvals`. `preview` holds the
+  first 180 characters of the JSON arguments with secrets and email addresses redacted; for an external
+  tool they are the arguments of that call. `details`, present only when it differs from `preview`, holds
+  them complete up to 20,000 characters, with secrets redacted and addresses visible, because the person
+  decides on who receives it. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,

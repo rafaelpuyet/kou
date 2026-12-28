@@ -181,6 +181,7 @@ export const ApprovalEventSchema = z.looseObject({
   reasonCode: ApprovalReasonCodeSchema.optional(),
   reasonParams: TextParamsSchema.optional(),
   preview: z.string().optional(),
+  details: z.string().optional(),
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
 

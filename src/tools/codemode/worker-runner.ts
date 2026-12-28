@@ -218,7 +218,7 @@ export async function runInWorker(
           withoutUntrustedMarking(() =>
             gated("mcp", ctx, { server: entry.originalServer, tool: entry.originalTool, toolKey: entry.name, readOnly: entry.readOnly }, async () => {
               return entry.call(input as Record<string, unknown>, { abortSignal: controller.signal });
-            }),
+            }, { shown: input }),
           ),
         );
         return { ok: true, value };
