@@ -83,6 +83,7 @@ export function ModelPicker({
 
   useEffect(() => {
     if (!open) return;
+    rootRef.current?.querySelector(".picker-popover")?.scrollIntoView?.({ block: "nearest" });
     const onPointerDown = (event: PointerEvent) => {
       const root = rootRef.current;
       if (root && event.target instanceof Node && !root.contains(event.target)) setOpen(false);

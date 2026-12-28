@@ -1,5 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+/** The menu scrolls instead of running past the bottom of the window. */
+function fitBelow(menu: HTMLDivElement | null) {
+  if (menu) menu.style.maxHeight = `${Math.max(160, window.innerHeight - menu.getBoundingClientRect().top - 12)}px`;
+}
+
 /** A button that opens a menu; it closes on Escape, on a choice and when the focus leaves. */
 export function PopMenu({
   label,
@@ -56,7 +61,7 @@ export function PopMenu({
       </button>
       {open && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the choices are buttons and already answer to the keyboard
-        <div className={`menu${align === "right" ? " align-right" : ""}`} role="menu" tabIndex={-1} onClick={() => setOpen(false)}>
+        <div ref={fitBelow} className={`menu${align === "right" ? " align-right" : ""}`} role="menu" tabIndex={-1} onClick={() => setOpen(false)}>
           {children}
         </div>
       )}
