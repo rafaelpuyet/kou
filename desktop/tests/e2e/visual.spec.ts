@@ -153,11 +153,11 @@ test.describe("visual review", () => {
     try {
       // First run starts the local instance by itself and lands on the model step.
       await page
-        .getByRole("button", { name: "Continue without syncing" })
+        .getByRole("button", { name: "Use an API key" })
         .waitFor({ state: "visible", timeout: 60_000 });
       await settle(page);
       await capture(page, "visual-onboarding-providers-light-1440");
-      await page.getByRole("button", { name: "Continue without syncing" }).click();
+      await page.getByRole("button", { name: "Use an API key" }).click();
       await page.locator("#onboarding-provider").waitFor({ state: "visible" });
       await settle(page);
       await capture(page, "visual-onboarding-manual-light-1440");

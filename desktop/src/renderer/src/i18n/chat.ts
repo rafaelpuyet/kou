@@ -190,7 +190,7 @@ export const chatEs: typeof chatEn = {
   "chat.menuSearch": "Buscar en la conversación",
   "chat.menuTasks": "Tareas",
   "chat.menuRoutines": "Rutinas",
-  "chat.menuSettings": "Configuración",
+  "chat.menuSettings": "Ajustes",
   "chat.menuSelect": "Seleccionar mensajes",
   "chat.searchPlaceholder": "Buscar en la conversación",
   "chat.searchNoResults": "Sin coincidencias",

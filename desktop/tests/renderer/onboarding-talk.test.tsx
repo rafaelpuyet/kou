@@ -124,7 +124,7 @@ it("tests the model, talks and opens the first session the person accepted", asy
   fireEvent.click(document.querySelector<HTMLButtonElement>("button.picker-trigger")!);
   fireEvent.click(await screen.findByRole("option", { name: /good/ }));
   fireEvent.click(screen.getByRole("button", { name: "Test this model" }));
-  await screen.findByText("The model answers");
+  await screen.findByText("The model is working");
   expect(kou.probes).toEqual(["opencode/broken", "opencode/good"]);
   await waitFor(() => expect(kou.spoken.some((line) => line.startsWith("Now I can understand you"))).toBe(true));
 
@@ -144,7 +144,7 @@ it("tests the model, talks and opens the first session the person accepted", asy
   // The choice to keep quiet lasts, and the next start goes on in the conversation.
   const before = kou.spoken.length;
   render(<OnboardingScreen />);
-  expect(await screen.findByText("We go on where we left off")).toBeTruthy();
+  expect(await screen.findByText("Picking up where we left off")).toBeTruthy();
   expect(screen.getByText("I run a shop")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Turn on the voice" })).toBeTruthy();
   expect(kou.spoken).toHaveLength(before);
@@ -156,7 +156,7 @@ it("does not repeat a message whose connection was cut, and can go on without a 
   kou.state.model = { provider: "opencode", model: "opencode/good" };
   desktop(kou, { provider: "opencode", model: "opencode/good" });
   render(<OnboardingScreen />);
-  await screen.findByText("The model answers");
+  await screen.findByText("The model is working");
   kou.replies.push(() => {
     kou.answer("I run a shop");
     throw new TypeError("network");

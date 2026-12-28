@@ -42,7 +42,7 @@ test.describe("real harness", () => {
     try {
       // First run installs and enables the local instance without asking where kou lives.
       await page
-        .getByRole("button", { name: "Continue without syncing" })
+        .getByRole("button", { name: "Use an API key" })
         .waitFor({ state: "visible", timeout: 60_000 });
       await settle(page);
       await capture(page, "onboarding-providers");
@@ -188,7 +188,7 @@ test.describe("real harness", () => {
     const { page } = launched;
     try {
       await page
-        .getByRole("button", { name: "Continue without syncing" })
+        .getByRole("button", { name: "Use an API key" })
         .waitFor({ state: "visible", timeout: 60_000 });
       await settle(page);
       await finishProvidersStep(page);

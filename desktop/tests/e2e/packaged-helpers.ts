@@ -156,7 +156,7 @@ export async function finishProvidersStep(page: Page): Promise<void> {
   for (const route of ["**/voice/prepare", "**/memory/prepare"]) {
     await page.route(route, (request) => request.fulfill({ json: { ok: true, models: {} } }));
   }
-  const skip = page.getByRole("button", { name: "Continue without syncing" });
+  const skip = page.getByRole("button", { name: "Use an API key" });
   await skip.waitFor({ state: "visible", timeout: 60_000 });
   await skip.click();
   await page.locator("#onboarding-provider").waitFor({ state: "visible" });

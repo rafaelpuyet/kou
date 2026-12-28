@@ -31,7 +31,7 @@ export const routinesEn = {
   "routines.scheduleOnce": "Once",
   "routines.noNext": "No next run",
   "routines.untitled": "Untitled routine",
-  "routines.builtin.dreaming": "Dreaming",
+  "routines.builtin.dreaming": "Nightly review",
   "routines.builtin.journalClose": "Journal close",
   "routines.builtin.morningBriefing": "Morning briefing",
   "routines.builtin.urgentNotice": "Urgent notice",
