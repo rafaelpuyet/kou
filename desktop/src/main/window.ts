@@ -5,6 +5,10 @@ import { prepareRefresh, type WindowRefresh } from "./refresh";
 import { appIconPath } from "./resources";
 import { readJsonFile, writeJsonFile } from "./storage";
 
+const MIN_WIDTH = 760;
+/** Below the height of a small laptop screen at 125% or 150%. */
+const MIN_HEIGHT = 480;
+
 export interface WindowControllerDeps {
   state: { quitting: boolean };
   isDev: boolean;
@@ -71,15 +75,16 @@ export class WindowController {
 
   loadBounds(): WindowBounds {
     const stored = readJsonFile<Partial<WindowBounds>>(this.statePath, {});
+    const { workArea } = screen.getPrimaryDisplay();
     const bounds: WindowBounds = {
-      width: typeof stored.width === "number" ? stored.width : 1360,
-      height: typeof stored.height === "number" ? stored.height : 860,
+      width: typeof stored.width === "number" ? stored.width : Math.min(1360, workArea.width),
+      height: typeof stored.height === "number" ? stored.height : Math.min(860, workArea.height),
       x: typeof stored.x === "number" ? stored.x : undefined,
       y: typeof stored.y === "number" ? stored.y : undefined,
       maximized: stored.maximized === true,
     };
-    bounds.width = Math.max(760, bounds.width);
-    bounds.height = Math.max(600, bounds.height);
+    bounds.width = Math.max(MIN_WIDTH, bounds.width);
+    bounds.height = Math.max(MIN_HEIGHT, bounds.height);
     if (bounds.x !== undefined && bounds.y !== undefined) {
       const displays = screen.getAllDisplays();
       const visible = displays.some((display) => {
@@ -111,8 +116,8 @@ export class WindowController {
       height: bounds.height,
       x: bounds.x,
       y: bounds.y,
-      minWidth: 760,
-      minHeight: 600,
+      minWidth: MIN_WIDTH,
+      minHeight: MIN_HEIGHT,
       title: "Kou",
       icon: appIconPath(),
       frame: false,
