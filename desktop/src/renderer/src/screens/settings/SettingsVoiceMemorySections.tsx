@@ -8,7 +8,17 @@ import { apiFor } from "../../session/manager";
 import type { SettingsState } from "./useSettingsScreen";
 
 export function SettingsVoiceMemorySections({ state }: { state: SettingsState }) {
-  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setVoiceDraft, setVoiceError, settings, t, voiceDraft, voiceError } = state;
+  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setProviderRevision, setVoiceDraft, setVoiceError, settings, t, voiceDraft, voiceError } = state;
+  const unavailable = activeId ? (
+    <div className="notice-error" role="alert">
+      <span>{t("settings.loadError")}</span>
+      <button type="button" className="link-btn" onClick={() => setProviderRevision((revision) => revision + 1)}>
+        {t("common.retry")}
+      </button>
+    </div>
+  ) : (
+    <p className="empty-note">{t("settings.agentUnavailable")}</p>
+  );
   return (
     <>
           <section id="settings-voice" className="card settings-card" hidden={activeSection !== "voice"}>
@@ -19,7 +29,7 @@ export function SettingsVoiceMemorySections({ state }: { state: SettingsState })
                 <span>{t("common.loading")}</span>
               </div>
             ) : !settings ? (
-              <p className="empty-note">{t("settings.voiceNone")}</p>
+              unavailable
             ) : (
               <>
                 <p className="section-hint">{t("settings.voiceScope")}</p>
@@ -192,7 +202,7 @@ export function SettingsVoiceMemorySections({ state }: { state: SettingsState })
                 <span>{t("common.loading")}</span>
               </div>
             ) : !settings ? (
-              <p className="empty-note">{t("settings.memoryNone")}</p>
+              unavailable
             ) : (
               <>
                 <p className="section-hint">{t("settings.memoryScope")}</p>
