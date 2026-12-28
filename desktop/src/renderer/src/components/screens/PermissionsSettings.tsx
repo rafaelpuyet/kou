@@ -65,7 +65,7 @@ export function PermissionsSettings({ activeId, local, hidden }: { activeId: str
           <span>{t("common.loading")}</span>
         </div>
       ) : loadError ? (
-        <ErrorState title={t("settings.permissionsLoadError")} onRetry={() => setLoadKey((key) => key + 1)} />
+        <ErrorState title={t("settings.permissionsLoadError")} cause={loadError} onRetry={() => setLoadKey((key) => key + 1)} />
       ) : unsupported || !snapshot ? (
         <p className="empty-note">{t("settings.permissionsUnavailable")}</p>
       ) : (

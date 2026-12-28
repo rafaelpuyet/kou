@@ -5,7 +5,7 @@ import { Markdown } from "../../lib/markdown";
 import { formatDueDate, formatRelative, parseDueDate } from "../../lib/format";
 import { apiFor } from "../../session/manager";
 import { chatKey } from "../../store/chat";
-import { useSessionsStore } from "../../store/sessions";
+import { confirmReachable, useSessionsStore } from "../../store/sessions";
 import { Icon } from "../Icon";
 import { SessionEmblem, useEmblems } from "../SessionEmblem";
 import { HighlightedText } from "./HighlightedText";
@@ -40,10 +40,9 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
   );
   const offline = status === "offline" || status === "unpaired";
   const [todos, setTodos] = useState<TodoSummary[]>([]);
-  const [pending, setLoading] = useState(true);
-  const [failed, setError] = useState(false);
-  const loading = !offline && pending;
-  const error = offline || failed;
+  const [loading, setLoading] = useState(!offline);
+  const [failed, setError] = useState<unknown>(null);
+  const error = offline || Boolean(failed);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const startOfToday = new Date().setHours(0, 0, 0, 0);
@@ -54,14 +53,15 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
   const load = useCallback(async () => {
     const request = ++requestRef.current;
     setLoading(true);
-    setError(false);
+    setError(null);
     try {
       const items = await (await apiFor(activeId)).todos();
       if (request !== requestRef.current) return;
       setTodos(items);
-    } catch {
+      confirmReachable(activeId);
+    } catch (caught) {
       if (request !== requestRef.current) return;
-      setError(true);
+      setError(caught);
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -174,9 +174,9 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
         )}
         {!loading && error && (
           <ErrorState
-            title={t(status === "unpaired" ? "error.401" : offline ? "error.offline" : "chat.tasksLoadFailed")}
-            hint={status === "unpaired" ? "" : offline ? t("error.offlineHint") : undefined}
-            onRetry={offline ? undefined : () => void load()}
+            title={t("chat.tasksLoadFailed")}
+            cause={failed}
+            onRetry={() => void load()}
           />
         )}
         {!loading && !error && todos.length === 0 && (

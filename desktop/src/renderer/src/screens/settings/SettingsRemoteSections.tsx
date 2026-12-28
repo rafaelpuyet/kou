@@ -41,7 +41,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
                 <span>{t("common.loading")}</span>
               </div>
             ) : tunnelLoadFailed ? (
-              <ErrorState title={t("settings.remoteLoadFailed")} onRetry={() => void refreshTunnel()} />
+              <ErrorState title={t("settings.remoteLoadFailed")} cause={tunnelLoadFailed} onRetry={() => void refreshTunnel()} />
             ) : tunnel === null ? (
               <p className="empty-note">{t("settings.remoteUnavailable")}</p>
             ) : tunnel ? (

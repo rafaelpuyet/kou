@@ -357,23 +357,26 @@
 }
 
 .error-state {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 52ch);
-  gap: 12px;
-  padding-block: var(--air-lg);
-  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10vh var(--air-lg);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .error-state > svg {
-  color: var(--risk);
+  margin-bottom: 14px;
+  color: var(--accent);
 }
 
 .error-state strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .error-state p {
-  margin: 2px 0 14px;
+  max-width: 44ch;
+  margin: 4px 0 18px;
   color: var(--text-2);
 }
 

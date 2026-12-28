@@ -145,7 +145,7 @@ export function McpPanel({ activeId, local }: { activeId: string; local: boolean
         <span>{t("mcp.loading")}</span>
       </div>
     ) : failed && !rows.some((row) => row.integration) ? (
-      <ErrorState title={t("mcp.inventoryError")} onRetry={() => setRefreshKey((key) => key + 1)} />
+      <ErrorState title={t("mcp.inventoryError")} cause={failed} onRetry={() => setRefreshKey((key) => key + 1)} />
     ) : rows.length > 0 ? (
       sections.filter(({ items }) => items.length > 0).map(({ title, items }) => (
       <section key={title} className="routine-group">

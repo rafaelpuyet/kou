@@ -29,7 +29,7 @@ export function UsageSettings({
   const [previous, setPrevious] = useState<number | null>(null);
   const [model, setModel] = useState<Pick<UsageModel, "provider" | "model"> | null>(null);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [telemetryChecked, setTelemetryChecked] = useState(telemetryEnabled ?? true);
   const [savingTelemetry, setSavingTelemetry] = useState(false);
@@ -58,10 +58,10 @@ export function UsageSettings({
         if (cancelled) return;
         setSnapshot(result ?? null);
         setPrevious(result?.from && history ? previousTokens(history.byDay, result.from, days) : null);
-        setFailed(false);
-      } catch {
+        setFailed(null);
+      } catch (caught) {
         if (cancelled) return;
-        setFailed(true);
+        setFailed(caught);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -119,7 +119,7 @@ export function UsageSettings({
           <span>{t("common.loading")}</span>
         </div>
       ) : failed ? (
-        <ErrorState title={t("settings.usageLoadFailed")} onRetry={() => setReloadKey((value) => value + 1)} />
+        <ErrorState title={t("settings.usageLoadFailed")} cause={failed} onRetry={() => setReloadKey((value) => value + 1)} />
       ) : snapshot === null || snapshot === undefined ? (
         <p className="section-hint usage-state">{t("settings.usageUnavailable")}</p>
       ) : (

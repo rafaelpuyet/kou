@@ -13,7 +13,7 @@ import { routineSessionName } from "../lib/sessions";
 import { apiFor } from "../session/manager";
 import { RoutineRow } from "./routines/RoutineRow";
 import { useAppStore } from "../store/app";
-import { useSessionsStore } from "../store/sessions";
+import { confirmReachable, useSessionsStore } from "../store/sessions";
 import { ErrorState } from "../components/ErrorState";
 
 const EMPTY_SESSIONS: Session[] = [];
@@ -38,7 +38,7 @@ function Agenda({ activeId }: { activeId: string | null }) {
   const [profiles, setProfiles] = useState<ModelProfile[]>([]);
   const [savingProfile, setSavingProfile] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const loadingRef = useRef(false);
@@ -46,22 +46,23 @@ function Agenda({ activeId }: { activeId: string | null }) {
   async function load() {
     if (!activeId) {
       setRoutines([]);
-      setFailed(false);
+      setFailed(null);
       return;
     }
     if (loadingRef.current) return;
     loadingRef.current = true;
     setLoading(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const api = await apiFor(activeId);
       const list = await api.routines();
       setRoutines(list);
+      confirmReachable(activeId);
       if (list.some((routine) => routine.modelProfile !== undefined)) {
         setProfiles((await api.modelProfiles().catch(() => null)) ?? []);
       }
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      setFailed(caught);
     } finally {
       loadingRef.current = false;
       setLoading(false);
@@ -69,7 +70,7 @@ function Agenda({ activeId }: { activeId: string | null }) {
   }
 
   useEffect(() => {
-    setFailed(false);
+    setFailed(null);
     if (!offline) void load();
   }, [activeId, sessionsKey, offline]);
 
@@ -161,16 +162,16 @@ function Agenda({ activeId }: { activeId: string | null }) {
             ))}
           </div>
         )}
-        {!offline && routines === null && !failed ? (
+        {routines === null && (loading || (!offline && !failed)) ? (
           <div className="routines-state" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
             <span>{t("common.loading")}</span>
           </div>
         ) : offline || (failed && routines === null) ? (
           <ErrorState
-            title={t(status === "unpaired" ? "error.401" : offline ? "error.offline" : "routines.loadFailed")}
-            hint={status === "unpaired" ? "" : offline ? t("error.offlineHint") : undefined}
-            onRetry={offline ? undefined : () => void load()}
+            title={t("routines.loadFailed")}
+            cause={failed}
+            onRetry={() => void load()}
           />
         ) : (
           <>

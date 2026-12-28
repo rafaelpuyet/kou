@@ -11,7 +11,7 @@ export function useMcpPanel({ activeId, local }: { activeId: string; local: bool
   const { t } = useI18n();
   const [inventory, setInventory] = useState<Inventory | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [names, setNames] = useState<string[]>([]);
   const [namesUnavailable, setNamesUnavailable] = useState(false);
@@ -58,7 +58,7 @@ export function useMcpPanel({ activeId, local }: { activeId: string; local: bool
         if (stopped) return;
         if (next?.loading) sawLoading = true;
         setInventory(next);
-        setFailed(false);
+        setFailed(null);
         setLoading(false);
         setNotice((cur) => {
           if (cur?.tone !== "status") return cur;
@@ -72,9 +72,9 @@ export function useMcpPanel({ activeId, local }: { activeId: string; local: bool
         });
         if (next?.loading) timer = setTimeout(() => void loadInventory(), LOADING_MS);
         else if (Date.now() < pollUntil.current) timer = setTimeout(() => void loadInventory(), STEP_MS);
-      } catch {
+      } catch (caught) {
         if (stopped) return;
-        setFailed(true);
+        setFailed(caught);
         setLoading(false);
         if (Date.now() < pollUntil.current) timer = setTimeout(() => void loadInventory(), STEP_MS);
       }
@@ -262,7 +262,7 @@ export function useMcpPanel({ activeId, local }: { activeId: string; local: bool
 
   const existingNames = new Set(rows.map((row) => row.name.toLowerCase()));
   const unavailable = inventory === null;
-  const blocked = unavailable || namesUnavailable || namesFailed || !inventory || inventory.loading || failed;
+  const blocked = unavailable || namesUnavailable || namesFailed || !inventory || inventory.loading || Boolean(failed);
   const initialLoading = loading && inventory === undefined;
   const refreshing = loading && inventory !== undefined;
 

@@ -19,7 +19,7 @@ export function useVaultSettings() {
 
   const [status, setStatus] = useState<VaultStatus | null | undefined>(undefined);
   const [unavailable, setUnavailable] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [credentials, setCredentials] = useState<VaultCredentialSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function useVaultSettings() {
     setCredentials([]);
     setError(null);
     setUnavailable(false);
-    setLoadFailed(false);
+    setLoadFailed(null);
     if (!activeId) {
       setStatus(null);
       setUnavailable(true);
@@ -71,7 +71,7 @@ export function useVaultSettings() {
           setUnavailable(true);
         } else {
           setStatus(null);
-          setLoadFailed(true);
+          setLoadFailed(err);
         }
       }
     })();

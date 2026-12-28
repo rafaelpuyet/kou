@@ -134,3 +134,9 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
     set({ unread });
   },
 }));
+
+/** A request that was answered proves the instance is back before the next poll does. */
+export function confirmReachable(instanceId: string): void {
+  const { byInstance, setStatus } = useSessionsStore.getState();
+  if (byInstance[instanceId]?.status === "offline") setStatus(instanceId, "ready");
+}

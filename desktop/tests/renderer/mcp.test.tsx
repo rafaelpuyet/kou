@@ -83,7 +83,7 @@ it("says the integrations could not be loaded instead of listing them as pending
   });
 
   render(<McpPanel activeId="desk" local />);
-  expect(await screen.findByText("Could not load the integrations.")).toBeTruthy();
+  expect(await screen.findByText("Could not load the integrations")).toBeTruthy();
   expect(screen.queryByText("Not connected yet")).toBeNull();
   fireEvent.click(within(screen.getByRole("alert")).getByRole("button"));
   expect(await screen.findByText("calendar")).toBeTruthy();

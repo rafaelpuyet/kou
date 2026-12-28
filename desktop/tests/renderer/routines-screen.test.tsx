@@ -3,11 +3,13 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { scheduleText } from "../../src/renderer/src/components/screens/helpers";
 import { translate } from "../../src/renderer/src/i18n";
+import { ApiError } from "../../src/renderer/src/api/client";
 import { RoutinesScreen } from "../../src/renderer/src/screens/RoutinesScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
 const setRoutineProfile = vi.hoisted(() => vi.fn());
+const failure = vi.hoisted(() => ({ current: null as Error | null }));
 const digest = (modelProfile: string) => ({
   id: "digest-id", name: "Digest", titleCode: "", prompt: "Summarize", schedule: "Friday", next: "",
   paused: false, system: false, sessionId: "s", modelProfile,
@@ -21,7 +23,7 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
       { id: "default", name: "Main", primary: target("big"), fallback: null },
       { id: "p_cheap", name: "Cheap", primary: target("small"), fallback: target("backup") },
     ],
-    routines: async () => [
+    routines: async () => failure.current ? Promise.reject(failure.current) : [
       {
         name: "Inbox",
         prompt: "Review mail",
@@ -45,6 +47,7 @@ vi.mock("../../src/renderer/src/session/manager", () => ({
 }));
 
 beforeEach(() => {
+  failure.current = null;
   useAppStore.setState({
     activeId: "desk",
     instances: [{ id: "desk", name: "Home", mode: "local", baseUrl: "http://localhost", createdAt: 1 }],
@@ -108,4 +111,20 @@ it("shows the schedules worded by the server in the app language", () => {
   expect(spanish("0 9 1 * *")).toMatch(/^El día 1 de cada mes a las 0?9:00/);
   expect(spanish("0 */4 * * *")).toBe("Cada 4 h");
   expect(spanish("0 8 1 1 *")).toBe("Horario personalizado");
+});
+
+it("blames the connection only when that is the cause, and comes back with one retry", async () => {
+  failure.current = new ApiError(500, "error 500");
+  const view = render(<RoutinesScreen />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Kou answered with an error (500)");
+  view.unmount();
+
+  failure.current = new TypeError("Failed to fetch");
+  useSessionsStore.getState().setStatus("desk", "offline");
+  render(<RoutinesScreen />);
+  expect(screen.getByRole("alert").textContent).toContain("There is no connection to Kou");
+  failure.current = null;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Weather")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

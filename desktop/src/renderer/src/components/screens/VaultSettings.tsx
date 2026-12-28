@@ -22,7 +22,7 @@ export function VaultSettings() {
   }
   if (loadFailed) {
     return (
-      <ErrorState title={t("settings.vaultLoadFailed")} onRetry={() => setReloadKey((value) => value + 1)} />
+      <ErrorState title={t("settings.vaultLoadFailed")} cause={loadFailed} onRetry={() => setReloadKey((value) => value + 1)} />
     );
   }
   if (status === null || status === undefined) {

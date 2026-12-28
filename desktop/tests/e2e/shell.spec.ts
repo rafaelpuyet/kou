@@ -90,9 +90,9 @@ test("profile navigation survives a cold offline start and window resizing", asy
     await page.reload();
     await page.locator(".app-shell").waitFor();
     await open("Routines");
-    await expect(page.locator(".error-state")).toContainText("No connection to this instance");
+    await expect(page.locator(".error-state")).toContainText("There is no connection to Kou");
     await open("Tasks");
-    await expect(page.locator(".tasks-screen .error-state")).toContainText("No connection to this instance");
+    await expect(page.locator(".tasks-screen .error-state")).toContainText("There is no connection to Kou");
     await page.keyboard.press("Escape");
     offline = false;
     await page.locator(".presence:not(.is-offline)").first().waitFor({ state: "attached", timeout: 8000 });

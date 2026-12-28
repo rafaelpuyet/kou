@@ -173,7 +173,7 @@ describe("usage settings panel", () => {
     api.usage.mockRejectedValueOnce(new Error("offline"));
     render(<Harness />);
     const retry = await screen.findByRole("button", { name: "Retry" });
-    expect(screen.getByText("Could not load usage.")).toBeTruthy();
+    expect(screen.getByText("Could not load usage")).toBeTruthy();
     api.usage.mockResolvedValueOnce(usageSnapshot());
     fireEvent.click(retry);
     await screen.findByText("m1");

@@ -18,7 +18,7 @@ export function usePermissionsSettings(activeId: string, local: boolean) {
   const [snapshot, setSnapshot] = useState<PermissionsSnapshot | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [loadKey, setLoadKey] = useState(0);
   const [busyTools, setBusyTools] = useState<Set<string>>(new Set());
   const [execBusy, setExecBusy] = useState<"ask" | "deny" | null>(null);
@@ -33,7 +33,7 @@ export function usePermissionsSettings(activeId: string, local: boolean) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setLoadError(false);
+    setLoadError(null);
     setUnsupported(false);
     setSnapshot(undefined);
     setServers(undefined);
@@ -56,7 +56,7 @@ export function usePermissionsSettings(activeId: string, local: boolean) {
         ]);
         if (cancelled) return;
         if (permissionsResult.status === "rejected") {
-          setLoadError(true);
+          setLoadError(permissionsResult.reason);
         } else if (permissionsResult.value === null) {
           setUnsupported(true);
         } else {
@@ -68,8 +68,8 @@ export function usePermissionsSettings(activeId: string, local: boolean) {
         } else {
           setMcpLoadError(true);
         }
-      } catch {
-        if (!cancelled) setLoadError(true);
+      } catch (caught) {
+        if (!cancelled) setLoadError(caught);
       } finally {
         if (!cancelled) setLoading(false);
       }
