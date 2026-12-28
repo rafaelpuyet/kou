@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { createSession, defaultSessionId } from "../session/sessions.js";
+import { createSession, defaultSessionId, deleteSession } from "../session/sessions.js";
 import { appendMessages } from "../session/store.js";
 import { EventQueue } from "../gateway/push/queue.js";
 import { createBaseTools } from "./base.js";
@@ -64,7 +64,7 @@ describe("the sessions tool", () => {
       assert.deepEqual(listed.sessions.map((session) => session.name), ["Kou", "Planes"]);
     }));
 
-  it("search_history reads only the current session's chat and transcript", () =>
+  it("search_history reads the current session unless another one, or all of them, are asked for", () =>
     withDir("kou-sessions-history-", async (dataDir) => {
       const finanzas = createSession(dataDir, "Finanzas");
       const viajes = createSession(dataDir, "Viajes");
@@ -93,5 +93,25 @@ describe("the sessions tool", () => {
       assert.deepEqual(finTranscript.matches.map((match) => match.session), [finanzas.id]);
       const viaTranscript = (await search({ chatSessionId: viajes.id }, { view: "transcript", keyword: "alquiler" })) as typeof finTranscript;
       assert.equal(viaTranscript.matches.length, 0);
+
+      const here = { chatSessionId: base };
+      const flight = await search(here, { session: viajes.id }) as { messages: Array<{ id: number; text: string }> };
+      assert.deepEqual(chatTexts(flight), ["reservé el vuelo"]);
+      type Matches = { matches: Array<{ session: string; sessionName?: string }> };
+      const rent = await search(here, { view: "transcript", session: finanzas.id, keyword: "transcript" }) as Matches;
+      assert.deepEqual(rent.matches.map((match) => match.session), [finanzas.id]);
+      await assert.rejects(search(here, { session: "missing" }), /Session not found: missing/);
+
+      for (const agent of ["session-worker", "routine-run", "collector:watch"]) {
+        await appendMessages(dataDir, agent, [{ role: "user", content: "transcript internal" }]);
+      }
+      deleteSession(dataDir, finanzas.id);
+      const chats = await search(here, { session: "all" }) as { messages: Array<{ text: string; sessionName: string }> };
+      assert.deepEqual(chats.messages.map((message) => [message.text, message.sessionName]), [["reservé el vuelo", "Viajes"], ["hola por defecto", "Kou"]]);
+      const byId = await search(here, { session: "all", id: flight.messages[0]!.id });
+      assert.deepEqual(chatTexts(byId), ["reservé el vuelo"]);
+      const everywhere = await search(here, { view: "transcript", session: "all", keyword: "transcript" }) as Matches;
+      assert.deepEqual(everywhere.matches.map((match) => match.sessionName).sort(), ["Kou", "Viajes"]);
+      await assert.rejects(search(here, { session: finanzas.id }), /Session not found/);
     }));
 });

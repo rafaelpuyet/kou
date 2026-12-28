@@ -57,7 +57,7 @@ function ensureFts(db: DatabaseSync): void {
   }
 }
 
-function searchFts(db: DatabaseSync, keyword: string, limit: number, children: string[], sessionId?: string): SessionSearchResult[] | null {
+function searchFts(db: DatabaseSync, keyword: string, limit: number, agents?: readonly string[]): SessionSearchResult[] | null {
   try {
     ensureFts(db);
   } catch {
@@ -67,23 +67,23 @@ function searchFts(db: DatabaseSync, keyword: string, limit: number, children: s
   if (tokens.length === 0) return [];
   const query = tokens.map((t) => `"${t.replace(/"/g, '""')}"`).join(" ");
   try {
-    const rows = (sessionId === undefined
+    const rows = (agents === undefined
       ? db.prepare(
           `SELECT m.agent, m.id, m.role, snippet(messages_fts, 0, '', '', '...', 16) AS snip
            FROM messages_fts f
            JOIN messages m ON m.id = f.rowid
-           WHERE messages_fts MATCH ? AND (m.agent NOT GLOB 'session-*' OR m.agent IN (SELECT value FROM json_each(?)))
+           WHERE messages_fts MATCH ? AND m.agent NOT GLOB 'session-*'
            ORDER BY bm25(messages_fts)
            LIMIT ?`,
-        ).all(query, JSON.stringify(children), limit)
+        ).all(query, limit)
       : db.prepare(
           `SELECT m.agent, m.id, m.role, snippet(messages_fts, 0, '', '', '...', 16) AS snip
            FROM messages_fts f
            JOIN messages m ON m.id = f.rowid
-           WHERE messages_fts MATCH ? AND (m.agent = ? OR (m.agent GLOB 'session-*' AND m.agent IN (SELECT value FROM json_each(?))))
+           WHERE messages_fts MATCH ? AND m.agent IN (SELECT value FROM json_each(?))
            ORDER BY bm25(messages_fts)
            LIMIT ?`,
-        ).all(query, sessionId, JSON.stringify(children), limit)) as Array<{ agent: string; id: number; role: string; snip: string }>;
+        ).all(query, JSON.stringify(agents), limit)) as Array<{ agent: string; id: number; role: string; snip: string }>;
     return rows.map((r) => ({
       session: r.agent,
       line: r.id,
@@ -95,18 +95,17 @@ function searchFts(db: DatabaseSync, keyword: string, limit: number, children: s
   }
 }
 
-
+/** `agents` are the transcripts to look in; omitted looks in all but the subagents'. */
 export async function searchTranscript(
   dataDir: string,
   keyword: string,
   limit = 20,
-  children: string[] = [],
-  sessionId?: string,
+  agents?: readonly string[],
 ): Promise<SessionSearchResult[]> {
   await migrateLegacy(dataDir);
   return withDb(dataDir, (db) => {
     // No LIKE/BM25 fallback: FTS5 is part of the supported Node, so the keyword lane is one code
     // path. An empty list is honest; a silently degraded ranking is not.
-    return searchFts(db, keyword, limit, children, sessionId) ?? [];
+    return searchFts(db, keyword, limit, agents) ?? [];
   });
 }

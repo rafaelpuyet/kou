@@ -1506,8 +1506,9 @@ it is approved later.
   `await tools.<name>(args)`. `classify` takes `{ state, questions }`, has no model parameter and
   calls the configured global decision model, returning `{ model, answers }` or a readable error
   when it is unset or the provider fails. It is policy-gated under `classify`, never registered as
-  a native tool, and only exposed inside codemode `run`: the main agent and subagents reach it
-  only through codemode, the goal reviewer and notification collectors do not receive it. `browser` is available for every action except `handoff`, which is
+  a native tool, and only exposed inside codemode `run`: the main agent, subagents,
+  routines and notification collectors with `runtime: "codemode"` reach it only through codemode, and the goal reviewer does not receive it. `search_history` reads the current
+  chat session by default; `session` takes the id of another one, or `all`, and covers only the sessions in the person's list, never deleted chats or internal transcripts. `browser` is available for every action except `handoff`, which is
   rejected inside the sandbox; user-facing, computer, vault, routine, delegation and codemode itself
   stay outside `run`. Every inner call still passes the policy gate, argument
   validation and audit under its real tool name (`mcp` for external calls). The limit is a fixed 60 s (not

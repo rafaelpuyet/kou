@@ -4,7 +4,7 @@ import { z } from "zod";
 import { listSessions } from "../subagents/sessions.js";
 import { searchTranscript } from "../session/search.js";
 import { searchChat } from "../session/chat-search.js";
-import { defaultSessionId } from "../session/sessions.js";
+import { defaultSessionId, listSessions as listChatSessions, resolveSessionId } from "../session/sessions.js";
 import { runSearch } from "./search/search-engine.js";
 import { currentRunScope } from "./run-scope.js";
 import { gated } from "./context/context-approval.js";
@@ -67,28 +67,39 @@ export function createSearchTools(
   });
 
   const searchHistory = tool({
-    description: "Searches the visible chat or the raw session transcript of the current session. Chat results include messages, attachments, calls, reactions, questions, views and errors, and accept `id` to read one event exactly; transcript search requires a keyword.",
+    description: "Searches the visible chat or the raw transcript of this session, or of the person's other chat sessions with `session`. Chat results include messages, attachments, calls, reactions, questions, views and errors, and accept `id` to read one event exactly; transcript search requires a keyword.",
     inputSchema: zodSchema(z.object({
       view: z.enum(["chat", "transcript"]).default("chat"),
+      session: z.string().optional().describe("Session id from the `sessions` list, or `all` to search every chat session; omit it for the current one. With `all`, each result names its session"),
       id: z.number().int().positive().optional().describe("Chat view only: return the chat event with this id"),
       keyword: z.string().min(1).max(200).optional(),
       from: z.string().optional().describe("Inclusive ISO 8601 start timestamp, chat view only"),
       to: z.string().optional().describe("Inclusive ISO 8601 end timestamp, chat view only"),
       limit: z.number().int().min(1).max(100).default(20),
     })),
-    execute: async (input: { view?: "chat" | "transcript"; id?: number; keyword?: string; from?: string; to?: string; limit?: number }) =>
+    execute: async (input: { view?: "chat" | "transcript"; session?: string; id?: number; keyword?: string; from?: string; to?: string; limit?: number }) =>
       gated("search_history", ctx, input, async () => {
         const scope = currentRunScope();
-        const sessionId = scope?.chatSessionId ?? defaultSessionId(ctx.dataDir);
+        const wanted = input.session?.trim() || undefined;
+        const every = wanted === "all" ? listChatSessions(ctx.dataDir) : undefined;
+        const nameOf = new Map(every?.map(({ id, name }) => [id, name]));
+        const sessionId = every !== undefined || wanted === undefined
+          ? scope?.chatSessionId ?? defaultSessionId(ctx.dataDir)
+          : resolveSessionId(ctx.dataDir, wanted);
         if (input.view === "transcript") {
           if (input.id !== undefined) throw new Error("id lookup is only available in chat view");
           if (!input.keyword?.trim()) throw new Error("transcript search requires a keyword");
           if (input.from !== undefined || input.to !== undefined) throw new Error("date filters are only available in chat view");
           const child = scope?.sessionId?.startsWith("session-") || scope?.sessionId?.startsWith("subagent-");
-          const children = child ? [] : listSessions(ctx.dataDir, scope?.routineName).map(({ id }) => `session-${id}`);
-          return { view: "transcript", matches: await searchTranscript(ctx.dataDir, input.keyword.trim(), input.limit ?? 20, children, sessionId) };
+          const children = child || wanted !== undefined ? [] : listSessions(ctx.dataDir, scope?.routineName).map(({ id }) => `session-${id}`);
+          const agents = every?.map(({ id }) => id) ?? [sessionId, ...children];
+          const matches = await searchTranscript(ctx.dataDir, input.keyword.trim(), input.limit ?? 20, agents);
+          return { view: "transcript", matches: every === undefined ? matches : matches.map((match) => ({ ...match, sessionName: nameOf.get(match.session) })) };
         }
-        return { view: "chat", messages: await searchChat(ctx.dataDir, { ...input, sessionId }) };
+        if (every === undefined) return { view: "chat", messages: await searchChat(ctx.dataDir, { ...input, sessionId }) };
+        const found = await Promise.all(every.map(async ({ id, name }) =>
+          (await searchChat(ctx.dataDir, { ...input, sessionId: id })).map((message) => Object.assign(message, { session: id, sessionName: name }))));
+        return { view: "chat", messages: found.flat().sort((a, b) => a.at.localeCompare(b.at) || Number(a.id) - Number(b.id)).slice(-(input.limit ?? 20)) };
       }),
   });
 
