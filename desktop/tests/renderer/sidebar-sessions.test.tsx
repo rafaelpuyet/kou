@@ -129,7 +129,7 @@ describe("sidebar sessions", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Edit session" }));
       const grid = document.querySelector(".emblem-grid");
       expect(grid?.querySelectorAll("button")).toHaveLength(12);
-      const auto = screen.getByRole("button", { name: "Assign automatically" });
+      const auto = screen.getByRole("button", { name: "Automatic" });
       expect(auto.getAttribute("aria-pressed")).toBe("true");
       fireEvent.click(screen.getByRole("button", { name: "Artemis" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -145,7 +145,7 @@ describe("sidebar sessions", () => {
       fireEvent.click(screen.getByRole("button", { name: "Actions for Calendar" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "Edit session" }));
       expect(screen.getByRole("button", { name: "Artemis" }).getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(screen.getByRole("button", { name: "Assign automatically" }));
+      fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(marks()[0]).toBe(current));
     } finally {

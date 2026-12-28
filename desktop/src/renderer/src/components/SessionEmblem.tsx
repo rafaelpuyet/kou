@@ -155,12 +155,12 @@ export function EmblemGrid({ value, onChange }: { value?: Mark; onChange: (mark?
       ))}
       <button
         type="button"
-        aria-label={t("sessions.autoEmblem")}
-        title={t("sessions.autoEmblem")}
+        className="emblem-auto"
         aria-pressed={!value}
         onClick={() => onChange()}
       >
-        <Icon name="shuffle" size={26} />
+        <Icon name="shuffle" size={22} />
+        {t("sessions.autoEmblem")}
       </button>
     </div>
   );
