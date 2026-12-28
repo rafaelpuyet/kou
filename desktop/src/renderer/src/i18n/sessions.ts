@@ -9,7 +9,7 @@ export const sessionsEn = {
   "sidebar.addInstance": "Link another Kou",
   "sidebar.settings": "Settings",
   "sidebar.noMatches": "No matching sessions",
-  "sidebar.disconnected": "Disconnected",
+  "sidebar.disconnected": "Offline",
   "sidebar.working": "Working…",
   "sidebar.unread": "{count} unread",
   "sidebar.contextOptions": "View profile",

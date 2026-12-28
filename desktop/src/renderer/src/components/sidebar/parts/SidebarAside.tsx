@@ -214,6 +214,11 @@ export function SidebarAside(props: ReturnType<typeof useSidebar>) {
                           className="sidebar-session-main"
                           aria-current={selected ? "true" : undefined}
                           onClick={() => pickSession(instance.id, session.id)}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            setMenu(null);
+                            setSessionMenu({ instanceId: instance.id, sessionId: session.id, x: event.clientX + 190, y: event.clientY });
+                          }}
                         >
                           <span className="session-glyph"><SessionEmblem mark={emblems(key)} size={28} /></span>
                           <span className="sidebar-session-top">
