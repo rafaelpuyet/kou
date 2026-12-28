@@ -320,7 +320,7 @@
 }
 
 .settings-leave::backdrop {
-  background: var(--scrim);
+  background: color-mix(in srgb, var(--scrim) 55%, transparent);
 }
 
 .settings-leave p {

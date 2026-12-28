@@ -54,7 +54,7 @@
   color: var(--text);
   box-shadow: var(--glass-shadow);
 }
-.provider-dialog::backdrop { background: var(--scrim); }
+.provider-dialog::backdrop { background: color-mix(in srgb, var(--scrim) 55%, transparent); }
 .provider-dialog .screen.onboarding-screen { display: block; height: auto; }
 .provider-dialog .onboarding-center { padding: 28px; max-height: 86vh; }
 .provider-dialog .onboarding-back { position: static; margin-bottom: -12px; }
