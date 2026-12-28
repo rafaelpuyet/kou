@@ -3,16 +3,6 @@
   display: none;
 }
 
-.mcp-summary:hover {
-  color: var(--text-2);
-}
-
-.mcp-summary:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .mcp-main {
   display: grid;
   flex: 1 1 auto;

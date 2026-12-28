@@ -23,11 +23,11 @@ export function ReasoningControl({
   return (
     <div
       id={id}
-      className="reasoning-options"
+      className="segmented"
       role="radiogroup"
       aria-labelledby={labelledBy}
     >
-      <label className={`reasoning-option${isDefault ? " is-selected" : ""}`}>
+      <label className={`segmented-option${isDefault ? " is-selected" : ""}`}>
         <input
           type="radio"
           name={id}
@@ -41,7 +41,7 @@ export function ReasoningControl({
       {allLevels.map((level) => (
         <label
           key={level}
-          className={`reasoning-option${value === level ? " is-selected" : ""}`}
+          className={`segmented-option${value === level ? " is-selected" : ""}`}
         >
           <input
             type="radio"

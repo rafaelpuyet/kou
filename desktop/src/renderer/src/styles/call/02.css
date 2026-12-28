@@ -24,7 +24,7 @@
   padding: 7px var(--air-md);
   border-radius: var(--radius-box);
   text-align: left;
-  transition: color var(--motion-base), background var(--motion-fast);
+  transition: color var(--motion-base);
 }
 
 .record-page .call-line.is-user {
@@ -38,7 +38,7 @@
 }
 
 .record-page button.call-line:hover {
-  background: var(--soft-action);
+  color: var(--accent);
 }
 
 .record-page .call-row > :not(.call-line) {

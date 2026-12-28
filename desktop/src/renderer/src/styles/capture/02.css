@@ -3,9 +3,7 @@
   min-width: 0;
   max-width: 150px;
   min-height: 32px;
-  padding: 4px 32px 4px 12px;
-  border-radius: var(--radius-control);
-  background-color: var(--soft-action);
+  padding-block: 4px;
   font-size: 13px;
 }
 

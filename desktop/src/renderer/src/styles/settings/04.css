@@ -43,10 +43,6 @@
   cursor: pointer;
 }
 
-.model-profile-toggle:focus-visible {
-  outline: none;
-}
-
 .model-profile-toggle::after {
   content: "";
   position: absolute;

@@ -71,8 +71,7 @@
   font-weight: 500;
 }
 
-.agenda-filters button:focus-visible,
-.routine-head:focus-visible {
+.agenda-filters button:focus-visible {
   outline-offset: -2px;
 }
 

@@ -5,13 +5,11 @@
   align-items: center;
   gap: var(--air-md);
   padding: 14px var(--air-lg);
-  transition: background var(--motion-fast), box-shadow var(--motion-fast);
   text-align: left;
 }
 
-.chat-card.call-card:hover:not(:disabled) {
-  box-shadow: var(--row-active-shadow);
-  background: var(--surface);
+.chat-card.call-card:hover:not(:disabled) .call-title {
+  color: var(--accent);
 }
 
 .call-card .call-icon {

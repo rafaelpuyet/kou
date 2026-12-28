@@ -241,8 +241,7 @@
 }
 
 .btn-ghost:is(:hover, .is-active):not(:disabled) {
-  background: var(--touch);
-  color: var(--text);
+  color: var(--accent);
 }
 
 .btn-danger {
@@ -251,7 +250,8 @@
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--risk) 12%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .btn-sm {

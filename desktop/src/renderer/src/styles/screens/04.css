@@ -30,10 +30,8 @@
   flex-direction: column;
   gap: var(--air-sm);
   margin: 0;
-  padding: var(--air-md);
+  padding: var(--air-xs) 0 var(--air-md);
   border: none;
-  border-radius: var(--radius-lg);
-  background: var(--soft-action);
   color: var(--text-2);
   font-size: var(--text-meta);
 }
@@ -59,29 +57,27 @@
   margin-bottom: 6px;
 }
 
+/* One of a few: words side by side, the chosen one underlined, like the tabs. */
 .segmented {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  align-self: flex-start;
+  gap: 2px 20px;
   max-width: 100%;
-  padding: 3px;
-  border-radius: var(--radius-control);
-  background: var(--soft-action);
 }
 
 .segmented-option {
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: 5px 0;
   color: var(--text-2);
+  font-size: var(--text-ui);
   cursor: pointer;
-  transition:
-    background var(--motion-fast) ease,
-    color var(--motion-fast) ease;
 }
 
 .segmented-option:hover {
+  color: var(--text);
+}
+
+.segmented-option.is-selected {
+  box-shadow: inset 0 -2px var(--accent);
   color: var(--text);
 }
 
@@ -89,18 +85,8 @@
   opacity: .55;
 }
 
-.segmented-option.is-selected {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--card-shadow);
-  font-weight: 500;
-}
-
-[data-theme="dark"] .segmented-option.is-selected {
-  background: var(--bubble);
-}
-
 .segmented-option:has(input:focus-visible) {
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

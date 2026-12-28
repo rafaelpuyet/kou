@@ -48,28 +48,13 @@
   padding: 6px 12px 6px 8px;
 }
 
-.chat-header-identity::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: solid transparent;
-  border-width: 4px 8px;
-  background-clip: padding-box;
-  border-radius: var(--radius-control);
-  transition: background var(--motion-fast) ease;
-}
-
-.chat-header-identity:hover::after {
-  background: var(--shade);
+.chat-header-identity:hover .chat-header-name {
+  color: var(--accent);
 }
 
 .chat-header-identity:focus-visible {
-  outline: none;
-}
-
-.chat-header-identity:focus-visible::after {
-  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--radius-control);
 }
 
 .chat-header-text {

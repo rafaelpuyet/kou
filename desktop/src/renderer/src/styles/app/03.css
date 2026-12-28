@@ -154,8 +154,8 @@
   transition: background var(--motion-fast), color var(--motion-fast);
 }
 
-.sidebar-tools button:is(:hover, [aria-current], [aria-pressed="true"]) {
-  background: var(--soft-action);
+.sidebar-tools button:hover {
+  background: var(--nav-hover);
   color: var(--text);
 }
 
@@ -301,11 +301,11 @@
 }
 
 .sidebar-session:hover {
-  background: var(--soft-action);
+  background: var(--nav-hover);
 }
 
 .sidebar-session.is-active {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  background: var(--nav-current);
 }
 
 .sidebar-session-preview {

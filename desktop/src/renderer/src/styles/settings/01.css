@@ -137,11 +137,11 @@
 }
 
 .settings-nav-item:hover {
-  background: var(--soft-action);
+  background: var(--nav-hover);
 }
 
 .settings-nav-item.is-active {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  background: var(--nav-current);
   font-weight: 500;
 }
 

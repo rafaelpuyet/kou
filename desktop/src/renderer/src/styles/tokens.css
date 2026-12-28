@@ -98,6 +98,8 @@
 
 [data-theme="light"] {
   color-scheme: light;
+  --nav-hover: color-mix(in srgb, var(--text) 4%, transparent);
+  --nav-current: color-mix(in srgb, var(--accent) 11%, transparent);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23595959' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --bg: #efefef;
   --paper-canvas: #faf9f6;
@@ -165,6 +167,8 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --nav-hover: color-mix(in srgb, var(--text) 4%, transparent);
+  --nav-current: color-mix(in srgb, var(--accent) 11%, transparent);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --bg: #171716;
   --paper-canvas: #171716;

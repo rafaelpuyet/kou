@@ -68,18 +68,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-.call-device {
+.select.call-device {
   width: auto;
   max-width: min(240px, 40%);
   border-color: transparent;
-  background-color: transparent;
   color: var(--text-3);
   font-size: var(--text-meta);
   text-overflow: ellipsis;
 }
 
-.call-device:is(:hover, :focus-visible) {
-  background-color: var(--soft-action);
+.select.call-device:is(:hover, :focus-visible) {
   color: var(--text);
 }
 
