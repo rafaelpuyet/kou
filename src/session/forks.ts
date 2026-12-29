@@ -1,6 +1,7 @@
 import { stepCountIs, streamText } from "ai";
 import { collectOnce, declaredTools, resolveLoopTimeout, runCompactor, watchModelResult } from "../llm/loop.js";
 import { backgroundEvidence, toModelMessages as replay, toTranscriptMessage } from "../llm/messages.js";
+import { openModelRun } from "../llm/native/client.js";
 import type { LanguageModel, ModelMessage, Tool } from "ai";
 import type { TranscriptMessage } from "./store.js";
 
@@ -142,7 +143,9 @@ export async function fork(
       contextWindow: opts.contextWindow,
       ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
     }, abortSignal);
+    const { providerOptions, onEnd } = openModelRun();
     const pending = streamText({
+      providerOptions,
       model,
       ...(system.trim() !== "" ? { system } : {}),
       messages: opts.prefix === undefined ? messages : [...opts.prefix, ...messages],
@@ -166,7 +169,7 @@ export async function fork(
       ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
       abortSignal,
     });
-    const result = await collectOnce(watchModelResult(pending, watchdog, { ...limits, busy: compactor?.busy }));
+    const result = await collectOnce(watchModelResult(pending, watchdog, { ...limits, busy: compactor?.busy, onEnd }));
     return {
       text: result.text,
       finishReason: result.finishReason,

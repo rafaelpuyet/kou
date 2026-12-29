@@ -14,6 +14,7 @@ import {
   resolveMaxIterations,
 } from "./loop-bounds.js";
 import { watchModelStream } from "./loop-stream.js";
+import { openModelRun } from "./native/client.js";
 import { createRunCompactor } from "./run-compaction.js";
 
 /** Shadows the result stream with a watched one that cuts silent calls through the abort controller. */
@@ -104,7 +105,9 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
   const controller = new AbortController();
   const abortSignal = opts.abortSignal !== undefined ? AbortSignal.any([opts.abortSignal, controller.signal]) : controller.signal;
   const compactor = runCompactor(opts, abortSignal);
+  const { providerOptions, onEnd } = openModelRun();
   const result = streamText({
+    providerOptions,
     ...(compactor !== undefined ? { prepareStep: compactor.prepareStep } : {}),
     model: opts.model,
     messages: opts.messages,
@@ -128,7 +131,7 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
     ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
   });
-  return collectOnce(watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy }));
+  return collectOnce(watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy, onEnd }));
 }
 
 /** Drains a streamed result the way generateText would, throwing on provider error parts; shared by the rescue calls. */
@@ -224,7 +227,9 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
   const abortSignal =
     opts.abortSignal !== undefined ? AbortSignal.any([opts.abortSignal, controller.signal]) : controller.signal;
   const compactor = runCompactor(opts, abortSignal);
+  const { providerOptions, onEnd } = openModelRun();
   const result = streamText({
+    providerOptions,
     ...(compactor !== undefined ? { prepareStep: compactor.prepareStep } : {}),
     model: opts.model,
     messages: opts.messages,
@@ -261,5 +266,5 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
     },
   });
   // Shadow the `stream` getter so every consumer reads through the watchdog unchanged.
-  return watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy });
+  return watchModelResult(result, controller, { firstChunkMs, chunkMs, stepMs, busy: compactor?.busy, onEnd });
 }

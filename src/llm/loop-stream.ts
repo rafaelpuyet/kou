@@ -41,6 +41,8 @@ interface WatchModelStreamLimits {
   stepMs: number;
   /** The run is summarizing its context between steps: that call has its own watchdog. */
   busy?: (() => boolean) | undefined;
+  /** The loop is over, by itself or cut. */
+  onEnd?: () => void;
 }
 
 /** Cuts the stream when the provider stops streaming tokens. Reasoning and tool-input deltas count
@@ -139,6 +141,7 @@ export async function* watchModelStream<T>(
   } finally {
     clearSilence();
     clearStep();
+    limits.onEnd?.();
     // Fire-and-forget: the stream may be suspended on a read that never settles; awaiting its `return` would hang the cut itself.
     try {
       void Promise.resolve(iterator.return?.(undefined as never)).catch(() => undefined);
