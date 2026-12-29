@@ -40,7 +40,7 @@ max_output_bytes = ${MAX_RESULT_BYTES}
 const SETTINGS = { GROK_DISABLE_AUTOUPDATER: "1", GROK_MAX_RETRIES: "0", GROK_MEMORY: "0", GROK_WORKFLOWS: "0", GROK_SUBAGENTS: "0" };
 
 /** An agent with none of the client's own tools: only the two that reach Kou's. */
-export const PROFILE = { name: SERVER, description: "Kou", tools: [USE_TOOL], agentsMd: false, discoverSkills: false, inheritSkills: false };
+export const PROFILE = { name: SERVER, description: "Kou", tools: [USE_TOOL], disallowedTools: ["search_tool"], agentsMd: false, discoverSkills: false, inheritSkills: false };
 
 export interface GrokHome {
   /** An empty folder to work in. */

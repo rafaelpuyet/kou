@@ -101,7 +101,7 @@ describe("Grok", () => {
       const first = await step(session);
       assert.deepEqual(callsIn(first).map(({ name, input }) => [name, input]).sort(), [["look_up", '{"q":"1"}'], ["look_up", '{"q":"2"}']]);
       const end = first.at(-1);
-      assert.deepEqual(end?.type === "finish" && [end.reason, end.usage?.inputTokens.total, end.usage?.inputTokens.cacheRead, end.usage?.outputTokens.reasoning], ["tool-calls", 50, 40, 1]);
+      assert.deepEqual(end?.type === "finish" && [end.reason, end.usage?.inputTokens.total, end.usage?.inputTokens.cacheRead, end.usage?.outputTokens.reasoning], ["tool-calls", 90, 40, 1]);
       session.answer(callsIn(first).map(({ id, input }) => ({ id, output: { type: "text", value: `for ${input}` } })));
       const second = callsIn(await step(session));
       session.answer(second.map(({ id }) => ({ id, output: { type: "text", value: "again" } })));

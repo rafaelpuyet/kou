@@ -42,7 +42,8 @@ function usageOf(calls: Tokens[]): LanguageModelV4Usage {
   const sum = (key: keyof Tokens): number => calls.reduce((total, tokens) => total + (tokens[key] ?? 0), 0);
   const [input, output, cacheRead, reasoning] = [sum("input_tokens"), sum("output_tokens"), sum("cache_read_input_tokens"), sum("reasoning_tokens")];
   return {
-    inputTokens: { total: input, noCache: Math.max(0, input - cacheRead), cacheRead, cacheWrite: 0 },
+    // The client leaves what came from the cache out of its input.
+    inputTokens: { total: input + cacheRead, noCache: input, cacheRead, cacheWrite: 0 },
     outputTokens: { total: output, text: Math.max(0, output - reasoning), reasoning },
   };
 }
