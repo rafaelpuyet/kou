@@ -1,5 +1,5 @@
 // The private configuration Grok runs with: nothing of the person's but their sign-in, which the client reads itself.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { LanguageModelV4FunctionTool, LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { processEnv } from "../../env.js";
 import { childEnv } from "../../tools/context/context-env.js";
+import { currentProviderSessionKey } from "../provider-fetch.js";
 import { conversationOf } from "./antigravity-prompt.js";
 import { privateFolder } from "./process.js";
 
@@ -51,6 +52,18 @@ export interface GrokHome {
   remove: (sessionId: string) => void;
 }
 
+const inUse = new Set<string>();
+
+/** The service finds its cache by this id, so a conversation keeps its own from one message to the next. */
+function sessionIdFor(model: string, system: string): string {
+  const key = currentProviderSessionKey();
+  const hash = createHash("sha256").update(JSON.stringify([key, model, system])).digest("hex");
+  const own = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+  const id = key === undefined || inUse.has(own) ? randomUUID() : own;
+  inUse.add(id);
+  return id;
+}
+
 /** Kept while Kou runs, because the client takes seconds to prepare a new one. */
 export function grokHome(): GrokHome {
   const root = realpathSync.native(privateFolder("grok"));
@@ -68,7 +81,7 @@ export function grokHome(): GrokHome {
       GROK_AUTH_PATH: env["GROK_AUTH_PATH"] ?? join(env["GROK_HOME"] ?? join(homedir(), ".grok"), "auth.json"),
     }),
     save({ model, system, messages }) {
-      const sessionId = randomUUID();
+      const sessionId = sessionIdFor(model, system);
       const lines = [{ type: "system", content: system }, ...historyOf(messages)];
       const now = new Date().toISOString();
       mkdirSync(folderOf(sessionId), { recursive: true });
@@ -82,7 +95,7 @@ export function grokHome(): GrokHome {
       return sessionId;
     },
     remove: (sessionId) => {
-      void rm(folderOf(sessionId), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => undefined);
+      void rm(folderOf(sessionId), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => undefined).finally(() => inUse.delete(sessionId));
     },
   };
 }

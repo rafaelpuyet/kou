@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { LanguageModelV4FunctionTool, LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { until, withDir } from "../../testing/toolkit.js";
+import { withProviderSessionKey } from "../../tools/run-scope.js";
 import type { NativeEvent, NativeSession } from "./client.js";
 import { createGrokClient } from "./grok.js";
 
@@ -153,6 +154,26 @@ describe("Grok", () => {
     await until(() => !existsSync(loaded["path"]));
     delete process.env["XAI_API_KEY"];
     delete process.env["GROK_HOME"];
+  }));
+
+  it("keeps the id of a conversation from one message to the next, and never shares it", () => withDir("kou-grok-", async (dir) => {
+    const { received, start } = setup(dir, {});
+    const opened = () => received().flatMap((entry) => entry["path"] === undefined ? [] : [entry["path"] as string]);
+    const ask = (key: string) => withProviderSessionKey(key, () => start());
+    const first = ask("chat:example");
+    await step(first);
+    const meanwhile = ask("chat:example");
+    await step(meanwhile);
+    for (const session of [first, meanwhile]) session.close();
+    await until(() => opened().every((path) => !existsSync(path)));
+    for (const key of ["chat:example", "worker:example"]) {
+      const session = ask(key);
+      await step(session);
+      session.close();
+    }
+    const [one, two, three, four] = opened();
+    assert.equal(three, one);
+    assert.equal(new Set([one, two, four]).size, 3);
   }));
 
   it("refuses the client's own tools, and stops if it would run one", () => withDir("kou-grok-", async (dir) => {

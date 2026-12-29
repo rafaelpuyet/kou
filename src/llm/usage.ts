@@ -1,5 +1,6 @@
 import type { LanguageModel } from "ai";
 import { currentRunScope } from "../tools/run-scope.js";
+import { SAME_ANSWER } from "./native/model.js";
 import { appendUsage, localDay, type UsageOrigin, type UsageOutcome } from "../usage/ledger.js";
 
 interface CapturedTokens {
@@ -250,6 +251,7 @@ export function withUsageCapture(model: LanguageModel, ctx: UsageContext): Langu
                       : isAbort(undefined, signal) && !finishSeen
                         ? "aborted"
                         : "ok";
+                  recorded ||= outcome === "ok" && (finishReason as { raw?: unknown } | undefined)?.raw === SAME_ANSWER;
                   finish(outcome, streamError);
                   return;
                 }

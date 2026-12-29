@@ -1369,7 +1369,8 @@ or the service supervisor, never from chat.
   signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
   answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
   Codex and Antigravity only reuse their prompt cache inside a conversation that stays open, so after a chat turn Kou keeps
-  theirs (`src/llm/native/parked.ts`: the two latest, for 30 minutes) and the next message sends only what is new. When the
+  theirs (`src/llm/native/parked.ts`: the two latest, for 30 minutes) and the next message sends only what is new. A summary of the
+  conversation is asked in that same one, also in the middle of a task, and any tool call in it is refused. When the
   prompt, tools, model, reasoning or earlier history differ, Kou closes it and starts another with the whole history.
   `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`) and
   `PUT /clients/:id` changes `enabled`; turning one on fails with `not_installed`,
@@ -1383,7 +1384,9 @@ or the service supervisor, never from chat.
   refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. Grok Build also runs through ACP, with a
   private configuration kept while Kou runs; `GROK_AUTH_PATH` tells it where the person's sign-in is, and an API
   key is never used instead. Kou writes the whole conversation, with the new message, as a session of its own
-  that the client opens, because in a request it would obey a word after `/` and read a path after `@`. Its
+  that the client opens, because in a request it would obey a word after `/` and read a path after `@`.
+  That session keeps its id while the conversation, model and prompt are the same, since xAI recommends a
+  stable one for its cache. Its
   model reaches Kou's tools through the client's `use_tool`, so their schemas go in the system text
   (`src/llm/native/grok-home.ts`). `DELETE /providers` turns a client off.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with

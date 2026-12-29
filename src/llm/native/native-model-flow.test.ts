@@ -2,10 +2,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { stepCountIs, tool, zodSchema } from "ai";
-import type { LanguageModel, ModelMessage } from "ai";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { withDir } from "../../testing/toolkit.js";
+import { withUsageCapture } from "../usage.js";
+import type { LanguageModel, ModelMessage, ToolSet } from "ai";
 import { z } from "zod";
 import { withFallback } from "../fallback.js";
-import { runOnce } from "../loop.js";
+import { runContinue, runOnce } from "../loop.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeRequest, type NativeToolResult } from "./client.js";
 import { withProviderSessionKey } from "../../tools/run-scope.js";
 import { nativeModel } from "./model.js";
@@ -82,6 +86,33 @@ describe("an official client as a model", () => {
     await turn(messages, "worker:example");
     assert.deepEqual([seen.started.length, seen.closed], [3, 2], "work that nobody continues leaves nothing open");
   });
+
+  it("writes a summary inside the open conversation, between turns or in the middle of one, without letting it act", async () => {
+    const call: NativeEvent[] = [askTool("a", "one"), { type: "finish", reason: "tool-calls" }];
+    const summary: NativeEvent[] = [{ type: "text", delta: "a summary" }, { type: "finish", reason: "stop" }];
+    const { seen, model } = fakeClient([call, call, summary, call, summary, [{ type: "text", delta: "done" }, { type: "finish", reason: "stop" }]], true);
+    const summarize = async (tools: ToolSet) => (await runContinue({ model, messages, nudge: "summarize", tools })).text;
+    await withProviderSessionKey("chat:example", async () => {
+      await runOnce({ model, messages, tools: { look_up: lookUp }, stopWhen: stepCountIs(1) });
+      assert.equal(await summarize({ look_up: lookUp }), "a summary");
+    });
+    assert.deepEqual([seen.started.length, seen.closed, seen.resumed], [1, 1, [[["user"], ["a"]]]]);
+    assert.equal(seen.answered[0]?.[0]?.output.type, "error-text", "a call in the summary is refused");
+    let found = "";
+    const long = tool({ description: "look up", inputSchema: zodSchema(z.object({ q: z.string() })), execute: async () => { found = await summarize({ look_up: lookUp }); return "found"; } });
+    await withProviderSessionKey("worker:example", () => runOnce({ model, messages, tools: { look_up: long }, stopWhen: stepCountIs(2) }));
+    assert.deepEqual([found, seen.started.length, seen.resumed.length, seen.closed], ["a summary", 3, 2, 3], "the task goes on with another client");
+  });
+
+  it("counts one call for an answer that asks for its tools one by one", () => withDir("kou-native-usage-", async (dir) => {
+    const usage = { inputTokens: { total: 9, noCache: 9, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
+    const { model } = fakeClient([
+      [askTool("a", "one"), { type: "finish", reason: "tool-calls", usage }], [askTool("b", "two"), { type: "finish", reason: "tool-calls" }],
+      [{ type: "text", delta: "done" }, { type: "finish", reason: "stop", usage }],
+    ]);
+    await runOnce({ model: withUsageCapture(model, { dataDir: dir, provider: "example", modelId: "big" }), messages, tools: { look_up: lookUp } });
+    assert.equal(readFileSync(join(dir, "usage.jsonl"), "utf8").trim().split("\n").length, 2);
+  }));
 
   it("closes the client when the person stops the turn while a tool runs", async () => {
     const { seen, model } = fakeClient([[askTool("a", "one"), { type: "finish", reason: "tool-calls" }]]);
