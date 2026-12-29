@@ -9,7 +9,7 @@ export interface RpcMessage {
   method?: string;
   params?: Record<string, unknown>;
   result?: Record<string, unknown>;
-  error?: { code?: number; message?: string };
+  error?: { code?: number; message?: string; data?: unknown };
 }
 
 export interface RpcOptions {
@@ -20,6 +20,8 @@ export interface RpcOptions {
   envelope?: Record<string, string>;
   /** Error codes with a meaning of their own. */
   codes?: Record<number, NativeFailure>;
+  /** The failure an error describes in its own words, when it does. */
+  failureOf?: (error: { code?: number; data?: unknown }) => Error | undefined;
   onMessage: (message: RpcMessage) => void;
   onEnd: (error: Error) => void;
 }
@@ -60,7 +62,7 @@ export class ProgramRpc {
       return;
     }
     const { code } = message.error;
-    waiting?.reject(this.failure(this.options.codes?.[code ?? 0] ?? "failed", `rejected the request (${code ?? "unknown"})`));
+    waiting?.reject(this.options.failureOf?.(message.error) ?? this.failure(this.options.codes?.[code ?? 0] ?? "failed", `rejected the request (${code ?? "unknown"})`));
   }
 
   private end(kind: NativeFailure, what: string): void {

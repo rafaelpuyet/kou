@@ -74,7 +74,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
 | `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
-| `official-clients.json` | per official client (`claude`, `chatgpt`, `antigravity`): `enabled` and `routines`; absent until the person turns one on |
+| `official-clients.json` | per official client (`claude`, `chatgpt`, `antigravity`, `grok`): `enabled` and `routines`; absent until the person turns one on |
 | `antigravity-installation-id` | random id that Antigravity's private configuration keeps between runs; absent until its first use |
 | `custom-models.json` | model ids the person added by hand, by provider |
 | `scratch/codemode/` | spilled codemode outputs larger than the inline bound |
@@ -1365,8 +1365,8 @@ or the service supervisor, never from chat.
   `/systemone/` and appends `/systemone`; every other base appends `/systemone`), sends
   `Authorization: Bearer` only when a credential is present, times out after 30 s, and returns
   validated `{ model, answers }` or the provider's short error text (`src/llm/decision-model.ts`).
-- **Official clients**: Claude Code (`claude/<model>`), Codex (`chatgpt/<model>`) and Antigravity
-  (`antigravity/<model>`), installed on the server's computer and signed in there by the person, can answer as one more model (`src/llm/native/`). Kou runs the
+- **Official clients**: Claude Code (`claude/<model>`), Codex (`chatgpt/<model>`), Antigravity
+  (`antigravity/<model>`) and Grok Build (`grok/<model>`), installed on the server's computer and signed in there by the person, can answer as one more model (`src/llm/native/`). Kou runs the
   unmodified program with its own prompt and tools, never opens its credential files, and uses the one account
   signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
   answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
@@ -1378,7 +1378,12 @@ or the service supervisor, never from chat.
   deleted after each turn and asks for one tool at a time. Kou writes the earlier turns in the conversation
   Antigravity has just opened there and opens it again, so it goes on from its own turns; if it does not tell
   back exactly the same ones, it receives them as text (`src/llm/native/antigravity-history.ts`). Kou
-  refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. `DELETE /providers` turns a client off.
+  refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. Grok Build also runs through ACP, with a
+  private configuration kept while Kou runs; `GROK_AUTH_PATH` tells it where the person's sign-in is, and an API
+  key is never used instead. Kou writes the whole conversation, with the new message, as a session of its own
+  that the client opens, because in a request it would obey a word after `/` and read a path after `@`. Its
+  model reaches Kou's tools through the client's `use_tool`, so their schemas go in the system text
+  (`src/llm/native/grok-home.ts`). `DELETE /providers` turns a client off.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
   detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by
   asking only for its model list (no model is called, and a failed check is reported in `test` without

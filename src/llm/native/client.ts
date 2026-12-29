@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { APICallError, type LanguageModelV4CallOptions, type LanguageModelV4FinishReason, type LanguageModelV4FunctionTool, type LanguageModelV4Prompt, type LanguageModelV4ToolResultOutput, type LanguageModelV4Usage } from "@ai-sdk/provider";
 
-export type NativeClientId = "claude" | "chatgpt" | "antigravity";
+export type NativeClientId = "claude" | "chatgpt" | "antigravity" | "grok";
 
 export type NativeEvent =
   | { type: "text"; delta: string }

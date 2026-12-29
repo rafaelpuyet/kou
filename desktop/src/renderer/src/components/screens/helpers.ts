@@ -42,6 +42,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   codex: "Codex",
   deepseek: "DeepSeek",
   google: "Google",
+  grok: "Grok",
   nvidia: "NVIDIA",
   openai: "OpenAI",
   openrouter: "OpenRouter",

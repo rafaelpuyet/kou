@@ -5,10 +5,10 @@ import { useI18n } from "../../../i18n";
 import { ProviderLogo } from "../../ProviderLogo";
 import type { Translate } from "../helpers";
 
-const APPS = { claude: "Claude Code", chatgpt: "Codex", antigravity: "Antigravity" } as const;
-const PLANS = { claude: "settings.planClaude", chatgpt: "settings.planChatgpt", antigravity: "settings.planAntigravity" } as const;
+const APPS = { claude: "Claude Code", chatgpt: "Codex", antigravity: "Antigravity", grok: "Grok Build" } as const;
+const PLANS = { claude: "settings.planClaude", chatgpt: "settings.planChatgpt", antigravity: "settings.planAntigravity", grok: "settings.planGrok" } as const;
 /** What the person should know before Kou uses the plan. */
-const NOTICES = { claude: "settings.planClaudeNotice", chatgpt: null, antigravity: "settings.planAntigravityNotice" } as const;
+const NOTICES = { claude: "settings.planClaudeNotice", chatgpt: null, antigravity: "settings.planAntigravityNotice", grok: null } as const;
 
 export function planName(id: OfficialClient["id"], t: Translate): string {
   return t(PLANS[id]);
