@@ -34,8 +34,8 @@ export function clientSettings(id: NativeClientId): ClientSettings {
   const saved = recordOf(Object.hasOwn(stored, id) ? stored[id] : undefined);
   return {
     enabled: saved["enabled"] === true,
-    // Unattended use of the Claude plan is the person's own decision; Antigravity's terms leave none.
-    routines: id !== "antigravity" && (typeof saved["routines"] === "boolean" ? saved["routines"] : id !== "claude"),
+    // Unattended use of the Claude plan is the person's own decision.
+    routines: typeof saved["routines"] === "boolean" ? saved["routines"] : id !== "claude",
   };
 }
 

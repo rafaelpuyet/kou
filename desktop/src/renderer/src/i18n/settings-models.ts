@@ -113,7 +113,7 @@ export const settingsModelsEn = {
   "settings.planStopped": "Kou no longer uses this plan.",
   "settings.planRoutines": "Use in routines",
   "settings.planClaudeNotice": "Kou uses it through the official app. It counts against your plan's limits, and Anthropic may restrict its use from other apps.",
-  "settings.planAntigravityNotice": "Kou uses it through the Antigravity app, only in your chats and never in routines. It counts against your plan's limits, and Google may suspend Antigravity access if it considers the use not allowed.",
+  "settings.planAntigravityNotice": "Kou uses it through the Antigravity app. It counts against your plan's limits, and Google may suspend Antigravity access if it considers the use not allowed.",
   "settings.planNameTaken": "Another provider already uses this name. Remove it first.",
   "settings.planFailed": "Could not save the change. Try again.",
 };
@@ -233,7 +233,7 @@ export const settingsModelsEs: typeof settingsModelsEn = {
   "settings.planStopped": "Kou ya no usa este plan.",
   "settings.planRoutines": "Usar en rutinas",
   "settings.planClaudeNotice": "Kou lo usa a través de la app oficial. Gasta de los límites de tu plan, y Anthropic puede restringir su uso desde otras apps.",
-  "settings.planAntigravityNotice": "Kou lo usa a través de la app Antigravity, solo en tus chats y nunca en rutinas. Gasta de los límites de tu plan, y Google puede suspender el acceso a Antigravity si considera que el uso no está permitido.",
+  "settings.planAntigravityNotice": "Kou lo usa a través de la app Antigravity. Gasta de los límites de tu plan, y Google puede suspender el acceso a Antigravity si considera que el uso no está permitido.",
   "settings.planNameTaken": "Otro proveedor ya usa este nombre. Quítalo antes.",
   "settings.planFailed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
 };

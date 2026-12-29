@@ -1,30 +1,40 @@
-// Antigravity takes no earlier conversation, so it reads it together with the new message.
 import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
+import type { Turns } from "./antigravity-history.js";
 import { claudeTurns, splitTurns } from "./claude-history.js";
 
 export type PromptBlock = { type: string } & Record<string, unknown>;
 
-const textOf = (block: PromptBlock): string => typeof block["text"] === "string" ? block["text"] : "";
+const PDF_NOTE = "[An attached PDF cannot be shown to this model.]";
+
+/** What this model cannot take is told in its place. */
+function shown(block: PromptBlock): PromptBlock {
+  if (block.type === "document") return { type: "text", text: PDF_NOTE };
+  return Array.isArray(block["content"]) ? { ...block, content: block["content"].map(shown) } : block;
+}
+
+export function conversationOf(messages: LanguageModelV4Prompt): { past: Turns; now: PromptBlock[] } {
+  const { past, now } = splitTurns(claudeTurns(messages, (name) => name));
+  return { past: past.map(({ role, content }) => ({ role, content: content.map(shown) })), now: now.map(shown) };
+}
 
 /** As a document, so a path after @ or a word after / is not taken as an order to the client. */
 const document = (name: string, text: string): PromptBlock =>
   ({ type: "resource", resource: { uri: `kou://${name}`, mimeType: "text/plain", text } });
 
-export function promptOf(messages: LanguageModelV4Prompt): PromptBlock[] {
+/** `past` goes along as text only when the client could not open it as its own. */
+export function promptOf(now: PromptBlock[], past: Turns = []): PromptBlock[] {
   const images: PromptBlock[] = [];
-  const shown = (block: PromptBlock): PromptBlock => {
+  const named = (block: PromptBlock): PromptBlock => {
     if (block.type === "image") {
       const { media_type: mimeType, data } = block["source"] as { media_type: string; data: string };
       images.push({ type: "image", mimeType, data });
       return { type: "text", text: `[Image ${images.length}]` };
     }
-    if (block.type === "document") return { type: "text", text: "[An attached PDF cannot be shown to this model.]" };
-    return Array.isArray(block["content"]) ? { ...block, content: block["content"].map(shown) } : block;
+    return Array.isArray(block["content"]) ? { ...block, content: block["content"].map(named) } : block;
   };
-  const { past, now } = splitTurns(claudeTurns(messages, (name) => name));
   // One line of JSON per turn: nothing said inside one can pass for another.
-  const earlier = past.map(({ role, content }) => JSON.stringify({ role, content: content.map(shown) }));
-  const asked = now.map((block) => textOf(shown(block))).join("\n\n");
+  const earlier = past.map(({ role, content }) => JSON.stringify({ role, content: content.map(named) }));
+  const asked = now.map((block) => String(named(block)["text"] ?? "")).join("\n\n");
   return [
     ...(earlier.length > 0 ? [document("earlier-conversation", earlier.join("\n"))] : []),
     document("new-message", asked),

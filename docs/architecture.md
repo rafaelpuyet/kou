@@ -1366,9 +1366,11 @@ or the service supervisor, never from chat.
   `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`, `routines`) and
   `PUT /clients/:id` changes `enabled` or `routines`; turning one on fails with `not_installed`,
   `signed_out` or `name_taken`. All are off by default, and a provider of the installation with the same name
-  wins. While a client is off, or in a routine it is not allowed in (Claude by default, Antigravity always), the profile's
+  wins. While a client is off, or in a routine it is not allowed in (Claude by default), the profile's
   backup model answers. Antigravity runs through its ACP interface with a private configuration folder that is
-  deleted after each turn, receives the earlier conversation as text, and asks for one tool at a time; Kou
+  deleted after each turn and asks for one tool at a time. Kou writes the earlier turns in the conversation
+  Antigravity has just opened there and opens it again, so it goes on from its own turns; if it does not tell
+  back exactly the same ones, it receives them as text (`src/llm/native/antigravity-history.ts`). Kou
   refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. `DELETE /providers` turns a client off.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
   detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by

@@ -2,9 +2,11 @@
 import { randomUUID } from "node:crypto";
 import type { LanguageModelV4Usage } from "@ai-sdk/provider";
 import { processEnv } from "../../env.js";
+import { join } from "node:path";
 import { childEnv } from "../../tools/context/context-env.js";
+import { earlierConversation, writeEarlier, type Turns } from "./antigravity-history.js";
 import { AGENT, createHome } from "./antigravity-home.js";
-import { promptOf } from "./antigravity-prompt.js";
+import { conversationOf, promptOf } from "./antigravity-prompt.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
 import { EventQueue } from "./event-queue.js";
 import { findProgram, startProgram } from "./process.js";
@@ -83,10 +85,21 @@ class AntigravityProgram {
 
   async open(): Promise<Opened> {
     await this.rpc.call("initialize", { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: "kou", title: "Kou", version: "1" } });
+    return this.newConversation();
+  }
+
+  async newConversation(): Promise<Opened> {
     const { sessionId, models, _meta } = await this.rpc.call("session/new", { cwd: this.folder.work, mcpServers: [] }) as {
       sessionId: string; models?: { availableModels?: Array<{ modelId: string }> }; _meta?: { antigravity?: { tier?: unknown } };
     };
     return { sessionId, models: (models?.availableModels ?? []).map(({ modelId }) => modelId), plan: _meta?.antigravity?.tier !== undefined };
+  }
+
+  /** Puts the earlier turns in a conversation just opened and opens it again with them. */
+  async recall(sessionId: string, steps: Parameters<typeof writeEarlier>[2]): Promise<void> {
+    await this.rpc.call("session/close", { sessionId });
+    await writeEarlier(join(this.folder.home, "antigravity-cli", "conversations", `${sessionId}.db`), sessionId, steps);
+    await this.rpc.call("session/load", { sessionId, cwd: this.folder.work, mcpServers: [] });
   }
 }
 
@@ -96,8 +109,10 @@ class AntigravitySession implements NativeSession {
   private server: ToolServer | undefined;
   private seen: Tokens = {};
   private reported: Tokens = {};
-  private ready!: (commands: string[]) => void;
-  private readonly commands = new Promise<string[]>((resolve) => { this.ready = resolve; });
+  private ready: (commands: string[]) => void = () => undefined;
+  private commands = this.nextCommands();
+  /** What the client tells back of the earlier conversation while it opens it. */
+  private replay: { said: string; calls: string[] } | undefined;
   private closed = false;
 
   constructor(request: NativeRequest, options: AntigravityOptions) {
@@ -114,16 +129,50 @@ class AntigravitySession implements NativeSession {
     if (this.closed) { server?.close(); return; }
     this.program = new AntigravityProgram(path, request.system, server && { server, names }, (message) => this.receive(message), (error) => this.fail(error));
     const { rpc } = this.program;
-    const { sessionId, models, plan } = await this.program.open();
+    let { sessionId, models, plan } = await this.program.open();
     if (models.length === 0) throw plan ? failure("failed", "Antigravity did not list its models.") : failure("signed-out", "Antigravity is not signed in.");
+    await this.restricted();
+    const { past, now } = conversationOf(request.messages);
+    const recalled = past.length > 0 && await this.recall(this.program, sessionId, past);
+    if (past.length > 0) {
+      if (!recalled) {
+        this.commands = this.nextCommands();
+        ({ sessionId } = await this.program.newConversation());
+      }
+      await this.restricted();
+    }
+    await rpc.call("session/set_model", { sessionId, modelId: modelFor(models, request) });
+    const { stopReason } = await rpc.call("session/prompt", { sessionId, prompt: promptOf(now, recalled ? [] : past) });
+    this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
+  }
+
+  private nextCommands(): Promise<string[]> {
+    return new Promise((resolve) => { this.ready = resolve; });
+  }
+
+  /** Without its restrictions the client would use its own tools on this computer. */
+  private async restricted(): Promise<void> {
     const late = setTimeout(() => this.ready([UNRESTRICTED]), READY_MS);
     const commands = await this.commands;
     clearTimeout(late);
-    // Without its restrictions the client would use its own tools on this computer.
     if (commands.includes(UNRESTRICTED)) throw failure("missing", "This version of Antigravity cannot be limited to Kou's tools.");
-    await rpc.call("session/set_model", { sessionId, modelId: modelFor(models, request) });
-    const { stopReason } = await rpc.call("session/prompt", { sessionId, prompt: promptOf(request.messages) });
-    this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
+  }
+
+  /** False when this version does not tell back exactly the same conversation. */
+  private async recall(program: AntigravityProgram, sessionId: string, past: Turns): Promise<boolean> {
+    const { steps, said, calls } = earlierConversation(past, (name) => OWN_TOOL + name);
+    const replay = { said: "", calls: [] as string[] };
+    this.replay = replay;
+    this.commands = this.nextCommands();
+    try {
+      await program.recall(sessionId, steps);
+      const plain = (text: string): string => text.replace(/\s/g, "");
+      return plain(replay.said) === plain(said) && replay.calls.join() === calls.join();
+    } catch {
+      return false;
+    } finally {
+      this.replay = undefined;
+    }
   }
 
   /** One tool at a time: the client asks for the next once it has this result. */
@@ -148,6 +197,11 @@ class AntigravitySession implements NativeSession {
 
   private update(update: Update): void {
     const kind = update.sessionUpdate;
+    if (this.replay !== undefined && /_chunk$|^tool_call/.test(String(kind))) {
+      if (kind === "user_message_chunk" || kind === "agent_message_chunk") this.replay.said += String((update["content"] as { text?: unknown } | undefined)?.text ?? "");
+      else if (kind === "tool_call") this.replay.calls.push(String(update["toolCallId"]));
+      return;
+    }
     if (kind === "agent_message_chunk" || kind === "agent_thought_chunk") {
       const text = String((update["content"] as { text?: unknown } | undefined)?.text ?? "");
       const failed = kind === "agent_message_chunk" ? failureIn(text) : undefined;

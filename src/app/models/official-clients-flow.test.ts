@@ -152,20 +152,19 @@ it("lets the backup answer when the client is off, and in routines and their hel
     assert.equal(app.models.resolveModel().modelError, "Example claude is turned off in this installation");
   }));
 
-it("never uses Antigravity in routines, whatever is asked or saved", () =>
+it("answers in routines with Antigravity unless the person turns it off there", () =>
   withDir("kou-clients-", async (dir) => {
-    const { fake, client } = fakeClient("antigravity");
+    const { client } = fakeClient("antigravity");
     const restore = replaceClients([client]);
     try {
-      await writeFile(join(dir, "official-clients.json"), JSON.stringify({ antigravity: { enabled: true, routines: true } }));
+      await writeFile(join(dir, "official-clients.json"), JSON.stringify({ antigravity: { enabled: true } }));
       const models = createModelsSubsystem({ config: { ...defaults, dataDir: dir }, dataDir: dir });
       const { clients } = createCatalogHandlers({ base: { dataDir: dir, state: { catalogCache: null } } as unknown as AppBase, models });
-      const changed = await clients.change("antigravity", { routines: true });
-      assert.equal(changed !== undefined && "routines" in changed && changed.routines, false);
-      const ask = () => runOnce({ model: models.createProviderFor("antigravity/big").model, messages, stopWhen: stepCountIs(1) });
-      assert.equal((await ask()).text, "answer from antigravity");
-      await assert.rejects(withRunScope({ sendRef: { used: false, silent: false }, routineName: "example" }, ask));
-      assert.equal(fake.started, 1);
+      const routine = () => withRunScope({ sendRef: { used: false, silent: false }, routineName: "example" }, () =>
+        runOnce({ model: models.createProviderFor("antigravity/big").model, messages, stopWhen: stepCountIs(1) }));
+      assert.equal((await routine()).text, "answer from antigravity");
+      await clients.change("antigravity", { routines: false });
+      await assert.rejects(routine());
     } finally {
       restore();
     }

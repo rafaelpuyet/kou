@@ -228,8 +228,8 @@ it("uses the person's plan through the official app, with routines apart, and st
   expect(api.removeProvider).not.toHaveBeenCalled();
 });
 
-it("warns before using the Google plan and never offers it to routines", async () => {
-  const plan = { id: "antigravity", installed: true, signedIn: true, enabled: false, routines: false };
+it("warns before using the Google plan", async () => {
+  const plan = { id: "antigravity", installed: true, signedIn: true, enabled: false, routines: true };
   api.clients.mockResolvedValue([plan]);
   api.setClient.mockImplementation(async (_id, next) => {
     Object.assign(plan, next);
@@ -248,5 +248,5 @@ it("warns before using the Google plan and never offers it to routines", async (
   fireEvent.click(screen.getByRole("button", use));
   fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Use" }));
   expect(await screen.findByRole("heading", { name: "Your Google plan" })).toBeTruthy();
-  expect(screen.queryByRole("switch", { name: "Use in routines" })).toBeNull();
+  expect(screen.getByRole("switch", { name: "Use in routines" }).getAttribute("aria-checked")).toBe("true");
 });
