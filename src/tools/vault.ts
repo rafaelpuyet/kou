@@ -212,16 +212,19 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
       (stored.type === "card" ? ["card-number", "card-expiry", "card-cvv"] : ["identifier", "password"]).map((part) => [part, false]),
     );
     const refused = new Set<string>();
+    // What the page saw, kept or not.
+    const typed = new Set<string>();
     for (const { handle, field, value } of planned) {
+      if (value !== "") typed.add(field.fieldType);
       const done = value !== "" && (await typeIntoField(handle, field, value));
       if (done) parts.set(field.fieldType, true);
       else refused.add(field.fieldType);
     }
     const result = outcome(parts, refused);
-    const used = result["status"] !== undefined;
+    const used = typed.size > 0;
     told(used && counted?.before === undefined);
-    if (counted !== undefined && result["status"] !== "filled") {
-      await settlePayment(ctx.dataDir, chosen, counted, used ? (result["missing"] as string[]) : null);
+    if (counted !== undefined) {
+      await settlePayment(ctx.dataDir, chosen, counted, used ? [...parts.keys()].filter((part) => !typed.has(part)) : null);
     } else if (paid !== undefined && !automatic && used) {
       await rememberRoute(ctx.dataDir, chosen, paid);
     } else if (remember && used) {

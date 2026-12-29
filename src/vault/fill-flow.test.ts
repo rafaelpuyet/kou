@@ -135,6 +135,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       res.end(pages[path] ?? {
         "/total": `<p>Shipping $3.990</p><p>Total $74.970</p>${pages["/pay"]}`,
         "/total-first": `<p>Total $74.970 CLP</p><input autocomplete="cc-number"><input autocomplete="cc-exp">`,
+        "/total-refused": `<p>Total $74.970 CLP</p><input autocomplete="cc-number" oninput="this.value = ''">`,
         "/total-last": `<p>Total $74.970 CLP</p><input autocomplete="cc-csc">`,
         "/total-gateway": `<p>Total $74.970</p>${pages["/pay"]?.replace('action="/got"', `action="${other}/got"`)}`,
         "/to-gateway": `<a id="go" href="${other}/pay">Pay</a>`,
@@ -459,6 +460,8 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.equal(await counted(), before + 1, "two steps of one payment");
     assert.deepEqual(await pay("/total-first"), [true, "partial"]);
     assert.equal(await counted(), before + 2, "the number asked for again is another payment");
+    assert.deepEqual(await pay("/total-refused"), [true, undefined]);
+    assert.equal(await counted(), before + 3, "the page saw the number, whatever it kept");
     await setAuto(dir, card, { ...rule, shops: ["example.com"], perMonth: null }, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "another shop");
 
@@ -492,7 +495,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     for (const [text, amount, currency] of [
       ["Total $74.970, before $99.990", 74970, "CLP"], ["Total $50.00", 50, "CLP"], ["Total US$50", 50, "CLP"], ["Total $50 USD", 50, "CLP"],
       ["Total 74.970", 74970, "CLP"], ["Total €50 or $50", 50, "USD"], ["", 50, "USD"],
-      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"], ["Shipping $3990, total 74,990.00", 3990, "CLP"],
+      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"], ["Lamp\t2\t$900", 2, "USD"], ["Shipping $3990, total 74,990.00", 3990, "CLP"],
     ] as const) assert.equal(showsTotal(text, amount, currency, true), false, text);
   });
 

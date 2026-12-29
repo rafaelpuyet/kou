@@ -185,8 +185,9 @@ export function showsTotal(text: string, amount: number, currency: string, known
   if (signs.size > 1 || [...signs].some((sign) => !own.has(sign))) return false;
   const decimals = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   const mark = String.raw`(?:\p{Sc}|${currency})`;
-  const marked = [...text.matchAll(new RegExp(`${mark}\\s*(${NUMBER})|(${NUMBER})\\s*${mark}`, "gu"))]
-    .map((match) => amountOf(match[1] ?? match[2] ?? "", decimals));
+  // Apart, so that a sign between two numbers counts for both.
+  const marked = [`${mark}\\s*(${NUMBER})`, `(${NUMBER})\\s*${mark}`]
+    .flatMap((shape) => [...text.matchAll(new RegExp(shape, "gu"))].map((match) => amountOf(match[1] ?? "", decimals)));
   const loose = (text.match(LOOSE) ?? []).map((raw) => amountOf(raw, 2));
   return marked.includes(amount) && Math.max(...marked, ...loose) === amount;
 }
