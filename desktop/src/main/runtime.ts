@@ -126,6 +126,7 @@ export async function startRuntime(shell: RuntimeShell, handover: RuntimeHandove
     getLanguage: () => prefsStore.get().language,
     getMainWindow: () => windows.current(),
     showWindow: () => windows.show(),
+    recoverDictation: () => dictationWindow.recover(),
     broadcast,
     quit: shell.quit,
   });
@@ -146,7 +147,7 @@ export async function startRuntime(shell: RuntimeShell, handover: RuntimeHandove
     ...windowOptions,
     capture: captureFixture !== "" ? async () => fixtureCapture(captureFixture) : captureCursorDisplay,
   });
-  const dictationWindow = createDictationWindow(windowOptions);
+  const dictationWindow = createDictationWindow({ ...windowOptions, onDone: () => trayController.setDictated() });
   const host = new HostController({
     userDataDir,
     appRoot: app.getAppPath(),

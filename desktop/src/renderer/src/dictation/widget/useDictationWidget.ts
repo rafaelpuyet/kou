@@ -24,6 +24,7 @@ export function useDictationWidget() {
   const peakRef = useRef(0);
   const earlyRef = useRef<Promise<void> | null>(null);
   const targetWindowRef = useRef<number | null>(null);
+  const lastRef = useRef<{ text: string; window: number | null } | null>(null);
   const runningRef = useRef(false);
   const mountedRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -103,6 +104,8 @@ export function useDictationWidget() {
           void report("review");
           return;
         }
+        // The window can take the text with no field to put it in, so it stays at hand.
+        lastRef.current = { text: trimmed, window: targetWindowRef.current };
         pendingRef.current = null;
         targetWindowRef.current = null;
         clearSavedDraft();
@@ -324,6 +327,15 @@ export function useDictationWidget() {
         retry();
         return;
       }
+      if (command === "recover") {
+        const last = lastRef.current;
+        if (!last || pendingRef.current) return;
+        pendingRef.current = { texts: [last.text], audio: [], next: 0 };
+        targetWindowRef.current = last.window;
+        setDraft(last.text);
+        void report("review");
+        return;
+      }
       if (command === "start") {
         void beginRecording();
         return;
@@ -336,7 +348,7 @@ export function useDictationWidget() {
         void stopAndTranscribe();
       }
     },
-    [beginRecording, retry, stopAndTranscribe],
+    [beginRecording, report, retry, stopAndTranscribe],
   );
 
 

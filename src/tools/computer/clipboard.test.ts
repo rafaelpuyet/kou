@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { it } from "node:test";
-import { putClipboardText, restoreClipboard, saveClipboard, type SavedClipboard } from "./clipboard.js";
+import { offerClipboardText, putClipboardText, restoreClipboard, saveClipboard, serveClipboardText, type SavedClipboard } from "./clipboard.js";
 
 const TEXT = 13;
 
@@ -31,6 +31,7 @@ it("lends the clipboard and gives back text, images and cut files exactly as the
     assert.ok(saved);
     return saved;
   };
+  const textNow = (): string | null => saveClipboard()?.formats.find((entry) => entry.format === TEXT)?.data.toString("utf16le") ?? null;
   const copy = (formats: SavedClipboard["formats"]): void => {
     assert.equal(putClipboardText("placeholder", save()), true);
     assert.equal(restoreClipboard({ sequence: 0, formats }), true);
@@ -52,7 +53,12 @@ it("lends the clipboard and gives back text, images and cut files exactly as the
     copy(formats);
     const before = save();
     assert.equal(putClipboardText("uno\ndos", before), true);
+    // A program that watches the clipboard reads it before the paste: it gets nothing, and it is no receipt.
+    assert.equal(textNow(), null);
+    assert.equal(serveClipboardText(), false);
+    offerClipboardText();
     const lent = save().formats;
+    assert.equal(serveClipboardText(), true);
     assert.equal(lent.find((entry) => entry.format === TEXT)?.data.toString("utf16le"), "uno\r\ndos\0");
     assert.ok(lent.some((entry) => entry.format === register("ExcludeClipboardContentFromMonitorProcessing")));
     assert.equal(restoreClipboard(before), true);

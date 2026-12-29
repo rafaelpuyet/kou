@@ -12,11 +12,13 @@ export type ErrorKey =
   | "dictation.failed"
   | "dictation.inputBlocked"
   | "dictation.slow"
+  | "dictation.notTaken"
   | "dictation.partial";
 
 export function insertErrorKey(failure: { error: string; partial?: boolean }): ErrorKey {
   if (failure.partial) return "dictation.partial";
   if (failure.error === "inserting the text took too long") return "dictation.slow";
+  if (failure.error === "the target window did not take the text") return "dictation.notTaken";
   return failure.error.includes("SendInput failed for keyboard input") ? "dictation.inputBlocked" : "dictation.failed";
 }
 

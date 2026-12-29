@@ -10,6 +10,9 @@ const CF_DIBV5 = 17;
 const CF_BITMAP = 2;
 const GMEM_MOVEABLE = 2;
 const HWND_MESSAGE = -3;
+const GWLP_WNDPROC = -4;
+const PM_REMOVE = 1;
+const WM_RENDERFORMAT = 0x305;
 const MAX_SAVED_BYTES = 256 * 1024 * 1024;
 const OURS = "KouDictationText";
 /** Windows and clipboard managers skip content that carries these. */
@@ -27,6 +30,7 @@ function loadApi() {
   const user32 = koffi.load("user32.dll");
   const kernel32 = koffi.load("kernel32.dll");
   const gdi32 = koffi.load("gdi32.dll");
+  const windowProc = koffi.proto("intptr_t __stdcall KouClipboardProc(uintptr_t hwnd, uint32 msg, uintptr_t wparam, intptr_t lparam)");
   const user = (signature: string) => user32.func(signature);
   const kernel = (signature: string) => kernel32.func(signature);
   return {
@@ -43,6 +47,11 @@ function loadApi() {
     formatName: user("int __stdcall GetClipboardFormatNameW(uint32 format, void *name, int max)"),
     sequence: user("uint32 __stdcall GetClipboardSequenceNumber()"),
     owner: user("uintptr_t __stdcall GetClipboardOwner()"),
+    peek: user("int __stdcall PeekMessageW(void *msg, uintptr_t hwnd, uint32 min, uint32 max, uint32 remove)"),
+    dispatch: user("intptr_t __stdcall DispatchMessageW(void *msg)"),
+    defaultProc: user("intptr_t __stdcall DefWindowProcW(uintptr_t hwnd, uint32 msg, uintptr_t wparam, intptr_t lparam)"),
+    setProc: user("intptr_t __stdcall SetWindowLongPtrW(uintptr_t hwnd, int index, KouClipboardProc *proc)"),
+    callback: (run: (hwnd: number, msg: number, wparam: number, lparam: number) => number) => koffi.register(run, koffi.pointer(windowProc)),
     isHung: user("int __stdcall IsHungAppWindow(uintptr_t hwnd)"),
     alloc: kernel("uintptr_t __stdcall GlobalAlloc(uint32 flags, size_t bytes)"),
     free: kernel("uintptr_t __stdcall GlobalFree(uintptr_t mem)"),
@@ -65,12 +74,13 @@ export interface SavedClipboard {
   formats: Array<{ format: number; data: Buffer }>;
 }
 
+const messageWindow = (api: Api): number => Number(api.createWindow(0, "STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, 0, 0, null));
+
 /** Runs `use` with the clipboard open, or returns undefined while another program has it. */
-function withClipboard<T>(use: (api: Api) => T): T | undefined {
+function withClipboard<T>(use: (api: Api) => T, owner?: number): T | undefined {
   const api = win32();
-  // Without an owner window SetClipboardData may fail. It is destroyed right away, so no program
-  // ever waits for a window of ours to answer.
-  const window = Number(api.createWindow(0, "STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, 0, 0, null));
+  // Without an owner window SetClipboardData may fail.
+  const window = owner ?? messageWindow(api);
   try {
     if (api.open(window) === 0) return undefined;
     try {
@@ -79,8 +89,41 @@ function withClipboard<T>(use: (api: Api) => T): T | undefined {
       api.close();
     }
   } finally {
-    api.destroyWindow(window);
+    if (owner === undefined) api.destroyWindow(window);
   }
+}
+
+/** The text on loan. Windows asks for it when a program reads it, and that is the receipt.
+ *  Programs that watch the clipboard read every change at once, so before the paste nobody gets it. */
+const lent = { window: 0, content: Buffer.alloc(0), offered: false, read: false };
+
+function lender(api: Api): number {
+  if (lent.window !== 0) return lent.window;
+  lent.window = messageWindow(api);
+  api.setProc(lent.window, GWLP_WNDPROC, api.callback((hwnd, msg, wparam, lparam) => {
+    if (msg !== WM_RENDERFORMAT) return Number(api.defaultProc(hwnd, msg, wparam, lparam));
+    if (lent.offered) lent.read = writeFormat(api, Number(wparam), lent.content);
+    return 0;
+  }));
+  return lent.window;
+}
+
+/** From here on a program that reads the clipboard gets the text. */
+export function offerClipboardText(): void {
+  lent.offered = true;
+}
+
+/** Answers the programs waiting for the text, which are blocked until this runs; true once one has it. */
+export function serveClipboardText(): boolean {
+  const api = win32();
+  const message = Buffer.alloc(48);
+  while (api.peek(message, 0, 0, 0, PM_REMOVE) !== 0) api.dispatch(message);
+  return lent.read;
+}
+
+/** False while another program has the clipboard open. */
+export function clipboardIsFree(): boolean {
+  return withClipboard(() => true) === true;
 }
 
 function formatName(api: Api, format: number): string {
@@ -163,12 +206,17 @@ function replaceAll(api: Api, formats: SavedClipboard["formats"]): boolean {
 export function putClipboardText(text: string, saved: SavedClipboard): boolean | undefined {
   return withClipboard((api) => {
     if (Number(api.sequence()) !== saved.sequence) return false;
+    lent.content = Buffer.from(`${text.replace(/\r?\n/g, "\r\n")}\0`, "utf16le");
+    lent.offered = false;
+    lent.read = false;
     const marks = [OURS, ...PRIVACY_MARKS].map((name) => ({ format: Number(api.register(name)), data: Buffer.alloc(4) }));
-    const content = Buffer.from(`${text.replace(/\r?\n/g, "\r\n")}\0`, "utf16le");
-    if (replaceAll(api, [...marks, { format: CF_UNICODETEXT, data: content }])) return true;
+    if (replaceAll(api, marks)) {
+      api.set(CF_UNICODETEXT, 0);
+      if (api.has(CF_UNICODETEXT) !== 0) return true;
+    }
     replaceAll(api, saved.formats);
     return false;
-  });
+  }, lender(win32()));
 }
 
 /** Puts `saved` back unless someone copied something else meanwhile. */

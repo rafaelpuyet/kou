@@ -937,7 +937,10 @@ schemas, not just message text.
   the server returns an error and inserts nothing; only after it is confirmed does it clean the
   text and paste it (`pasteText`: Ctrl+V, Shift+Insert in mintty and PuTTY, and the window's own Paste command in a console), once the modifier keys of the shortcut are up.
   A short-lived process (`clipboard-process.ts`) saves every clipboard format first, puts the text
-  there with the marks that keep it out of the clipboard history and cloud sync, and puts the saved
+  there with the marks that keep it out of the clipboard history and cloud sync, waits until programs that watch
+  the clipboard let go of it, and hands the text over only once the paste is sent (delayed rendering), so the first read
+  is the receipt. Nobody reading it within 2 s means the window ignored the paste: it is sent once more, and then
+  reported as a failure that shows the text. It puts the saved
   content back 3 s later, or at once if nothing was pasted, unless the person copied something meanwhile.
   It is a separate process so a hung program cannot freeze the server, and it finishes even if the server
   stops. A program that takes longer than 3 s to read the clipboard would paste the old content. When the

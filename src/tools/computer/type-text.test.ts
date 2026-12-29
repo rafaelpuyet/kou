@@ -74,7 +74,7 @@ describe("typeText", () => {
 });
 
 describe("dictation insertion", () => {
-  function dictation(over: Partial<ComputerBackend>, options: { insertLimitMs?: number; putMs?: number; loan?: boolean } = {}) {
+  function dictation(over: Partial<ComputerBackend>, options: { insertLimitMs?: number; putMs?: number; loan?: boolean; takenAt?: number } = {}) {
     const pastes: number[] = [];
     const typed: string[] = [];
     const clipboard: Array<string | number> = [];
@@ -92,6 +92,7 @@ describe("dictation insertion", () => {
         clipboard.push(text);
         return true;
       },
+      taken: async () => (await null, pastes.length >= (options.takenAt ?? 1)),
       giveBack: (afterMs) => { clipboard.push(afterMs); },
     };
     const type = createDictationHandlers({
@@ -110,6 +111,15 @@ describe("dictation insertion", () => {
     assert.deepEqual([pastes, typed, checks], [[7], [], 3]);
     assert.equal(clipboard[0], "hola mundo");
     assert.ok(Number(clipboard[1]) >= 1_000);
+  });
+
+  it("pastes again when nobody took the text, and reports it instead of calling it done", async () => {
+    const second = dictation({}, { takenAt: 2 });
+    assert.equal((await second.type("hola", { window: 7 })).ok, true);
+    assert.equal(second.pastes.length, 2);
+    const never = dictation({}, { takenAt: 9 });
+    assert.deepEqual(await never.type("hola", { window: 7 }), { ok: false, error: "the target window did not take the text" });
+    assert.equal(never.pastes.length, 2);
   });
 
   it("never types letter by letter: without the clipboard it leaves everything as it was", async () => {

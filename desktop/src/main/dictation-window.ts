@@ -17,10 +17,13 @@ export interface DictationWindowOptions {
   rendererFile: string;
   preloadPath: string;
   iconPath?: string;
+  onDone?: () => void;
 }
 
 export interface DictationWindow {
   toggle(): void;
+  /** Opens the panel with the text of the last dictation. */
+  recover(): void;
   ready(): void;
   report(phase: DictationPhase): Promise<void>;
   resize(height: number): void;
@@ -131,6 +134,10 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
       else pending.push(command);
     },
 
+    recover(): void {
+      if (dictationToggleCommand(phase) === "start") send("recover");
+    },
+
     ready(): void {
       ready = true;
       const queued = pending;
@@ -142,6 +149,7 @@ export function createDictationWindow(options: DictationWindowOptions): Dictatio
       const previous = phase;
       phase = next;
       clearHideTimer();
+      if (next === "done") options.onDone?.();
       const target = win && !win.isDestroyed() ? win : null;
 
       if (target) {

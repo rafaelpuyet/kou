@@ -10,6 +10,7 @@ export function resolveMainLanguage(pref: LanguagePref, systemLocale: string): M
 interface MainMessages {
   trayOpen: string;
   trayServer: string;
+  trayLastDictation: string;
   trayQuit: string;
   trayActionNeeded: string;
   trayWorking: string;
@@ -50,6 +51,7 @@ const messages: Record<MainLanguage, MainMessages> = {
   en: {
     trayOpen: "Open Kou",
     trayServer: "Server",
+    trayLastDictation: "Recover last dictation",
     trayQuit: "Quit",
     trayActionNeeded: "Action needed",
     trayWorking: "Working…",
@@ -91,6 +93,7 @@ const messages: Record<MainLanguage, MainMessages> = {
   es: {
     trayOpen: "Abrir Kou",
     trayServer: "Servidor",
+    trayLastDictation: "Recuperar el último dictado",
     trayQuit: "Salir",
     trayActionNeeded: "Requiere tu atención",
     trayWorking: "Trabajando…",

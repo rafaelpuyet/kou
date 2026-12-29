@@ -10,12 +10,14 @@ export interface TrayControllerDeps {
   getLanguage: () => LanguagePref;
   getMainWindow: () => BrowserWindow | null;
   showWindow: () => void;
+  recoverDictation: () => void;
   broadcast: (event: MainEvent) => void;
   quit: () => void;
 }
 
 export class TrayController {
   private tray: Tray | null = null;
+  private dictated = false;
   private state: TrayState = { working: false, unread: 0, attention: 0 };
   private readonly images = new Map<string, NativeImage>();
 
@@ -31,6 +33,13 @@ export class TrayController {
     }
     this.state = { working, unread, attention };
     this.refresh();
+  }
+
+  /** From now on there is a dictation to recover. */
+  setDictated(): void {
+    if (this.dictated) return;
+    this.dictated = true;
+    this.build();
   }
 
   private trayImage(file: string): NativeImage | null {
@@ -109,6 +118,7 @@ export class TrayController {
             this.deps.broadcast({ type: "open-settings", section: "server" });
           },
         },
+        ...(this.dictated ? [{ label: labels.trayLastDictation, click: () => this.deps.recoverDictation() }] : []),
         { type: "separator" },
         {
           label: labels.trayQuit,
