@@ -13,6 +13,7 @@ import { BrowserSession } from "../tools/browser/browser.js";
 import { browserLaunchOptions, resolveBrowserExecutable } from "../tools/browser/launch.js";
 import type { PreApprovalRequest } from "../tools/context/context.js";
 import { largestShown, setAuto } from "./auto.js";
+import { iconsFile } from "./paths.js";
 import { pictureOf, siteIcon } from "./picture.js";
 import { addCredential, changePin, createPin, getCredential, loadVault, lockVault, unlockVault, vaultFile } from "./store.js";
 
@@ -405,7 +406,9 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       assert.equal(await pictureOf(address, "localhost"), undefined, why);
     }
 
+    await unlockVault(dir, PIN);
     assert.equal(await siteIcon(dir, "localhost", [site("/nowhere"), site("/pay")]), use?.logo, "the same icon outside the browser");
+    assert.doesNotMatch(await readFile(iconsFile(dir), "utf-8"), /localhost|image/, "the saved icons do not tell the sites");
 
     await browser({ action: "open", url: site("/to-gateway") });
     await browser({ action: "act", do: "click", selector: "#go" });

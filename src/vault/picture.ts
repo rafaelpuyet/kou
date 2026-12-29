@@ -1,14 +1,14 @@
-import { createHash } from "node:crypto";
 import { lookup } from "node:dns";
-import { mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { dirname } from "node:path";
-import { writeFileAtomic } from "../atomic.js";
+import { withPathLock, writeFileAtomic } from "../atomic.js";
 import { log } from "../logger.js";
+import { extractBaseDomain, openRaw, sealRaw } from "./crypto.js";
 import { iconsFile } from "./paths.js";
-import { extractBaseDomain } from "./store.js";
+import { unlockedKey } from "./state.js";
+import type { EncryptedField } from "./types.js";
 
 const TIMEOUT_MS = 4_000;
 const MAX_BYTES = 60_000;
@@ -87,28 +87,41 @@ export async function pictureOf(address: string, site: string): Promise<string |
   return found && `data:${found.type};base64,${found.body.toString("base64")}`;
 }
 
-type Icons = Record<string, string>;
+type Icons = Partial<Record<string, string>>;
 
-/** Icons by the hash of their site: the vault keeps the address itself encrypted. */
-const icons = new Map<string, Promise<Icons>>();
-const keyOf = (site: string): string => createHash("sha256").update(site).digest("hex");
+const ICONS_AAD = "vault:icons";
+/** Seen since Kou started, by site. On disk they are sealed like the site itself, so only an open vault reads or writes them. */
+const seen = new Map<string, Icons>();
 
-function iconsOf(dataDir: string): Promise<Icons> {
-  const known = icons.get(dataDir) ?? readFile(iconsFile(dataDir), "utf-8").then((raw) => JSON.parse(raw) as Icons).catch(() => ({}));
-  icons.set(dataDir, known);
-  return known;
+function seenIn(dataDir: string): Icons {
+  const icons = seen.get(dataDir) ?? {};
+  seen.set(dataDir, icons);
+  return icons;
+}
+
+async function savedIcons(dataDir: string): Promise<Icons> {
+  const key = unlockedKey(dataDir);
+  if (key === undefined) return {};
+  try {
+    return JSON.parse(openRaw(key, JSON.parse(await readFile(iconsFile(dataDir), "utf-8")) as EncryptedField, ICONS_AAD)) as Icons;
+  } catch {
+    // None yet, or sealed with an earlier PIN: they are found again.
+    return {};
+  }
 }
 
 /** Without `logo` the site is forgotten. */
 export async function keepIcon(dataDir: string, site: string, logo?: string): Promise<void> {
-  const all = await iconsOf(dataDir);
-  const key = keyOf(site);
-  if (all[key] === logo) return;
-  if (logo === undefined) delete all[key];
-  else all[key] = logo;
+  const icons = seenIn(dataDir);
+  if (logo === undefined) delete icons[site];
+  else icons[site] = logo;
+  const key = unlockedKey(dataDir);
+  if (key === undefined) return;
   try {
-    await mkdir(dirname(iconsFile(dataDir)), { recursive: true });
-    await writeFileAtomic(iconsFile(dataDir), JSON.stringify(all), 0o600);
+    await withPathLock(iconsFile(dataDir), async () => {
+      const { [site]: _old, ...others } = await savedIcons(dataDir);
+      await writeFileAtomic(iconsFile(dataDir), JSON.stringify(sealRaw(key, JSON.stringify(logo === undefined ? others : { ...others, [site]: logo }), ICONS_AAD)), 0o600);
+    });
   } catch (err) {
     log.warn(`[vault] site icon not saved: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -116,15 +129,14 @@ export async function keepIcon(dataDir: string, site: string, logo?: string): Pr
 
 /** The icon a site declares on its first page, or the one every browser looks for. */
 export async function siteIcon(dataDir: string, site: string, homes = [`https://${site}/`, `https://www.${site}/`]): Promise<string | undefined> {
-  const known = (await iconsOf(dataDir))[keyOf(site)];
-  if (known !== undefined) return known;
+  const saved = (await savedIcons(dataDir))[site];
+  let found: string | undefined = seenIn(dataDir)[site] ?? saved;
   for (const home of homes) {
-    const found = await iconFrom(home, site);
-    if (found === undefined) continue;
-    await keepIcon(dataDir, site, found);
-    return found;
+    if (found !== undefined) break;
+    found = await iconFrom(home, site);
   }
-  return undefined;
+  if (found !== undefined && found !== saved) await keepIcon(dataDir, site, found);
+  return found;
 }
 
 async function iconFrom(home: string, site: string): Promise<string | undefined> {
