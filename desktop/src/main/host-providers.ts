@@ -24,7 +24,9 @@ function keyedProviderOf(config: HostConfig): KeyedProvider | null {
   if (!provider || linkedSourceRefs(config).length > 0) return null;
   const hosted = HOSTED_BASE_URLS[provider];
   const baseURL = text(config.baseUrl) || hosted;
-  const apiKey = text(config.apiKey) || text(config.extra?.OPENCODE_GO_API_KEY);
+  // That key belongs to one service: it never goes along with another address.
+  const go = HOSTED_BASE_URLS["oc-go"];
+  const apiKey = text(config.apiKey) || (baseURL?.replace(/\/+$/, "") === go ? text(config.extra?.OPENCODE_GO_API_KEY) : "");
   if (!baseURL || (hosted && !apiKey)) return null;
   const label = text(config.name).slice(0, 100);
   return { provider, ...(label ? { label } : {}), baseURL, apiKey };
@@ -97,7 +99,7 @@ function parseInput(raw: unknown): AddProviderInput {
 }
 
 /** Saves the change and applies it to a running server; it never restarts for this. When the server does
- *  not answer, it takes it at its next start. */
+ *  not answer, the next health check hands it over. */
 async function apply(
   host: HostRuntime,
   next: { config: HostConfig; saved: HostConfig[] },
@@ -119,6 +121,7 @@ async function apply(
       persistHostConfig(host, config ?? EMPTY_CONFIG);
       throw error;
     }
+    host.syncedRun = "";
   }
   host.notify();
 }
@@ -128,12 +131,19 @@ export async function syncKeyedProviders(host: HostRuntime): Promise<void> {
   try {
     const run = await hostToken(host.dataPath());
     if (run === host.syncedRun) return;
-    const current = keyedProviders(host.config, host.savedProviders);
-    for (const body of current) await callAsHost(host.dataPath(), { method: "PUT", path: "/providers/keyed", body });
-    for (const provider of host.forgottenKeys) {
-      await callAsHost(host.dataPath(), { method: "DELETE", path: "/providers/keyed", body: { provider } });
+    const { config, savedProviders } = host;
+    const current = keyedProviders(config, savedProviders);
+    const gone = [...host.forgottenKeys].filter((provider) => !current.some((item) => item.provider === provider));
+    let taken = true;
+    for (const [method, body] of [
+      ...current.map((item) => ["PUT", item] as const),
+      ...gone.map((provider) => ["DELETE", { provider }] as const),
+    ]) {
+      const { status } = await callAsHost(host.dataPath(), { method, path: "/providers/keyed", body });
+      taken &&= status === 200;
     }
-    host.syncedRun = run;
+    // A change made meanwhile may have been overwritten with this older list: the next check repeats it.
+    if (taken && host.config === config && host.savedProviders === savedProviders) host.syncedRun = run;
   } catch {
     // The next check tries again.
   }
@@ -181,6 +191,7 @@ export async function hostForgetProvider(host: HostRuntime, raw: unknown): Promi
   if (!provider) throw new Error("Local provider unavailable");
   const items = [host.config ?? EMPTY_CONFIG, ...host.savedProviders];
   const keyed = items.some((item) => item.provider === provider && linkedSourceRefs(item).length === 0);
+  if (keyed) host.forgottenKeys.add(provider);
   await apply(
     host,
     {
@@ -189,5 +200,4 @@ export async function hostForgetProvider(host: HostRuntime, raw: unknown): Promi
     },
     keyed ? { method: "DELETE", body: { provider } } : null,
   );
-  if (keyed) host.forgottenKeys.add(provider);
 }

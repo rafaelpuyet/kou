@@ -270,9 +270,12 @@ describe("desktop host server environment", () => {
     writeFileSync(token, "first");
     vi.stubEnv("KOU_DESKTOP_DATA_DIR", join(dir, "data"));
     const calls: string[] = [];
+    let answer = (_call: string): Response => new Response("{}");
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      if (url.endsWith("/providers/keyed")) calls.push(`${init?.method} ${JSON.parse(String(init?.body)).provider}`);
-      return new Response("{}");
+      if (!url.endsWith("/providers/keyed")) return new Response("{}");
+      const call = `${init?.method} ${JSON.parse(String(init?.body)).provider}`;
+      calls.push(call);
+      return answer(call);
     });
     const host = open();
     Object.assign(host, { state: "running", serverDir: dir });
@@ -285,6 +288,40 @@ describe("desktop host server environment", () => {
     writeFileSync(token, "second");
     await check();
     expect(calls).toEqual(["PUT custom-b", "DELETE custom-a"]);
+
+    answer = () => { throw new TypeError("fetch failed"); };
+    await host.forgetProvider("custom-b");
+    calls.length = 0;
+    answer = (call) => new Response("{}", { status: call === "DELETE custom-b" ? 500 : 200 });
+    await check();
+    answer = () => new Response("{}");
+    await check();
+    await check();
+    expect(calls).toEqual(["DELETE custom-a", "DELETE custom-b", "DELETE custom-a", "DELETE custom-b"]);
+
+    let forgetting: Promise<void> | undefined;
+    await host.addProvider({ kind: "openai-compatible", name: "", baseUrl: "http://192.0.2.10:4010/v1", apiKey: "k" });
+    writeFileSync(token, "third");
+    answer = (call) => {
+      if (call.startsWith("PUT")) forgetting ??= host.forgetProvider("openai-compatible");
+      return new Response("{}");
+    };
+    await check();
+    await forgetting;
+    calls.length = 0;
+    await check();
+    expect(calls).toContain("DELETE openai-compatible");
+  });
+
+  it("never sends the hosted service's saved key along with another address", () => {
+    secure.available = true;
+    const extra = { OPENCODE_GO_API_KEY: "go-key" };
+    const { open } = storedConfig({
+      provider: "openai-compatible", baseUrl: "http://192.0.2.10:4010/v1", model: "", apiKey: "", extra,
+      savedProviders: [{ provider: "oc-go", baseUrl: "", model: "", apiKey: "", extra }],
+    });
+    const sent = JSON.parse(environmentOf(open()).KOU_PROVIDERS ?? "") as { provider: string; apiKey: string }[];
+    expect(sent.map((item) => [item.provider, item.apiKey])).toEqual([["openai-compatible", ""], ["oc-go", "go-key"]]);
   });
 
   it("stops passing the active key once its provider is removed, even with the server off", async () => {
