@@ -18,7 +18,7 @@ import {
 import { autoSummary, setAuto } from "../../vault/auto.js";
 import { keepIcon, siteIcon } from "../../vault/picture.js";
 import { takePinEntry } from "../../vault/state.js";
-import { lastDigits } from "../../vault/use.js";
+import { lastDigits } from "../../vault/crypto.js";
 import { normalizeCardInput, normalizeChanges, normalizeLoginInput } from "../../vault/validate.js";
 
 export function vaultDir(ctx: PushChannelContext): string | undefined {

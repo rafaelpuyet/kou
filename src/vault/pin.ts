@@ -1,12 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { writeFileAtomic, withPathLock } from "../atomic.js";
+import { log } from "../logger.js";
 import {
   PIN_MAGIC,
   PIN_VERIFIER_AAD,
   PEPPER_BYTES,
   SALT_BYTES,
   derivePinKey,
+  lastDigits,
+  openCredential,
   resealCredential,
   sealRaw,
   vaultKey,
@@ -49,11 +52,31 @@ export async function vaultStatus(dataDir: string, now = Date.now()): Promise<Va
   };
 }
 
+/** Cards saved by an earlier version get their last digits. A failure leaves the vault as it was and does not keep it closed. */
+async function addLastDigits(dataDir: string, key: Buffer): Promise<void> {
+  try {
+    const stored = await loadVault(dataDir);
+    if (!stored.some((item) => item.type === "card" && item.last4 === undefined)) return;
+    const next = stored.map((item) => {
+      const open = item.type === "card" && item.last4 === undefined ? openCredential(item, key, false) : undefined;
+      return open?.type === "card" ? { ...item, last4: lastDigits(open.number) } as StoredCredential : item;
+    });
+    await writeFileAtomic(backupFile(dataDir), await readFile(vaultFile(dataDir), "utf-8"), 0o600);
+    await saveVault(dataDir, next);
+    await rm(backupFile(dataDir), { force: true });
+  } catch (err) {
+    log.warn(`[vault] could not add the last digits of the cards: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export async function unlockVault(dataDir: string, pin: string, now = Date.now()): Promise<VaultStatus> {
   assertPinFormat(pin);
   return withPathLock(lockoutFile(dataDir), async () => {
     const verified = await verifyPinLocked(dataDir, pin, now);
-    await withPathLock(vaultFile(dataDir), () => recoverVaultBackup(dataDir, verified.key, false));
+    await withPathLock(vaultFile(dataDir), async () => {
+      await recoverVaultBackup(dataDir, verified.key, false);
+      await addLastDigits(dataDir, verified.key);
+    });
     await writeLockout(dataDir, { failures: 0, lockedUntil: 0 });
     setUnlockedKey(dataDir, verified.key);
     return vaultStatus(dataDir, now);

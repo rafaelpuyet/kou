@@ -2,7 +2,7 @@
 // one-way migration from the legacy KOU_VAULT_KEY vault, including rollback.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { describe, it } from "node:test";
 import { withDir, withEnv, withVaultKey } from "../testing/toolkit.js";
@@ -108,6 +108,25 @@ describe("the PIN vault", () => {
         ].sort());
       }),
     ));
+
+  it("gives the cards of an earlier version their last digits when it opens", () =>
+    withEnv({ KOU_VAULT_KEY: undefined }, () =>
+      withDir("kou-vault-digits-", async (dir) => {
+        await createPin(dir, "123456");
+        const card = await addCredential(dir, CARD);
+        const login = await addCredential(dir, LOGIN);
+        const saved = await loadVault(dir);
+        const before = saved.map((item) => {
+          const { last4: _last4, ...earlier } = { last4: undefined, ...item };
+          return earlier;
+        });
+        await writeFile(vaultFile(dir), JSON.stringify(before));
+        lockVault(dir);
+        await unlockVault(dir, "123456");
+        assert.deepEqual(await loadVault(dir), saved);
+        assert.deepEqual(await readdir(dirname(vaultFile(dir))).then((files) => files.filter((file) => /bak|backup/.test(file))), []);
+        assert.deepEqual([await getCredential(dir, card.id), await getCredential(dir, login.id)], [{ ...CARD, id: card.id }, { ...LOGIN, id: login.id }]);
+      })));
 
   it("keeps credentials saved during a PIN change and undoes a change cut before the new PIN was stored", () =>
     withEnv({ KOU_VAULT_KEY: undefined }, () =>

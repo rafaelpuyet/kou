@@ -132,6 +132,8 @@ export interface PushEvent {
   recipientsShortened: boolean;
   noticeCode: string;
   noticeParams: TextParams;
+  noticeId: number;
+  result: string;
   requestId: string;
   side: string;
   expiresAt: string;
@@ -314,6 +316,8 @@ export function parsePushEvent(raw: unknown): PushEvent {
     recipientsShortened: json.recipientsShortened === true,
     noticeCode: kind === "notice" ? str(json.code) : "",
     noticeParams: kind === "notice" ? parseParams(json.params) : {},
+    noticeId: num(json.noticeId),
+    result: str(json.result),
     requestId: str(json.requestId),
     side: str(json.side),
     expiresAt: instantString(json.expiresAt),

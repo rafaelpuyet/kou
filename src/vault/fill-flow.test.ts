@@ -367,6 +367,40 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.equal(await (await session.getPage()).frames()[1]?.locator("input").inputValue(), "");
   });
 
+  it("counts a card typed in two steps as one payment and tells how it ended", async () => {
+    asked = [];
+    await open("/card-number");
+    const first = await fill(ids["card"]);
+    await open("/card-rest");
+    const second = await fill(ids["card"]);
+    const records = await Promise.all(asked.map(({ vault: request }) => request?.used));
+    assert.deepEqual([first["status"], second["status"], records], ["partial", "partial", [ids["card"], null]]);
+    assert.deepEqual([typeof first["payment"], second["payment"], asked[0]?.vault?.payment], ["string", first["payment"], first["payment"]]);
+    await open("/card-rest");
+    assert.notEqual((await fill(ids["card"]))["payment"], first["payment"], "a finished payment is not continued");
+
+    await open("/card-number");
+    const start = await fill(ids["card"]);
+    await open("/card-rest");
+    whileAsking = () => { asked.at(-1)?.vault?.choose(ids["old-card"] ?? ""); };
+    const other = await fill(ids["card"]);
+    whileAsking = () => undefined;
+    assert.notEqual(other["payment"], start["payment"], "another card is another payment");
+    assert.deepEqual([await asked.at(-1)?.vault?.used, asked.at(-1)?.vault?.payment], [ids["old-card"], other["payment"]], "and it is told");
+
+    const told: unknown[][] = [];
+    const ctx = { ...vaultCtx(dir, approver), settledPayment: (...ending: unknown[]) => { told.push(ending); return ending[0] === first["payment"]; } };
+    const end = (payment: unknown) => runVault(ctx, session, { action: "result", payment, result: "rejected", reason: "Not enough funds" });
+    assert.deepEqual(await end(first["payment"]), { status: "told" });
+    assert.match(String((await end("other"))["error"]), /not in the chat/);
+    assert.deepEqual(told[0], [first["payment"], "rejected", "Not enough funds"]);
+    await open("/card-number");
+    const failed = await fill(ids["card"]);
+    await end(failed["payment"]);
+    await open("/card-rest");
+    assert.notEqual((await fill(ids["card"]))["payment"], failed["payment"], "one that ended is not continued");
+  });
+
   it("fills a login in two steps and a user name only its place identifies", async () => {
     await open("/two-step");
     const first = await fill(ids["login"]);

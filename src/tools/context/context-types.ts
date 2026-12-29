@@ -58,6 +58,8 @@ export interface ToolContext {
   computer?: ComputerController;
   sendRef?: SendRef;
   startCall?: import("../call.js").StartCall;
+  /** Tells the chat what became of a payment; false when it does not know that payment. */
+  settledPayment?: (payment: string, result: import("@kou/protocol").PaymentResult, reason?: string) => boolean;
   /** Fallback outside a run; inside one the run scope's target wins. */
   askRef?: AskRef;
   viewRef?: import("../run-scope.js").ViewRef;
@@ -89,9 +91,9 @@ export interface PreApprovalRequest {
   shown?: unknown;
   /** The external tool behind `mcp`, in its own words. */
   about?: { name: string; description?: string };
-  /** A saved account or card, and how the person picks another of those offered; false when it was not.
+  /** A saved account or card, and how the person picks another of those offered; false when it was not. `payment` names it for what is told later.
    * `automatic`: the person already allowed this use, so it is not asked. `used`: which one was used, once it happened, or null. */
-  vault?: { use: VaultUse; automatic: boolean; used: Promise<string | null>; choose: (credentialId: string, automatic?: boolean) => boolean };
+  vault?: { use: VaultUse; automatic: boolean; used: Promise<string | null>; payment?: string; choose: (credentialId: string, automatic?: boolean) => boolean };
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;

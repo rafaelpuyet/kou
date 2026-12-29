@@ -2,7 +2,7 @@ import { it } from "node:test";
 import { sign } from "node:crypto";
 import assert from "node:assert/strict";
 import { withDir } from "../../testing/toolkit.js";
-import { getCredential, lockVault } from "../../vault/store.js";
+import { addCredential, getCredential, lockVault } from "../../vault/store.js";
 import { auth, deviceKey, post, rig } from "../push-test-helpers.js";
 
 it("manages the PIN vault over the authenticated API without leaking secrets", () =>
@@ -184,6 +184,15 @@ it("edits a saved item with the PIN, keeping what was left empty and its rule", 
       assert.equal(await send("/vault/credentials/auto", { id, auto: null }), 200);
       const { auto: _rule, ...asking } = kept;
       assert.deepEqual(await getCredential(dir, id), { ...asking, password: "new pass" });
+
+      const card = { type: "card", title: "Visa", number: "4111 1111 1111 1111", expiry: "05/99", cvv: "123" };
+      for (const wrong of [{ number: "4111 1111 1111 1112" }, { number: "4111" }, { expiry: "05/20" }, { expiry: "13/99" }]) {
+        assert.equal(await send("/vault/credentials", { ...card, ...wrong }), 400, JSON.stringify(wrong));
+      }
+      assert.equal(await send("/vault/credentials", card), 200);
+      const old = await addCredential(dir, { type: "card", title: "Old", number: "4111111111111112", month: 5, year: 2020, cvv: "123" });
+      assert.equal(await send("/vault/credentials/update", { id: old.id, title: "Older", expiry: "05/20", pin }), 200, "what was saved before is not questioned");
+      assert.equal(await send("/vault/credentials/update", { id: old.id, expiry: "06/20", pin }), 400);
     } finally {
       r.close();
     }
@@ -322,13 +331,26 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       const { type, site, accounts } = vault.use;
       const alone = r.channel.requestApproval("owner", {
         tool: "vault", args: { action: "fill", type: "card", requiresDeviceSignature: true }, reason: "card",
-        vault: { ...vault, automatic: true, used: Promise.resolve("a"), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
+        vault: { ...vault, automatic: true, payment: "p1", used: Promise.resolve("a"), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
       });
       assert.equal(await alone, "once", "already allowed: told, not asked");
       await new Promise(setImmediate);
       const told = r.channel.events.since(0).at(-1);
       assert.ok(told?.kind === "notice");
-      assert.deepEqual([told.code, told.params], ["vault.card", { title: "Visa", site: "example.com", shop: "Lamps", amount: 20, currency: "USD" }]);
+      assert.deepEqual([told.code, told.params], ["vault.card", { title: "Visa", site: "example.com", shop: "Lamps", amount: 20, currency: "USD", payment: "p1" }]);
+      const inHistory = async () => {
+        const { messages } = (await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as { messages: Array<{ id: number; params?: Record<string, unknown> }> };
+        const { result, reason } = messages.find((message) => message.id === told.id)?.params ?? {};
+        return [result, reason];
+      };
+      assert.equal(r.channel.settledPayment("p2", "paid"), false, "a payment nobody saw");
+      assert.deepEqual(await inHistory(), [undefined, undefined]);
+      assert.equal(r.channel.settledPayment("p1", "rejected", "Not enough funds"), true);
+      assert.deepEqual(await inHistory(), ["rejected", "Not enough funds"]);
+      assert.equal(r.channel.settledPayment("p1", "paid"), true);
+      assert.deepEqual(await inHistory(), ["paid", undefined], "the last thing known counts");
+      const live = r.channel.events.since(told.id).filter((event) => event.kind === "payment");
+      assert.deepEqual(live.map((event) => event.kind === "payment" && [event.noticeId, event.result]), [[told.id, "rejected"], [told.id, "paid"]]);
     } finally {
       r.close();
     }

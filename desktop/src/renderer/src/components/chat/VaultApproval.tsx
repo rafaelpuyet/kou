@@ -114,18 +114,18 @@ export function VaultApproval({
         {accounts.map((card, index) => (
           // biome-ignore lint/a11y/useSemanticElements: a card is picked like a radio and drawn like a card
           <button key={card.id} type="button" role="radio" aria-checked={card.id === picked} tabIndex={card.id === picked ? 0 : -1}
-            disabled={!onPick && card.id !== picked} style={{ background: tintOf(card.title) }} onClick={() => onPick?.(card.id)}
+            disabled={!onPick && card.id !== picked} style={{ background: tintOf(card.title + (card.last4 ?? "")) }} onClick={() => onPick?.(card.id)}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" || event.key === "ArrowDown") step(index, 1);
               else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(index, -1);
               else return;
               event.preventDefault();
             }}>
-            <span>{card.title}</span>
             <span>
-              {card.last4 ? `•••• ${card.last4}` : ""}
-              {accounts.length > 1 && card.id === picked && <Icon name="check" size={16} />}
+              {card.title}
+              {accounts.length > 1 && <i>{card.id === picked && <Icon name="check" size={14} />}</i>}
             </span>
+            <span>{card.last4 ? `•••• ${card.last4}` : "••••"}</span>
           </button>
         ))}
       </div>
@@ -153,15 +153,27 @@ export function UseAnswer({ use, picked, text, allowed }: { use: VaultUse; picke
 export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"]> }) {
   const { t, locale } = useI18n();
   const saved = use.last4 ? `${use.title} •••• ${use.last4}` : use.title;
+  const alone = use.amount === null && !use.asked;
   const said = t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site });
   return (
     <div className="chat-card use-record">
       <Mark name={use.name} logo={use.logo} />
       <div>
-        <b>{use.name}</b>
-        <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>
+        <b>{alone ? t("approval.enteredAlone", { site: use.site }) : use.name}</b>
+        {!alone && <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>}
+        {use.payment && use.payment.result !== "paid" && use.payment.reason && <small>{use.payment.reason}</small>}
       </div>
-      {use.amount !== null && <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>}
+      {use.amount !== null && (
+        <div className="use-end">
+          <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>
+          {use.payment && (
+            <span className={`use-state is-${use.payment.result}`} role="status">
+              {use.payment.result !== "unknown" && <Icon name={use.payment.result === "paid" ? "check" : "x"} size={14} />}
+              {t(`payment.${use.payment.result}`)}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Page } from "patchright";
 import { redact } from "../logger.js";
 import { keepIcon, pictureOf } from "./picture.js";
+import { lastDigits } from "./crypto.js";
 import { extractBaseDomain, getCredential, loadVault, loginsForSite } from "./store.js";
 import type { StoredCredential } from "./types.js";
 
@@ -39,8 +40,6 @@ export interface VaultUse {
 
 const PICTURES = 6;
 
-export const lastDigits = (number: string): string => number.replace(/\D/g, "").slice(-4);
-
 async function siteLogo(page: Page, site: string): Promise<string | undefined> {
   const icons = await page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"], link[rel="apple-touch-icon"]'))
@@ -57,10 +56,13 @@ async function accountsFor(dataDir: string, chosen: StoredCredential, site: stri
   const here = open && chosen.type === "login" ? await loginsForSite(dataDir, site) : undefined;
   const others = (await loadVault(dataDir)).filter((item) =>
     item.id !== chosen.id && item.type === chosen.type && (item.type === "card" || here?.has(item.id) === true));
-  return Promise.all([chosen, ...others].map(async ({ id, title, type }) => {
+  return Promise.all([chosen, ...others].map(async (stored) => {
+    const { id, title, type } = stored;
+    if (type === "login") return { id, title };
     // With the vault locked only what is used without asking opens.
-    const card = type === "card" ? await getCredential(dataDir, id).catch(() => null) : null;
-    return { id, title, ...(card?.type === "card" ? { last4: lastDigits(card.number) } : {}) };
+    const card = stored.last4 === undefined ? await getCredential(dataDir, id).catch(() => null) : null;
+    const last4 = card?.type === "card" ? lastDigits(card.number) : stored.last4;
+    return { id, title, ...(last4 !== undefined ? { last4 } : {}) };
   }));
 }
 

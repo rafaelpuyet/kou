@@ -45,7 +45,7 @@ export interface EncryptedField {
   data: string;
 }
 
-/** Only id/title/type stay readable, so the agent can list and identify without the key. */
+/** Only id/title/type, and the last digits of a card, stay readable, so the agent can list and identify without the key. */
 export interface StoredLoginCredential extends Omit<LoginCredential, "password" | "identifier" | "domain" | "auto"> {
   identifier: EncryptedField;
   domain: EncryptedField;
@@ -56,6 +56,8 @@ export interface StoredLoginCredential extends Omit<LoginCredential, "password" 
 
 /** Card with number, CVV and expiry encrypted. */
 export interface StoredCardCredential extends Omit<CardCredential, "number" | "cvv" | "month" | "year" | "domain" | "auto"> {
+  /** How the person tells their cards apart. Missing until the vault opens once after an update. */
+  last4?: string;
   number: EncryptedField;
   cvv: EncryptedField;
   month: EncryptedField;

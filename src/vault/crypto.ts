@@ -156,6 +156,8 @@ export function resealCredential(stored: StoredCredential, from: Buffer, to: Buf
   return { ...sealCredential(openCredential(stored, from, allowLegacy), to), ...(auto !== undefined ? { auto } : {}) } as StoredCredential;
 }
 
+export const lastDigits = (number: string): string => number.replace(/\D/g, "").slice(-4);
+
 export function sealCredential(credential: Credential, key: Buffer): StoredCredential {
   const id = credential.id;
   if (credential.type === "login") {
@@ -170,6 +172,7 @@ export function sealCredential(credential: Credential, key: Buffer): StoredCrede
   const { number, cvv, month, year, domain, auto: _auto, ...clear } = credential;
   return {
     ...clear,
+    last4: lastDigits(number),
     number: sealField(key, id, "number", number),
     cvv: sealField(key, id, "cvv", cvv),
     month: sealField(key, id, "month", String(month)),
@@ -189,7 +192,7 @@ export function openCredential(stored: StoredCredential, key: Buffer, allowLegac
       password: openField(key, stored.id, "password", password, allowLegacy),
     };
   }
-  const { number, cvv, month, year, domain, auto: _auto, ...clear } = stored;
+  const { number, cvv, month, year, domain, auto: _auto, last4: _last4, ...clear } = stored;
   return {
     ...clear,
     number: openField(key, stored.id, "number", number, allowLegacy),

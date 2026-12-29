@@ -5,7 +5,7 @@ import type { AutoUse, Credential } from "./types.js";
 import type { Purchase } from "./use.js";
 
 /** A payment typed in two steps of the same page counts once. */
-const SAME_PAYMENT_MS = 15 * 60_000;
+export const SAME_PAYMENT_MS = 15 * 60_000;
 const READ_TIMEOUT_MS = 5_000;
 
 export interface AutoRule {

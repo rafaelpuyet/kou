@@ -165,7 +165,7 @@ export function noticeText(code: string, params: Params, fallback: string): stri
     case "routine.exhausted":
       return withCause(translateNow("notice.routineExhausted", { job: param(params, "job") }), params);
     case "vault.login":
-      return translateNow("notice.entered", { site: param(params, "site"), title: param(params, "title") });
+      return translateNow("notice.entered", { site: param(params, "site") });
     case "vault.card":
       return translateNow("notice.paid", {
         shop: param(params, "shop"),

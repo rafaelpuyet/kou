@@ -1,14 +1,16 @@
 // Credential tool: the agent lists and fills credentials without ever seeing a secret.
 // Every fill stops at a human approval before anything is typed.
+import { randomUUID } from "node:crypto";
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
+import { type PaymentResult, PaymentResultSchema } from "@kou/protocol";
 import { z } from "zod";
 import type { FieldClassifier } from "../vault/detector.js";
 import { typeIntoField, valueForField } from "../vault/inject.js";
 import { locateFields } from "../vault/locate.js";
 import { changeAuto, extractBaseDomain, getCredential, loadVault, loginsForSite, opensAlone, vaultAccess, vaultLockedMessage } from "../vault/store.js";
 import type { Credential } from "../vault/types.js";
-import { type Payment, paysAlone, reservePayment, settlePayment } from "../vault/auto.js";
+import { type Payment, SAME_PAYMENT_MS, paysAlone, reservePayment, settlePayment } from "../vault/auto.js";
 import { describeUse, shopOf, type Purchase } from "../vault/use.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
@@ -16,6 +18,7 @@ import type { ToolContext } from "./context/context.js";
 import type { BrowserSession } from "./browser/browser.js";
 
 const NO_PIN = "the vault has no PIN yet; the person has to create one in Settings";
+const NEXT = "Once you know how the payment ended, call `result` with this `payment`: until then the person sees it as not confirmed.";
 const LOAD_TIMEOUT_MS = 15_000;
 const FRAMES_TIMEOUT_MS = 5_000;
 
@@ -34,6 +37,18 @@ const PURCHASE = z.object({
 });
 
 type Fill = { credentialId?: string; purpose?: string; purchase?: Purchase };
+type Result = { payment?: string; result?: PaymentResult; reason?: string };
+
+/** A card typed in part, whose missing fields the page may ask for in a next step. */
+interface Started {
+  payment: string;
+  key: string;
+  left: string[];
+  card: string;
+  at: number;
+}
+/** Of each browser, by tab owner: the tool itself is built again for every run. */
+const startedIn = new WeakMap<BrowserSession, Map<string, Started>>();
 
 export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool {
   return tool({
@@ -44,20 +59,34 @@ export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool
       "unless they allowed that one to be used without asking, and types it into the page's fields. An account works only on the site it was saved for; a card " +
       "works on any payment page and needs `purchase`, because the person decides on that amount. The person may pick another " +
       "saved account or card, and the result says which with `used`. Every approval takes their PIN, so a locked vault is normal: call `fill` anyway. The result says which fields " +
-      "were `filled` and which are `missing`. It never submits: press the button yourself and check the result.",
+      "were `filled` and which are `missing`. It never submits: press the button yourself and check the result. After paying with a card, `result` tells the person how it ended.",
     inputSchema: zodSchema(
       z.object({
-        action: z.enum(["list", "fill"]),
+        action: z.enum(["list", "fill", "result"]),
         credentialId: z.string().optional().describe("Credential id from `list` (required for 'fill')"),
         purpose: z.string().max(120).optional().describe("For an account: what you will do there, as a short sentence in the person's language, such as 'To see how much you owe this month.'"),
         purchase: PURCHASE.optional().describe("Required to fill a card: what is being paid, exactly as the page shows it"),
+        payment: z.string().max(40).optional().describe("For `result`: the `payment` that filling the card returned"),
+        result: PaymentResultSchema.optional().describe("For `result`: `paid` only if the page confirms the charge, `rejected` if it was not charged, `unknown` if the page does not make it clear. Tell it again if you learn more later"),
+        reason: z.string().max(120).optional().describe("For `result`, unless it was paid: what the page said, short and in the person's language"),
       }),
     ),
-    execute: async (input: Fill & { action: "list" | "fill" }) =>
+    execute: async (input: Fill & Result & { action: "list" | "fill" | "result" }) =>
       input.action === "list"
         ? gated("vault", ctx, { action: "list" }, () => list(ctx, session))
-        : await fill(ctx, session, input),
+        : input.action === "result"
+          ? gated("vault", ctx, { action: "result" }, () => tellResult(ctx, session, input))
+          : await fill(ctx, session, input),
   });
+}
+
+function tellResult(ctx: ToolContext, session: BrowserSession, { payment, result, reason }: Result): Promise<unknown> {
+  if (payment === undefined || result === undefined) throw new Error("vault 'result' requires payment and result");
+  const started = startedIn.get(session);
+  for (const [tab, step] of started ?? []) if (step.payment === payment) started?.delete(tab);
+  return Promise.resolve(ctx.settledPayment?.(payment, result, reason?.trim() || undefined) === true
+    ? { status: "told" }
+    : { error: "that payment is not in the chat; tell the person how it ended yourself" });
 }
 
 /** Only the identity crosses the tool boundary: the saved domain stays sealed. */
@@ -163,6 +192,13 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
   const payment = paymentOf(found);
   const credential = early !== undefined && "credential" in early ? early.credential : undefined;
   const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page) !== null));
+  const same = stored.type === "card" && purchase ? `${purchase.currency} ${purchase.amount} ${payment?.shop}` : undefined;
+  const started = startedIn.get(session) ?? new Map<string, Started>();
+  startedIn.set(session, started);
+  const before = started.get(key);
+  // The next step of the same payment is not another one.
+  const step = before !== undefined && before.key === same && before.card === id && Date.now() - before.at < SAME_PAYMENT_MS
+    && payment?.parts.every((part) => before.left.includes(part)) ? before : undefined;
   let remember = false;
   let told = (_used: string | null): void => undefined;
   const happened = new Promise<string | null>((resolve) => { told = resolve; });
@@ -176,6 +212,11 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     chosen = picked;
     remember = always && stored.type === "login";
     return true;
+  };
+  const newPayment = (): string => randomUUID().slice(0, 8);
+  const request = {
+    use, choose, automatic, used: happened,
+    ...(same !== undefined ? { payment: step?.payment ?? newPayment() } : {}),
   };
   return gated("vault", ctx, args, async () => {
     const locked = automatic ? null : await vaultLockedMessage(ctx.dataDir);
@@ -223,14 +264,23 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     }
     const result = outcome(parts, refused);
     const used = typed.size > 0;
-    told(used && counted?.before === undefined ? chosen : null);
+    // Another card, or one the limits count as new, is another payment and is told.
+    const continues = counted !== undefined ? counted.before !== undefined : step !== undefined && step.card === chosen;
+    if (step !== undefined && !continues) request.payment = newPayment();
+    const reference = request.payment;
+    told(used && !continues ? chosen : null);
+    if (used && same !== undefined && reference !== undefined) {
+      const left = [...parts.keys()].filter((part) => !typed.has(part) && (!continues || (step?.left.includes(part) ?? true)));
+      if (left.length > 0) started.set(key, { payment: reference, key: same, left, card: chosen, at: Date.now() });
+      else started.delete(key);
+    }
     if (counted !== undefined) {
       await settlePayment(ctx.dataDir, chosen, counted, used ? [...parts.keys()].filter((part) => !typed.has(part)) : null);
     } else if (remember && used) {
       await changeAuto(ctx.dataDir, chosen, () => ({}));
     }
-    return { ...result, ...(chosen === id ? {} : { used: credential.title }) };
-  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose, automatic, used: happened } });
+    return { ...result, ...(used && same !== undefined ? { payment: reference, next: NEXT } : {}), ...(chosen === id ? {} : { used: credential.title }) };
+  }, { shown: { title: stored.title, site, ...receiver }, vault: request });
 }
 
 function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): Record<string, unknown> {

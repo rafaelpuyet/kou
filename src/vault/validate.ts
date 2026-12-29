@@ -1,15 +1,7 @@
 // Shared field validation and normalization for credentials coming from HTTP or forms.
+import { cardExpired, parseCardExpiry, validCardNumber } from "@kou/protocol";
 import { extractBaseDomain, VaultError } from "./store.js";
 import type { Credential, NewCredential } from "./types.js";
-
-export function parseExpiry(raw: string): { month: number; year: number } | null {
-  const m = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(raw.trim());
-  if (m === null) return null;
-  const month = Number(m[1]);
-  if (month < 1 || month > 12) return null;
-  const digits = m[2] ?? "";
-  return { month, year: digits.length === 2 ? 2000 + Number(digits) : Number(digits) };
-}
 
 export function invalidDomain(value: string): boolean {
   return extractBaseDomain(value) === "";
@@ -47,16 +39,19 @@ export function normalizeLoginInput(body: Record<string, unknown>): Extract<NewC
   return { type: "login", title, identifier, password, domain };
 }
 
-export function normalizeCardInput(body: Record<string, unknown>): Extract<NewCredential, { type: "card" }> {
+/** What was already `saved` is not questioned again: an earlier version accepted it. */
+export function normalizeCardInput(body: Record<string, unknown>, saved?: Extract<Credential, { type: "card" }>): Extract<NewCredential, { type: "card" }> {
   const title = titleField(body["title"]);
   const number = stringField(body["number"], "number").trim();
-  if (!/^\d[\d\s-]{7,}$/.test(number)) throw invalid("invalid card number");
-  const expiry = parseExpiry(stringField(body["expiry"], "expiry"));
+  if (number !== saved?.number && !validCardNumber(number)) throw invalid("invalid card number");
+  const expiry = parseCardExpiry(stringField(body["expiry"], "expiry"));
   if (expiry === null) throw invalid("invalid expiry: use MM/YY or MM/YYYY");
+  const same = expiry.month === saved?.month && expiry.year === saved.year;
+  if (!same && cardExpired(expiry)) throw invalid("the card has expired");
   const cvv = stringField(body["cvv"], "cvv").trim();
   if (!/^\d{3,4}$/.test(cvv)) throw invalid("invalid CVV");
   // Older clients still send a domain; a card belongs to no site.
-  return { type: "card", title, number, month: expiry.month, year: expiry.year, cvv };
+  return { type: "card", title, number: number.replace(/[\s-]/g, ""), month: expiry.month, year: expiry.year, cvv };
 }
 
 /** What was left empty stays as it is saved. */
@@ -64,5 +59,5 @@ export function normalizeChanges(saved: Credential, body: Record<string, unknown
   const typed = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined && value !== ""));
   return saved.type === "login"
     ? normalizeLoginInput({ ...saved, ...typed })
-    : normalizeCardInput({ ...saved, expiry: `${saved.month}/${saved.year}`, ...typed });
+    : normalizeCardInput({ ...saved, expiry: `${saved.month}/${saved.year}`, ...typed }, saved);
 }
