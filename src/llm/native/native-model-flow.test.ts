@@ -11,13 +11,14 @@ import { z } from "zod";
 import { withFallback } from "../fallback.js";
 import { runContinue, runOnce } from "../loop.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeRequest, type NativeToolResult } from "./client.js";
+import { SupersededInterrupt } from "../../gateway/gateway-notices.js";
 import { withProviderSessionKey } from "../../tools/run-scope.js";
 import { nativeModel } from "./model.js";
 
 type Call = NativeEvent[] | Error;
 
 function fakeClient(calls: Call[], resumes = false) {
-  const seen = { started: [] as NativeRequest[], answered: [] as NativeToolResult[][], resumed: [] as unknown[], closed: 0, asked: 0 };
+  const seen = { started: [] as NativeRequest[], answered: [] as NativeToolResult[][], resumed: [] as unknown[], closed: 0, asked: 0, cut: 0 };
   const client: NativeClient = {
     id: "claude",
     label: "Example client",
@@ -27,15 +28,17 @@ function fakeClient(calls: Call[], resumes = false) {
     start(request) {
       seen.started.push(request);
       let closed = false;
+      let stop: (() => void) | undefined;
       return {
         async *read() {
           const call = calls[seen.asked++] ?? [];
           if (call instanceof Error) throw call;
           yield* call;
+          if (call.at(-1)?.type !== "finish") await new Promise<void>((resolve) => { stop = resolve; });
         },
         answer: (results) => { seen.answered.push(results); },
-        ...(resumes ? { resume: (added, results) => { seen.resumed.push([added.map((m) => m.role), results.map((r) => r.id)]); return !closed; } } : {}),
-        close: () => { if (!closed) { closed = true; seen.closed += 1; } },
+        ...(resumes ? { resume: (added, results) => { seen.resumed.push([added.map((m) => m.role), results.map((r) => r.id)]); return !closed; }, interrupt: () => { seen.cut += 1; stop?.(); return true; } } : {}),
+        close: () => { stop?.(); if (!closed) { closed = true; seen.closed += 1; } },
       };
     },
   };
@@ -113,6 +116,29 @@ describe("an official client as a model", () => {
     await runOnce({ model: withUsageCapture(model, { dataDir: dir, provider: "example", modelId: "big" }), messages, tools: { look_up: lookUp } });
     assert.equal(readFileSync(join(dir, "usage.jsonl"), "utf8").trim().split("\n").length, 2);
   }));
+
+  it("stops a chat that a new message cuts without losing its client, and closes what was cut for another reason", async () => {
+    const more = { role: "user" as const, content: "and now?" };
+    const done: NativeEvent[] = [{ type: "text", delta: "done" }, { type: "finish", reason: "stop" }];
+    for (const [reason, key, kept] of [[new SupersededInterrupt(), "chat:example", true], [new Error("no activity"), "chat:example", false], [new SupersededInterrupt(), "worker:example", false]] as const) {
+      const { seen, model } = fakeClient([[{ type: "text", delta: "I am writ" }], done, [askTool("a", "one"), { type: "finish", reason: "tool-calls" }], done], true);
+      const stop = new AbortController();
+      const slow = tool({ inputSchema: zodSchema(z.object({ q: z.string() })), execute: async () => { setImmediate(() => cut.abort(reason)); await new Promise((resolve) => cut.signal.addEventListener("abort", resolve, { once: true })); return "late"; } });
+      let cut = stop;
+      const ask = (history: ModelMessage[]) => withProviderSessionKey(key, () => runOnce({ model, messages: history, tools: { look_up: slow }, stopWhen: stepCountIs(2), abortSignal: cut.signal }));
+      setTimeout(() => stop.abort(reason), 50);
+      await assert.rejects(ask(messages));
+      cut = new AbortController();
+      await ask([...messages, more]);
+      assert.deepEqual([seen.started.length, seen.cut, seen.resumed], kept ? [1, 1, [[["user"], []]]] : [2, 0, []]);
+      if (!kept) continue;
+      const history: ModelMessage[] = [...messages, more, { role: "assistant", content: "done" }, more];
+      await assert.rejects(ask(history));
+      cut = new AbortController();
+      await ask([...history, more]);
+      assert.deepEqual([seen.started.length, seen.cut, seen.resumed.at(-1)], [1, 1, [["user"], ["a"]]], "a client that waits for a tool has nothing to stop");
+    }
+  });
 
   it("closes the client when the person stops the turn while a tool runs", async () => {
     const { seen, model } = fakeClient([[askTool("a", "one"), { type: "finish", reason: "tool-calls" }]]);

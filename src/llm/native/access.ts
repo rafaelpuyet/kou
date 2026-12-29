@@ -66,11 +66,12 @@ export function clientModel(client: NativeClient, modelId: string): LanguageMode
       const refused = clientDisabled(client);
       if (refused !== undefined) throw nativeError(client.id, "not-allowed", refused);
       const session = client.start(request);
-      const { resume } = session;
+      const { resume, interrupt } = session;
       const tracked: NativeSession = {
         read: () => session.read(),
         answer: (results) => session.answer(results),
         ...(resume === undefined ? {} : { resume: (messages, results) => clientDisabled(client) === undefined && resume.call(session, messages, results) }),
+        ...(interrupt === undefined ? {} : { interrupt: () => interrupt.call(session) }),
         close: () => { live.delete(tracked); session.close(); },
       };
       live.set(tracked, client.id);

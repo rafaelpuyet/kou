@@ -1,6 +1,6 @@
 // The private configuration Grok runs with: nothing of the person's but their sign-in, which the client reads itself.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -48,18 +48,21 @@ export interface GrokHome {
   work: string;
   env: Record<string, string>;
   /** Writes a conversation as the client keeps its own and returns its id. */
-  save: (conversation: { model: string; system: string; messages: LanguageModelV4Prompt }) => string;
+  save: (conversation: { model: string; system: string; messages: LanguageModelV4Prompt }) => Promise<string>;
   remove: (sessionId: string) => void;
 }
 
 const inUse = new Set<string>();
+/** Folders on their way out: a chat that goes on at once waits for its own. */
+const leaving = new Map<string, Promise<void>>();
 
 /** The service finds its cache by this id, so a conversation keeps its own from one message to the next. */
-function sessionIdFor(model: string, system: string): string {
+async function sessionIdFor(model: string, system: string, folderOf: (id: string) => string): Promise<string> {
   const key = currentProviderSessionKey();
   const hash = createHash("sha256").update(JSON.stringify([key, model, system])).digest("hex");
   const own = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
-  const id = key === undefined || inUse.has(own) ? randomUUID() : own;
+  if (key !== undefined) await leaving.get(own);
+  const id = key === undefined || inUse.has(own) || existsSync(folderOf(own)) ? randomUUID() : own;
   inUse.add(id);
   return id;
 }
@@ -80,8 +83,8 @@ export function grokHome(): GrokHome {
       HOME: home, USERPROFILE: home, GROK_HOME: home,
       GROK_AUTH_PATH: env["GROK_AUTH_PATH"] ?? join(env["GROK_HOME"] ?? join(homedir(), ".grok"), "auth.json"),
     }),
-    save({ model, system, messages }) {
-      const sessionId = sessionIdFor(model, system);
+    async save({ model, system, messages }) {
+      const sessionId = await sessionIdFor(model, system, folderOf);
       const lines = [{ type: "system", content: system }, ...historyOf(messages)];
       const now = new Date().toISOString();
       mkdirSync(folderOf(sessionId), { recursive: true });
@@ -95,7 +98,11 @@ export function grokHome(): GrokHome {
       return sessionId;
     },
     remove: (sessionId) => {
-      void rm(folderOf(sessionId), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => undefined).finally(() => inUse.delete(sessionId));
+      const gone = rm(folderOf(sessionId), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => undefined).finally(() => {
+        inUse.delete(sessionId);
+        if (leaving.get(sessionId) === gone) leaving.delete(sessionId);
+      });
+      leaving.set(sessionId, gone);
     },
   };
 }

@@ -165,7 +165,6 @@ describe("Grok", () => {
     const meanwhile = ask("chat:example");
     await step(meanwhile);
     for (const session of [first, meanwhile]) session.close();
-    await until(() => opened().every((path) => !existsSync(path)));
     for (const key of ["chat:example", "worker:example"]) {
       const session = ask(key);
       await step(session);

@@ -20,9 +20,10 @@ const note = (method, params, turnId = "now") => send({ method, params: { ...par
 const open = new Set();
 let step = 0;
 function model() {
-  const { events = [], asks = [], error } = plan.steps[step++];
+  const { events = [], asks = [], error, goesOn } = plan.steps[step++];
   for (const [method, params] of events) note(method, params);
   if (error) return note("turn/completed", { turn: { status: "failed", error } });
+  if (goesOn) return;
   for (const ask of asks) { open.add(ask.id); send(ask); }
   if (asks.length === 0) note("turn/completed", { turn: { status: "completed", error: null } });
 }
@@ -39,6 +40,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     for (const item of message.params.items) note("rawResponseItem/completed", { item }, "before");
   }
   else if (message.method === "turn/start") { send({ id: message.id, result: {} }); note("turn/started", { turn: { id: "now" } }); model(); }
+  else if (message.method === "turn/interrupt") {
+    note("item/agentMessage/delta", { itemId: "late", delta: "late" });
+    note("turn/completed", { turn: { status: "interrupted", error: null } });
+    send({ id: message.id, result: {} });
+  }
   else if (message.method === undefined) { open.delete(message.id); if (open.size === 0) model(); }
   else if (message.id !== undefined) send({ id: message.id, result: {} });
 });
@@ -96,6 +102,20 @@ describe("ChatGPT's client", () => {
     assert.deepEqual(replies.find((reply) => reply["id"] === 71)?.["result"], { success: true, contentItems: [{ type: "inputText", text: "seen" }, { type: "inputImage", imageUrl: "data:image/png;base64,AAAA" }] });
     assert.equal(replies.find((reply) => reply["id"] === 73)?.["result"].success, false);
     assert.ok(replies.find((reply) => reply["id"] === 72)?.["error"]);
+  }));
+
+  it("goes on in the same thread after an answer that was cut, without what was left of it", () => withDir("kou-chatgpt-", async (dir) => {
+    const { received, start } = setup(dir, { steps: [{ events: [say("one")], goesOn: true }, { events: [say("two", "m2"), end] }] });
+    const session = start();
+    const cut = session.read()[Symbol.asyncIterator]();
+    assert.deepEqual((await cut.next()).value, { type: "text", delta: "one" });
+    const rest = cut.next();
+    assert.equal(session.interrupt?.(), true);
+    assert.equal((await rest).done, true);
+    assert.equal(session.resume?.(hello, []), true);
+    assert.deepEqual((await step(session)).map((event) => event.type === "text" ? event.delta : event.type), ["two", "finish"]);
+    session.close();
+    assert.equal(received().filter((message) => message["method"] === "thread/start").length, 1);
   }));
 
   it("takes a later message into the same thread, right after the result it waited for", () => withDir("kou-chatgpt-", async (dir) => {

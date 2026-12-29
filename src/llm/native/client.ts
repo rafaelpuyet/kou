@@ -35,6 +35,8 @@ export interface NativeSession {
   answer(results: NativeToolResult[]): void;
   /** Goes on with the same conversation in a later turn, handing over first what the last calls still waited for. False when it cannot. */
   resume?(messages: LanguageModelV4Prompt, results: NativeToolResult[]): boolean;
+  /** Stops the answer under way but keeps the conversation for `resume`. False when it cannot. */
+  interrupt?(): boolean;
   /** Ends the client now, waiting or not, and removes what it left on disk. Safe to repeat. */
   close(): void;
 }

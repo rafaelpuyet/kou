@@ -80,15 +80,18 @@ async function call(name) {
   note({ result: JSON.parse((await answer.text()).split("data: ")[1]).result });
 }
 let answering;
+let prompts = 0;
 async function prompt(id) {
   let used = 0;
   if (answering !== undefined) send({ id: answering, result: { stopReason: "end_turn" } });
-  const going = answering !== undefined;
+  const going = answering !== undefined && !plan.goesOn;
   answering = id;
   if (going) return;
   for (const { text, calls = [] } of plan.steps) {
     used += 1;
     if (text) say(text, "m" + used);
+    if (plan.goesOn && ++prompts === 1) return;
+    if (plan.uncounted) continue;
     update("usage_update", { _meta: { antigravity: { turnUsage: { inputTokens: used * 50, outputTokens: used * 5, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: used } } } });
     for (const name of calls) await call(name);
   }
@@ -112,6 +115,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     send({ id: message.id, result: { sessionId, models: { availableModels: plan.models.map((modelId) => ({ modelId })) }, _meta: { antigravity: { tier: plan.tier } } } });
     update("available_commands_update", { availableCommands: plan.commands.map((name) => ({ name })) });
   }
+  else if (message.method === "session/cancel") { say("late", "m1"); send({ id: answering, result: { stopReason: "cancelled" } }); answering = undefined; }
   else if (message.method === "session/prompt") void prompt(message.id);
   else send({ id: message.id, result: {} });
 });
@@ -242,6 +246,20 @@ describe("Antigravity", () => {
     await assert.rejects(step(setup(dir, { steps: [{ calls: ["run_command"] }] }).start()), failsWith(424));
   }));
 
+  it("goes on in the same conversation after an answer that was cut, without what was left of it", () => withDir("kou-agy-", async (dir) => {
+    const { received, start } = setup(dir, { goesOn: true, steps: [{ text: "one" }] });
+    const session = start();
+    const cut = session.read()[Symbol.asyncIterator]();
+    assert.deepEqual((await cut.next()).value, { type: "text", delta: "one" });
+    const rest = cut.next();
+    assert.equal(session.interrupt?.(), true);
+    assert.equal((await rest).done, true);
+    assert.equal(session.resume?.(hello, []), true);
+    assert.deepEqual((await step(session)).map((event) => event.type === "text" ? event.delta : event.type), ["one", "finish"]);
+    session.close();
+    assert.equal(received().filter((message) => message["method"] === "session/new").length, 1);
+  }));
+
   it("names each failure without repeating what the service said", () => withDir("kou-agy-", async (dir) => {
     for (const [code, statusCode] of [[429, 402], [401, 401], [503, 503], [400, 403]] as const) {
       const text = `\n⚠ agent executor error: generating and executing: Error ${code}, Message: raw detail`;
@@ -249,6 +267,8 @@ describe("Antigravity", () => {
     }
     const used = "\n⚠ Individual quota reached. raw detail. Resets in 1h2m3s.\n";
     await assert.rejects(step(setup(dir, { steps: [{ text: used }] }).start()), failsWith(402), "a plan with nothing left is not an answer");
+    await assert.rejects(step(setup(dir, { uncounted: true, steps: [{ text: "⚠ Words of another version. raw detail" }] }).start()), failsWith(500), "no model said it");
+    assert.equal((await step(setup(dir, { steps: [{ text: "⚠ Careful with that" }] }).start()))[0]?.type, "text", "a model did");
     await assert.rejects(step(setup(dir, { error: -32000 }).start()), failsWith(401));
     await assert.rejects(step(setup(dir, { models: [], tier: undefined }).start()), failsWith(401));
     await assert.rejects(step(setup(dir, { models: [] }).start()), failsWith(500), "a list that did not arrive is asked again");

@@ -9,7 +9,7 @@ import { AGENT, createHome } from "./antigravity-home.js";
 import { conversationOf, promptOf, type PromptBlock } from "./antigravity-prompt.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeLimits, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
 import { EventQueue } from "./event-queue.js";
-import { findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
+import { cutInTime, findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
 import { ProgramRpc, type RpcMessage } from "./rpc.js";
 import { serveTools, type ToolServer } from "./tool-server.js";
 
@@ -123,6 +123,10 @@ class AntigravitySession implements NativeSession {
   private asking: Promise<void> = Promise.resolve();
   private asked = 0;
   private stopped = false;
+  /** The answer was cut: what the client still says of it is not for anybody. */
+  private muted = false;
+  /** Something that looks like a notice of the client, until a model call is counted. */
+  private notice = "";
 
   constructor(request: NativeRequest, options: AntigravityOptions) {
     this.run(request, options).catch((error: unknown) => this.fail((error as { statusCode?: number }).statusCode !== undefined
@@ -158,6 +162,8 @@ class AntigravitySession implements NativeSession {
 
   private async ask(prompt: PromptBlock[]): Promise<void> {
     const asked = ++this.asked;
+    this.muted = false;
+    this.notice = "";
     this.seen = this.reported = {};
     const { stopReason } = await this.program!.rpc.call("session/prompt", { sessionId: this.sessionId, prompt });
     if (asked === this.asked) this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
@@ -167,9 +173,19 @@ class AntigravitySession implements NativeSession {
   resume(messages: LanguageModelV4Prompt, results: NativeToolResult[]): boolean {
     if (this.closed || this.stopped) return false;
     const before = this.asking;
-    this.asking = this.ask(promptOf(conversationOf(messages).now));
+    const prompt = promptOf(conversationOf(messages).now);
+    this.asking = this.muted ? cutInTime(before).then(() => this.ask(prompt)) : this.ask(prompt);
     this.asking.catch((error: unknown) => this.fail(error as Error));
     if (results.length > 0) void before.then(() => this.answer(results), () => undefined);
+    return true;
+  }
+
+  interrupt(): boolean {
+    if (this.closed || this.stopped || this.sessionId === "") return false;
+    this.asked += 1;
+    this.muted = true;
+    this.events.drop();
+    this.program?.rpc.send({ method: "session/cancel", params: { sessionId: this.sessionId } });
     return true;
   }
 
@@ -204,7 +220,7 @@ class AntigravitySession implements NativeSession {
 
   /** One tool at a time: the client asks for the next once it has this result. */
   private called(names: string[], name: string, input: unknown): string | undefined {
-    if (this.closed || !names.includes(name)) return undefined;
+    if (this.closed || this.muted || !names.includes(name)) return undefined;
     const id = `call_${randomUUID()}`;
     this.events.push({ type: "tool-call", id, name, input: JSON.stringify(input) });
     this.finish("tool-calls");
@@ -229,13 +245,19 @@ class AntigravitySession implements NativeSession {
       else if (kind === "tool_call") this.replay.calls.push(String(update["toolCallId"]));
       return;
     }
+    if (this.muted && /_chunk$|^usage_update$/.test(String(kind))) return;
     if (kind === "agent_message_chunk" || kind === "agent_thought_chunk") {
       const text = String((update["content"] as { text?: unknown } | undefined)?.text ?? "");
       const failed = kind === "agent_message_chunk" ? failureIn(text) : undefined;
       if (failed !== undefined) this.fail(failed);
+      else if (kind === "agent_message_chunk" && this.seen === this.reported && (this.notice !== "" || /^\s*⚠/.test(text))) this.notice += text;
       else this.events.write(kind === "agent_thought_chunk", String(update["messageId"]), text);
     } else if (kind === "usage_update") {
       this.seen = (update["_meta"] as { antigravity?: { turnUsage?: Tokens } } | undefined)?.antigravity?.turnUsage ?? this.seen;
+      if (this.notice !== "" && this.seen !== this.reported) {
+        this.events.write(false, "notice", this.notice);
+        this.notice = "";
+      }
     } else if (kind === "available_commands_update") {
       this.ready((update["availableCommands"] as Array<{ name: string }>).map(({ name }) => name));
     } else if (kind === "tool_call" || kind === "tool_call_update") {
@@ -248,6 +270,11 @@ class AntigravitySession implements NativeSession {
 
   private finish(reason: "stop" | "tool-calls" | "length" | "content-filter"): void {
     const added = this.seen !== this.reported;
+    // No model answered: the client only told what went wrong, in words that change with its version.
+    if (this.notice !== "") {
+      this.fail(failure("failed", "Antigravity could not answer."));
+      return;
+    }
     this.events.push({ type: "finish", reason, ...(added ? { usage: usageBetween(this.reported, this.seen) } : {}) });
     this.reported = this.seen;
   }

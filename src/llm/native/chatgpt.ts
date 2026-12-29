@@ -5,7 +5,7 @@ import { ChatgptRpc, failure } from "./chatgpt-rpc.js";
 import type { NativeClient, NativeEvent, NativeFailure, NativeLimits, NativeModel, NativeRequest, NativeSession, NativeStatus, NativeToolResult } from "./client.js";
 import { MODEL_REASONING_LEVELS } from "../model-profiles.js";
 import { EventQueue } from "./event-queue.js";
-import { findProgram } from "./process.js";
+import { cutInTime, findProgram } from "./process.js";
 import type { RpcMessage } from "./rpc.js";
 
 /** Older versions ignore `isolatedDynamicTools` and would show their own tools to the model. */
@@ -65,6 +65,9 @@ class ChatgptSession implements NativeSession {
   private rpc: ChatgptRpc | undefined;
   private closed = false;
   private failed = false;
+  /** The turn that was cut, until it is over. What it still says is not for anybody. */
+  private stopping: Promise<unknown> | undefined;
+  private muted = false;
 
   constructor(request: NativeRequest, options: ChatgptOptions) {
     this.names = new Set(request.tools.map((tool) => tool.name));
@@ -111,21 +114,37 @@ class ChatgptSession implements NativeSession {
     if (this.closed || this.failed) return false;
     const input = historyItems(messages).flatMap((item) => splitTurn([item]).input);
     const added = results.length === 0
-      ? this.begin(input)
+      ? cutInTime(Promise.resolve(this.stopping)).then(() => this.begin(input))
       : this.rpc?.call("turn/steer", { threadId: this.thread, expectedTurnId: this.turn, input }).then(() => this.answer(results));
     added?.catch((error: unknown) => this.fail(error));
     return true;
   }
 
+  interrupt(): boolean {
+    if (this.closed || this.failed || this.turn === undefined || this.rpc === undefined) return false;
+    this.muted = true;
+    this.calls = 0;
+    this.counts = undefined;
+    this.asked.clear();
+    this.answers.clear();
+    this.events.drop();
+    // It may have just finished by itself.
+    this.stopping = this.rpc.call("turn/interrupt", { threadId: this.thread, turnId: this.turn }).catch(() => undefined);
+    return true;
+  }
+
   private receive({ id, method, params = {} }: RpcMessage): void {
     if (id !== undefined) {
-      if (method === "item/tool/call") {
+      if (method === "item/tool/call" && !this.muted) {
         this.asked.set(String(params["callId"]), id);
         this.settle();
       } else this.rpc?.send({ id, error: { code: -32601, message: "Not available here." } });
       return;
     }
-    if (method === "turn/started") this.turn = (params["turn"] as { id: string }).id;
+    if (method === "turn/started") {
+      this.turn = (params["turn"] as { id: string }).id;
+      this.muted = false;
+    } else if (this.muted) return;
     // The client announces the injected history as if it were new: taking it would run old calls again.
     else if (method?.startsWith("raw") && (this.turn === undefined || params["turnId"] !== this.turn)) return;
     else if (method === "item/agentMessage/delta") this.events.write(false, String(params["itemId"]), String(params["delta"]));

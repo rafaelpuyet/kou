@@ -2,7 +2,8 @@ import { ReadableStream as WebStream } from "node:stream/web";
 import { isDeepStrictEqual } from "node:util";
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4FunctionTool, LanguageModelV4Prompt, LanguageModelV4StreamPart, LanguageModelV4Usage } from "@ai-sdk/provider";
 import { closeWithRun, modelRunOf, type NativeClient, type NativeEvent, type NativeSession, type NativeToolResult } from "./client.js";
-import { park, placeOf, resumeHeld, resumeParked, type Held, type Said } from "./parked.js";
+import { SupersededInterrupt } from "../../gateway/gateway-notices.js";
+import { comesBack, park, placeOf, resumeHeld, resumeParked, type Held, type Said } from "./parked.js";
 
 /** One more tool of an answer already counted: the client called no model for it. */
 export const SAME_ANSWER = "same-answer";
@@ -14,6 +15,8 @@ const NO_USAGE: LanguageModelV4Usage = {
 interface Waiting extends Held {
   tools: LanguageModelV4FunctionTool[];
   place: string | undefined;
+  /** This step no longer decides what happens when the turn is cut. */
+  release: () => void;
 }
 
 const waiting = new Map<string, Waiting>();
@@ -48,6 +51,7 @@ function takeWaiting(place: string, prompt: LanguageModelV4Prompt): NativeSessio
   for (const [run, held] of waiting) {
     if (held.place !== place || !resumeHeld(held, prompt, true)) continue;
     waiting.delete(run);
+    held.release();
     return held.session;
   }
   return undefined;
@@ -63,6 +67,7 @@ export function nativeModel(client: NativeClient, modelId: string): LanguageMode
     const tools = last ? [] : declared;
     const held = run === undefined ? undefined : waiting.get(run);
     if (run !== undefined) waiting.delete(run);
+    held?.release();
     const results = held === undefined ? undefined : resultsFor(held, options.prompt, tools);
     const system = options.prompt.flatMap((message) => message.role === "system" ? [message.content] : []).join("\n\n");
     const place = declared.length === 0 ? undefined : placeOf(client.id, modelId, system, declared, options.reasoning);
@@ -84,14 +89,27 @@ export function nativeModel(client: NativeClient, modelId: string): LanguageMode
     }
     const close = (): void => {
       if (run !== undefined) waiting.delete(run);
-      options.abortSignal?.removeEventListener("abort", close);
+      release();
       session.close();
     };
-    options.abortSignal?.addEventListener("abort", close, { once: true });
     const said: Said = { text: "", calls: [] };
+    // A new message cuts the turn: opening the client again would send the whole chat without cache.
+    const cut = (): void => {
+      const idle = run !== undefined && waiting.get(run)?.session === session;
+      const goesOn = !last && options.abortSignal?.reason instanceof SupersededInterrupt && comesBack(place) && (idle || session.interrupt?.() === true)
+        && park(place, { session, prompt: options.prompt, said: idle ? said : { ...said, calls: [] }, cut: true });
+      if (goesOn) {
+        if (idle) waiting.delete(run);
+        done = kept = true;
+      } else close();
+    };
+    const release = (): void => options.abortSignal?.removeEventListener("abort", cut);
+    options.abortSignal?.addEventListener("abort", cut, { once: true });
+    let done = false;
+    let kept = false;
     const keep = (): boolean => {
       if (place === undefined || last || options.abortSignal?.aborted || !park(place, { session, prompt: options.prompt, said })) return false;
-      options.abortSignal?.removeEventListener("abort", close);
+      release();
       return true;
     };
     if (run !== undefined) {
@@ -100,12 +118,10 @@ export function nativeModel(client: NativeClient, modelId: string): LanguageMode
         else if (!done) close();
       });
     }
-    let done = false;
 
     const parts = async function* (): AsyncGenerator<LanguageModelV4StreamPart> {
       let open: { kind: "text" | "reasoning"; id: string } | undefined;
       let blocks = 0;
-      let kept = false;
       const endBlock = function* (): Generator<LanguageModelV4StreamPart> {
         if (open !== undefined) yield { type: `${open.kind}-end`, id: open.id };
         open = undefined;
@@ -131,7 +147,7 @@ export function nativeModel(client: NativeClient, modelId: string): LanguageMode
             continue;
           }
           if (event.reason === "tool-calls" && run !== undefined) {
-            waiting.set(run, { session, prompt: options.prompt, tools, said, place });
+            waiting.set(run, { session, prompt: options.prompt, tools, said, place, release });
             kept = true;
           } else if (event.reason === "stop") {
             done = kept = keep();

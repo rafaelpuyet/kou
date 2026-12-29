@@ -103,8 +103,9 @@ class GrokSession implements NativeSession {
     const { rpc, home } = this.program;
     await this.program.signIn();
     const system = systemWith(request.system, request.tools);
-    const sessionId = home.save({ model: request.model, system, messages: request.messages });
+    const sessionId = await home.save({ model: request.model, system, messages: request.messages });
     this.sessionId = sessionId;
+    if (this.closed) { home.remove(sessionId); return; }
     const { models, configOptions } = await rpc.call("session/load", {
       sessionId, cwd: home.work,
       mcpServers: server === undefined ? [] : [{ type: "http", name: "kou", url: server.url, headers: [{ name: "Authorization", value: `Bearer ${server.token}` }] }],

@@ -1373,7 +1373,8 @@ or the service supervisor, never from chat.
   answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
   Codex and Antigravity only reuse their prompt cache inside a conversation that stays open, so after a chat turn Kou keeps
   theirs (`src/llm/native/parked.ts`: the two latest, for 30 minutes) and the next message sends only what is new. A summary of the
-  conversation is asked in that same one, also in the middle of a task, and any tool call in it is refused. When the
+  conversation is asked in that same one, also in the middle of a task, and any tool call in it is refused. A new message that cuts the answer stops the model without closing the conversation,
+  and what was running then counts as interrupted. When the
   prompt, tools, model, reasoning or earlier history differ, Kou closes it and starts another with the whole history.
   `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`) and
   `PUT /clients/:id` changes `enabled`; turning one on fails with `not_installed`,

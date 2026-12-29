@@ -51,6 +51,15 @@ export function startProgram(path: string, args: readonly string[], options: { e
   });
 }
 
+const CUT_MS = 5_000;
+
+/** A client that does not let go of what was cut is opened again instead. */
+export async function cutInTime(ending: Promise<unknown>): Promise<void> {
+  let late: NodeJS.Timeout | undefined;
+  await Promise.race([ending, new Promise((_, reject) => { late = setTimeout(() => reject(new Error("still answering")), CUT_MS); })])
+    .finally(() => clearTimeout(late));
+}
+
 /** Ends the program and everything it started. */
 export function stopProgram(child: ChildProcessWithoutNullStreams): void {
   if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
@@ -82,7 +91,7 @@ export function privateFolder(client: NativeClientId): string {
   if (known !== undefined) return known;
   const prefix = `kou-${client}-`;
   for (const name of readdirSync(tmpdir())) {
-    const pid = name.startsWith(prefix) ? Number.parseInt(name.slice(prefix.length), 10) : Number.NaN;
+    const pid = name.startsWith(prefix) ? Number(/^(\d+)-/.exec(name.slice(prefix.length))?.[1]) : Number.NaN;
     if (Number.isNaN(pid) || alive(pid)) continue;
     try { rmSync(join(tmpdir(), name), { recursive: true, force: true }); } catch { /* a later start tries again */ }
   }

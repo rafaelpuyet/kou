@@ -19,6 +19,8 @@ export interface Held {
   session: NativeSession;
   prompt: LanguageModelV4Prompt;
   said: Said;
+  /** The person cut it: the history may not have what it was answering. */
+  cut?: boolean;
 }
 
 const parked = new Map<string, Held & { late: NodeJS.Timeout }>();
@@ -39,9 +41,12 @@ function take(place: string): Held | undefined {
   return found;
 }
 
+/** A chat goes on after the person interrupts it. */
+export const comesBack = (place: string | undefined): place is string => place?.startsWith(CHAT) === true;
+
 /** Only a chat comes back with more. False when there is nothing to wait for. */
 export function park(place: string, held: Held): boolean {
-  if (!place.startsWith(CHAT) || held.session.resume === undefined) return false;
+  if (!comesBack(place) || held.session.resume === undefined) return false;
   take(place)?.session.close();
   const late = setTimeout(() => take(place)?.session.close(), IDLE_MS);
   late.unref();
@@ -59,15 +64,16 @@ const inputOf = (input: unknown): unknown => {
 interface Added { results: NativeToolResult[]; messages: LanguageModelV4Prompt }
 
 /** What the client has not seen yet, when the request is exactly its conversation and new messages.
- *  A last request without tools, such as a summary, may leave out the last answer: the client keeps it. */
+ *  A last request without tools, such as a summary, and a chat that was cut may leave out the last answer: the client keeps it. */
 function newIn(prompt: LanguageModelV4Prompt, held: Held, last: boolean): Added | undefined {
   const { length } = held.prompt;
   if (!isDeepStrictEqual(prompt.slice(0, length), held.prompt)) return undefined;
   const messages = prompt.slice(length).filter((message) => message.role === "user");
   if (messages.length === 0 || !prompt.slice(-messages.length).every((message) => message.role === "user")) return undefined;
   const [answer, ...between] = prompt.slice(length, -messages.length);
-  if (answer === undefined && last) {
-    return { messages, results: held.said.calls.map(({ id }) => ({ id, output: { type: "text", value: "[the turn ended here]" } })) };
+  if (answer === undefined && (last || held.cut === true)) {
+    const value = held.cut === true ? "[interrupted: it is not known whether this finished]" : "[the turn ended here]";
+    return { messages, results: held.said.calls.map(({ id }) => ({ id, output: { type: "text", value } })) };
   }
   if (answer?.role !== "assistant") return undefined;
   const text = answer.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("");

@@ -6,6 +6,7 @@ export class EventQueue {
   private wake: (() => void) | undefined;
   private block: { reasoning: boolean; id: string } | undefined;
   private closed = false;
+  private dropped = 0;
 
   push(event: NativeEvent | Error): void {
     if (!(event instanceof Error) && event.type === "finish") this.block = undefined;
@@ -22,7 +23,8 @@ export class EventQueue {
   }
 
   async *read(): AsyncGenerator<NativeEvent> {
-    while (!this.closed) {
+    const { dropped } = this;
+    while (!this.closed && dropped === this.dropped) {
       const event = this.queue.shift();
       if (event === undefined) {
         await new Promise<void>((resolve) => { this.wake = resolve; });
@@ -32,6 +34,14 @@ export class EventQueue {
       yield event;
       if (event.type === "finish") return;
     }
+  }
+
+  /** Forgets what was said, and ends who was reading it. */
+  drop(): void {
+    this.queue.length = 0;
+    this.block = undefined;
+    this.dropped += 1;
+    this.wake?.();
   }
 
   close(): void {
