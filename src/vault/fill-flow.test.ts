@@ -492,7 +492,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     for (const [text, amount, currency] of [
       ["Total $74.970, before $99.990", 74970, "CLP"], ["Total $50.00", 50, "CLP"], ["Total US$50", 50, "CLP"], ["Total $50 USD", 50, "CLP"],
       ["Total 74.970", 74970, "CLP"], ["Total €50 or $50", 50, "USD"], ["", 50, "USD"],
-      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"],
+      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"], ["Shipping $3990, total 74,990.00", 3990, "CLP"],
     ] as const) assert.equal(showsTotal(text, amount, currency, true), false, text);
   });
 

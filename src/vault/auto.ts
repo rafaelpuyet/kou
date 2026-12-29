@@ -187,6 +187,6 @@ export function showsTotal(text: string, amount: number, currency: string, known
   const mark = String.raw`(?:\p{Sc}|${currency})`;
   const marked = [...text.matchAll(new RegExp(`${mark}\\s*(${NUMBER})|(${NUMBER})\\s*${mark}`, "gu"))]
     .map((match) => amountOf(match[1] ?? match[2] ?? "", decimals));
-  const loose = (text.match(LOOSE) ?? []).map((raw) => amountOf(raw, decimals)).filter(Number.isFinite);
+  const loose = (text.match(LOOSE) ?? []).map((raw) => amountOf(raw, 2));
   return marked.includes(amount) && Math.max(...marked, ...loose) === amount;
 }
