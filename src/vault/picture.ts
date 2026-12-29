@@ -90,7 +90,7 @@ export async function siteIcon(site: string, home = `https://${site}/`): Promise
   const page = await read(home, site, /^text\/html$/, PAGE_BYTES);
   const base = page?.url ?? new URL(home);
   const attribute = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((value) => value !== undefined) ?? "";
-  const declared = (page?.body.toString("utf-8").match(/<link\b[^>]*>/gi) ?? [])
+  const declared = (page?.body.toString("utf-8").match(/<link\b[^<>]{0,2000}>/gi) ?? [])
     .map((tag) => ({ rel: attribute(tag, "rel").toLowerCase(), href: attribute(tag, "href").replaceAll("&amp;", "&") }))
     .filter(({ rel, href }) => href !== "" && /(?:^|\s)(?:icon|apple-touch-icon)(?:\s|$)/.test(rel))
     .sort((a, b) => Number(b.rel.startsWith("apple")) - Number(a.rel.startsWith("apple")));
