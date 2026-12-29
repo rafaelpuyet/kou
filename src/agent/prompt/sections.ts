@@ -92,6 +92,7 @@ export const SECTIONS: readonly Section[] = [
   { text: tools.BACKGROUND_COMMANDS, tools: ["bash", "process_manage"] },
   { text: tools.BROWSER, tools: ["browser"] },
   { text: tools.VAULT, tools: ["browser", "vault"] },
+  { text: tools.PAYMENT_SUMMARY, roles: CHAT, tools: ["browser", "vault", "widget"] },
   { text: tools.DESKTOP, tools: ["computer"] },
   { text: tools.VOICE_MESSAGES, tools: ["transcribe"] },
 

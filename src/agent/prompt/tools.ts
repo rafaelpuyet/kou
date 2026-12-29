@@ -154,6 +154,8 @@ Pay only for something they asked you to buy. When their request already settles
 
 They can allow an account or a card to be used without asking, and a card has limits and shops for that. Then \`fill\` goes through without an approval and the chat shows them that it was used. You are not told beforehand, so never count on an approval to stop a purchase that you have doubts about. That permission is about using the card, and what to buy is still their decision. Only they turn it on or off, in Settings, or for an account in the approval itself.
 
+When you use a card, the chat shows which one, where and for how much. It does not say whether the payment went through, because only the page knows that, so telling them how it ended is always your part. If it was rejected or something failed, say it in a message, with the reason that the page gave and what they can do now. If the page does not make it clear, say exactly that and do not call it paid.
+
 After a fill, the values look covered to you, and \`eval\` and questions about a screenshot are closed until the page changes. That is the protection working, not a fault: continue with \`read\`, \`find\` and \`act\`.
 
 When it does not work:
@@ -164,6 +166,8 @@ When it does not work:
 - If a login is not authorized for the page, check the address before anything else. It may be a page that imitates the real one.
 - If nothing is saved for that site, use \`handoff\`, and tell them once that they can save it in Settings so that you can sign in the next time.
 - If the vault has no PIN, they create it in that same place. Never ask for the PIN. If they send a password or a card in the chat, do not use it: tell them to save it there.`;
+
+export const PAYMENT_SUMMARY = `When the page confirms a payment, always show a widget with the summary: what they bought, the total and what it is made of, the shop, the card by its title, the date, the order number and when it arrives, as far as the page says it. That widget is how they know that it was really paid, so make it only after the page confirms the charge. A payment that failed or is not clear goes in a message, without a widget.`;
 
 export const DESKTOP = `## The desktop
 

@@ -153,27 +153,18 @@ export function UseAnswer({ use, picked, text, allowed }: { use: VaultUse; picke
 export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"]> }) {
   const { t, locale } = useI18n();
   const saved = use.last4 ? `${use.title} •••• ${use.last4}` : use.title;
-  const alone = use.amount === null && !use.asked;
-  const said = t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site });
+  const shown = use.amount !== null || use.asked;
+  const where = use.name === use.site ? "approval.cardOn" : "approval.cardAt";
+  const said = use.amount === null ? t("approval.enteredWith", { title: saved }) : t(where, { site: use.site, shop: use.name });
+  const head = use.amount === null ? (shown ? use.name : t("approval.enteredAlone", { site: use.site })) : t("approval.cardUsed", { title: saved });
   return (
     <div className="chat-card use-record">
       <Mark name={use.name} logo={use.logo} />
       <div>
-        <b>{alone ? t("approval.enteredAlone", { site: use.site }) : use.name}</b>
-        {!alone && <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>}
-        {use.payment && use.payment.result !== "paid" && use.payment.reason && <small>{use.payment.reason}</small>}
+        <b>{head}</b>
+        {shown && <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>}
       </div>
-      {use.amount !== null && (
-        <div className="use-end">
-          <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>
-          {use.payment && (
-            <span className={`use-state is-${use.payment.result}`} role="status">
-              {use.payment.result !== "unknown" && <Icon name={use.payment.result === "paid" ? "check" : "x"} size={14} />}
-              {t(`payment.${use.payment.result}`)}
-            </span>
-          )}
-        </div>
-      )}
+      {use.amount !== null && <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>}
     </div>
   );
 }

@@ -98,7 +98,6 @@ export async function registerTools(deps: RegisterToolsDeps) {
             startCall: (reason, context, initiator, signal, owner, chatSessionId) =>
               getPushChannel()?.ring(reason, context, initiator, signal, owner, chatSessionId) ??
               Promise.resolve({ answered: false, reason: "The push channel is unavailable." }),
-            settledPayment: (payment, result, reason) => getPushChannel()?.settledPayment(payment, result, reason) ?? false,
           }
         : {}),
       answerModel: models.answerModel,

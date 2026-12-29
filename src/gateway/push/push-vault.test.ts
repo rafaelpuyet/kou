@@ -331,26 +331,13 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       const { type, site, accounts } = vault.use;
       const alone = r.channel.requestApproval("owner", {
         tool: "vault", args: { action: "fill", type: "card", requiresDeviceSignature: true }, reason: "card",
-        vault: { ...vault, automatic: true, payment: "p1", used: Promise.resolve("a"), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
+        vault: { ...vault, automatic: true, used: Promise.resolve("a"), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
       });
       assert.equal(await alone, "once", "already allowed: told, not asked");
       await new Promise(setImmediate);
       const told = r.channel.events.since(0).at(-1);
       assert.ok(told?.kind === "notice");
-      assert.deepEqual([told.code, told.params], ["vault.card", { title: "Visa", site: "example.com", shop: "Lamps", amount: 20, currency: "USD", payment: "p1" }]);
-      const inHistory = async () => {
-        const { messages } = (await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as { messages: Array<{ id: number; params?: Record<string, unknown> }> };
-        const { result, reason } = messages.find((message) => message.id === told.id)?.params ?? {};
-        return [result, reason];
-      };
-      assert.equal(r.channel.settledPayment("p2", "paid"), false, "a payment nobody saw");
-      assert.deepEqual(await inHistory(), [undefined, undefined]);
-      assert.equal(r.channel.settledPayment("p1", "rejected", "Not enough funds"), true);
-      assert.deepEqual(await inHistory(), ["rejected", "Not enough funds"]);
-      assert.equal(r.channel.settledPayment("p1", "paid"), true);
-      assert.deepEqual(await inHistory(), ["paid", undefined], "the last thing known counts");
-      const live = r.channel.events.since(told.id).filter((event) => event.kind === "payment");
-      assert.deepEqual(live.map((event) => event.kind === "payment" && [event.noticeId, event.result]), [[told.id, "rejected"], [told.id, "paid"]]);
+      assert.deepEqual([told.code, told.params], ["vault.card", { title: "Visa", site: "example.com", shop: "Lamps", amount: 20, currency: "USD" }]);
     } finally {
       r.close();
     }

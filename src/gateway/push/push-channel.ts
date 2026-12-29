@@ -1,4 +1,3 @@
-import type { PaymentResult } from "@kou/protocol";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,7 +28,6 @@ import type { PushOptions } from "./options.js";
 import { loadInstanceId } from "./auth.js";
 import { defaultTranscribe } from "./voice-uploads.js";
 import { requestApproval } from "./approvals.js";
-import { settledPayment } from "./vault-uses.js";
 import { ask } from "./questions.js";
 import {
   error,
@@ -298,10 +296,6 @@ export class PushChannel implements Channel {
     sessionId?: string,
   ): Promise<ApprovalAnswer> {
     return requestApproval(this.ctx, _user, req, signal, sessionId);
-  }
-
-  settledPayment(payment: string, result: PaymentResult, reason?: string): boolean {
-    return settledPayment(this.ctx, payment, result, reason);
   }
 
   configureApprovalRecovery(prepare: PrepareApproval): void {

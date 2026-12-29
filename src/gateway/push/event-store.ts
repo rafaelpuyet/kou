@@ -64,8 +64,6 @@ function importLog(db: DatabaseSync, file?: string) {
 function reference(e: PushEvent) {
   switch (e.kind) {
     case "reaction": return e.messageId;
-    case "payment": return e.noticeId;
-    case "notice": return e.params?.["payment"] ?? e.callId;
     case "question-done": return e.questionId;
     case "retry": return e.errorId;
     case "handoff-done": return e.handoffId;
@@ -180,7 +178,7 @@ export function sessionScope(session: string, defaultId: string): [string, strin
 
 export function related(db: DatabaseSync, event: PushEvent, scope: [string, string | null]): PushEvent | undefined {
   const kind = event.kind === "question" ? "question-done" : event.kind === "handoff" ? "handoff-done" :
-    event.kind === "message" || event.kind === "user" ? "reaction" : event.kind === "notice" && event.code === "vault.card" ? "payment" : undefined;
+    event.kind === "message" || event.kind === "user" ? "reaction" : undefined;
   if (!kind) return undefined;
   const key = event.kind === "handoff" ? event.handoffId : event.id;
   return query(db, "SELECT body FROM events WHERE kind=? AND ref=? AND session IN (?,?) ORDER BY id DESC LIMIT 1",

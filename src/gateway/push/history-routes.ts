@@ -1,4 +1,3 @@
-import type { TextParams } from "@kou/protocol";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PushChannelContext } from "./context.js";
 import type { QuestionResolution } from "./queue.js";
@@ -25,12 +24,10 @@ export async function handleHistory(
     const defaultId = sessionOf(ctx, undefined);
     const { spoken: page, events } = ctx.queue.history(sessionId, defaultId, before, capped);
     const reactions = new Map<number, string>();
-    const payments = new Map<number, TextParams>();
     const resolutions = new Map<number, QuestionResolution>();
     const handoffResolutions = new Map<string, "confirmed" | "expired" | "cancelled">();
     for (const event of events) {
       if (event.kind === "reaction") reactions.set(event.messageId, event.emoji);
-      if (event.kind === "payment") payments.set(event.noticeId, { result: event.result, ...(event.reason !== undefined ? { reason: event.reason } : {}) });
       if (event.kind === "question-done") {
         resolutions.set(event.questionId, { answer: event.answer, expired: event.expired });
       }
@@ -116,7 +113,7 @@ export async function handleHistory(
                 }
               : {}),
             ...(e.kind === "notice" && e.code !== undefined ? { code: e.code } : {}),
-            ...(e.kind === "notice" && e.params !== undefined ? { params: { ...e.params, ...payments.get(e.id) } } : {}),
+            ...(e.kind === "notice" && e.params !== undefined ? { params: e.params } : {}),
             ...(e.kind === "view"
               ? { viewId: e.viewId, title: e.title, code: e.code, format: e.format }
               : {}),
