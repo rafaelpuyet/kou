@@ -4,7 +4,6 @@ import { stepCountIs, streamText } from "ai";
 import type { LanguageModelCallStartEvent, ModelMessage, ToolSet } from "ai";
 import { isSilentToolProgress, toolProgress } from "../agent/tool-preview.js";
 import type { LoopContext } from "../gateway/gateway.js";
-import { updateViewContext } from "../tools/run-scope.js";
 import { INVALID_JSON } from "../tools/send-message.js";
 import {
   boundTools,
@@ -118,7 +117,6 @@ export async function runOnce(opts: LoopOptions): Promise<OnceResult> {
     maxRetries: 0,
     repairToolCall,
     onLanguageModelCallStart: (request) => {
-      if (opts.tools?.["widget"]) updateViewContext(request.messages);
       opts.onModelCall?.(request);
     },
     onToolExecutionStart: ({ toolCall }) => {
@@ -242,7 +240,6 @@ export function streamOnce(opts: LoopOptions): ReturnType<typeof streamText> {
     ...(opts.maxOutputTokens !== undefined ? { maxOutputTokens: opts.maxOutputTokens } : {}),
     ...(opts.reasoning !== undefined ? { reasoning: opts.reasoning } : {}),
     onLanguageModelCallStart: (request) => {
-      if (opts.tools?.["widget"]) updateViewContext(request.messages);
       opts.onModelCall?.(request);
       opts.onPhase?.("thinking");
     },

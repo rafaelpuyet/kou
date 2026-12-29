@@ -1,98 +1,93 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { allowTools, runExecute, withDir } from "../testing/toolkit.js";
-import { updateViewContext, withRunScope, type ViewRef } from "../tools/run-scope.js";
-import { VIEW_RULES_END, VISTA_RULES, validateView, viewFormat } from "./rules.js";
+import { MockLanguageModelV3 } from "ai/test";
+import { appDesigner } from "../app/app-designer.js";
+import { textStream } from "../app/turn/turn-test-helpers.js";
+import { createUiTools } from "../tools/base-ui.js";
+import { withRunScope } from "../tools/run-scope.js";
+import { policyFor, runExecute, withDir } from "../testing/toolkit.js";
+import { validateView, viewFormat } from "./rules.js";
 
 type Out = Record<string, unknown>;
-const scope = (viewRef: ViewRef, sessionId: string) => ({ sendRef: { used: false, silent: false }, viewRef, sessionId });
 const rejects = (code: string, title = "Test"): string => validateView({ title, code }) ?? "";
 
+/** A profile whose models answer what is given here, by name. */
+function designerWith(answers: Record<string, string>, asked: string[] = []) {
+  const [model = "", fallback = ""] = Object.keys(answers);
+  return appDesigner({
+    resolveModel: () => ({ model, fallback }),
+    createProviderFor: (ref: string) => ({
+      model: new MockLanguageModelV3({ doStream: async () => { asked.push(ref); return { stream: textStream(answers[ref] ?? "") }; } }),
+    }),
+  } as never);
+}
+
 describe("widget tool", () => {
-  it("returns the rules instead of drawing until they are in context, then draws", () =>
-    withDir("kou-view-", async (dir) => {
-      let shown = 0;
-      const tools = allowTools(dir);
-      assert.ok("widget" in tools && !("view" in tools), "only the widget tool is exposed");
-      const ref: ViewRef = { fn: () => { shown += 1; } };
-      const show = (title: string, code: string) => runExecute(tools["widget"], { action: "show", title, code }) as Promise<Out>;
+  const draw = (answers: Record<string, string>, asked?: string[]) => withDir("kou-view-", async (dir) => {
+    const shown: Out[] = [];
+    const { widget } = createUiTools({ dataDir: dir, policy: policyFor(dir), designer: designerWith(answers, asked), ungated: true } as never);
+    const scope = { sendRef: { used: false, silent: false }, viewRef: { fn: (view: Out) => { shown.push(view); } }, sessionId: "view" };
+    const result = await withRunScope(scope as never, () => runExecute(widget, { title: "Options", brief: "A costs 5, B costs 7" })) as Out;
+    return { result, shown };
+  });
 
-      await withRunScope(scope(ref, "view-one"), async () => {
-        updateViewContext([{ role: "user", content: VISTA_RULES }]);
-        const first = await show("The table", "<div>hello</div>");
-        assert.equal(first["ok"], false);
-        assert.match(String(first["rules"]), /# Widgets/);
-        assert.equal(shown, 0, "nothing is drawn without the rules in context");
+  it("shows what the designer drew from the brief and gives its code back", async () => {
+    const { result, shown } = await draw({ main: '<!-- plan --><style>.a{}</style><div class="a"><i data-icon="clock"></i><i data-icon="nothing"></i>A</div>' });
+    assert.equal(result["ok"], true);
+    assert.deepEqual(shown, [{ title: "Options", code: result["html"], format: "html" }]);
+    assert.match(String(result["html"]), /^<style>\.a\{\}<\/style><div class="a"><i><svg [^>]+><path d="[^"]+"\/><\/svg><\/i>A<\/div>$/);
+  });
 
-        const includeRules = (rules: string) => updateViewContext([{ role: "tool", content: [{
-          type: "tool-result", toolName: "widget", toolCallId: "rules", output: { type: "json", value: { rules } },
-        }] }]);
-        includeRules(String(first["rules"]));
-        const second = await show("The table", "<div>hello</div>");
-        assert.deepEqual([second["ok"], shown], [true, 1], "with the rules in context it draws");
+  it("asks the backup model when the first answer cannot be shown, and shows nothing when both fail", async () => {
+    const asked: string[] = [];
+    const saved = await draw({ main: "<div><script>let cut = ", backup: "<div>B</div>" }, asked);
+    assert.deepEqual([saved.shown.length, saved.result["html"], asked.at(-1)], [1, "<div>B</div>", "backup"]);
+    const failed = await draw({ main: "I cannot draw", backup: '<img src="file:///C:/Users/example/photo.png">' });
+    assert.deepEqual([failed.shown.length, failed.result["ok"]], [0, false]);
+  });
+});
 
-        const rules = (await runExecute(tools["widget"], { action: "rules" })) as Out;
-        assert.equal(rules["action"], "rules");
-        const rulesText = String(rules["rules"]);
-        for (const pattern of [
-          /# Widgets/,
-          /A widget is an interactive component in the conversation/,
-          /understand, decide, manipulate or copy in parts/,
-          /Use local controls to explore data already present\./,
-          /A card is a snapshot\./,
-          /<form data-prompt=/,
-          /fetch, XMLHttpRequest, WebSocket/,
-          /Local files and file:\/\/ URLs are not available/,
-          /Keep the wording short, as in a chat message/,
-          /stays complete, in order and clearly separated so each piece can be copied on its own/,
-          /keep the\s+first piece visible and fold the rest/,
-          /finished, high-quality piece of interface design inside the chat, never a rough/,
-          /Quality is part of the\s+answer: check hierarchy, typography, spacing, alignment, contrast, states and both themes/,
-        ]) {
-          assert.match(rulesText, pattern);
-        }
-        assert.equal(rulesText.match(/Keep actions few and clear/g)?.length, 1, "actions guidance appears once");
-        assert.ok(rulesText.trimEnd().endsWith(VIEW_RULES_END));
-        assert.doesNotMatch(rulesText, /## Examples|Agenda card:|Dashboard:|<article>/);
+describe("approval cards", () => {
+  const card = (inside: string, texts = 'data-go="Send" data-ok="Sent to Ana" data-no="Not sent to Ana" data-more="Other details" data-all="Read it all"') =>
+    `<div class="k" ${texts}>${inside}</div>`;
+  const design = (answer: string, args: unknown, backup = "") => designerWith({ main: answer, backup }).approval({ tool: "mail.send", args });
 
-        const local = await show("Local", '<img src="file:///C:/Users/example/photo.png">');
-        assert.equal(local["ok"], false);
-        assert.match(String(local["error"]), /local file references/);
-        assert.equal(shown, 1, "rejected views are not drawn");
+  it("puts the exact values in by code, and folds whatever the design left out", async () => {
+    const args = { to: ["ana@example.com"], body: "<b>Hi</b> & {{to}}", account: "acc_9" };
+    const made = await design(card("<h4>Send it to Ana?</h4><small>{{to}}</small><p>{{body}}</p>"), args);
+    assert.deepEqual([made?.go, made?.ok, made?.no], ["Send", "Sent to Ana", "Not sent to Ana"]);
+    assert.match(made!.html, /<small>ana@example\.com<\/small><p>&lt;b&gt;Hi&lt;\/b&gt; &amp; \{\{to\}\}<\/p>/, "a value is text and is not read again");
+    assert.match(made!.html, /<summary>Other details<\/summary>.*account.*acc_9/);
+  });
 
-        const truncated = VISTA_RULES.slice(0, 300);
-        assert.ok(truncated.includes("# Widgets") && !truncated.includes(VIEW_RULES_END));
-        includeRules(truncated);
-        const afterTruncation = await show("After compaction", "<p>A or B</p>");
-        assert.equal(afterTruncation["ok"], false, "truncated rules do not count as loaded");
-        assert.match(String(afterTruncation["error"]), /Missing rules/);
-        assert.match(String(afterTruncation["rules"]), /# Widgets/);
-        assert.equal(shown, 1);
-      });
-    }));
+  it("shows a long text whole, with its end folded", async () => {
+    const body = "One more line of a long email. ".repeat(60).trim();
+    const made = await design(card("<h4>Send it?</h4><p>{{body}}</p>"), { body });
+    assert.match(made!.html, /<summary>Read it all<\/summary>/);
+    assert.equal(made!.html.match(/One more line/g)?.length, 60);
+    assert.doesNotMatch(made!.html, /Other details/);
+  });
+
+  it("discards a design that hides who receives it or what runs, or that could do more than show", async () => {
+    const args = { to: "ana@example.com", bcc: "eve@example.com", command: "rm -rf build", image: "https://example.com/a.png" };
+    const all = "{{to}} {{bcc}} {{command}}";
+    assert.notEqual(await design(card(all), args), null);
+    for (const [why, inside] of Object.entries({
+      "hidden recipient": "{{to}} {{command}}",
+      "altered command": "{{to}} {{bcc}} rm build",
+      "unknown field": `${all} {{cc}}`,
+      script: `${all}<script>alert(1)</script>`,
+      link: `${all}<a href="https://example.com">x</a>`,
+      unclosed: `${all}<div>`,
+    })) assert.equal(await design(card(inside), args), null, why);
+    const foreign = await design(card(`${all}<img src="https://tracker.example.net/p.png"><p style="display:none">x</p><img src="{{image}}" onerror="x()">`), args);
+    assert.doesNotMatch(foreign!.html, /tracker|display:none|onerror/);
+    assert.match(foreign!.html, /<img src="https:\/\/example\.com\/a\.png">/);
+    assert.notEqual(await design("no card", args, card(all)), null, "the backup model gets its turn");
+  });
 });
 
 describe("view rules", () => {
-  it("ignores tool outputs that cannot be serialized when checking whether rules are in context", () => {
-    const circular: Record<string, unknown> = {};
-    circular["self"] = circular;
-    const state: {
-      sendRef: { used: boolean; silent: boolean };
-      viewRef: ViewRef;
-      sessionId: string;
-      viewRulesInContext?: boolean;
-    } = { sendRef: { used: false, silent: false }, viewRef: {}, sessionId: "view-bad" };
-    withRunScope(state, () => {
-      assert.doesNotThrow(() =>
-        updateViewContext([
-          { role: "tool", content: [{ type: "tool-result", toolName: "widget", toolCallId: "circular", output: circular }] },
-          { role: "tool", content: [{ type: "tool-result", toolName: "widget", toolCallId: "bigint", output: { value: 1n } }] },
-        ] as never),
-      );
-      assert.equal(state.viewRulesInContext, false);
-    });
-  });
-
   it("accepts HTML, CSS, JavaScript, external resources, forms and SVG", () => {
     const code = `<script src="https://cdn.example.test/chart.js"></script><link rel="stylesheet" href="https://fonts.example.test/a.css"><style>@import url("https://example.test/theme.css");.grid{display:grid}</style><script>const ready = { ok: true };</script><div class="grid" style="color: var(--kou-accent)">ok</div><form data-prompt="Book {when}"><input name="when" type="date"><button type="submit">Book</button></form>`;
     assert.equal(validateView({ title: "Dashboard", code }), undefined);

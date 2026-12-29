@@ -1,8 +1,6 @@
 // Per-run scope carried through async context (node:async_hooks). The delivery target and
 // the approver are per-run state but tools are built once at startup: a shared object was
 // overwritten by each run, so a routine tick could hijack a user turn's delivery.
-import type { ModelMessage } from "ai";
-import { VIEW_RULES_END } from "../view/rules.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { UsageOrigin } from "../usage/ledger.js";
 import type { SendRef } from "./send-message.js";
@@ -53,7 +51,6 @@ interface RunScope {
   signal?: AbortSignal;
   /** Marks this run as a computer user so the on-screen indicator stays on for the whole turn. */
   computerTurn?: { used: boolean };
-  viewRulesInContext?: boolean;
   /** True when the run cannot reach the human: approvals are denied. */
   nonInteractive?: boolean;
   /** True for a worker subagent scope: todo notices and automated deliveries stay marked worker. */
@@ -200,27 +197,6 @@ export function snapshotRunScope(): <T>(fn: () => T) => T {
     const enter = (): T => (runStore === undefined ? fn() : runStorage.run(runStore, fn));
     return store === undefined ? enter() : storage.run(store, enter);
   };
-}
-
-function serializedOutput(output: unknown): string {
-  try {
-    return JSON.stringify(output) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/** A single turn can make several model calls, each with a different tool history. */
-export function updateViewContext(messages: readonly ModelMessage[]): void {
-  const scope = storage.getStore();
-  if (!scope) return;
-  scope.viewRulesInContext = messages.some((message) =>
-    message.role === "tool" && message.content.some((part) => {
-      if (part.type !== "tool-result" || part.toolName !== "widget") return false;
-      const output = serializedOutput(part.output);
-      return output.includes("# Widgets") && output.includes(VIEW_RULES_END);
-    }),
-  );
 }
 
 const statusActions: Readonly<Record<string, readonly string[]>> = {

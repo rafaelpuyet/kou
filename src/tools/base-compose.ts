@@ -44,6 +44,7 @@ export function createBaseTools(ctx: ToolContext): Record<string, Tool> {
       },
       ...(ctx.routineRecoverSessions === true ? { recoverSessions: true } : {}),
       mainModel: env.model,
+      drawWidget: async (title, brief) => (await ctx.designer?.widget(title, brief)) ?? null,
       ...(ctx.routineModelError !== undefined ? { getModelError: ctx.routineModelError } : {}),
       ...(ctx.routineProfiles !== undefined ? { profileNames: ctx.routineProfiles } : {}),
       ...(ctx.routineProfileId !== undefined ? { profileIdFor: ctx.routineProfileId } : {}),

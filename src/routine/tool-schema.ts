@@ -34,6 +34,7 @@ export interface RoutineJobToolDeps {
   execute?: (job: RoutineJobRecord, userMessage: string, opts?: RoutineExecuteOptions) => Promise<string>;
   /** Notifies the running scheduler after a mutation lands, so the change needs no restart. */
   onChange?: (records: RoutineJobRecord[]) => void | Promise<void>;
+  drawWidget?: (title: string, brief: string) => Promise<string | null>;
   now?: () => string;
   /** Policy for authorizing script execution in manual runs. */
   policy?: Policy;
@@ -75,9 +76,10 @@ export const InputSchema = z.object({
   message: z.string().min(1).optional().describe("Text already written for a one-shot; delivered as entered, without a prompt or script"),
   widget: z.object({
     title: z.string().trim().min(1).max(120),
-    code: z.string().min(1),
-    format: z.enum(["html", "svg"]),
-  }).optional().describe("Prepared visual card (HTML or SVG) delivered by a one-shot instead of a text message"),
+    brief: z.string().trim().min(1).max(60_000).optional().describe("What it shows, written as in the widget tool"),
+    code: z.string().min(1).optional().describe("The html that the widget tool returned, instead of a brief"),
+    format: z.enum(["html", "svg"]).optional(),
+  }).optional().describe("Prepared widget delivered by a one-shot instead of a text message, from a brief or from code"),
   sessionId: z.string().min(1).max(120).optional().describe("Chat session id from sessions that owns this routine's deliveries and journal entries. Required on create; on edit it moves the routine to that session."),
   profile: z.string().min(1).max(64).nullable().optional().describe("Model profile name for this routine's runs. Omit to inherit the bound session's model profile; set to null on edit to clear it."),
   context: z.string().max(2000).optional().describe("Private context accompanying a prepared one-shot delivery."),

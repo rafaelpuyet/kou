@@ -17,14 +17,25 @@ import { currentRunScope } from "../tools/run-scope.js";
 import { activeRoutineSession } from "./sessions.js";
 import { InputSchema, MUTATING_JOB_ACTIONS, type Input, type RoutineJobToolDeps } from "./tool-schema.js";
 import { isDreamingRun, errorMessage, resolveRoutineSession, systemRoutineRejection, assertPromptUsable, repairPathFromInput } from "./tool-helpers.js";
+import { viewFormat } from "../view/rules.js";
 import { runManualRoutine } from "./manual-run.js";
 
 export type { RoutineExecuteFn, RoutineJobToolDeps } from "./tool-schema.js";
 export type { ManualRoutineRunResult } from "./manual-run.js";
 export { runManualRoutine } from "./manual-run.js";
 
+type RoutineView = NonNullable<RoutineJobRecord["view"]>;
+
+/** Drawn before the jobs are locked: it takes as long as the model does. */
+async function preparedWidget(widget: Input["widget"], draw: RoutineJobToolDeps["drawWidget"]): Promise<RoutineView | undefined | null> {
+  if (widget === undefined) return undefined;
+  const code = widget.code ?? (widget.brief === undefined ? null : await draw?.(widget.title, widget.brief)) ?? null;
+  return code === null ? null : { title: widget.title, code, format: widget.format ?? viewFormat(code) };
+}
+
 export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
-  const executeInner = async (input: Input) => {
+  const executeInner = async (request: Omit<Input, "widget"> & { widget?: RoutineView | undefined }) => {
+      const { widget, ...input } = request;
       const action = input.action ?? "list";
       const title = oneLine(input.title);
       if (input.title !== undefined && (!title || title.length > 96)) return { error: "Use a title of 1 to 96 characters." };
@@ -94,7 +105,7 @@ export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
         const script = (input.script ?? "").trim();
         const hasSkills = Array.isArray(input.skills) && input.skills.length > 0;
         if (noAgent && script === "") return { error: "noAgent requires a script" };
-        if (!noAgent && !input.prompt && input.message === undefined && input.widget === undefined && script === "" && !hasSkills) return { error: "missing prompt" };
+        if (!noAgent && !input.prompt && input.message === undefined && widget === undefined && script === "" && !hasSkills) return { error: "missing prompt" };
         const binding = resolveRoutineSession(deps.dataDir, input.sessionId);
         if ("error" in binding) return { ok: false, error: binding.error };
         const checkedProfile = resolveProfileInput(input.profile ?? "");
@@ -108,7 +119,7 @@ export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
             schedule,
             prompt: input.prompt ?? "",
             ...(input.message !== undefined ? { message: input.message } : {}),
-            ...(input.widget !== undefined ? { view: input.widget } : {}),
+            ...(widget !== undefined ? { view: widget } : {}),
             sessionId: binding.id,
             ...(profile !== "" ? { profile } : {}),
             ...(input.context !== undefined ? { context: input.context } : {}),
@@ -138,8 +149,8 @@ export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
         records.push(newRecord);
         await saveRoutineJobs(deps.dataDir, records);
         await deps.onChange?.(records);
-        const { view: widget, ...job } = newRecord;
-        return { ok: true, created: name, job: { ...job, ...(widget !== undefined ? { widget } : {}) } };
+        const { view, ...job } = newRecord;
+        return { ok: true, created: name, job: { ...job, ...(view !== undefined ? { widget: view } : {}) } };
       }
 
       if (!name) return { error: "missing job name" };
@@ -213,10 +224,10 @@ export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
         if (input.prompt !== undefined) next.prompt = input.prompt.trim();
         if (input.message !== undefined) {
           next.message = input.message;
-          if (input.widget === undefined) delete next.view;
+          if (widget === undefined) delete next.view;
         }
-        if (input.widget !== undefined) {
-          next.view = input.widget;
+        if (widget !== undefined) {
+          next.view = widget;
           if (input.message === undefined) delete next.message;
         }
         if (input.sessionId !== undefined) {
@@ -358,14 +369,17 @@ export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {
   const profileNote = () => profiles.length > 0
     ? ` Model profiles available for the profile field: ${profiles.join(", ")}.`
     : "";
-  const description = () => `Schedules routines and keeps state between runs. Present the title to the person and use name as the stable ID for actions. Use message for a one-shot with prepared text, widget for a one-shot that delivers a prepared HTML or SVG card instead of text, prompt for work that needs judgment, or script for a deterministic check. Bind a routine's deliveries and journal entries to a chat session with sessionId, using the id from sessions; it is required on create. noAgent delivers script stdout directly. Add notifications to a model-driven routine for event intake without a clock schedule. Choose notifications.target when creating or editing it. Each ready case goes directly to one target. Use isolated (default) for an independent routine run or session to continue the bound conversation with its existing decisions. The session route skips the isolated model and uses the chat's active model and context. The collector runs as Node by default, or as a codemode function body with runtime codemode that can call core tools including browser (except handoff) and external tools, receiving the previous cursor as cursor and returning the batch. Only nextRunAt is scheduled by the current clock. Later times are estimates. Execution, a positive finding and delivery are separate facts. Use get_state by name for saved progress and the last five results newest first, where skipped, error and failed are distinct outcomes. Use log with summary for verified work; for your own run, status success or failed is required, and the last own log supplies the run's status and activity report to Journal. On a Dreaming run's own log, journal: true submits the summary as an activity report for Journal. A verified path repair uses repair_path with the listed updatedAt and evidence; undo_repair reverses it in chat. System routines are always active and cannot be paused, resumed, edited or deleted.${profileNote()}`;
+  const description = () => `Schedules routines and keeps state between runs. Present the title to the person and use name as the stable ID for actions. Use message for a one-shot with prepared text, widget for a one-shot that delivers a widget drawn now instead of text, prompt for work that needs judgment, or script for a deterministic check. Bind a routine's deliveries and journal entries to a chat session with sessionId, using the id from sessions; it is required on create. noAgent delivers script stdout directly. Add notifications to a model-driven routine for event intake without a clock schedule. Choose notifications.target when creating or editing it. Each ready case goes directly to one target. Use isolated (default) for an independent routine run or session to continue the bound conversation with its existing decisions. The session route skips the isolated model and uses the chat's active model and context. The collector runs as Node by default, or as a codemode function body with runtime codemode that can call core tools including browser (except handoff) and external tools, receiving the previous cursor as cursor and returning the batch. Only nextRunAt is scheduled by the current clock. Later times are estimates. Execution, a positive finding and delivery are separate facts. Use get_state by name for saved progress and the last five results newest first, where skipped, error and failed are distinct outcomes. Use log with summary for verified work; for your own run, status success or failed is required, and the last own log supplies the run's status and activity report to Journal. On a Dreaming run's own log, journal: true submits the summary as an activity report for Journal. A verified path repair uses repair_path with the listed updatedAt and evidence; undo_repair reverses it in chat. System routines are always active and cannot be paused, resumed, edited or deleted.${profileNote()}`;
   const created = tool({
     get description() {
       return description();
     },
     inputSchema: zodSchema(InputSchema),
-    execute: (input: Input) => {
-      const action = input.action ?? "list";
+    execute: async (request: Input) => {
+      const action = request.action ?? "list";
+      const widget = action === "create" || action === "edit" ? await preparedWidget(request.widget, deps.drawWidget) : undefined;
+      if (widget === null) return { ok: false, error: "The widget could not be drawn. Pass its code or use message." };
+      const input = { ...request, widget };
       // `run` executes the agent and re-enters the toolset: out of the queue, so a nested
       // routine call cannot deadlock.
       return MUTATING_JOB_ACTIONS.has(action)

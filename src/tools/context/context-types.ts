@@ -1,3 +1,4 @@
+import type { Designer } from "../../view/designer/designer.js";
 import type { ApprovalReasonCode, TextParams } from "@kou/protocol";
 import type { LanguageModel } from "ai";
 import type { RoutineExecuteFn } from "../../routine/tool.js";
@@ -71,6 +72,8 @@ export interface ToolContext {
   google?: GoogleService;
   /** Classifies page fields with the session's own model; null when it cannot answer. */
   classifyFields?: FieldClassifier;
+  /** Draws widgets and approval cards with the profile's model. */
+  designer?: Designer;
   /** File mutation roots; omitted means any path the write policy allows. */
   writableRoots?: readonly string[];
   protectedWriteRoots?: readonly string[];

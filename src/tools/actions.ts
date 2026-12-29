@@ -12,7 +12,7 @@ export const TOOL_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   record: ["set_save", "set_list", "save", "get", "search", "link", "unlink"],
   browser: ["search", "open", "read", "ask", "find", "act", "tabs", "shot", "eval", "handoff"],
   codemode: ["list", "describe", "run"],
-  widget: ["rules", "show"],
+  widget: ["show"],
   vault: ["list", "fill"],
   process_manage: ["list", "poll", "log", "wait", "kill", "write", "submit", "close"],
   delegate_task: ["start", "send", "tail", "list", "finish"],

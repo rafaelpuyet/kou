@@ -1,3 +1,4 @@
+import { appDesigner } from "./app-designer.js";
 import { join } from "node:path";
 import { PushChannel } from "../gateway/index.js";
 import type { Channel } from "../gateway/index.js";
@@ -130,6 +131,7 @@ export async function registerTools(deps: RegisterToolsDeps) {
           return null;
         }
       },
+      designer: appDesigner(models),
       routineExecute: (job, userMessage, routineOpts) => {
         if (routineExecRef.fn === undefined) throw new Error("routine executor not ready");
         return routineExecRef.fn(job, userMessage, routineOpts);

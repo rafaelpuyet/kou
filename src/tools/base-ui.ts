@@ -1,7 +1,7 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import { VISTA_RULES, validateView, viewFormat } from "../view/rules.js";
+import { viewFormat } from "../view/rules.js";
 import { NO_PERSON_NOTE } from "./ask-user.js";
 import { CLARIFY_IN_CALL } from "../gateway/call/call-mode.js";
 import { currentRunScope } from "./run-scope.js";
@@ -34,43 +34,29 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
   });
 
   const widget = tool({
-      description:
-        "Delivers an inline widget in the current chat: a finished, well designed card for what is understood faster by looking at it. " +
-        "Read the design and interaction contract with rules before composing, starting with action=rules on the first widget; then use show to deliver a complete themed HTML fragment with CSS and JavaScript, or a standalone SVG, that runs in the isolated widget sandbox. " +
-        "Local controls explore the supplied data without another turn. Buttons and forms can send a clearly described follow-up message. " +
-        "If the rules are missing from the current context, show returns them without delivering. Check the result before retrying.",
-      inputSchema: zodSchema(
-        z.object({
-          action: z.enum(["rules", "show"]).describe("rules: load the design rules. show: draw the widget."),
-          title: z.string().min(1).max(120).optional().describe("Short widget title (action=show)"),
-          code: z.string().min(1).max(200_000).optional().describe("Complete HTML or SVG (action=show)"),
-        }),
-      ),
-      execute: (input: { action: "rules" | "show"; title?: string; code?: string }) =>
-        gated("widget", ctx, input, async () => {
-          const run = currentRunScope();
-          if (input.action === "rules") {
-            return { action: "rules", rules: VISTA_RULES };
-          }
-          // The rules count when they are in what the model receives now: they may come from an
-          // earlier call in this same context or from the error that returned them.
-          if (!run?.viewRulesInContext) {
-            return {
-              action: "show",
-              ok: false,
-              error: "Missing rules: read them and show the widget again.",
-              rules: VISTA_RULES,
-            };
-          }
-          const title = (input.title ?? "").trim();
-          const code = input.code ?? "";
-          const reason = validateView({ title, code });
-          if (reason !== undefined) return { action: "show", ok: false, error: reason };
-          const ref = run?.viewRef ?? ctx.viewRef;
-          if (ref?.fn === undefined) return { action: "show", ok: false, error: "This channel cannot show widgets." };
-          await ref.fn({ title, code, format: viewFormat(code) });
-          return { action: "show", ok: true, title };
-        }),
+    description:
+      "Shows an inline widget in the current chat for what is understood faster by looking at it or handling it. " +
+      "You write the brief and a designer with no access to this conversation draws it: visual, interactive, in both themes and for a narrow screen. " +
+      "Give it the question the person has and its answer, every fact, figure and text it may show, already checked and calculated, with units and dates, " +
+      "the https addresses of real photos when they exist, what the person may want to change or explore, and any button that should send you a message. " +
+      "It uses nothing that is not in the brief. Write it in the person's language and say what matters, not how it should look. " +
+      "It is shown as soon as it is ready and its HTML comes back to you. If it could not be drawn, answer with text.",
+    inputSchema: zodSchema(
+      z.object({
+        title: z.string().trim().min(1).max(120).describe("Short title, in the person's language"),
+        brief: z.string().trim().min(1).max(60_000).describe("Everything the widget needs, complete and exact"),
+      }),
+    ),
+    execute: ({ title, brief }: { title: string; brief: string }, options?: { abortSignal?: AbortSignal }) =>
+      // The saved permission for this tool names its action "show".
+      gated("widget", ctx, { action: "show", title, brief }, async () => {
+        const ref = currentRunScope()?.viewRef ?? ctx.viewRef;
+        if (ref?.fn === undefined) return { ok: false, error: "This channel cannot show widgets." };
+        const code = await ctx.designer?.widget(title, brief, options?.abortSignal);
+        if (code == null) return { ok: false, error: "The widget could not be drawn. Answer with text." };
+        await ref.fn({ title, code, format: viewFormat(code) });
+        return { ok: true, title, html: code };
+      }),
   });
 
   return { clarify, widget };

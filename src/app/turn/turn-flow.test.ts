@@ -18,19 +18,18 @@ import { createHandleTurn } from "./turn.js";
 import { USAGE, collector, depsFor, errorStream, parts, textStream, toolCallStream } from "./turn-test-helpers.js";
 
 describe("turn flow", () => {
-  it("draws a card after reading the rules in the preceding model step of the same turn", () =>
+  it("draws a widget from its brief before the message of the same turn", () =>
     withDir("kou-flow-view-", async (dir) => {
       const model = new MockLanguageModelV3({
         doStream: async () => {
           switch (model.doStreamCalls.length) {
-            case 1: return { stream: toolCallStream("widget", { action: "rules" }) };
-            case 2: return { stream: toolCallStream("widget", { action: "show", title: "Options", code: "<p>A or B</p>" }) };
+            case 1: return { stream: toolCallStream("widget", { title: "Options", brief: "A costs 5, B costs 7" }) };
             default: return { stream: toolCallStream("send_message", { kind: "message", text: "A costs less." }) };
           }
         },
       });
       const deps = depsFor(dir, model);
-      deps.tools["widget"] = createBaseTools({ dataDir: dir, policy: new Policy({ dataDir: dir }) })["widget"]!;
+      deps.tools["widget"] = createBaseTools({ dataDir: dir, policy: new Policy({ dataDir: dir }), designer: { approval: async () => null, widget: async () => "<p>A or B</p>" } })["widget"]!;
       const delivered: string[] = [];
       const progress: Array<{ tool: string }> = [];
       await createHandleTurn(deps)("Compare the options", {

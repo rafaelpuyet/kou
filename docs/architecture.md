@@ -845,12 +845,14 @@ schemas, not just message text.
   The `widget` tool draws an inline widget in the chat for anything easier to understand, use or
   handle as HTML than as prose: visual, structured, comparable, interactive content or several
   pieces to copy such as a thread of posts, while a short fact, explanation, recommendation, conclusion
-  or single short copy block stays as text. Every widget is expected to be a finished, high-quality card,
-  not a rough box, with hierarchy, typography, spacing, contrast, states and both themes. The widget is interactive, responsive HTML with CSS, JavaScript and
-  optional SVG; when its data comes from many source items, `codemode` prepares and checks the data
-  before composition. Drawing with `widget` action `show` requires the complete current rules,
-  including their closing check line, in a prior `widget` tool result of the same context; a missing
-  or truncated copy returns the rules instead of drawing. Local controls and scripts change only
+  or single short copy block stays as text. The agent writes only
+  a `title` and a `brief` with every fact, figure and image address; `src/view/designer/` asks the model of the
+  chat's profile, in a clean context without tools, to draw it as interactive, responsive HTML with CSS,
+  JavaScript and optional SVG, following its instructions and finished examples. An answer that is cut short or invalid
+  goes to the profile's backup model, and when both fail nothing is shown and the agent answers with text. The
+  widget appears as soon as it is ready and its HTML returns to the agent. Icons are written by name and
+  replaced by the server. When its data comes from many source items, `codemode` prepares and checks the
+  data first. Local controls and scripts change only
   the display, while message buttons and declarative forms request a new turn. A widget is a
   snapshot and cannot stand in for an approval. Server validation enforces a non-empty title/code,
   a 200,000-character cap and rejects `file://` references; isolation lives in the client sandbox:
@@ -860,7 +862,7 @@ schemas, not just message text.
   scrolling. The CSP allows inline and external
   `https` scripts, styles, images and fonts, blocks all data-network APIs (`connect-src 'none'`),
   frames, workers, objects and local files, and never exposes the parent renderer. A prepared
-  one-shot routine uses its `widget` field; legacy persisted `view` jobs still load, and the wire
+  one-shot routine uses its `widget` field, with a `brief` that is drawn when the routine is saved or with `code`; legacy persisted `view` jobs still load, and the wire
   contract is unchanged (`kind: "view"`, `/view/media` and the legacy `view-media` ticket for older
   clients). A prepared widget retains its original data; fresh results require a scheduled check.
   Each new widget wakes registered devices with push kind `view`, its trimmed title (or `View` when
