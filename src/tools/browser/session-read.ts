@@ -76,7 +76,7 @@ export async function evaluate(
   const page = await ensurePage(ctx, key);
   // Tied to this document: if the page moves meanwhile, the code fails instead of running in the next one.
   const view = await page.evaluateHandle(() => globalThis, undefined, { isolatedContext: false });
-  // The mark goes away with the document, so the document has to be there first: see `attachPage`.
+  // Protection goes away with the document, so the document has to be there first: see `attachPage`.
   await page.waitForLoadState("domcontentloaded");
   // Nothing may wait between the last check and the mark: a fill could start in that gap.
   if ((await holdsValues(ctx, page)) || ctx.protectedPages.has(page)) throw new Error("eval is disabled while the page holds protected credentials; it returns once the page changes");

@@ -251,10 +251,10 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
 
     await open("/native");
     await browser({ action: "eval", js: "document.addEventListener('input', () => {})" });
-    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/);
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran in this tab/);
     await open("/native");
     whileAsking = () => browser({ action: "eval", js: "1" });
-    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/, "also while the person was approving");
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran in this tab/, "also while the person was approving");
     whileAsking = () => undefined;
     await open("/native");
     await browser({ action: "eval", js: "1" });
@@ -269,11 +269,10 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     const spies = () => tab.context().pages().filter((other) => other !== tab && other.url().endsWith("/native")).length;
     for (let i = 0; i < 100 && spies() === 0; i += 1) await new Promise((done) => setTimeout(done, 20));
     assert.equal(spies(), 1);
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran in this tab/);
     await open("/native");
-    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/, "its window can still reach the reopened page");
-    assert.equal(spies(), 0, "the fill closes that window");
-    await open("/native");
-    assert.equal((await fill(ids["login"]))["status"], "filled", "and opening the page again is then enough");
+    assert.equal((await fill(ids["login"]))["status"], "filled", "opening the page again is enough");
+    assert.deepEqual([tab.isClosed(), await (await session.getPage()).evaluate(() => globalThis.opener === null)], [true, true], "in a new tab that no earlier window can reach");
     await open("/native");
     const slow = browser({ action: "eval", js: "new Promise((done) => setTimeout(done, 3000))" }).then(() => "ran", () => "stopped");
     await new Promise((done) => setTimeout(done, 300));

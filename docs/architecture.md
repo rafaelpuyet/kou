@@ -935,19 +935,16 @@ schemas, not just message text.
   `SetForegroundWindow` with an Alt-tap unlock, `AttachThreadInput` and `SwitchToThisWindow`
   fallbacks, polling until `GetForegroundWindow` matches). If the foreground cannot be restored
   the server returns an error and inserts nothing; only after it is confirmed does it clean the
-  text and paste it with Ctrl+V (`pasteText`), once the modifier keys of the shortcut are up.
+  text and paste it (`pasteText`: Ctrl+V, Shift+Insert in mintty and PuTTY, and the window's own Paste command in a console), once the modifier keys of the shortcut are up.
   A short-lived process (`clipboard-process.ts`) saves every clipboard format first, puts the text
   there with the marks that keep it out of the clipboard history and cloud sync, and puts the saved
   content back 3 s later, or at once if nothing was pasted, unless the person copied something meanwhile.
   It is a separate process so a hung program cannot freeze the server, and it finishes even if the server
   stops. A program that takes longer than 3 s to read the clipboard would paste the old content. When the
-  clipboard cannot be saved whole within 2 s (or exceeds 256 MB), or the window is a console, mintty or PuTTY,
-  it stays untouched and `typeText` types the text, in bursts of up to 8 UTF-16 units 15 ms apart that drop to one while the keys go
-  slowly, stopping with an error if that window loses the foreground halfway. The `computer` tool always
-  types, so an agent never touches the clipboard. The server stops for good after 10 s, or when
-  the client closes the request, and answers `partial: true` if some of the text was typed; the widget
-  waits 13 s and then shows the text with Copy, never putting it on the clipboard by itself. Only a single
-  input call that Windows holds can go past the limit. Meanwhile the non-focusable "Inserting…" pill is shown
+  clipboard cannot be saved whole within 2 s (or exceeds 256 MB), it stays untouched, nothing is inserted and the
+  widget shows the text with Copy: dictation never types letter by letter. The `computer` tool always types
+  (`typeText`), so an agent never touches the clipboard. The server gives up after 10 s, or when the client closes
+  the request; the widget waits 13 s and then shows the text with Copy, never putting it on the clipboard by itself. Meanwhile the non-focusable "Inserting…" pill is shown
   inactive. A typing failure (for example when Windows blocks synthetic input into an elevated
   window) opens an editable panel with Copy, Cancel and Insert, shows the error and keeps the edited text in local
   storage. When the target window runs as administrator, the panel explains that Kou cannot write
@@ -956,7 +953,7 @@ schemas, not just message text.
   recording shorter
   than 1 s or without speech sends nothing. `POST /dictation/transcribe`
   returns the cleaned text
-  without typing, and `POST /dictation/type` cleans and inserts the finished text once. Both log their elapsed time, and the second whether it pasted or typed. The fallback
+  without typing, and `POST /dictation/type` cleans and inserts the finished text once. Both log their elapsed time. The fallback
   chain tries the chosen
   provider first, then the local default model, then any other configured remote provider,
   without duplicates; M4A/AAC skips local and needs an OpenAI-compatible provider,
@@ -1254,9 +1251,9 @@ or the service supervisor, never from chat.
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
   `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
   asks for it.
-- A page where `eval` ran is not filled until it is opened again, nor while another tab of the
-  site where it ran is open, because that code could be listening. Windows opened from such a tab
-  are closed when a fill is tried, before the page is opened again. The managed browser and the
+- A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
+  could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
+  The managed browser and the
   container's one run without the back/forward cache, and `eval` and key shortcuts also stay
   closed while any field holds a filled value, as after going back. A login needs https, except on
   this machine and on private network addresses.

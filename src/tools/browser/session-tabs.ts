@@ -1,4 +1,4 @@
-import { ensurePage } from "./session-lifecycle.js";
+import { ensurePage, replacePage } from "./session-lifecycle.js";
 import { closeBrowserIfIdle } from "./session-pages.js";
 import { persist } from "./session-persist.js";
 import { clean, clearProtectionForPage, meta as pageMeta, releasePage } from "./session-protection.js";
@@ -104,10 +104,11 @@ export async function navigate(
   // Only web schemes are navigable: `file:` reads local disk, `data:`/`javascript:`
   // execute in a document that could reach the CDP browser.
   if (!WEB_URL_RE.test(scheme)) throw new Error(`blocked URL scheme: ${url.split(":")[0]}`);
-  const page = await ensurePage(ctx, key);
+  const current = await ensurePage(ctx, key);
   ctx.refs.delete(key);
   const timeout = ctx.hasOpened ? OPEN_TIMEOUT_MS : FIRST_OPEN_TIMEOUT_MS;
-  const from = page.url();
+  const from = current.url();
+  const page = ctx.scriptedPages.has(current) ? await replacePage(ctx, current) : current;
   const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout });
   ctx.hasOpened = true;
   releasePage(ctx, page, from);

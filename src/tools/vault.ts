@@ -108,7 +108,7 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
   });
   const ranCode = (...sites: string[]): { error: string } | null =>
     session.ranCode(page, [site, ...sites])
-      ? { error: "not filled: eval ran on this page or in another open tab of the site. Close that tab or open this page again, then call fill before using eval there" }
+      ? { error: "not filled: eval ran in this tab or in another open tab of the site. Close that tab or open this page again with browser, then call fill before using eval there" }
       : null;
   const locate = async () => {
     // Also what tells a later document from this one: see `attachPage`.
@@ -116,7 +116,6 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     // Frames load after their page does; a page that never finishes is read as it is.
     if (loaded) await page.waitForLoadState("load", { timeout: FRAMES_TIMEOUT_MS }).catch(() => undefined);
     if (!loaded) return { error: "the page is still loading; try again" };
-    await session.closeScriptedPopups(page);
     return ranCode() ?? locateFields(page, stored.type, site, classify);
   };
   const found = await locate();

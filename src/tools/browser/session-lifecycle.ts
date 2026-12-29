@@ -110,6 +110,19 @@ async function openOrCreatePage(ctx: SessionContext, key: string): Promise<Page>
   return page;
 }
 
+/** A new tab in place of one where code of the agent ran: nothing from before can reach it. */
+export async function replacePage(ctx: SessionContext, old: Page): Promise<Page> {
+  const context = old.context();
+  const page = await context.newPage();
+  page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
+  await setupPage(ctx, page, context);
+  attachPage(ctx, page);
+  for (const entry of ctx.pages.values()) if (entry.page === old) entry.page = page;
+  clearProtectionForPage(ctx, old);
+  await old.close().catch(() => undefined);
+  return page;
+}
+
 /** The live page, for the vault tool (detection + injection). */
 export async function getPage(ctx: SessionContext, key = MAIN_RUN): Promise<Page> {
   return ensurePage(ctx, key);

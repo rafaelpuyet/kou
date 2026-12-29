@@ -58,11 +58,7 @@ export class BrowserSession {
     protection.registerProtection(this.context, fields, values, page, site);
   }
 
-  closeScriptedPopups(page: Page): Promise<void> {
-    return protection.closeScriptedPopups(this.context, page);
-  }
-
-  /** True when the agent ran code in this document or in another open one that can reach into it. */
+  /** True when the agent ran code in this tab or in another open one that can reach into it. */
   ranCode(page: Page, sites: string[]): boolean {
     return protection.ranCode(this.context, page, sites);
   }

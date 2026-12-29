@@ -12,7 +12,7 @@ import {
   waitForCdp,
 } from "./launch.js";
 import { loadSavedTabs, persist } from "./session-persist.js";
-import { clean, clearProtectionForPage, startDocument, trackFilledTab, trackPopups } from "./session-protection.js";
+import { clean, clearProtectionForPage, trackFilledTab } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import {
   DEFAULT_TIMEOUT_MS,
@@ -84,8 +84,7 @@ export function attachPage(ctx: SessionContext, page: Page): void {
   });
   // Protection belongs to the filled document. A same-document navigation fires no such event, and
   // the vault waits for it before filling, so it always announces another document.
-  page.on("domcontentloaded", () => startDocument(ctx, page));
-  trackPopups(ctx, page, page);
+  page.on("domcontentloaded", () => ctx.protectedPages.delete(page));
   page.on("close", () => {
     for (const [key, entry] of ctx.pages) {
       if (entry.page === page) {

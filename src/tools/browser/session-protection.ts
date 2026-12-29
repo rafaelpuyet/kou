@@ -102,32 +102,6 @@ export function clearProtectionForPage(ctx: SessionContext, page: Page): void {
   ctx.scriptedPages.delete(page);
 }
 
-export function trackPopups(ctx: SessionContext, tab: Page, from: Page): void {
-  from.on("popup", (popup) => {
-    ctx.popups.set(tab, (ctx.popups.get(tab) ?? new Set<Page>()).add(popup));
-    trackPopups(ctx, tab, popup);
-  });
-}
-
-/** Another document is in the tab. A window it had until now may have put code in this one too,
- * even if it closed since, so the mark of the agent's code outlives it by one document. */
-export function startDocument(ctx: SessionContext, page: Page): void {
-  ctx.protectedPages.delete(page);
-  const popups = ctx.popups.get(page) ?? new Set<Page>();
-  if (popups.size === 0) ctx.scriptedPages.delete(page);
-  for (const popup of popups) if (popup.isClosed()) popups.delete(popup);
-}
-
-/** Lets a tab with code of the agent be filled once it is opened again. */
-export async function closeScriptedPopups(ctx: SessionContext, page: Page): Promise<void> {
-  if (!ctx.scriptedPages.has(page)) return;
-  const popups = ctx.popups.get(page) ?? new Set<Page>();
-  for (const popup of popups) {
-    await popup.close().catch(() => undefined);
-    if (popup.isClosed()) popups.delete(popup);
-  }
-}
-
 export function leaks(ctx: SessionContext, page: Page, value: string): boolean {
   return containsSecret(value, secretsFor(ctx, page));
 }
