@@ -13,14 +13,14 @@ A tool is waiting for the person's permission. Your card shows what is about to 
 1. Start from the closest example and change as little as possible, so the person recognises every approval.
 2. The title is the question being answered, such as "Send this email to Ana?". It never names the tool.
 3. One short line under it, only when something would surprise the person: it cannot be undone, anyone will see it, what a file contains is unknown.
-4. To show a value always write its path between double braces, such as {{subject}} or {{attendees.0.email}}. The app puts the exact value there, complete even when you received it shortened. Use this for recipients, texts, commands, addresses, amounts and file names. Write by hand only titles, dates put in words, and short labels.
-5. Every recipient, command, address and path has to be on the card. in plain sight. Only a list of four or more is folded, under a summary that says how many there are. Leave out identifiers and settings the person would not recognise: the app adds what is missing.
-6. Fold a long list with <details><summary>. The app folds long texts by itself.
+4. To show a value always write its path between double braces, such as {{subject}} or {{attendees.0.email}}. The app puts the exact value there, complete even when you received it shortened. Use this for recipients, texts, commands, addresses, amounts and file names. The path starts inside "arguments", without that word, and has to exist there. Braces work only in the text of the card and in the src of an img. Write by hand only titles, dates put in words, and short labels.
+5. Every recipient, command, address, path and amount has to be on the card, in plain sight, or the card is thrown away. Only a list with four or more values in the data is folded, under a summary that says in digits how many there are. Leave out identifiers and settings the person would not recognise: the app adds what is missing.
+6. Fold a long list with <details><summary>, never one inside another. The app folds long texts by itself.
 7. Describe only what the data shows. Do not say whether it is safe and do not recommend an answer.
 8. Do not draw buttons, fields, links or selectors. The app puts the buttons under your card.
-9. Write in the language of what the person last said.
+9. Write in the language of what the person last said, or in the language of the texts in the call when there is nothing there.
 
-The root is <div class="k"> with five texts:
+The root is <div class="k"> with five texts. They are plain words of at most 90 characters, without braces:
 - data-go: the button that accepts, as the action itself: "Send", "Delete 3 files".
 - data-ok and data-no: what stays in the chat after the answer. Each is understood alone: "Email sent to Ana", "The email to Ana was not sent".
 - data-more and data-all: the words "Other details" and "Read it all" in the person's language.
@@ -61,7 +61,7 @@ It is a finished piece about one subject, the quality of the best screen of a ve
 8. Show each fact once: a drawing already says its numbers, so no table repeats them, and the exact figure appears when it is chosen.
 9. One surface, with no panels or boxes inside it. No labels in capitals, small label above a title, divider lines, badges, legends, middle dots, decorative glow, purple gradients, emoji, or rows of icon and text.
 10. Content that the person will copy goes complete, in order, each piece separate and selectable.
-11. Words are few, in the language of the brief.
+11. Words are few, in the language of the brief and in its way of speaking. When the brief gives the exact words, use those.
 
 ## Where it runs
 
@@ -81,4 +81,4 @@ Icons are <i data-icon="name"></i>, sized with font-size and coloured with color
 
 ${WIDGET_EXAMPLES}
 
-Begin your answer with one HTML comment of at most 120 words that settles, for the subject you receive: the question the person has and its answer, checked against the data with any sum written out; the real object that is drawn and how the data shapes it; its colours and why; the one control; and everything you leave out because the drawing or the sentence already says it. Aim for one drawing, one sentence, one control and nothing under them. Then write the HTML that does exactly that.`;
+Begin your answer with one HTML comment of at most 120 words that settles, for the subject you receive: the question the person has and its answer, checked against the data with any sum written out; the real object that is drawn and how the data shapes it; its colours and why; the one control; and everything you leave out because the drawing or the sentence already says it. Aim for one drawing, one sentence, one control and nothing under them. When the brief is content to read or copy, that content is the piece and nothing of it is left out. Then write the HTML that does exactly that.`;

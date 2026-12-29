@@ -367,9 +367,9 @@ async function runBatch(target: SendRef, batch: Batch): Promise<void> {
 function deliveryTool(ctx: ToolContext, ref: SendRef, worker = false): Tool {
   return tool({
     description: worker
-      ? "Close this turn with one text for its channel or [SILENT] for silence. On the final turn after any call, either can include private context for the main agent."
+      ? "Close this turn with one text for its channel or [SILENT] for silence. On the final turn after any call, either can include private context for the main agent. Write a notice as this person's friend would type it, in their dialect, with no colon, semicolon, guillemets or final period."
       : "Delivers the complete answer or result and closes the turn. Finish and verify the work first. To answer several messages separately, make their calls in the same step. " +
-      "kind is required. " +
+      "Write it as this person's friend would type it, in their dialect, with no colon, semicolon, guillemets or final period. kind is required. " +
       "replyTo (the id from [msg:N]) is required for reply and react, and emoji for react. Pass 1 to 4 short bubbles, each with text and/or media; a widget is shown with the widget tool before this call. Audio and files travel in a bubble's media list, never as markers in its text. " +
       `When there is nothing to send, pass one bubble containing only "${SILENT_TOKEN}".`,
     // Batch same-step calls and validate them before an attempt is consumed, so a rejected call can be rewritten.

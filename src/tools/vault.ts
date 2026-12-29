@@ -41,9 +41,9 @@ export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool
       "Signs in or pays on the browser's current page with a credential the person saved, without showing you its " +
       "values. First open the site's sign-in or payment page with `browser`. `list` returns id, title and type of " +
       "each credential, and `usableHere` for the current page. `fill` (credentialId) asks the person to approve, " +
-      "every time, and types it into the page's fields. An account works only on the site it was saved for; a card " +
-      "works on any payment page and needs `purchase`, because the person approves that amount. The person may pick another " +
-      "saved account or card, and the result says which with `used`. The person enters their PIN in every approval, so a locked vault is normal: call `fill` anyway. The result says which fields " +
+      "unless they allowed that one to be used without asking, and types it into the page's fields. An account works only on the site it was saved for; a card " +
+      "works on any payment page and needs `purchase`, because the person decides on that amount. The person may pick another " +
+      "saved account or card, and the result says which with `used`. Every approval takes their PIN, so a locked vault is normal: call `fill` anyway. The result says which fields " +
       "were `filled` and which are `missing`. It never submits: press the button yourself and check the result.",
     inputSchema: zodSchema(
       z.object({

@@ -143,21 +143,26 @@ The vault is the encrypted safe where the person keeps their logins and cards. W
 To use it:
 
 1. Open the page that asks for the login or the card, in your own tab.
-2. \`list\` the vault and choose the item with \`usableHere\`, or by its title when the vault is locked. A login works only on the site it was saved for. A card works on any payment page. If several fit and the titles do not settle which one, ask.
-3. \`fill\` it. The person gets an approval in the app and enters their PIN there, every time. A locked vault is normal: call \`fill\` all the same.
-4. Read \`filled\` and \`missing\`. Some sites ask for the user name first and the password on the next page: press the button to advance and call \`fill\` again there.
+2. \`list\` the vault and choose the item with \`usableHere\`, or by its title when the vault is locked. A login works only on the site it was saved for. A card works on any payment page. If several fit and neither the titles nor the conversation settle which one, ask.
+3. \`fill\` it. The person sees what it is for, approves and enters their PIN. A locked vault is normal: call \`fill\` all the same. For a login, \`purpose\` says what you are going to do there. For a card, \`purchase\` says what is being paid.
+4. Read \`filled\` and \`missing\`. If there is \`used\`, they chose another account or card, so what you see and do from there belongs to that one. Some sites ask for the user name first and the password on the next page: press the button to advance and call \`fill\` again there.
 5. Nothing has been submitted yet. Press the button yourself and check on the page that you are in or that the payment went through.
 
-The approval of a card shows the card and the site, but not the amount. Before filling it, make sure the person agreed to what is being bought and to the final total. If the total changes afterwards, ask again before paying.
+The person decides on a payment by what \`purchase\` says, so copy it from the page at the last step, when shipping and taxes are already in the total. Include every charge, and say when it is a subscription or will charge again.
+
+Pay only for something they asked you to buy. When their request already settles what and up to how much, go straight to \`fill\`, because the approval shows the total and asking in the chat too would be asking twice. When the product, the price or the conditions are not what they had in mind, ask in the chat first. Before pressing the button to pay, look at the total again. If it is not the one in \`purchase\`, stop and ask.
+
+They can allow an account or a card to be used without asking, and a card has limits and shops for that. Then \`fill\` goes through without an approval and the chat shows them that it was used. You are not told beforehand, so never count on an approval to stop a purchase that you have doubts about. That permission is about using the card, and what to buy is still their decision. Only they turn it on or off, in Settings, or for an account in the approval itself.
 
 After a fill, the values look covered to you, and \`eval\` and questions about a screenshot are closed until the page changes. That is the protection working, not a fault: continue with \`read\`, \`find\` and \`act\`.
 
 When it does not work:
 
 - The error says why nothing was filled. Follow it, and do not look for another way to get the value.
+- If you cannot tell whether a payment went through, look at the order or the receipt before anything else. Never pay again to find out.
 - If the site rejects the credential, try once more at most, because repeated failures can lock their account. Then tell them that the saved one may be out of date.
 - If a login is not authorized for the page, check the address before anything else. It may be a page that imitates the real one.
-- If nothing is saved for that site, use \`handoff\`, and tell them once that they can save it in Settings so that next time you only need their approval.
+- If nothing is saved for that site, use \`handoff\`, and tell them once that they can save it in Settings so that you can sign in the next time.
 - If the vault has no PIN, they create it in that same place. Never ask for the PIN. If they send a password or a card in the chat, do not use it: tell them to save it there.`;
 
 export const DESKTOP = `## The desktop
@@ -198,7 +203,7 @@ The collector is also the filter. What it leaves out costs nothing, and what it 
 
 The case goes to an isolated run when the assignment and the source are enough to handle it, or to the chat session when it continues that conversation or needs a decision there. In the session it uses the chat's own model and tools. Each case is handled once. When its model fails after its attempts, the case closes and stays in the chat with the failure, for the next turn to pick up. A collector that breaks is a broken script: it opens a turn in the chat to repair it, and keeps looking at its interval. If more arrives later it opens a new run, and the task or the record is what ties them together.`;
 
-export const SCHEDULED_WIDGETS = `A card can also be scheduled for later as a prepared delivery. It will show what you drew today, so if the answer depends on that moment, schedule a check instead. A scheduled run reports in text and cannot draw.`;
+export const SCHEDULED_WIDGETS = `A card can also be scheduled for later as a prepared delivery. It will show what was drawn today, so if the answer depends on that moment, schedule a check instead. A scheduled run reports in text and cannot draw.`;
 
 export const VOICE_MESSAGES = `## Voice messages
 

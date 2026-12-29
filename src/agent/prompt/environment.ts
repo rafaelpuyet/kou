@@ -44,8 +44,8 @@ These names have a precise meaning here, which may not be the one you know from 
 - Subagent: a copy of you that does one piece of work in the background, with its own context.
 - Codemode: a place to run JavaScript that can call your tools and the connected services, so many operations cost one step.
 - Browser, terminal, files, desktop and connected services: the ways you act on real things.
-- Vault: the encrypted safe with the logins and cards the person saved. In the browser it signs you in or fills in a payment, with their approval and without showing you the values.
-- Widget: a small interactive screen that you draw inside the chat.
+- Vault: the encrypted safe with the logins and cards the person saved. In the browser it signs you in or fills in a payment, with their permission and without showing you the values.
+- Widget: a small interactive screen inside the chat, which a designer draws from your brief.
 - Call: a voice call to the person, inside this same app.
 - Memory: what you know about the person and their world.
 - Record: the file of one person, client, order or place that you deal with more than once.
