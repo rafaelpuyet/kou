@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ModelProvider } from "../../../api/models";
+import type { ModelProvider, OfficialClient } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import { ErrorState } from "../../ErrorState";
 import { Icon } from "../../Icon";
@@ -7,7 +7,9 @@ import { ProviderLogo } from "../../ProviderLogo";
 import { providerLabel, type Translate } from "../helpers";
 import type { CatalogState } from "../useModelCatalog";
 import { AddProvider } from "./AddProvider";
+import { planName, planProblem } from "./PlanList";
 import { ProviderDetail } from "./ProviderDetail";
+import { useOfficialClients } from "./useOfficialClients";
 
 const ORIGINS = {
   account: "settings.providerFromAccount",
@@ -16,11 +18,13 @@ const ORIGINS = {
 } as const;
 
 /** How it is linked and what it offers, in one line. */
-export function providerLine(provider: ModelProvider, t: Translate): string {
+export function providerLine(provider: ModelProvider, t: Translate, plan?: OfficialClient): string {
+  const problem = plan && planProblem(plan, t);
+  if (problem) return problem;
   const count = provider.models.length;
   if (count === 0 && !provider.decisionModels?.length) return t("settings.providerSilent");
   return [
-    provider.origin && t(ORIGINS[provider.origin]),
+    plan ? t("settings.planInUse") : provider.origin && t(ORIGINS[provider.origin]),
     count === 1 ? t("settings.providerModelOne") : count > 0 && t("settings.providerModelCount", { count }),
   ]
     .filter(Boolean)
@@ -32,6 +36,7 @@ type View = { name: "list"; from?: string } | { name: "add" } | { name: "detail"
 export function ProvidersPanel({ activeId, local, state }: { activeId: string; local: boolean; state: CatalogState }) {
   const { t } = useI18n();
   const { catalog, failure, loading, reload } = state;
+  const { clients, change } = useOfficialClients(activeId);
   const [view, setView] = useState<View>({ name: "list" });
   const root = useRef<HTMLDivElement>(null);
   const shown = useRef(view);
@@ -57,6 +62,11 @@ export function ProvidersPanel({ activeId, local, state }: { activeId: string; l
 
   const providers = catalog?.providers ?? [];
   const open = view.name === "detail" ? providers.find((item) => item.name === view.provider) : undefined;
+  const planOf = (provider: ModelProvider) => clients?.find((client) => client.enabled && client.id === provider.name);
+  const nameOf = (provider: ModelProvider) => {
+    const plan = planOf(provider);
+    return plan ? planName(plan.id, t) : providerLabel(provider);
+  };
   const back = () => setView({ name: "list", from: open?.name });
 
   async function added(provider?: string) {
@@ -73,11 +83,13 @@ export function ProvidersPanel({ activeId, local, state }: { activeId: string; l
           local={local}
           provider={open}
           providers={providers}
+          plan={planOf(open)}
+          onPlanChange={change}
           reload={reload}
           onBack={back}
         />
       ) : view.name === "add" ? (
-        <AddProvider activeId={activeId} providers={providers} onAdded={added} onBack={back} />
+        <AddProvider activeId={activeId} providers={providers} clients={clients} onPlanChange={change} onAdded={added} onBack={back} />
       ) : (
         <>
           {providers.length > 0 ? (
@@ -90,10 +102,10 @@ export function ProvidersPanel({ activeId, local, state }: { activeId: string; l
                     data-provider={provider.name}
                     onClick={() => setView({ name: "detail", provider: provider.name })}
                   >
-                    <ProviderLogo provider={provider.name} label={providerLabel(provider)} size={32} />
+                    <ProviderLogo provider={provider.name} label={nameOf(provider)} size={32} />
                     <span className="option-text">
-                      <strong>{providerLabel(provider)}</strong>
-                      <small>{providerLine(provider, t)}</small>
+                      <strong>{nameOf(provider)}</strong>
+                      <small>{providerLine(provider, t, planOf(provider))}</small>
                     </span>
                     <Icon name="chevronRight" size={16} />
                   </button>

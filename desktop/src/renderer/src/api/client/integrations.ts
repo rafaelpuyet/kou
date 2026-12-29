@@ -1,6 +1,6 @@
 import { KouApiDictation } from "./dictation";
-import { parseConnectorImport, parseConnectorReport, parseModelCatalog, parseServerDevice } from "../models";
-import type { ConnectorImport, ConnectorReport, ModelCatalog, ServerDevice } from "../models";
+import { parseConnectorImport, parseConnectorReport, parseModelCatalog, parseOfficialClient, parseServerDevice } from "../models";
+import type { ConnectorImport, ConnectorReport, ModelCatalog, OfficialClient, ServerDevice } from "../models";
 
 export class KouApiIntegrations extends KouApiDictation {
   async models(): Promise<ModelCatalog | null> {
@@ -37,6 +37,25 @@ export class KouApiIntegrations extends KouApiDictation {
     const response = await this.request("POST", "/connectors/import", { json: { connector, source } });
     if (!response.ok) await this.fail(response);
     return parseConnectorImport(await response.json());
+  }
+
+  /** Empty on a server that does not know them. */
+  async clients(): Promise<OfficialClient[]> {
+    const response = await this.request("GET", "/clients");
+    if (response.status === 404) return [];
+    if (!response.ok) await this.fail(response);
+    const body = (await response.json()) as { clients?: unknown };
+    return (Array.isArray(body.clients) ? body.clients : [])
+      .map(parseOfficialClient)
+      .filter((client) => client !== null);
+  }
+
+  async setClient(id: OfficialClient["id"], next: { enabled?: boolean; routines?: boolean }): Promise<OfficialClient> {
+    const response = await this.request("PUT", `/clients/${id}`, { json: next });
+    if (!response.ok) await this.fail(response);
+    const client = parseOfficialClient(await response.json());
+    if (!client) throw new Error("unexpected client");
+    return client;
   }
 
   async providerModels(baseUrl: string, apiKey = ""): Promise<string[]> {

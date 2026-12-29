@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/client";
-import type { ModelProvider } from "../../../api/models";
+import type { ModelProvider, OfficialClient } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import { getBridge } from "../../../lib/bridge";
 import { apiFor } from "../../../session/manager";
+import { SwitchRow } from "../../../screens/settings/SwitchRow";
 import { useAppStore } from "../../../store/app";
 import { Icon } from "../../Icon";
 import { ProviderLogo } from "../../ProviderLogo";
 import { normalizeSearch, PAY_PER_USE_PROVIDER, providerLabel } from "../helpers";
 import { bareModel } from "../model-fields/types";
+import { planName } from "./PlanList";
 import { ProviderBack, providerLine } from "./ProvidersPanel";
+import type { ClientsState } from "./useOfficialClients";
 
 /** Profiles left without their main model and without their fallback; `null` when it could not be known. */
 type Affected = { primary: string[]; fallback: string[] } | null;
@@ -19,6 +22,8 @@ export function ProviderDetail({
   local,
   provider,
   providers,
+  plan,
+  onPlanChange,
   reload,
   onBack,
 }: {
@@ -26,6 +31,9 @@ export function ProviderDetail({
   local: boolean;
   provider: ModelProvider;
   providers: ModelProvider[];
+  /** The official app behind this provider, when it lends a plan. */
+  plan?: OfficialClient;
+  onPlanChange: ClientsState["change"];
   reload: () => Promise<void>;
   onBack: () => void;
 }) {
@@ -41,9 +49,9 @@ export function ProviderDetail({
   const unlink = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
-  const name = providerLabel(provider);
+  const name = plan ? planName(plan.id, t) : providerLabel(provider);
   const account = provider.origin === "account";
-  const removeText = t(account ? "settings.providerUnlink" : "common.remove");
+  const removeText = t(plan ? "settings.planStop" : account ? "settings.providerUnlink" : "common.remove");
   // The Zen service comes with the OpenCode account and leaves with it.
   const companion = provider.name === "opencode"
     ? providers.find((item) => item.name === PAY_PER_USE_PROVIDER && item.origin === "account")
@@ -101,10 +109,11 @@ export function ProviderDetail({
   const remove = () =>
     run(async () => {
       // A key lives on this computer, and the server learns from there; everything else, the other way round.
-      if (provider.origin !== "key") await (await apiFor(activeId)).removeProvider(provider.name);
-      if (local) await getBridge()?.host.forgetProvider(provider.name);
+      if (plan) await onPlanChange(plan.id, { enabled: false });
+      else if (provider.origin !== "key") await (await apiFor(activeId)).removeProvider(provider.name);
+      if (local && !plan) await getBridge()?.host.forgetProvider(provider.name);
       await reload();
-      toast(t("settings.providerRemoved", { name }), "success");
+      toast(t(plan ? "settings.planStopped" : "settings.providerRemoved", { name }), "success");
       onBack();
     }, t("settings.providerRemoveFailed"));
 
@@ -120,9 +129,20 @@ export function ProviderDetail({
         <ProviderLogo provider={provider.name} label={name} size={40} />
         <div className="option-text">
           <h3 tabIndex={-1}>{name}</h3>
-          <small>{providerLine(provider, t)}</small>
+          <small>{providerLine(provider, t, plan)}</small>
         </div>
       </div>
+      {plan && (
+        <div className="provider-routines">
+          <SwitchRow
+            id="plan-routines"
+            label={t("settings.planRoutines")}
+            checked={plan.routines}
+            disabled={busy}
+            onChange={(routines) => void run(() => onPlanChange(plan.id, { routines }), t("settings.planFailed"))}
+          />
+        </div>
+      )}
       {models.length > 7 && (
         <label className="provider-search">
           <Icon name="search" size={16} />
@@ -222,7 +242,7 @@ export function ProviderDetail({
             if (event.key === "Escape" && !busy) closeConfirm();
           }}
         >
-          <legend>{t(account ? "settings.providerUnlinkTitle" : "settings.providerRemoveTitle", { name })}</legend>
+          <legend>{t(plan ? "settings.planStopTitle" : account ? "settings.providerUnlinkTitle" : "settings.providerRemoveTitle", { name })}</legend>
           {affected === null && <span>{t("settings.providerInUseUnknown")}</span>}
           {affected && affected.primary.length > 0 && (
             <span>{t("settings.providerInUse", { names: affected.primary.join(", ") })}</span>

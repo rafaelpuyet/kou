@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   removeProvider: vi.fn(),
   providerModels: vi.fn(),
   connectors: vi.fn(),
+  clients: vi.fn(),
+  setClient: vi.fn(),
 }));
 vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
 
@@ -41,6 +43,7 @@ beforeEach(() => {
   api.decisionModel.mockResolvedValue({ provider: "", model: "" });
   api.setDecisionModel.mockImplementation(async (next) => next);
   api.connectors.mockResolvedValue([]);
+  api.clients.mockResolvedValue([]);
   vi.stubGlobal("kou", { host });
 });
 
@@ -189,4 +192,38 @@ it("saves the decision model with the same button as the profiles", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(api.setDecisionModel).toHaveBeenCalledWith({ provider: "opencode-zen", model: "decider-free" }));
   expect(api.setModelProfiles).not.toHaveBeenCalled();
+});
+
+it("uses the person's plan through the official app, with routines apart, and stops using it", async () => {
+  const plan = { id: "claude", installed: true, signedIn: true, enabled: false, routines: false };
+  api.clients.mockResolvedValue([plan, { ...plan, id: "chatgpt", signedIn: false }]);
+  api.setClient.mockImplementation(async (_id, next) => {
+    Object.assign(plan, next);
+    providers = providers.filter((provider) => provider.name !== "claude");
+    if (plan.enabled) providers.push({ name: "claude", baseURL: "", origin: "config", models: [model("claude/example")] });
+    return { ...plan };
+  });
+  show();
+  await openProvider(/Add provider/);
+  expect(await screen.findByText("Sign in to Codex on the computer where Kou runs")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /ChatGPT/ })).toBeNull();
+
+  api.setClient.mockRejectedValueOnce(new ApiError(400, "signed_out"));
+  for (const failed of [true, false]) {
+    fireEvent.click(screen.getByRole("button", { name: "Use Your Claude plan" }));
+    const notice = screen.getByRole("group", { name: "Your Claude plan" });
+    expect(within(notice).getByText(/may restrict/)).toBeTruthy();
+    fireEvent.click(within(notice).getByRole("button", { name: "Use" }));
+    if (failed) expect((await screen.findByRole("alert")).textContent).toContain("Sign in to Claude Code");
+  }
+
+  expect(await screen.findByRole("heading", { name: "Your Claude plan" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch", { name: "Use in routines" }));
+  await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(screen.getByRole("button", { name: "Stop using" }));
+  fireEvent.click(within(await screen.findByRole("group")).getByRole("button", { name: "Stop using" }));
+  expect(await screen.findByRole("button", { name: "Add provider" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Claude/ })).toBeNull();
+  expect(api.setClient.mock.calls.at(-1)).toEqual(["claude", { enabled: false }]);
+  expect(api.removeProvider).not.toHaveBeenCalled();
 });

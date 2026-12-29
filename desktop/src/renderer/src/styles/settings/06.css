@@ -134,6 +134,18 @@
   width: 100%;
 }
 
+.plan-row {
+  flex-wrap: wrap;
+}
+
+.plan-row .device-confirm {
+  padding: 0;
+}
+
+.provider-routines {
+  width: 100%;
+}
+
 .provider-section h4 {
   margin: 0;
   color: var(--text-2);

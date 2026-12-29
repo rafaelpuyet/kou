@@ -117,7 +117,8 @@ export type {
 } from "./models/routines";
 export {
   parseConnectorReport,
-  parseConnectorImport
+  parseConnectorImport,
+  parseOfficialClient
 } from "./models/connectors";
 export type {
   ConnectorSourceStatus,
@@ -125,7 +126,8 @@ export type {
   ConnectorReport,
   ConnectorCredential,
   ConnectorTest,
-  ConnectorImport
+  ConnectorImport,
+  OfficialClient
 } from "./models/connectors";
 export {
   parseCallLiveEvent,

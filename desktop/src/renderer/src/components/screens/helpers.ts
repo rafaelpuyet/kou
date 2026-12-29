@@ -36,6 +36,8 @@ const OPENCODE_SERVICES: Record<string, string> = { "oc-go": "Go", opencode: "Go
 
 const PROVIDER_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
+  chatgpt: "ChatGPT",
+  claude: "Claude",
   codex: "Codex",
   deepseek: "DeepSeek",
   google: "Google",

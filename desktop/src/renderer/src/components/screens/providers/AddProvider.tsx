@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HOSTED_BASE_URLS } from "../../../../../shared/providers";
-import type { ConnectorReport, ModelProvider } from "../../../api/models";
+import type { ConnectorReport, ModelProvider, OfficialClient } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import { accountReady, linkAccounts } from "../../../lib/accounts";
 import { getBridge } from "../../../lib/bridge";
@@ -9,7 +9,9 @@ import { AccountList } from "../AccountList";
 import { normalizeHttpUrl } from "../helpers";
 import { KeyInput } from "../KeyInput";
 import { KeyProviderList } from "../KeyProviderList";
+import { PlanList } from "./PlanList";
 import { ProviderBack } from "./ProvidersPanel";
+import type { ClientsState } from "./useOfficialClients";
 
 const COMPATIBLE = "openai-compatible";
 
@@ -22,11 +24,15 @@ function travelsOpen(address: string): boolean {
 export function AddProvider({
   activeId,
   providers,
+  clients = [],
+  onPlanChange,
   onAdded,
   onBack,
 }: {
   activeId: string;
   providers: ModelProvider[];
+  clients?: OfficialClient[];
+  onPlanChange: ClientsState["change"];
   /** With an id, goes to that provider; without it, back to the list. */
   onAdded: (provider?: string) => Promise<void>;
   onBack: () => void;
@@ -41,7 +47,7 @@ export function AddProvider({
   const [key, setKey] = useState("");
   const [keyError, setKeyError] = useState<string | null>(null);
   const [unread, setUnread] = useState(false);
-  const [busy, setBusy] = useState<"accounts" | "key" | null>(null);
+  const [busy, setBusy] = useState<"plan" | "accounts" | "key" | null>(null);
   const linked = providers.filter((item) => item.origin !== "key").map((item) => item.name);
 
   useEffect(() => {
@@ -81,6 +87,16 @@ export function AddProvider({
       setAccountError(failed.map((result) => `${result.label}: ${result.reason}`).join(" "));
     } catch {
       setAccountError(t("onboarding.providerImportFailed"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function startPlan(id: OfficialClient["id"]) {
+    setBusy("plan");
+    try {
+      await onPlanChange(id, { enabled: true });
+      await onAdded(id);
     } finally {
       setBusy(null);
     }
@@ -128,6 +144,7 @@ export function AddProvider({
     <>
       <ProviderBack disabled={busy !== null} onBack={onBack} />
       <h3 className="provider-title" tabIndex={-1}>{t("settings.addProvider")}</h3>
+      {clients.length > 0 && <PlanList clients={clients} disabled={busy !== null} onUse={startPlan} />}
       <section className="provider-section" aria-labelledby="provider-accounts">
         <h4 id="provider-accounts">{t("onboarding.providerDetected")}</h4>
         {reports === null ? (
