@@ -23,6 +23,11 @@ const api = vi.hoisted(() => ({
   vaultStatus: vi.fn(),
   vaultCredentials: vi.fn(),
   addVaultCredential: vi.fn(async () => undefined),
+  updateVaultCredential: vi.fn(async () => undefined),
+  setVaultAuto: vi.fn(async () => undefined),
+  unlockVault: vi.fn(),
+  lockVault: vi.fn(async () => undefined),
+  vaultIcon: vi.fn(async () => ""),
 }));
 
 vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
@@ -248,10 +253,42 @@ it("polls after applying until the server reports the new version", async () => 
   expect(api.serverUpdate).toHaveBeenCalledTimes(2);
 });
 
-it("saves a card without asking for a website, which only a login has", async () => {
-  api.vaultStatus.mockResolvedValue({ hasPin: true, unlocked: true, locked: false, legacy: false, lockoutUntil: null, retryAfterSeconds: 0 });
+async function openVault() {
+  const status = { hasPin: true, unlocked: true, locked: false, legacy: false, lockoutUntil: null, retryAfterSeconds: 0 };
+  api.vaultStatus.mockResolvedValue(status);
+  api.unlockVault.mockResolvedValue(status);
   setInstance("remote");
-  render(<VaultSettings />);
+  const view = render(<VaultSettings />);
+  // An approval may have left it open: this screen asks all the same.
+  fireEvent.change(await screen.findByLabelText("6-digit PIN"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+  await screen.findByRole("button", { name: "Add login" });
+  return view;
+}
+
+it("edits what is saved with the PIN of the visit and locks the vault on leaving", async () => {
+  api.vaultCredentials.mockResolvedValue([{ id: "a", title: "Shop", type: "login", last4: "", expiry: "", identifier: "me", domain: "example.com", auto: null }]);
+  const { unmount } = await openVault();
+  await waitFor(() => expect(api.vaultIcon).toHaveBeenCalledWith("a"));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Username or email").value).toBe("me");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Store" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(api.updateVaultCredential).toHaveBeenCalledWith("a", { type: "login", title: "Store", identifier: "me", password: "", domain: "example.com" }, "123456"),
+  );
+  await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "When to ask" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Sign in without asking" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.setVaultAuto).toHaveBeenCalledWith("a", expect.anything(), "123456"));
+  expect(api.lockVault).not.toHaveBeenCalled();
+  unmount();
+  await waitFor(() => expect(api.lockVault).toHaveBeenCalledTimes(1));
+});
+
+it("saves a card without asking for a website, which only a login has", async () => {
+  await openVault();
   fireEvent.click(await screen.findByRole("button", { name: "Add login" }));
   expect(screen.getByLabelText("Domain")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Add card" }));

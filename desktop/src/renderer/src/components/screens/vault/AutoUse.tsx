@@ -3,7 +3,6 @@ import type { VaultAutoRule, VaultCredentialSummary } from "../../../api/models"
 import { useI18n } from "../../../i18n";
 import { formatMoney } from "../../../lib/format";
 import { validDomain } from "./helpers";
-import { PinInput } from "./PinInput";
 
 const CURRENCIES = ["CLP", "EUR", "USD", "MXN", "COP", "ARS", "PEN", "UYU", "BRL", "GBP"];
 const REGION_CURRENCY: Record<string, string> = { CL: "CLP", ES: "EUR", MX: "MXN", CO: "COP", AR: "ARS", PE: "PEN", UY: "UYU", BR: "BRL", GB: "GBP" };
@@ -24,8 +23,8 @@ export function AutoUse({
 }: {
   credential: VaultCredentialSummary;
   busy: boolean;
-  /** Resolves to whether it was saved; null asks every time again. */
-  onSave: (auto: VaultAutoRule | null, pin?: string) => Promise<boolean>;
+  /** Null asks every time again. */
+  onSave: (auto: VaultAutoRule | null) => void;
 }) {
   const { t, locale } = useI18n();
   const rule = credential.auto;
@@ -37,26 +36,23 @@ export function AutoUse({
   const [anywhere, setAnywhere] = useState(rule !== null && rule.shops === null);
   const [shops, setShops] = useState(rule?.shops ?? []);
   const [shop, setShop] = useState("");
-  const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const [perPurchase, perMonth] = [amountOf(each, currency), amountOf(month, currency)];
   const typed = shop.trim();
 
-  async function save(submitted: FormEvent) {
+  function save(submitted: FormEvent) {
     submitted.preventDefault();
-    if (!on) return void onSave(null);
+    if (!on) return onSave(null);
     const allowed = typed ? [...new Set([...shops, typed])] : shops;
     let problem: string | null = null;
     if ([perPurchase, perMonth].some((value) => value !== null && !(value > 0))) problem = t("vault.amountInvalid");
     else if (typed && !validDomain(typed)) problem = t("vault.domainInvalid");
     else if (card && anywhere && perPurchase === null && perMonth === null) problem = t("vault.anywhereLimit");
     else if (card && !anywhere && allowed.length === 0) problem = t("vault.shopNeeded");
-    else if (!/^\d{6}$/.test(pin)) problem = t("vault.pinFormat");
     setError(problem);
     if (problem !== null) return;
-    setPin("");
-    await onSave({ currency: card ? currency : "", perPurchase, perMonth, shops: anywhere ? null : allowed, spent: 0 }, pin);
+    onSave({ currency: card ? currency : "", perPurchase, perMonth, shops: anywhere ? null : allowed, spent: 0 });
   }
 
   function addShop() {
@@ -75,7 +71,7 @@ export function AutoUse({
   );
 
   return (
-    <form className="vault-form vault-auto" onSubmit={(event) => void save(event)}>
+    <form className="vault-form vault-inside" onSubmit={save}>
       <div className="vault-actions" role="radiogroup" aria-label={t("vault.howUsed")}>
         {[false, true].map((value) => (
           // biome-ignore lint/a11y/useSemanticElements: same buttons as the rest of the screen
@@ -126,7 +122,6 @@ export function AutoUse({
           )}
         </>
       )}
-      {on && <PinInput id={`auto-pin-${credential.id}`} label={t("settings.vaultPin")} value={pin} disabled={busy} onChange={setPin} />}
       {error && <p className="error-text" role="alert">{error}</p>}
       <div className="settings-save">
         <button type="submit" className="btn btn-primary" disabled={busy || (!on && rule === null)}>{t("common.save")}</button>

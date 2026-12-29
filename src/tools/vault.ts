@@ -164,8 +164,8 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
   const credential = early !== undefined && "credential" in early ? early.credential : undefined;
   const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page) !== null));
   let remember = false;
-  let told = (_used: boolean): void => undefined;
-  const happened = new Promise<boolean>((resolve) => { told = resolve; });
+  let told = (_used: string | null): void => undefined;
+  const happened = new Promise<string | null>((resolve) => { told = resolve; });
   const use = await describeUse({
     dataDir: ctx.dataDir, page, credential: stored, site, ...receiver,
     visited: session.visited(key), open: state !== "locked",
@@ -223,14 +223,14 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     }
     const result = outcome(parts, refused);
     const used = typed.size > 0;
-    told(used && counted?.before === undefined);
+    told(used && counted?.before === undefined ? chosen : null);
     if (counted !== undefined) {
       await settlePayment(ctx.dataDir, chosen, counted, used ? [...parts.keys()].filter((part) => !typed.has(part)) : null);
     } else if (remember && used) {
       await changeAuto(ctx.dataDir, chosen, () => ({}));
     }
     return { ...result, ...(chosen === id ? {} : { used: credential.title }) };
-  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose, ...(automatic ? { automatic: happened } : {}) } });
+  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose, automatic, used: happened } });
 }
 
 function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): Record<string, unknown> {

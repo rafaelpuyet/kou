@@ -13,7 +13,7 @@ import { BrowserSession } from "../tools/browser/browser.js";
 import { browserLaunchOptions, resolveBrowserExecutable } from "../tools/browser/launch.js";
 import type { PreApprovalRequest } from "../tools/context/context.js";
 import { largestShown, setAuto } from "./auto.js";
-import { pictureOf } from "./picture.js";
+import { pictureOf, siteIcon } from "./picture.js";
 import { addCredential, changePin, createPin, getCredential, loadVault, lockVault, unlockVault, vaultFile } from "./store.js";
 
 type Result = Record<string, unknown>;
@@ -405,6 +405,8 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       assert.equal(await pictureOf(address, "localhost"), undefined, why);
     }
 
+    assert.equal(await siteIcon("localhost", site("/pay")), use?.logo, "the same icon outside the browser");
+
     await browser({ action: "open", url: site("/to-gateway") });
     await browser({ action: "act", do: "click", selector: "#go" });
     await (await session.getPage()).waitForURL(/127\.0\.0\.1/);
@@ -430,7 +432,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       asked = [];
       await open(path);
       const result = await fill(card, { purchase: { ...PURCHASE, ...extra } });
-      return [asked[0]?.vault?.automatic !== undefined, result["status"]];
+      return [asked[0]?.vault?.automatic, result["status"]];
     };
     await setAuto(dir, card, rule, PIN);
     await assert.rejects(setAuto(dir, card, { ...rule, perPurchase: 1 }, "654321"), /wrong PIN/);
@@ -455,11 +457,11 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await (await session.getPage()).waitForURL(/127\.0\.0\.1/);
     asked = [];
     await fill(card, { purchase: { ...PURCHASE, site: "localhost" } });
-    assert.notEqual(asked[0]?.vault?.automatic, undefined, "also when it happens on its own site");
+    assert.equal(asked[0]?.vault?.automatic, true, "also when it happens on its own site");
     await browser({ action: "open", url: site("/total", "127.0.0.1") });
     asked = [];
     await fill(card, { purchase: { ...PURCHASE, site: "localhost" } });
-    assert.equal(asked[0]?.vault?.automatic, undefined, "a page that does not come from the shop, whatever the agent says");
+    assert.equal(asked[0]?.vault?.automatic, false, "a page that does not come from the shop, whatever the agent says");
     await setAuto(dir, card, rule, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "the month is spent");
     await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
@@ -513,7 +515,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     whileAsking = () => undefined;
     await open("/native");
     await fill(ids["login"]);
-    assert.deepEqual(asked.map((request) => request.vault?.automatic !== undefined), [false, true], "an account the person said not to ask for again");
+    assert.deepEqual(asked.map((request) => request.vault?.automatic), [false, true], "an account the person said not to ask for again");
     await setAuto(dir, ids["login"] ?? "", null);
   });
 

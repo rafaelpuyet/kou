@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseVaultCredential } from "../../src/renderer/src/api/models";
 import { AutoUse } from "../../src/renderer/src/components/screens/vault/AutoUse";
@@ -9,8 +9,8 @@ afterEach(cleanup);
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-it("lets a card pay alone only with a limit or a list of shops, and always with the PIN", async () => {
-  const onSave = vi.fn(async () => true);
+it("lets a card pay alone only with a limit or a list of shops", () => {
+  const onSave = vi.fn();
   render(<AutoUse credential={parseVaultCredential({ id: "c", title: "Visa", type: "card", last4: "1111" })} busy={false} onSave={onSave} />);
   fireEvent.click(screen.getByRole("radio", { name: "Pay without asking" }));
   fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "CLP" } });
@@ -20,18 +20,15 @@ it("lets a card pay alone only with a limit or a list of shops, and always with 
   save();
   expect(screen.getByRole("alert").textContent).toBe("Paying in any shop needs a limit.");
   type("Up to, per purchase", "30.000");
-  save();
-  expect(screen.getByRole("alert").textContent).toBe("The PIN must be exactly 6 digits.");
   expect(onSave).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("switch", { name: "In any shop" }));
   type("Shop address", "shop.example.com");
-  type("6-digit PIN", "123456");
   save();
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ currency: "CLP", perPurchase: 30_000, perMonth: null, shops: ["shop.example.com"], spent: 0 }, "123456"));
+  expect(onSave).toHaveBeenCalledWith({ currency: "CLP", perPurchase: 30_000, perMonth: null, shops: ["shop.example.com"], spent: 0 });
 });
 
-it("shows what is allowed today and goes back to asking without the PIN", () => {
-  const onSave = vi.fn(async () => true);
+it("shows what is allowed today and goes back to asking", () => {
+  const onSave = vi.fn();
   const auto = { currency: "USD", perPurchase: 30.5, perMonth: 100, shops: null, spent: 12 };
   render(<AutoUse credential={parseVaultCredential({ id: "c", title: "Visa", type: "card", auto })} busy={false} onSave={onSave} />);
   expect(screen.getByLabelText<HTMLInputElement>("Up to, per purchase").value).toBe("30.5");

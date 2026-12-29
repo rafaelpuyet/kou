@@ -96,7 +96,8 @@ it("manages the PIN vault over the authenticated API without leaking secrets", (
           [login.id, "Shop", "login"],
         ].sort(),
       );
-      for (const secret of ["s3cret-value", "4111111111111111", "123456", "me@example.com", "pay.example.com"]) {
+      assert.deepEqual(list.credentials.map((c) => [c.identifier, c.domain, c.expiry]), [["me@example.com", "example.com", undefined], [undefined, undefined, "06/27"]]);
+      for (const secret of ["s3cret-value", "4111111111111111", "123456", "pay.example.com"]) {
         for (const text of [createdText, loginText, cardText, listText]) {
           assert.ok(!text.includes(secret), `${secret} never appears in an API response`);
         }
@@ -147,7 +148,7 @@ it("changes how a saved item is used without asking only with the PIN", () =>
       assert.equal(await send("/vault/pin", { pin: "123456" }), 200);
       assert.equal(await send("/vault/credentials", { type: "card", title: "Visa", number: "4111111111111111", expiry: "06/27", cvv: "123" }), 200);
       const id = (await read())?.id;
-      assert.deepEqual(await read(), { id, title: "Visa", type: "card", last4: "1111" });
+      assert.deepEqual(await read(), { id, title: "Visa", type: "card", last4: "1111", expiry: "06/27" });
       const auto = { currency: "CLP", perPurchase: 30_000, perMonth: null, shops: ["https://www.shop.example/cart"] };
       assert.equal(await send("/vault/credentials/auto", { id, auto }), 400, "no PIN");
       assert.equal(await send("/vault/credentials/auto", { id, auto, pin: "000000" }), 403);
@@ -157,6 +158,32 @@ it("changes how a saved item is used without asking only with the PIN", () =>
       assert.deepEqual((await read())?.auto, { ...auto, shops: ["shop.example"], spent: 0 }, "kept through a PIN change");
       assert.equal(await send("/vault/credentials/auto", { id, auto: null }), 200, "asking again takes no PIN");
       assert.equal((await read())?.auto, undefined);
+    } finally {
+      r.close();
+    }
+  }));
+it("edits a saved item with the PIN, keeping what was left empty and its rule", () =>
+  withDir("kou-push-vault-edit-", async (dir) => {
+    const r = await rig(dir, { dataDir: dir });
+    try {
+      const send = async (path: string, body: object) => (await post(r.base, path, body, r.token)).status;
+      const pin = "123456";
+      assert.equal(await send("/vault/pin", { pin }), 200);
+      const { id } = (await (await post(r.base, "/vault/credentials", { type: "login", title: "Shop", identifier: "me", password: "old pass", domain: "example.com" }, r.token)).json()) as { id: string };
+      assert.equal(await send("/vault/credentials/auto", { id, auto: {}, pin }), 200);
+      assert.equal(await send("/vault/credentials/update", { id, title: "Store" }), 400, "no PIN");
+      assert.equal(await send("/vault/credentials/update", { id, title: "Store", pin: "000000" }), 403);
+      assert.equal(await send("/vault/credentials/update", { id, domain: "co.uk", pin }), 400);
+      assert.equal(await send("/vault/credentials/update", { id: "other", title: "Store", pin }), 404);
+      assert.equal(await send("/vault/credentials/update", { id, title: "Store", identifier: "you", password: "", domain: "https://shop.example.net/in", pin }), 200);
+      const kept = { id, type: "login", title: "Store", identifier: "you", password: "old pass", domain: "example.net", auto: {} };
+      assert.deepEqual(await getCredential(dir, id), kept);
+      lockVault(dir);
+      assert.deepEqual(await getCredential(dir, id), kept, "the copy used without asking changed too");
+      assert.equal(await send("/vault/credentials/update", { id, password: "new pass", pin }), 200);
+      assert.equal(await send("/vault/credentials/auto", { id, auto: null }), 200);
+      const { auto: _rule, ...asking } = kept;
+      assert.deepEqual(await getCredential(dir, id), { ...asking, password: "new pass" });
     } finally {
       r.close();
     }
@@ -212,9 +239,12 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       );
       assert.equal((await post(r.base, "/vault/lock", {}, r.token)).status, 200);
       const picked: string[] = [];
+      let happened = (_id: string | null): void => undefined;
       const vault = {
         use: { type: "card" as const, site: "example.com", accounts: [{ id: "a", title: "Visa" }, { id: "b", title: "Other" }] },
         choose: (id: string) => id !== "x" && picked.push(id) > 0,
+        automatic: false,
+        used: new Promise<string | null>((resolve) => { happened = resolve; }),
       };
       const issue = (reason: string) =>
         r.channel.requestApproval("owner", {
@@ -284,10 +314,15 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       const deny = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "no" }, r.token);
       assert.equal(deny.status, 200, "denying never needs the PIN");
       assert.equal(await denied, "no");
+      const records = () => r.channel.events.since(0).filter((event) => event.kind === "notice");
+      assert.equal(records().length, 0, "nothing is told until it happens");
+      happened("b");
+      await new Promise(setImmediate);
+      assert.deepEqual(records().map((event) => event.kind === "notice" && [event.params?.["title"], event.params?.["asked"]]), [["Other", 1], ["Other", 1]], "an approved use stays in the chat too, with the one picked");
       const { type, site, accounts } = vault.use;
       const alone = r.channel.requestApproval("owner", {
         tool: "vault", args: { action: "fill", type: "card", requiresDeviceSignature: true }, reason: "card",
-        vault: { ...vault, automatic: Promise.resolve(true), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
+        vault: { ...vault, automatic: true, used: Promise.resolve("a"), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
       });
       assert.equal(await alone, "once", "already allowed: told, not asked");
       await new Promise(setImmediate);

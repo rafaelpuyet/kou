@@ -131,6 +131,23 @@ export async function changeAuto(dataDir: string, id: string, change: (credentia
   });
 }
 
+/** Replaces what one credential holds and keeps its rule; false when it is not there. */
+export async function updateCredential(dataDir: string, id: string, change: (credential: Credential) => NewCredential): Promise<boolean> {
+  return withPathLock(vaultFile(dataDir), async () => {
+    const { key } = await resolveKey(dataDir);
+    const all = await loadVault(dataDir);
+    const index = all.findIndex((item) => item.id === id);
+    const stored = all[index];
+    if (stored === undefined) return false;
+    const credential = await openAny(dataDir, stored);
+    const next = { ...credential, ...change(credential) } as Credential;
+    const autoKey = next.auto === undefined ? null : await readAutoKey(dataDir);
+    all[index] = { ...sealCredential(next, key), ...(autoKey === null ? {} : { auto: sealAuto(next, autoKey) }) } as StoredCredential;
+    await saveVault(dataDir, all);
+    return true;
+  });
+}
+
 /** Whether Kou may use it with the vault locked. */
 export async function opensAlone(dataDir: string, stored: StoredCredential): Promise<boolean> {
   const key = await readAutoKey(dataDir);

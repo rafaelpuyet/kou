@@ -260,8 +260,20 @@ progress::-webkit-progress-value {
   }
 }
 
-.vault-auto {
-  padding: 6px 0 18px 34px;
+.vault-inside {
+  padding: 6px 0 18px 48px;
+}
+
+.vault-row .use-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.vault-row .use-mark.is-card {
+  background: var(--touch);
+  color: var(--text-2);
 }
 
 .vault-shop {
@@ -271,8 +283,4 @@ progress::-webkit-progress-value {
 
 .vault-shop .input {
   flex: 1;
-}
-
-.vault-auto .field:has(input[type="password"]) {
-  max-width: 240px;
 }

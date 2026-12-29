@@ -51,7 +51,7 @@ export async function route(
     return;
   }
   if (await handleGoogleAuthed(ctx, req, res, url, method)) return;
-  if (await vaultRoute(ctx, req, res, method, url.pathname)) return;
+  if (await vaultRoute(ctx, req, res, method, url)) return;
   if (await handleServerAuthed(ctx, req, res, url, method)) return;
   if (await handleMediaRoutes(ctx, req, res, url, method)) return;
   if (await handleChatRoutes(ctx, req, res, url, method)) return;

@@ -1209,9 +1209,17 @@ or the service supervisor, never from chat.
   vault_pin_not_set` when no PIN (or legacy key) is configured.
 - Authenticated vault routes for the apps: `GET /vault/status`, `POST /vault/lock`,
   `POST /vault/unlock`, `POST /vault/pin`, `POST /vault/pin/change`, `GET|POST
-  /vault/credentials`, `POST /vault/credentials/auto` and `POST /vault/credentials/remove`, all with the device token. Status
+  /vault/credentials`, `GET /vault/credentials/icon`, `POST /vault/credentials/update`, `POST /vault/credentials/auto` and
+  `POST /vault/credentials/remove`, all with the device token. Status
   returns `hasPin`, `unlocked`, `locked`, `legacy`, `lockoutUntil` and `retryAfterSeconds`.
-  Credential responses carry only identity metadata (`id`, `title`, `type`), never secret fields.
+  Credential responses never carry a password, a card number or its CVV. The list needs the vault open and adds what
+  the edit form shows: a login's `identifier` and `domain`, a card's `last4` and `expiry`.
+- `POST /vault/credentials/update` takes `{ id, pin }` and the fields that change; what is missing or empty stays, the
+  type never changes and the rule for asking is kept. It always needs the PIN, because another domain would let a saved
+  password go somewhere else. `GET /vault/credentials/icon?id=` returns `{ logo }`, the icon the server reads from the
+  login's own site, or an empty one.
+- Settings in both apps ask for the PIN every time the section is opened, hold it only for that visit so nothing in it
+  asks again, and lock the vault on leaving.
 - The `vault` tool has two actions. `list` returns id, title and type, plus the open page's base
   domain (`page`) and `usableHere` per credential: true for a login saved for that domain and for a
   card on any open site; matching logins come first. While the vault is locked it
@@ -1289,8 +1297,10 @@ or the service supervisor, never from chat.
   the largest amount on the page, also in the month's count, read again right before typing; a page that does not show the declared amount, or shows
   another currency, asks. A sign that several currencies share, such as `$`, is taken for the currency of the rule. Payments
   are counted before typing and released if nothing was typed; a second step that only asks for the missing parts of the
-  card counts once. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
-  filled; filling is not proof that the shop charged.
+  card counts once.
+- Each use, approved or not, leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
+  filled, with `asked: 1` when the person approved it; only the others notify the phone. The clients show it as a card in
+  the place of the request. Filling is not proof that the shop charged.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
   The managed browser and the

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/client";
 import type {
   VaultAutoRule,
@@ -10,7 +10,10 @@ import { useI18n } from "../../../i18n";
 import { apiFor } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
 import { useNow } from "../useNow";
-import { validDomain, validExpiry } from "./helpers";
+
+async function lockAgain(instanceId: string) {
+  await (await apiFor(instanceId)).lockVault().catch(() => undefined);
+}
 
 export function useVaultSettings() {
   const { t } = useI18n();
@@ -29,23 +32,28 @@ export function useVaultSettings() {
   const [pin, setPin] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [unlockPin, setUnlockPin] = useState("");
+  /** The PIN entered in this visit, for what needs it. Leaving forgets it and locks the vault. */
+  const [entered, setEntered] = useState<string | null>(null);
+  const visit = useRef(0);
   const [changeOpen, setChangeOpen] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [newPinConfirm, setNewPinConfirm] = useState("");
 
-  const [autoOpen, setAutoOpen] = useState<string | null>(null);
+  const [panel, setPanel] = useState<{ id: string; open: "auto" | "edit" } | null>(null);
   const [credMode, setCredMode] = useState<"login" | "card" | null>(null);
-  const [title, setTitle] = useState("");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [number, setNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvv, setCvv] = useState("");
-  const [domain, setDomain] = useState("");
+
+  const open = entered !== null;
+  useEffect(() => {
+    if (!activeId || !open) return;
+    return () => {
+      void lockAgain(activeId);
+    };
+  }, [activeId, open]);
 
   useEffect(() => {
     let cancelled = false;
+    setEntered(null);
     setStatus(undefined);
     setCredentials([]);
     setError(null);
@@ -62,10 +70,6 @@ export function useVaultSettings() {
         const next = await api.vaultStatus();
         if (cancelled) return;
         setStatus(next);
-        if (next.unlocked) {
-          const list = await api.vaultCredentials();
-          if (!cancelled) setCredentials(list);
-        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 404) {
@@ -79,6 +83,7 @@ export function useVaultSettings() {
     })();
     return () => {
       cancelled = true;
+      visit.current += 1;
     };
   }, [activeId, reloadKey]);
 
@@ -96,6 +101,12 @@ export function useVaultSettings() {
         setError(null);
         return;
       }
+      // Locked or changed from another device, or the server started again.
+      if (err.code === "vault_locked" || (err.code === "wrong_pin" && entered !== null && !changeOpen)) {
+        setEntered(null);
+        setError(null);
+        return;
+      }
       if (err.code === "wrong_pin") {
         setError(t("vault.wrongPin"));
         return;
@@ -105,6 +116,15 @@ export function useVaultSettings() {
     }
     setError(fallback);
   }
+
+  /** Shows what is saved, unless the person left while the PIN was being checked. */
+  async function enter(api: Awaited<ReturnType<typeof apiFor>>, pin: string, from: number) {
+    if (visit.current !== from) return void (await api.lockVault());
+    setEntered(pin);
+    await refreshCredentials(api);
+  }
+
+  const loadIcon = useCallback(async (id: string) => (activeId ? (await apiFor(activeId)).vaultIcon(id) : ""), [activeId]);
 
   async function refreshCredentials(api: Awaited<ReturnType<typeof apiFor>>) {
     const list = await api.vaultCredentials();
@@ -121,6 +141,7 @@ export function useVaultSettings() {
       setError(t("vault.pinMismatch"));
       return;
     }
+    const from = visit.current;
     setBusy("create");
     setError(null);
     try {
@@ -130,7 +151,7 @@ export function useVaultSettings() {
       setPin("");
       setPinConfirm("");
       toast(t("settings.vaultPinCreated"), "success");
-      if (next.unlocked) await refreshCredentials(api);
+      await enter(api, pin, from);
     } catch (err) {
       applyError(err, t("settings.vaultPinFailed"));
     } finally {
@@ -144,6 +165,7 @@ export function useVaultSettings() {
       setError(t("vault.pinFormat"));
       return;
     }
+    const from = visit.current;
     setBusy("unlock");
     setError(null);
     try {
@@ -151,27 +173,9 @@ export function useVaultSettings() {
       const next = await api.unlockVault(unlockPin);
       setStatus(next);
       setUnlockPin("");
-      await refreshCredentials(api);
+      await enter(api, unlockPin, from);
     } catch (err) {
       applyError(err, t("vault.wrongPin"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function lock() {
-    if (!activeId || busy !== null) return;
-    setBusy("lock");
-    setError(null);
-    try {
-      const api = await apiFor(activeId);
-      const next = await api.lockVault();
-      setStatus(next);
-      setCredentials([]);
-      setChangeOpen(false);
-      setCredMode(null);
-    } catch (err) {
-      applyError(err, t("vault.failed"));
     } finally {
       setBusy(null);
     }
@@ -193,6 +197,7 @@ export function useVaultSettings() {
       const api = await apiFor(activeId);
       const next = await api.changeVaultPin(currentPin, newPin);
       setStatus(next);
+      setEntered(newPin);
       setCurrentPin("");
       setNewPin("");
       setNewPinConfirm("");
@@ -205,65 +210,16 @@ export function useVaultSettings() {
     }
   }
 
-  function buildCredential(): { input: VaultCredentialInput } | { error: string } {
-    const trimmedTitle = title.trim();
-    const trimmedDomain = domain.trim();
-    if (credMode === "login") {
-      if (!trimmedTitle || !identifier.trim() || !password || !trimmedDomain) {
-        return { error: t("vault.required") };
-      }
-      if (!validDomain(trimmedDomain)) return { error: t("vault.domainInvalid") };
-      return {
-        input: {
-          type: "login",
-          title: trimmedTitle,
-          identifier: identifier.trim(),
-          password,
-          domain: trimmedDomain,
-        },
-      };
-    }
-    if (!trimmedTitle || !number.trim() || !expiry.trim() || !cvv.trim()) {
-      return { error: t("vault.required") };
-    }
-    if (!/^\d[\d\s-]{7,}$/.test(number.trim())) return { error: t("vault.cardNumberInvalid") };
-    if (!validExpiry(expiry)) return { error: t("vault.expiryInvalid") };
-    if (!/^\d{3,4}$/.test(cvv.trim())) return { error: t("vault.cvvInvalid") };
-    return {
-      input: {
-        type: "card",
-        title: trimmedTitle,
-        number: number.trim(),
-        expiry: expiry.trim(),
-        cvv: cvv.trim(),
-      },
-    };
-  }
-
-  function clearCredentialFields() {
-    setTitle("");
-    setIdentifier("");
-    setPassword("");
-    setNumber("");
-    setExpiry("");
-    setCvv("");
-    setDomain("");
-  }
-
-  async function addCredential() {
-    if (!activeId || busy !== null || credMode === null) return;
-    const result = buildCredential();
-    if ("error" in result) {
-      setError(result.error);
-      return;
-    }
+  /** Runs one change with the PIN already entered and shows the list again. */
+  async function save(change: (api: Awaited<ReturnType<typeof apiFor>>, pin: string) => Promise<unknown>) {
+    if (!activeId || busy !== null || entered === null) return;
     setBusy("save");
     setError(null);
     try {
       const api = await apiFor(activeId);
-      await api.addVaultCredential(result.input);
+      await change(api, entered);
       await refreshCredentials(api);
-      clearCredentialFields();
+      setPanel(null);
       setCredMode(null);
       toast(t("settings.vaultCredentialAdded"), "success");
     } catch (err) {
@@ -273,24 +229,9 @@ export function useVaultSettings() {
     }
   }
 
-  async function saveAuto(id: string, auto: VaultAutoRule | null, pin?: string): Promise<boolean> {
-    if (!activeId || busy !== null) return false;
-    setBusy(`auto:${id}`);
-    setError(null);
-    try {
-      const api = await apiFor(activeId);
-      await api.setVaultAuto(id, auto, pin);
-      await refreshCredentials(api);
-      setAutoOpen(null);
-      toast(t("settings.vaultCredentialAdded"), "success");
-      return true;
-    } catch (err) {
-      applyError(err, t("settings.vaultSaveFailed"));
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }
+  const addCredential = (input: VaultCredentialInput) => save((api) => api.addVaultCredential(input));
+  const editCredential = (id: string, input: VaultCredentialInput) => save((api, pin) => api.updateVaultCredential(id, input, pin));
+  const saveAuto = (id: string, auto: VaultAutoRule | null) => save((api, pin) => api.setVaultAuto(id, auto, pin));
 
   async function removeCredential(id: string) {
     if (!activeId || busy !== null) return;
@@ -308,10 +249,8 @@ export function useVaultSettings() {
     }
   }
 
-
   return {
     addCredential,
-    autoOpen,
     busy,
     changeOpen,
     changePin,
@@ -319,45 +258,34 @@ export function useVaultSettings() {
     credMode,
     credentials,
     currentPin,
-    cvv,
-    domain,
+    editCredential,
     error,
-    expiry,
-    identifier,
     loadFailed,
-    lock,
+    loadIcon,
     lockedOut,
     lockoutEnd,
     newPin,
     newPinConfirm,
     now,
-    number,
-    password,
+    open,
+    panel,
     pin,
     pinConfirm,
     removeCredential,
     saveAuto,
-    setAutoOpen,
     setChangeOpen,
     setCredMode,
     setCurrentPin,
-    setCvv,
-    setDomain,
     setError,
-    setExpiry,
-    setIdentifier,
     setNewPin,
     setNewPinConfirm,
-    setNumber,
-    setPassword,
+    setPanel,
     setPin,
     setPinConfirm,
     setReloadKey,
-    setTitle,
     setUnlockPin,
     status,
     t,
-    title,
     unavailable,
     unlock,
     unlockPin,

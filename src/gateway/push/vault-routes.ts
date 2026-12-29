@@ -10,12 +10,16 @@ import {
   openVault,
   removeCredential,
   requireVaultUnlocked,
+  getCredential,
   unlockVault,
+  updateCredential,
   vaultStatus,
 } from "../../vault/store.js";
 import { autoSummary, setAuto } from "../../vault/auto.js";
+import { siteIcon } from "../../vault/picture.js";
+import { takePinEntry } from "../../vault/state.js";
 import { lastDigits } from "../../vault/use.js";
-import { normalizeCardInput, normalizeLoginInput } from "../../vault/validate.js";
+import { normalizeCardInput, normalizeChanges, normalizeLoginInput } from "../../vault/validate.js";
 
 export function vaultDir(ctx: PushChannelContext): string | undefined {
   return ctx.opts.dataDir;
@@ -37,7 +41,7 @@ export async function vaultBody(ctx: PushChannelContext, req: IncomingMessage, r
   return body as Record<string, unknown>;
 }
 
-export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, res: ServerResponse, method: string, pathname: string): Promise<boolean> {
+export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, res: ServerResponse, method: string, { pathname, searchParams }: URL): Promise<boolean> {
   if (pathname !== "/vault" && !pathname.startsWith("/vault/")) return false;
   const dir = vaultDir(ctx, );
   if (dir === undefined) return false;
@@ -77,7 +81,9 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
           id: c.id,
           title: c.title,
           type: c.type,
-          ...(c.type === "card" ? { last4: lastDigits(c.number) } : {}),
+          ...(c.type === "card"
+            ? { last4: lastDigits(c.number), expiry: `${String(c.month).padStart(2, "0")}/${String(c.year % 100).padStart(2, "0")}` }
+            : { identifier: c.identifier, domain: c.domain }),
           ...(c.auto !== undefined ? { auto: autoSummary(c.auto) } : {}),
         })),
       });
@@ -97,6 +103,24 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
                 throw new VaultError(400, "invalid_type", "type must be login or card");
               })();
       json(res, 200, await addCredential(dir, input));
+      return true;
+    }
+    if (method === "GET" && pathname === "/vault/credentials/icon") {
+      await requireVaultUnlocked(dir);
+      const saved = await getCredential(dir, searchParams.get("id") ?? "");
+      json(res, 200, { logo: (saved?.type === "login" ? await siteIcon(saved.domain) : undefined) ?? null });
+      return true;
+    }
+    if (method === "POST" && pathname === "/vault/credentials/update") {
+      const body = await vaultBody(ctx, req, res);
+      if (body === undefined) return true;
+      const { id, pin, ...changes } = body;
+      if (typeof id !== "string") throw new VaultError(400, "invalid_field", "id is required");
+      await unlockVault(dir, pin as string);
+      // This entry changed a saved item: it approves nothing else.
+      takePinEntry(dir, 0);
+      if (!(await updateCredential(dir, id, (saved) => normalizeChanges(saved, changes)))) throw new VaultError(404, "not_found", "credential not found");
+      json(res, 200, { ok: true });
       return true;
     }
     if (method === "POST" && pathname === "/vault/credentials/auto") {

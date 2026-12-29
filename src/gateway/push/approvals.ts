@@ -1,5 +1,4 @@
 import { AnswerRequestSchema, type TextParams } from "@kou/protocol";
-import type { VaultUse } from "../../vault/use.js";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { approvalTimeoutMs } from "../../llm/loop.js";
@@ -57,8 +56,12 @@ function approvalSnapshot(req: PreApprovalRequest): ApprovalDetails & {
   }
 }
 
-/** What stays in the chat of an account or a card used without asking. */
-function tellUse(ctx: PushChannelContext, { type, site, accounts: [account], purchase }: VaultUse, sessionId: string): void {
+/** What stays in the chat of an account or a card that was used. */
+async function tellUse(ctx: PushChannelContext, { use, used, automatic }: NonNullable<PreApprovalRequest["vault"]>, sessionId: string): Promise<void> {
+  const id = await used;
+  if (id === null) return;
+  const { type, site, accounts, purchase } = use;
+  const account = accounts.find((item) => item.id === id);
   const title = account?.title ?? "";
   const shop = purchase?.shop ?? purchase?.site ?? site;
   const text = purchase === undefined ? `Signed in to ${site} with ${title}` : `${purchase.amount} ${purchase.currency} to ${shop} with ${title}`;
@@ -71,9 +74,11 @@ function tellUse(ctx: PushChannelContext, { type, site, accounts: [account], pur
       title, site, shop,
       ...(account?.last4 !== undefined ? { last4: account.last4 } : {}),
       ...(purchase !== undefined ? { amount: purchase.amount, currency: purchase.currency } : {}),
+      ...(automatic ? {} : { asked: 1 }),
     },
   });
-  void ctx.notify?.notify(text, notice.id, "message", { sessionId });
+  // Who has just approved it already knows.
+  if (automatic) void ctx.notify?.notify(text, notice.id, "message", { sessionId });
 }
 
 export function requestApproval(
@@ -84,11 +89,8 @@ export function requestApproval(
   sessionId?: string,
 ): Promise<ApprovalAnswer> {
   if (signal?.aborted) return Promise.resolve("interrupted");
-  if (req.vault?.automatic !== undefined) {
-    const { use, automatic } = req.vault;
-    void automatic.then((used) => used && tellUse(ctx, use, sessionOf(ctx, sessionId)));
-    return Promise.resolve("once");
-  }
+  if (req.vault !== undefined) void tellUse(ctx, req.vault, sessionOf(ctx, sessionId));
+  if (req.vault?.automatic === true) return Promise.resolve("once");
   const requiresSignature =
     typeof req.args === "object" &&
     req.args !== null &&

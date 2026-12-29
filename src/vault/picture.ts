@@ -6,6 +6,7 @@ import { extractBaseDomain } from "./store.js";
 
 const TIMEOUT_MS = 4_000;
 const MAX_BYTES = 60_000;
+const PAGE_BYTES = 2_000_000;
 const REDIRECTS = 2;
 const TYPE = /^image\/(?:png|jpeg|webp|gif|avif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/;
 
@@ -31,14 +32,13 @@ const publicLookup: LookupFunction = (host, options, done) => {
 function request(url: URL, own: boolean, signal: AbortSignal): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     const get = url.protocol === "https:" ? httpsGet : httpGet;
-    get(url, { signal, ...(own ? {} : { lookup: publicLookup }), headers: { accept: "image/*", "user-agent": "Mozilla/5.0" } }, resolve).on("error", reject);
+    get(url, { signal, ...(own ? {} : { lookup: publicLookup }), headers: { accept: "image/*,text/html;q=0.9", "user-agent": "Mozilla/5.0" } }, resolve).on("error", reject);
   });
 }
 
-/** A picture as a data URI, asked without the person's cookies; undefined when it is not a small picture of a public
- * address. `site` is the open page's own, which may be on this machine. */
-export async function pictureOf(address: string, site: string): Promise<string | undefined> {
-  if (/^data:image\//i.test(address)) return address.length <= MAX_BYTES * 1.4 ? address : undefined;
+/** What a public address answers, asked without the person's cookies; undefined when it is of another type or too big.
+ * `site` is the open page's own, which may be on this machine. */
+async function read(address: string, site: string, types: RegExp, max: number): Promise<{ type: string; body: Buffer; url: URL } | undefined> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
     let url = new URL(address);
@@ -58,18 +58,47 @@ export async function pictureOf(address: string, site: string): Promise<string |
       const type = (headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
       const chunks: Buffer[] = [];
       let size = 0;
-      if (statusCode === 200 && TYPE.test(type)) {
+      if (statusCode === 200 && types.test(type)) {
         for await (const chunk of response as AsyncIterable<Buffer>) {
           size += chunk.length;
-          if (size > MAX_BYTES) break;
+          if (size > max) break;
           chunks.push(chunk);
         }
       }
       response.destroy();
-      return size > 0 && size <= MAX_BYTES ? `data:${type};base64,${Buffer.concat(chunks).toString("base64")}` : undefined;
+      return size > 0 && size <= max ? { type, body: Buffer.concat(chunks), url } : undefined;
     }
   } catch {
     // A card without the picture is still whole.
+  }
+  return undefined;
+}
+
+/** A small picture as a data URI. */
+export async function pictureOf(address: string, site: string): Promise<string | undefined> {
+  if (/^data:image\//i.test(address)) return address.length <= MAX_BYTES * 1.4 ? address : undefined;
+  const found = await read(address, site, TYPE, MAX_BYTES);
+  return found && `data:${found.type};base64,${found.body.toString("base64")}`;
+}
+
+const icons = new Map<string, string>();
+
+/** The icon a site declares on its first page, or the one every browser looks for. */
+export async function siteIcon(site: string, home = `https://${site}/`): Promise<string | undefined> {
+  const known = icons.get(site);
+  if (known !== undefined) return known;
+  const page = await read(home, site, /^text\/html$/, PAGE_BYTES);
+  const base = page?.url ?? new URL(home);
+  const attribute = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((value) => value !== undefined) ?? "";
+  const declared = (page?.body.toString("utf-8").match(/<link\b[^>]*>/gi) ?? [])
+    .map((tag) => ({ rel: attribute(tag, "rel").toLowerCase(), href: attribute(tag, "href").replaceAll("&amp;", "&") }))
+    .filter(({ rel, href }) => href !== "" && /(?:^|\s)(?:icon|apple-touch-icon)(?:\s|$)/.test(rel))
+    .sort((a, b) => Number(b.rel.startsWith("apple")) - Number(a.rel.startsWith("apple")));
+  for (const href of [...declared.slice(0, 2).map((link) => link.href), "/favicon.ico"]) {
+    const found = URL.canParse(href, base.href) ? await pictureOf(new URL(href, base).href, site) : undefined;
+    if (found === undefined) continue;
+    icons.set(site, found);
+    return found;
   }
   return undefined;
 }

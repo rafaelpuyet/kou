@@ -1,6 +1,6 @@
 // Shared field validation and normalization for credentials coming from HTTP or forms.
 import { extractBaseDomain, VaultError } from "./store.js";
-import type { NewCredential } from "./types.js";
+import type { Credential, NewCredential } from "./types.js";
 
 export function parseExpiry(raw: string): { month: number; year: number } | null {
   const m = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(raw.trim());
@@ -57,4 +57,12 @@ export function normalizeCardInput(body: Record<string, unknown>): Extract<NewCr
   if (!/^\d{3,4}$/.test(cvv)) throw invalid("invalid CVV");
   // Older clients still send a domain; a card belongs to no site.
   return { type: "card", title, number, month: expiry.month, year: expiry.year, cvv };
+}
+
+/** What was left empty stays as it is saved. */
+export function normalizeChanges(saved: Credential, body: Record<string, unknown>): NewCredential {
+  const typed = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined && value !== ""));
+  return saved.type === "login"
+    ? normalizeLoginInput({ ...saved, ...typed })
+    : normalizeCardInput({ ...saved, expiry: `${saved.month}/${saved.year}`, ...typed });
 }

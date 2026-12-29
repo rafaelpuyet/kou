@@ -50,6 +50,20 @@ export class KouApiVault extends KouApiIntegrations {
     return parseVaultCredential(await response.json());
   }
 
+  /** A secret left empty stays as it is saved. */
+  async updateVaultCredential(id: string, input: VaultCredentialInput, pin: string): Promise<void> {
+    const response = await this.request("POST", "/vault/credentials/update", { json: { ...input, id, pin } });
+    if (!response.ok) await this.fail(response);
+  }
+
+  /** The icon of the site of a login, or an empty text. */
+  async vaultIcon(id: string): Promise<string> {
+    const response = await this.request("GET", `/vault/credentials/icon?id=${encodeURIComponent(id)}`);
+    if (!response.ok) return "";
+    const { logo } = (await response.json()) as { logo?: unknown };
+    return typeof logo === "string" && logo.startsWith("data:image/") ? logo : "";
+  }
+
   /** Null asks every time again, and needs no PIN. */
   async setVaultAuto(id: string, rule: VaultAutoRule | null, pin?: string): Promise<void> {
     const { spent: _spent, ...auto } = rule ?? { spent: 0 };

@@ -29,7 +29,7 @@ export function SettingsRemoteSections({ state }: { state: SettingsState }) {
 
           <section id="settings-vault" className="card settings-card" hidden={activeSection !== "vault"}>
             <h2 className="settings-section-title">{t("settings.sectionVault")}</h2>
-            <VaultSettings />
+            {activeSection === "vault" && <VaultSettings />}
           </section>
 
           <section id="settings-remote" className="card settings-card" hidden={activeSection !== "remote"}>

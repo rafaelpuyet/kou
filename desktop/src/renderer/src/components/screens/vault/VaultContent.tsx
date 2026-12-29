@@ -1,5 +1,6 @@
 import type { VaultStatus } from "../../../api/models";
 import { formatCountdown } from "../../../lib/format";
+import { CredentialForm } from "./CredentialForm";
 import { CredentialRow } from "./CredentialRow";
 import { PinInput } from "./PinInput";
 import type { useVaultSettings } from "./useVaultSettings";
@@ -7,7 +8,6 @@ import type { useVaultSettings } from "./useVaultSettings";
 export function VaultContent(props: ReturnType<typeof useVaultSettings> & { status: VaultStatus }) {
   const {
     addCredential,
-    autoOpen,
     busy,
     changeOpen,
     changePin,
@@ -15,43 +15,32 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
     credMode,
     credentials,
     currentPin,
-    cvv,
-    domain,
+    editCredential,
     error,
-    expiry,
-    identifier,
-    lock,
+    loadIcon,
     lockedOut,
     lockoutEnd,
     newPin,
     newPinConfirm,
     now,
-    number,
-    password,
+    open,
+    panel,
     pin,
     pinConfirm,
     removeCredential,
     saveAuto,
-    setAutoOpen,
     setChangeOpen,
     setCredMode,
     setCurrentPin,
-    setCvv,
-    setDomain,
     setError,
-    setExpiry,
-    setIdentifier,
     setNewPin,
     setNewPinConfirm,
-    setNumber,
-    setPassword,
+    setPanel,
     setPin,
     setPinConfirm,
-    setTitle,
     setUnlockPin,
     status,
     t,
-    title,
     unlock,
     unlockPin,
   } = props;
@@ -108,7 +97,7 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
             </form>
           ) : null}
         </>
-      ) : !status.unlocked ? (
+      ) : !open ? (
         <>
           <p className="section-hint">{t("settings.vaultLocked")}</p>
           {!lockedOut ? (
@@ -143,9 +132,20 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
             ) : (
               <ul className="vault-list">
                 {credentials.map((credential) => (
-                  <CredentialRow key={credential.id} credential={credential} busy={disabled} open={autoOpen === credential.id}
-                    onToggle={() => setAutoOpen(autoOpen === credential.id ? null : credential.id)}
-                    onSave={(auto, pin) => saveAuto(credential.id, auto, pin)} onRemove={() => void removeCredential(credential.id)} />
+                  <CredentialRow
+                    key={credential.id}
+                    credential={credential}
+                    busy={disabled}
+                    open={panel?.id === credential.id ? panel.open : null}
+                    onOpen={(open) => {
+                      setPanel(open && { id: credential.id, open });
+                      setError(null);
+                    }}
+                    loadIcon={loadIcon}
+                    onSaveAuto={(auto) => void saveAuto(credential.id, auto)}
+                    onEdit={(input) => void editCredential(credential.id, input)}
+                    onRemove={() => void removeCredential(credential.id)}
+                  />
                 ))}
               </ul>
             )}
@@ -175,158 +175,21 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                 {t("settings.vaultAddCard")}
               </button>
             </div>
-            {credMode !== null ? (
-              <form
-                className="vault-form vault-panel"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void addCredential();
+            {credMode !== null && (
+              <CredentialForm
+                key={credMode}
+                type={credMode}
+                busy={disabled}
+                onSave={(input) => void addCredential(input)}
+                onCancel={() => {
+                  setCredMode(null);
+                  setError(null);
                 }}
-              >
-                <div className="field">
-                  <label className="field-label" htmlFor="vault-cred-title">
-                    {t("settings.vaultTitle")}
-                  </label>
-                  <input
-                    id="vault-cred-title"
-                    className="input"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={title}
-                    disabled={disabled}
-                    onChange={(event) => setTitle(event.target.value)}
-                  />
-                </div>
-                {credMode === "login" ? (
-                  <>
-                    <div className="field">
-                      <label className="field-label" htmlFor="vault-cred-identifier">
-                        {t("settings.vaultIdentifier")}
-                      </label>
-                      <input
-                        id="vault-cred-identifier"
-                        className="input"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={identifier}
-                        disabled={disabled}
-                        onChange={(event) => setIdentifier(event.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label className="field-label" htmlFor="vault-cred-password">
-                        {t("settings.vaultPassword")}
-                      </label>
-                      <input
-                        id="vault-cred-password"
-                        className="input"
-                        type="password"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={password}
-                        disabled={disabled}
-                        onChange={(event) => setPassword(event.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label className="field-label" htmlFor="vault-cred-domain">
-                        {t("settings.vaultDomain")}
-                      </label>
-                      <input
-                        id="vault-cred-domain"
-                        className="input"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder={t("vault.domainPlaceholder")}
-                        value={domain}
-                        disabled={disabled}
-                        onChange={(event) => setDomain(event.target.value)}
-                      />
-                      <span className="field-hint">{t("settings.vaultDomainHint")}</span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="field">
-                      <label className="field-label" htmlFor="vault-cred-number">
-                        {t("settings.vaultNumber")}
-                      </label>
-                      <input
-                        id="vault-cred-number"
-                        className="input"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={number}
-                        disabled={disabled}
-                        onChange={(event) => setNumber(event.target.value)}
-                      />
-                    </div>
-                    <div className="vault-pin-row">
-                      <div className="field">
-                        <label className="field-label" htmlFor="vault-cred-expiry">
-                          {t("settings.vaultExpiry")}
-                        </label>
-                        <input
-                          id="vault-cred-expiry"
-                          className="input"
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder={t("vault.expiryPlaceholder")}
-                          value={expiry}
-                          disabled={disabled}
-                          onChange={(event) => setExpiry(event.target.value)}
-                        />
-                      </div>
-                      <div className="field">
-                        <label className="field-label" htmlFor="vault-cred-cvv">
-                          {t("settings.vaultCvv")}
-                        </label>
-                        <input
-                          id="vault-cred-cvv"
-                          className="input"
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={4}
-                          autoComplete="off"
-                          spellCheck={false}
-                          value={cvv}
-                          disabled={disabled}
-                          onChange={(event) => setCvv(event.target.value.replace(/\D/g, ""))}
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-                <div className="settings-save">
-                  <button
-                    type="button"
-                    className="btn btn-soft"
-                    disabled={disabled}
-                    onClick={() => {
-                      setCredMode(null);
-                      setError(null);
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={disabled}>
-                    {t("common.save")}
-                  </button>
-                </div>
-              </form>
-            ) : null}
+              />
+            )}
           </div>
           <h3 className="settings-heading">PIN</h3>
           <div className="vault-actions">
-            <button
-              type="button"
-              className="btn btn-soft"
-              disabled={disabled}
-              onClick={() => void lock()}
-            >
-              {t("settings.vaultLock")}
-            </button>
             <button
               type="button"
               className="btn btn-soft"

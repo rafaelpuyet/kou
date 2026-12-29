@@ -75,7 +75,12 @@ export interface VaultCredentialSummary {
   id: string;
   title: string;
   type: string;
+  /** Of a card. */
   last4: string;
+  expiry: string;
+  /** Of a login. */
+  identifier: string;
+  domain: string;
   /** Null asks every time. */
   auto: VaultAutoRule | null;
 }
@@ -121,6 +126,9 @@ export function parseVaultCredential(raw: unknown): VaultCredentialSummary {
     title: str(json.title),
     type: str(json.type),
     last4: str(json.last4),
+    expiry: str(json.expiry),
+    identifier: str(json.identifier),
+    domain: str(json.domain),
     auto: json.auto === undefined ? null : parseAuto(asObject(json.auto)),
   };
 }
