@@ -12,6 +12,11 @@ export function pepperFile(dataDir: string): string {
   return join(resolve(dataDir), "vault", "pepper.txt");
 }
 
+/** Opens only what the person lets Kou use without asking. */
+export function autoKeyFile(dataDir: string): string {
+  return join(resolve(dataDir), "vault", "auto.key");
+}
+
 export function lockoutFile(dataDir: string): string {
   return join(resolve(dataDir), "vault", "lockout.json");
 }

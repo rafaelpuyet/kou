@@ -12,9 +12,9 @@ import { allowTools, runExecute, runVault, untrustedPayload, vaultCtx } from "..
 import { BrowserSession } from "../tools/browser/browser.js";
 import { browserLaunchOptions, resolveBrowserExecutable } from "../tools/browser/launch.js";
 import type { PreApprovalRequest } from "../tools/context/context.js";
-import { setAuto, showsTotal } from "./auto.js";
+import { largestShown, setAuto } from "./auto.js";
 import { pictureOf } from "./picture.js";
-import { addCredential, createPin, getCredential, lockVault, unlockVault, vaultFile } from "./store.js";
+import { addCredential, changePin, createPin, getCredential, loadVault, lockVault, unlockVault, vaultFile } from "./store.js";
 
 type Result = Record<string, unknown>;
 
@@ -138,6 +138,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
         "/total-refused": `<p>Total $74.970 CLP</p><input autocomplete="cc-number" oninput="this.value = ''">`,
         "/total-last": `<p>Total $74.970 CLP</p><input autocomplete="cc-csc">`,
         "/total-gateway": `<p>Total $74.970</p>${pages["/pay"]?.replace('action="/got"', `action="${other}/got"`)}`,
+        "/to-total": `<a id="go" href="${other}/total">Pay</a>`,
         "/to-gateway": `<a id="go" href="${other}/pay">Pay</a>`,
         "/frame-same": `<h1>Shop</h1><iframe src="/native"></iframe>`,
         "/frame-foreign": `<h1>Shop</h1><iframe src="${other}/native"></iframe>`,
@@ -434,22 +435,26 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await assert.rejects(setAuto(dir, card, { ...rule, perPurchase: 1 }, "654321"), /wrong PIN/);
     await assert.rejects(setAuto(dir, card, { ...rule, perPurchase: null, perMonth: null, shops: null }, PIN), /needs a limit/);
 
-    assert.deepEqual(await pay("/total"), [false, "filled"], "a $ of nobody knows which country, the first time");
-    assert.deepEqual(await pay("/total"), [true, "filled"]);
-    assert.deepEqual(await pay("/total", { amount: 3990 }), [false, "filled"], "less than the total the page shows");
+    assert.deepEqual(await pay("/total"), [true, "filled"], "the first time too");
+    await setAuto(dir, card, { ...rule, perPurchase: 70_000 }, PIN);
+    assert.deepEqual(await pay("/total", { amount: 3990 }), [false, "filled"], "the page shows more than the limit");
+    await setAuto(dir, card, rule, PIN);
     assert.deepEqual(await pay("/pay"), [false, "filled"], "a page that does not show the total");
     assert.deepEqual(await pay("/total", { currency: "USD" }), [false, "filled"]);
     assert.deepEqual(await pay("/total", { recurring: "every month" }), [false, "filled"]);
 
     await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
-    assert.deepEqual(await pay("/total-gateway"), [false, "filled"], "a service that never charged for this shop");
-    assert.deepEqual(await pay("/total-gateway"), [true, "filled"], "approved once by hand, it counts as the shop");
+    assert.deepEqual(await pay("/total-gateway"), [true, "filled"], "a service that charges for the shop");
+    await open("/to-total");
+    await browser({ action: "act", do: "click", selector: "#go" });
+    await (await session.getPage()).waitForURL(/127\.0\.0\.1/);
     asked = [];
-    await browser({ action: "open", url: site("/pay").replace("localhost", "127.0.0.1") });
-    await (await session.getPage()).evaluate((url) => { location.href = url; }, site("/total-gateway"));
-    await (await session.getPage()).waitForURL(/total-gateway/);
     await fill(card, { purchase: { ...PURCHASE, site: "localhost" } });
-    assert.equal(asked[0]?.vault?.automatic, undefined, "another site on the way");
+    assert.notEqual(asked[0]?.vault?.automatic, undefined, "also when it happens on its own site");
+    await browser({ action: "open", url: site("/total", "127.0.0.1") });
+    asked = [];
+    await fill(card, { purchase: { ...PURCHASE, site: "localhost" } });
+    assert.equal(asked[0]?.vault?.automatic, undefined, "a page that does not come from the shop, whatever the agent says");
     await setAuto(dir, card, rule, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "the month is spent");
     await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
@@ -464,15 +469,23 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.equal(await counted(), before + 3, "the page saw the number, whatever it kept");
     await setAuto(dir, card, { ...rule, shops: ["example.com"], perMonth: null }, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "another shop");
+    await setAuto(dir, card, { ...rule, perPurchase: null, perMonth: null }, PIN);
+    assert.deepEqual(await pay("/pay"), [true, "filled"], "without limits there is no amount to check");
 
     await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
     assert.equal((await readFile(vaultFile(dir), "utf8")).includes("perPurchase"), false, "limits are sealed");
     lockVault(dir);
-    whileAsking = () => unlockVault(dir, PIN);
-    assert.deepEqual(await pay("/total"), [false, "filled"], "the first use after a restart takes the PIN");
-    whileAsking = () => undefined;
-    assert.deepEqual(await pay("/total"), [true, "filled"]);
+    assert.deepEqual(await pay("/total"), [true, "filled"], "a restart does not bring the PIN back");
+    assert.equal(asked[0]?.vault?.use.accounts[0]?.last4, "1111");
+    await assert.rejects(getCredential(dir, ids["old-card"] ?? ""), /locked/, "the others stay closed");
+    await changePin(dir, PIN, "654321");
+    lockVault(dir);
+    assert.deepEqual(await pay("/total"), [true, "filled"], "nor does another PIN");
+    await changePin(dir, "654321", PIN);
+    lockVault(dir);
     await setAuto(dir, card, null);
+    assert.equal("auto" in ((await loadVault(dir)).find((item) => item.id === card) ?? {}), false, "nothing opens it without the PIN again");
+    await unlockVault(dir, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"]);
 
     await open("/native");
@@ -488,15 +501,18 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
 
   it("reads the total of a page, and gives up when it is not clear", () => {
     for (const [text, amount, currency] of [["Total: $74.970", 74970, "CLP"], ["Total 1.234,50 €", 1234.5, "EUR"], ["Now USD 1,234.50", 1234.5, "USD"], ["Items $4\nTotal $9.90", 9.9, "USD"]] as const) {
-      assert.equal(showsTotal(text, amount, currency, true), true, text);
+      assert.equal(largestShown(text, amount, currency), amount, text);
     }
-    assert.equal(showsTotal("Total $45.000", 45_000, "CLP", false), false, "these may be dollars of anywhere");
-    assert.equal(showsTotal("Total $45.000 CLP. RUT 12.345.678-9", 45_000, "CLP", false), true);
+    assert.equal(largestShown("Total $45.000 CLP. RUT 12.345.678-9", 45_000, "CLP"), 45_000);
+    assert.equal(largestShown("Total $74.970, before $99.990", 74970, "CLP"), 99990);
+    assert.equal(largestShown("Lamp\t2\t$900", 2, "USD"), 900);
+    assert.equal(largestShown("Now $50, then 74.990", 50, "USD"), 74990);
+    assert.equal(largestShown("Total 74.970", 74970, "CLP"), 74970);
     for (const [text, amount, currency] of [
-      ["Total $74.970, before $99.990", 74970, "CLP"], ["Total $50.00", 50, "CLP"], ["Total US$50", 50, "CLP"], ["Total $50 USD", 50, "CLP"],
-      ["Total 74.970", 74970, "CLP"], ["Total €50 or $50", 50, "USD"], ["", 50, "USD"],
-      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"], ["Lamp\t2\t$900", 2, "USD"], ["Shipping $3990, total 74,990.00", 3990, "CLP"],
-    ] as const) assert.equal(showsTotal(text, amount, currency, true), false, text);
+      ["Total $50.00", 50, "CLP"], ["Total US$50", 50, "CLP"], ["Total $50 USD", 50, "CLP"],
+      ["Total €50 or $50", 50, "USD"], ["", 50, "USD"],
+      ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"], ["Total $3.990", 5000, "CLP"],
+    ] as const) assert.equal(largestShown(text, amount, currency), null, text);
   });
 
   it("lists by title while locked and lets the fill ask for the PIN", async () => {

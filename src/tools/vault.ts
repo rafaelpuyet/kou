@@ -6,9 +6,9 @@ import { z } from "zod";
 import type { FieldClassifier } from "../vault/detector.js";
 import { typeIntoField, valueForField } from "../vault/inject.js";
 import { locateFields } from "../vault/locate.js";
-import { changeCredential, extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
+import { changeAuto, extractBaseDomain, getCredential, loadVault, loginsForSite, opensAlone, vaultAccess, vaultLockedMessage } from "../vault/store.js";
 import type { Credential } from "../vault/types.js";
-import { type Payment, paysAlone, rememberRoute, reservePayment, settlePayment } from "../vault/auto.js";
+import { type Payment, paysAlone, reservePayment, settlePayment } from "../vault/auto.js";
 import { describeUse, shopOf, type Purchase } from "../vault/use.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
@@ -114,8 +114,9 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     const mismatch = domainMismatch(site, credential);
     return mismatch === null ? { credential } : { error: mismatch };
   };
-  // A locked vault still asks: the app requests the PIN in that same approval.
-  if (state !== "locked") {
+  // A locked vault still asks, with the PIN in that same approval, unless this one needs nobody.
+  const open = state !== "locked" || await opensAlone(ctx.dataDir, stored);
+  if (open) {
     const early = await check();
     if ("error" in early) return early;
   }
@@ -152,8 +153,7 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     // An approval answered after a restart only serves for these same arguments.
     ...(stored.type === "card" ? { requiresDeviceSignature: true, site, ...receiver, amount: purchase?.amount, currency: purchase?.currency } : {}),
   };
-  // Without a chat nobody would see it happen, and a locked vault needs the PIN anyway.
-  const early = state === "locked" ? undefined : await check();
+  const early = open ? await check() : undefined;
   const paymentOf = ({ receiver: to = site, targets }: Exclude<Awaited<ReturnType<typeof locate>>, { error: string }>): Payment | undefined => purchase && {
     purchase,
     shop: shopOf(purchase.site, site, session.visited(key)),
@@ -178,7 +178,7 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     return true;
   };
   return gated("vault", ctx, args, async () => {
-    const locked = await vaultLockedMessage(ctx.dataDir);
+    const locked = automatic ? null : await vaultLockedMessage(ctx.dataDir);
     if (locked !== null) return { error: locked };
     if (siteNow() !== site) return { error: `the page left ${site} while the person was approving; open it again and call fill` };
     const checked = await check();
@@ -225,10 +225,8 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     told(used && counted?.before === undefined);
     if (counted !== undefined) {
       await settlePayment(ctx.dataDir, chosen, counted, used ? [...parts.keys()].filter((part) => !typed.has(part)) : null);
-    } else if (paid !== undefined && !automatic && used) {
-      await rememberRoute(ctx.dataDir, chosen, paid);
     } else if (remember && used) {
-      await changeCredential(ctx.dataDir, chosen, (saved) => ({ ...saved, auto: {} }));
+      await changeAuto(ctx.dataDir, chosen, () => ({}));
     }
     return { ...result, ...(chosen === id ? {} : { used: credential.title }) };
   }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose, ...(automatic ? { automatic: happened } : {}) } });

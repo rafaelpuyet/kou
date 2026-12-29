@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:crypto";
 import { parse } from "tldts";
 import { processEnv } from "../env.js";
-import type { AutoUse, Credential, EncryptedField, StoredCredential } from "./types.js";
+import type { Credential, EncryptedField, StoredCredential } from "./types.js";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
@@ -135,14 +135,28 @@ function openField(key: Buffer, id: string, field: string, sealed: EncryptedFiel
   }
 }
 
-export function sealCredential(credential: Credential, key: Buffer): StoredCredential {
-  const { auto } = credential;
-  const sealed = sealFields(credential, key);
-  // Sealed like the rest: whoever can write the file cannot raise a limit.
-  return auto === undefined ? sealed : { ...sealed, auto: sealField(key, credential.id, "auto", JSON.stringify(auto)) };
+/** A whole copy, for the key that needs no PIN: the rule travels with what it opens. */
+export const sealAuto = (credential: Credential, autoKey: Buffer): EncryptedField =>
+  sealField(autoKey, credential.id, "auto", JSON.stringify(credential));
+
+/** Null when it is not the copy of this credential: it asks again. */
+export function openAuto({ id, type, auto }: StoredCredential, autoKey: Buffer): Credential | null {
+  if (!isEncryptedField(auto)) return null;
+  try {
+    const credential = JSON.parse(openField(autoKey, id, "auto", auto, false)) as Credential;
+    return credential.type === type ? credential : null;
+  } catch {
+    return null;
+  }
 }
 
-function sealFields(credential: Credential, key: Buffer): StoredCredential {
+/** The same credential under another key. What is used without asking has a key of its own and stays as it is. */
+export function resealCredential(stored: StoredCredential, from: Buffer, to: Buffer, allowLegacy: boolean): StoredCredential {
+  const { auto } = stored;
+  return { ...sealCredential(openCredential(stored, from, allowLegacy), to), ...(auto !== undefined ? { auto } : {}) } as StoredCredential;
+}
+
+export function sealCredential(credential: Credential, key: Buffer): StoredCredential {
   const id = credential.id;
   if (credential.type === "login") {
     const { password, identifier, domain, auto: _auto, ...clear } = credential;
@@ -164,19 +178,8 @@ function sealFields(credential: Credential, key: Buffer): StoredCredential {
   };
 }
 
+/** Without its rule, which `openAuto` reads. */
 export function openCredential(stored: StoredCredential, key: Buffer, allowLegacy: boolean): Credential {
-  const { auto } = stored;
-  const credential = openFields(stored, key, allowLegacy);
-  if (!isEncryptedField(auto)) return credential;
-  try {
-    return { ...credential, auto: JSON.parse(openField(key, stored.id, "auto", auto, false)) as AutoUse };
-  } catch {
-    // An older version changed the PIN without knowing this field: the credential asks again.
-    return credential;
-  }
-}
-
-function openFields(stored: StoredCredential, key: Buffer, allowLegacy: boolean): Credential {
   if (stored.type === "login") {
     const { password, identifier, domain, auto: _auto, ...clear } = stored;
     return {

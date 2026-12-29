@@ -8,8 +8,6 @@ export interface AutoUse {
   perMonth?: number | null;
   /** Null is any shop. */
   shops?: string[] | null;
-  /** Currency, shop and sites on the way of the payments the person approved by hand. */
-  routes?: string[];
   /** `left`: the parts of the card that the page had still not asked for. */
   spent?: Array<{ at: number; way: string; amount: number; left?: string[] }>;
 }
@@ -52,6 +50,7 @@ export interface StoredLoginCredential extends Omit<LoginCredential, "password" 
   identifier: EncryptedField;
   domain: EncryptedField;
   password: EncryptedField;
+  /** A whole copy with its rule, sealed with the key that needs no PIN. Only while it is used without asking. */
   auto?: EncryptedField;
 }
 

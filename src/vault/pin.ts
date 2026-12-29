@@ -7,8 +7,7 @@ import {
   PEPPER_BYTES,
   SALT_BYTES,
   derivePinKey,
-  openCredential,
-  sealCredential,
+  resealCredential,
   sealRaw,
   vaultKey,
   vaultKeyConfigured,
@@ -27,7 +26,7 @@ import {
 } from "./lockout.js";
 import { backupFile, lockoutFile, pepperFile, pinFile, vaultFile } from "./paths.js";
 import { VaultError, setUnlockedKey, unlockedKey, type VaultStatus } from "./state.js";
-import type { Credential } from "./types.js";
+import type { StoredCredential } from "./types.js";
 
 export async function vaultStatus(dataDir: string, now = Date.now()): Promise<VaultStatus> {
   const pin = await loadPin(dataDir);
@@ -79,7 +78,12 @@ export async function createPin(dataDir: string, pin: string): Promise<VaultStat
         throw new Error(`vault unreadable: ${path}`, { cause: err });
       }
     }
-    let plain: Credential[] = [];
+    const salt = randomBytes(SALT_BYTES);
+    let pepper = await readPepper(dataDir);
+    const pepperCreated = pepper === null;
+    pepper ??= randomBytes(PEPPER_BYTES);
+    const key = await derivePinKey(pin, salt, pepper);
+    let sealed: StoredCredential[] = [];
     if (legacyRaw !== null) {
       const stored = await loadVault(dataDir);
       if (stored.length > 0) {
@@ -94,7 +98,7 @@ export async function createPin(dataDir: string, pin: string): Promise<VaultStat
           );
         }
         try {
-          plain = stored.map((item) => openCredential(item, legacyKey, true));
+          sealed = stored.map((item) => resealCredential(item, legacyKey, key, true));
         } catch {
           throw new VaultError(
             409,
@@ -105,15 +109,7 @@ export async function createPin(dataDir: string, pin: string): Promise<VaultStat
       }
     }
 
-    let pepper = await readPepper(dataDir);
-    let pepperCreated = false;
-    if (pepper === null) {
-      pepper = randomBytes(PEPPER_BYTES);
-      await writePepper(dataDir, pepper);
-      pepperCreated = true;
-    }
-    const salt = randomBytes(SALT_BYTES);
-    const key = await derivePinKey(pin, salt, pepper);
+    if (pepperCreated) await writePepper(dataDir, pepper);
     const record: PinRecord = {
       version: 1,
       salt: salt.toString("base64"),
@@ -129,7 +125,7 @@ export async function createPin(dataDir: string, pin: string): Promise<VaultStat
         backupWritten = true;
       }
       if (legacyRaw !== null) {
-        await saveVault(dataDir, plain.map((item) => sealCredential(item, key)));
+        await saveVault(dataDir, sealed);
         credentialsWritten = true;
       }
       await writePin(dataDir, record);
@@ -172,9 +168,9 @@ export async function changePin(
       const pepper = await readPepper(dataDir);
       if (pepper === null) throw new VaultError(500, "vault_corrupt", "vault is missing its key material");
       const stored = await loadVault(dataDir);
-      const plain = stored.map((item) => openCredential(item, verified.key, false));
       const salt = randomBytes(SALT_BYTES);
       const newKey = await derivePinKey(newPin, salt, pepper);
+      const sealed = stored.map((item) => resealCredential(item, verified.key, newKey, false));
       const record: PinRecord = {
         version: 1,
         salt: salt.toString("base64"),
@@ -196,10 +192,10 @@ export async function changePin(
         if (originalRaw !== null) {
           await writeFileAtomic(backup, originalRaw, 0o600);
           backupWritten = true;
-          await saveVault(dataDir, plain.map((item) => sealCredential(item, newKey)));
+          await saveVault(dataDir, sealed);
           credentialsWritten = true;
-        } else if (plain.length > 0) {
-          await saveVault(dataDir, plain.map((item) => sealCredential(item, newKey)));
+        } else if (sealed.length > 0) {
+          await saveVault(dataDir, sealed);
           credentialsWritten = true;
         }
         await writePin(dataDir, record);

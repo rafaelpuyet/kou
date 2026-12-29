@@ -1,12 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { withPathLock } from "../atomic.js";
-import { extractBaseDomain, openCredential, sealCredential, vaultKey, vaultKeyConfigured } from "./crypto.js";
+import { readFile } from "node:fs/promises";
+import { withPathLock, writeFileAtomic } from "../atomic.js";
+import { extractBaseDomain, openAuto, openCredential, sealAuto, sealCredential, vaultKey, vaultKeyConfigured } from "./crypto.js";
 import { loadVault, saveVault } from "./file.js";
 import { loadPin } from "./lockout.js";
-import { pinFile, vaultFile } from "./paths.js";
+import { autoKeyFile, pinFile, vaultFile } from "./paths.js";
 import { takePinEntry, VaultError, unlockedKey } from "./state.js";
-import type { Credential, NewCredential } from "./types.js";
+import type { AutoUse, Credential, NewCredential, StoredCredential } from "./types.js";
 
 export type { Credential, EncryptedField, NewCredential, StoredCredential } from "./types.js";
 export { VaultError } from "./state.js";
@@ -90,25 +91,56 @@ export async function addCredential(
   });
 }
 
-/** Rewrites one credential; false when it is not there or `change` gives it up. */
-export async function changeCredential(dataDir: string, id: string, change: (credential: Credential) => Credential | null): Promise<boolean> {
+/** Null when nothing is used without asking on this computer yet. */
+async function readAutoKey(dataDir: string): Promise<Buffer | null> {
+  const raw = await readFile(autoKeyFile(dataDir), "utf-8").catch(() => "");
+  return /^[0-9a-f]{64}$/.test(raw.trim()) ? Buffer.from(raw.trim(), "hex") : null;
+}
+
+/** With the PIN every credential opens; without it, only what the person lets Kou use without asking. */
+async function openAny(dataDir: string, stored: StoredCredential): Promise<Credential> {
+  const autoKey = await readAutoKey(dataDir);
+  const alone = autoKey === null ? null : openAuto(stored, autoKey);
+  if (alone !== null) return alone;
+  const { key, legacy } = await resolveKey(dataDir);
+  return openCredential(stored, key, legacy);
+}
+
+/** Changes how one credential is used without asking; false when it is not there or `change` gives it up. */
+export async function changeAuto(dataDir: string, id: string, change: (credential: Credential) => AutoUse | null | undefined): Promise<boolean> {
   return withPathLock(vaultFile(dataDir), async () => {
-    const { key, legacy } = await resolveKey(dataDir);
     const all = await loadVault(dataDir);
     const index = all.findIndex((item) => item.id === id);
     const stored = all[index];
-    const next = stored === undefined ? null : change(openCredential(stored, key, legacy));
-    if (next === null) return false;
-    all[index] = sealCredential(next, key);
+    if (stored === undefined) return false;
+    const credential = await openAny(dataDir, stored);
+    const auto = change(credential);
+    if (auto === undefined) return false;
+    const { auto: _old, ...rest } = stored;
+    if (auto === null) all[index] = rest as StoredCredential;
+    else {
+      let key = await readAutoKey(dataDir);
+      if (key === null) {
+        key = randomBytes(32);
+        await writeFileAtomic(autoKeyFile(dataDir), `${key.toString("hex")}\n`, 0o600);
+      }
+      all[index] = { ...rest, auto: sealAuto({ ...credential, auto }, key) } as StoredCredential;
+    }
     await saveVault(dataDir, all);
     return true;
   });
 }
 
+/** Whether Kou may use it with the vault locked. */
+export async function opensAlone(dataDir: string, stored: StoredCredential): Promise<boolean> {
+  const key = await readAutoKey(dataDir);
+  return key !== null && openAuto(stored, key) !== null;
+}
+
 /** Every credential open, for the person's own screens. */
 export async function openVault(dataDir: string): Promise<Credential[]> {
-  const { key, legacy } = await resolveKey(dataDir);
-  return (await loadVault(dataDir)).map((item) => openCredential(item, key, legacy));
+  await resolveKey(dataDir);
+  return Promise.all((await loadVault(dataDir)).map((item) => openAny(dataDir, item)));
 }
 
 /** False only when the id was not in the vault; a vault that cannot be read throws (a read
@@ -141,8 +173,7 @@ export async function loginsForSite(dataDir: string, site: string): Promise<Set<
 export async function getCredential(dataDir: string, id: string): Promise<Credential | null> {
   const target = id.trim();
   return withPathLock(vaultFile(dataDir), async () => {
-    const { key, legacy } = await resolveKey(dataDir);
     const stored = (await loadVault(dataDir)).find((c) => c.id === target);
-    return stored === undefined ? null : openCredential(stored, key, legacy);
+    return stored === undefined ? null : openAny(dataDir, stored);
   });
 }

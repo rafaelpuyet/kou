@@ -58,7 +58,8 @@ async function accountsFor(dataDir: string, chosen: StoredCredential, site: stri
   const others = (await loadVault(dataDir)).filter((item) =>
     item.id !== chosen.id && item.type === chosen.type && (item.type === "card" || here?.has(item.id) === true));
   return Promise.all([chosen, ...others].map(async ({ id, title, type }) => {
-    const card = open && type === "card" ? await getCredential(dataDir, id) : null;
+    // With the vault locked only what is used without asking opens.
+    const card = type === "card" ? await getCredential(dataDir, id).catch(() => null) : null;
     return { id, title, ...(card?.type === "card" ? { last4: lastDigits(card.number) } : {}) };
   }));
 }

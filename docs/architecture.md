@@ -70,7 +70,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `trash/<session id>/` | a deleted chat until it is restored or erased: `archive.sqlite` plus its files under `inbox/`, `calls/` and `push/voice-uploads/` |
 | `cron/jobs.json`, `cron/executions.jsonl`, `cron/.tick.lock` | routine definitions, recent execution summaries and tick lock. Full run state is in `kou.db` under `routine_sessions`. |
 | `routine/state/<name>.json` | per-routine state, injected into the next run |
-| `vault/` | encrypted credentials (`credentials.json`), PIN metadata and verifier (`pin.json`), local key pepper (`pepper.txt`) and failed-attempt lockout state (`lockout.json`), all mode `0600` |
+| `vault/` | encrypted credentials (`credentials.json`), PIN metadata and verifier (`pin.json`), local key pepper (`pepper.txt`), the key of what is used without asking (`auto.key`) and failed-attempt lockout state (`lockout.json`), all mode `0600` |
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
 | `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
@@ -1277,19 +1277,21 @@ or the service supervisor, never from chat.
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
   `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
   asks for it. The apps reject the request themselves when wrong PINs lock the vault.
-- **Use without asking.** A credential may carry a rule, sealed with the PIN key in its own `auto` field, so
-  editing the file cannot raise a limit; a version that does not know the field ignores it, and one that cannot be
-  opened means asking. `POST /vault/credentials/auto` takes `{ id, auto, pin }`: `auto: null` asks again and needs no
-  PIN, anything else does. For a login `auto` is `{}`, also set by `automatic: true` in `POST /answer`. For a card it is
+- **Use without asking.** The person may mark a credential to be used without asking. Its `auto` field then holds a whole
+  copy with the rule, sealed with a random key in `vault/auto.key` instead of the PIN key, so it works with the vault
+  locked and after a restart; the rest still needs the PIN. Unmarking it erases the copy. Whoever can read both files can
+  open that credential, which is what using it without a PIN means. A copy that cannot be opened means asking.
+  `POST /vault/credentials/auto` takes `{ id, auto, pin }`: `auto: null` asks again and needs no PIN, anything else does.
+  For a login `auto` is `{}`, also set by `automatic: true` in `POST /answer`. For a card it is
   `{ currency, perPurchase, perMonth, shops }`, where a null limit is no limit and null `shops` is any shop, which needs
-  one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. It only applies
-  while the vault is open, so the first use after a restart takes the PIN. A card asks as usual when the currency is
-  another, a limit would be passed, the payment is recurring, the shop is not listed, or the page, read again right before
-  typing, does not show that total as its largest amount in a single currency. A shop that charges through other sites,
-  or that writes only a sign that several currencies share, such as `$`, is asked for once; the same way and currency are
-  known afterwards. Payments are counted before typing and released if nothing was typed; a second step that only asks for
-  the missing parts of the card counts once. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the
-  fields are filled; filling is not proof that the shop charged.
+  one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. From the first payment, a
+  card asks only when the shop is not listed, a limit would be passed, the currency is another or it charges again
+  later. The shop is the open site, or the one its tab came from when a payment service charges for it. Limits are held to
+  the largest amount on the page, read again right before typing; a page that does not show the declared amount, or shows
+  another currency, asks. A sign that several currencies share, such as `$`, is taken for the currency of the rule. Payments
+  are counted before typing and released if nothing was typed; a second step that only asks for the missing parts of the
+  card counts once. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
+  filled; filling is not proof that the shop charged.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
   The managed browser and the
