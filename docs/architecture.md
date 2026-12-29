@@ -1303,9 +1303,12 @@ or the service supervisor, never from chat.
   card counts once.
 - Each use, approved or not, leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
   filled, with the site's `logo` when it was read and `asked: 1` when the person approved it; only the others notify the phone. The clients show it as a card in
-  the place of the request. Filling is not proof that the shop charged, so the card only says
-  which one was used, where and for how much; the agent tells how it ended, with a widget once the page confirms the
-  charge or with a message when it failed. A card typed in two steps is one payment.
+  the place of the request. Filling is not proof that the shop charged, so the card says
+  which one was used, where and for how much, as not confirmed. Its notice carries a `payment` id, also returned by
+  `fill`, and the agent marks it once with the `result` action: `paid`, or `rejected` with a short `reason`. That is a
+  `payment` event `{ noticeId, result, reason? }`, and `GET /history` adds its `result` and `reason` to the notice's
+  `params`. A confirmed payment also gets a widget with its summary. A card typed in two steps is one payment, and a
+  rejected one never frees what the limits already counted.
 - `credentials.json` keeps the last four digits of each card in the clear, so the approval tells the cards apart with the
   vault locked. A card saved by an earlier version gets them the next time the PIN opens the vault. New card numbers
   need a valid length and check digit, and a new expiry cannot be in the past.

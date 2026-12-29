@@ -30,7 +30,7 @@ export interface UserMessageItem {
 }
 
 export interface AssistantMessageItem {
-  use?: { name: string; site: string; title: string; last4: string; amount: number | null; currency: string; asked: boolean; logo: string };
+  use?: { name: string; site: string; title: string; last4: string; amount: number | null; currency: string; asked: boolean; logo: string; payment: PaymentState | null };
   kind: "assistant";
   key: string;
   id: number;
@@ -212,6 +212,13 @@ export function noticeFailure(code: string, params: Record<string, unknown>): Pi
 }
 
 /** An account or a card used without asking, as it stays in the chat. */
+const PAYMENT_RESULTS = ["paid", "rejected", "unknown"] as const;
+export type PaymentState = { result: (typeof PAYMENT_RESULTS)[number]; reason: string };
+
+export function paymentState(result: unknown, reason: unknown): PaymentState {
+  return { result: PAYMENT_RESULTS.find((known) => known === result) ?? "unknown", reason: typeof reason === "string" ? reason : "" };
+}
+
 export function noticeUse(code: string, params: Record<string, unknown>): Pick<AssistantMessageItem, "use"> {
   if (code !== "vault.login" && code !== "vault.card") return {};
   const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -219,6 +226,8 @@ export function noticeUse(code: string, params: Record<string, unknown>): Pick<A
     use: {
       name: text(params.shop) || text(params.site), site: text(params.site), title: text(params.title), last4: text(params.last4),
       amount: typeof params.amount === "number" ? params.amount : null, currency: text(params.currency), asked: params.asked === 1, logo: text(params.logo),
+      // Older records never knew how it ended.
+      payment: params.payment === undefined ? null : paymentState(params.result, params.reason),
     },
   };
 }

@@ -8,6 +8,7 @@ import {
   CallTurnSchema,
   MessageButtonSchema,
   NoticeCodeSchema,
+  PaymentResultSchema,
   PushOptionSchema,
   TextParamsSchema,
   TodoAttachmentSchema,
@@ -124,6 +125,19 @@ export const ReactionEventSchema = z.looseObject({
   emoji: z.string(),
 });
 export type ReactionEvent = z.infer<typeof ReactionEventSchema>;
+
+/** What became of the payment told by the notice `noticeId`, told only once. */
+export const PaymentEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("payment"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  noticeId: z.number(),
+  result: PaymentResultSchema,
+  /** What the page said, in the person's language. */
+  reason: z.string().optional(),
+});
+export type PaymentEvent = z.infer<typeof PaymentEventSchema>;
 
 export const ProgressOutcomeSchema = z.enum([
   "task-created",

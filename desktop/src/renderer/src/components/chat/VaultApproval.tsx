@@ -163,8 +163,19 @@ export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"
       <div>
         <b>{head}</b>
         {shown && <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>}
+        {use.payment?.result === "rejected" && use.payment.reason && <small>{use.payment.reason}</small>}
       </div>
-      {use.amount !== null && <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>}
+      {use.amount !== null && (
+        <div className="use-end">
+          <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>
+          {use.payment && (
+            <span className={`use-state is-${use.payment.result}`} role="status">
+              {use.payment.result !== "unknown" && <Icon name={use.payment.result === "paid" ? "check" : "x"} size={14} />}
+              {t(`payment.${use.payment.result}`)}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

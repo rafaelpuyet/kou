@@ -296,6 +296,17 @@
   font-size: 13px;
 }
 
+.use-state.is-rejected {
+  color: var(--risk);
+}
+
+.use-record > .use-end {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  justify-items: end;
+}
+
 .use-record > div {
   flex: 1;
   min-width: 0;

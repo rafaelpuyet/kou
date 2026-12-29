@@ -1,4 +1,4 @@
-import type { ApprovalReasonCode, CallItem, NoticeCode, ProgressOutcome, TextParams } from "@kou/protocol";
+import type { ApprovalReasonCode, CallItem, NoticeCode, PaymentResult, ProgressOutcome, TextParams } from "@kou/protocol";
 import { randomUUID } from "node:crypto";
 import { EventStore, insertEvent, query, related, sessionScope } from "./event-store.js";
 import { isRetiredDraftApproval } from "./events.js";
@@ -76,6 +76,8 @@ export type PushEvent = {
     }
   | { id: number; kind: "retry"; at: number; sessionId?: string; userMessageId: number; errorId?: number }
   | { id: number; kind: "user"; literalText?: true; clarificationId?: number; at: number; sessionId?: string; text: string; replyTo?: number; todo?: PushTodo; attachment?: PushAttachment; attachments?: PushAttachment[]; uploadId?: string; deliveryHash?: string }
+  /** What became of a payment, told once after its notice. */
+  | { id: number; kind: "payment"; at: number; sessionId?: string; noticeId: number; result: PaymentResult; reason?: string }
   | { id: number; kind: "reaction"; at: number; sessionId?: string; messageId: number; emoji: string }
   | { id: number; kind: "progress"; outcome?: ProgressOutcome; at: number; sessionId?: string; tool: string; detail: string }
   | {

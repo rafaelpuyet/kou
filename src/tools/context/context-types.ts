@@ -18,6 +18,9 @@ import type { FieldClassifier } from "../../vault/detector.js";
 import type { ModelCapabilities } from "../../llm/provider.js";
 import type { GoogleService } from "../../integrations/google.js";
 
+/** `missing`: the chat does not have that payment. */
+export type SettledPayment = "marked" | "already" | "missing";
+
 export interface ToolContext {
   dataDir: string;
   policy: Policy;
@@ -58,6 +61,8 @@ export interface ToolContext {
   computer?: ComputerController;
   sendRef?: SendRef;
   startCall?: import("../call.js").StartCall;
+  /** Marks in the chat what became of a payment, once. */
+  settledPayment?: (payment: string, result: import("@kou/protocol").PaymentResult, reason?: string) => SettledPayment;
   /** Fallback outside a run; inside one the run scope's target wins. */
   askRef?: AskRef;
   viewRef?: import("../run-scope.js").ViewRef;
@@ -89,9 +94,9 @@ export interface PreApprovalRequest {
   shown?: unknown;
   /** The external tool behind `mcp`, in its own words. */
   about?: { name: string; description?: string };
-  /** A saved account or card, and how the person picks another of those offered; false when it was not.
+  /** A saved account or card, and how the person picks another of those offered; false when it was not. `payment` names it for what is told later.
    * `automatic`: the person already allowed this use, so it is not asked. `used`: which one was used, once it happened, or null. */
-  vault?: { use: VaultUse; automatic: boolean; used: Promise<string | null>; choose: (credentialId: string, automatic?: boolean) => boolean };
+  vault?: { use: VaultUse; automatic: boolean; used: Promise<string | null>; payment?: string; choose: (credentialId: string, automatic?: boolean) => boolean };
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;

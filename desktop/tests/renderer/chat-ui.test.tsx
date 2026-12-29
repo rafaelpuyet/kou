@@ -436,11 +436,21 @@ it("shows an account or a payment with what it is for, lets the person pick and 
   const [told] = alone.chat.items;
   if (told?.kind !== "assistant" || !told.use) throw new Error("no record");
   const record = render(<UseRecord use={told.use} />);
-  expect(record.container.textContent, "it says that the card was used, never that it was paid").toMatch(/Visa •••• 1111 was usedLamps, on pay\.example\.net, without asking\$74\.50$/);
+  expect(record.container.textContent, "a record without an id says nothing of how it ended").toMatch(/Visa •••• 1111 was usedLamps, on pay\.example\.net, without asking\$74\.50$/);
   const signedIn = applyServerEvent(emptyChat(), parsePushEvent({ id: 9, kind: "notice", text: "x", code: "vault.login", params: { title: "Home", site: "power.example.com" } })).chat.items[0];
   if (signedIn?.kind !== "assistant" || !signedIn.use) throw new Error("no record");
   record.rerender(<UseRecord use={signedIn.use} />);
   expect(record.container.textContent).toMatch(/Signed in to power\.example\.com$/);
+  const notice = { id: 9, kind: "notice", text: "paid", code: "vault.card", params: { title: "Visa", site: "pay.example.net", shop: "Lamps", amount: 74.5, currency: "USD", payment: "p" } };
+  for (const [ending, said] of [[{}, "Not confirmed"], [{ result: "rejected", reason: "Not enough funds" }, "Not enough funds"], [{ result: "paid" }, "Paid"]] as const) {
+    let { chat } = applyServerEvent(emptyChat(), parsePushEvent(notice));
+    if ("result" in ending) chat = applyServerEvent(chat, parsePushEvent({ id: 10, kind: "payment", noticeId: 9, ...ending })).chat;
+    const [later] = chatFromHistoryPage(parseHistoryPage({ messages: [{ ...notice, params: { ...notice.params, ...ending } }], approvals: [], cursor: 9, before: null }), emptyChat()).items;
+    if (chat.items[0]?.kind !== "assistant" || !chat.items[0].use || later?.kind !== "assistant") throw new Error("no record");
+    record.rerender(<UseRecord use={chat.items[0].use} />);
+    expect(record.container.textContent).toContain(said);
+    expect(chat.items[0].use, "the same when the chat is opened later").toEqual(later.use);
+  }
   record.unmount();
   rerender(card("card", { ...pay, purchase: undefined }).node);
   expect(screen.queryByRole("button", { name: /Pay/ }), "nobody approves an amount that is not shown").toBeNull();
