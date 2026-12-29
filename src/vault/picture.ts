@@ -1,7 +1,13 @@
+import { createHash } from "node:crypto";
 import { lookup } from "node:dns";
+import { mkdir, readFile } from "node:fs/promises";
 import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { dirname } from "node:path";
+import { writeFileAtomic } from "../atomic.js";
+import { log } from "../logger.js";
+import { iconsFile } from "./paths.js";
 import { extractBaseDomain } from "./store.js";
 
 const TIMEOUT_MS = 4_000;
@@ -81,12 +87,47 @@ export async function pictureOf(address: string, site: string): Promise<string |
   return found && `data:${found.type};base64,${found.body.toString("base64")}`;
 }
 
-const icons = new Map<string, string>();
+type Icons = Record<string, string>;
+
+/** Icons by the hash of their site: the vault keeps the address itself encrypted. */
+const icons = new Map<string, Promise<Icons>>();
+const keyOf = (site: string): string => createHash("sha256").update(site).digest("hex");
+
+function iconsOf(dataDir: string): Promise<Icons> {
+  const known = icons.get(dataDir) ?? readFile(iconsFile(dataDir), "utf-8").then((raw) => JSON.parse(raw) as Icons).catch(() => ({}));
+  icons.set(dataDir, known);
+  return known;
+}
+
+/** Without `logo` the site is forgotten. */
+export async function keepIcon(dataDir: string, site: string, logo?: string): Promise<void> {
+  const all = await iconsOf(dataDir);
+  const key = keyOf(site);
+  if (all[key] === logo) return;
+  if (logo === undefined) delete all[key];
+  else all[key] = logo;
+  try {
+    await mkdir(dirname(iconsFile(dataDir)), { recursive: true });
+    await writeFileAtomic(iconsFile(dataDir), JSON.stringify(all), 0o600);
+  } catch (err) {
+    log.warn(`[vault] site icon not saved: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 /** The icon a site declares on its first page, or the one every browser looks for. */
-export async function siteIcon(site: string, home = `https://${site}/`): Promise<string | undefined> {
-  const known = icons.get(site);
+export async function siteIcon(dataDir: string, site: string, homes = [`https://${site}/`, `https://www.${site}/`]): Promise<string | undefined> {
+  const known = (await iconsOf(dataDir))[keyOf(site)];
   if (known !== undefined) return known;
+  for (const home of homes) {
+    const found = await iconFrom(home, site);
+    if (found === undefined) continue;
+    await keepIcon(dataDir, site, found);
+    return found;
+  }
+  return undefined;
+}
+
+async function iconFrom(home: string, site: string): Promise<string | undefined> {
   const page = await read(home, site, /^text\/html$/, PAGE_BYTES);
   const base = page?.url ?? new URL(home);
   const attribute = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((value) => value !== undefined) ?? "";
@@ -96,9 +137,7 @@ export async function siteIcon(site: string, home = `https://${site}/`): Promise
     .sort((a, b) => Number(b.rel.startsWith("apple")) - Number(a.rel.startsWith("apple")));
   for (const href of [...declared.slice(0, 2).map((link) => link.href), "/favicon.ico"]) {
     const found = URL.canParse(href, base.href) ? await pictureOf(new URL(href, base).href, site) : undefined;
-    if (found === undefined) continue;
-    icons.set(site, found);
-    return found;
+    if (found !== undefined) return found;
   }
   return undefined;
 }

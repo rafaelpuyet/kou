@@ -16,7 +16,7 @@ import {
   vaultStatus,
 } from "../../vault/store.js";
 import { autoSummary, setAuto } from "../../vault/auto.js";
-import { siteIcon } from "../../vault/picture.js";
+import { keepIcon, siteIcon } from "../../vault/picture.js";
 import { takePinEntry } from "../../vault/state.js";
 import { lastDigits } from "../../vault/use.js";
 import { normalizeCardInput, normalizeChanges, normalizeLoginInput } from "../../vault/validate.js";
@@ -108,7 +108,7 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
     if (method === "GET" && pathname === "/vault/credentials/icon") {
       await requireVaultUnlocked(dir);
       const saved = await getCredential(dir, searchParams.get("id") ?? "");
-      json(res, 200, { logo: (saved?.type === "login" ? await siteIcon(saved.domain) : undefined) ?? null });
+      json(res, 200, { logo: (saved?.type === "login" ? await siteIcon(dir, saved.domain) : undefined) ?? null });
       return true;
     }
     if (method === "POST" && pathname === "/vault/credentials/update") {
@@ -138,10 +138,12 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
       const id = typeof body["id"] === "string" ? body["id"].trim() : "";
       if (id === "") throw new VaultError(400, "invalid_field", "id is required");
       await requireVaultUnlocked(dir);
+      const saved = await getCredential(dir, id);
       if (!(await removeCredential(dir, id))) {
         json(res, 404, { error: "credential not found" });
         return true;
       }
+      if (saved?.type === "login") await keepIcon(dir, saved.domain);
       json(res, 200, { ok: true });
       return true;
     }

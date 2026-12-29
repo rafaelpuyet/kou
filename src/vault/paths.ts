@@ -17,6 +17,10 @@ export function autoKeyFile(dataDir: string): string {
   return join(resolve(dataDir), "vault", "auto.key");
 }
 
+export function iconsFile(dataDir: string): string {
+  return join(resolve(dataDir), "vault", "icons.json");
+}
+
 export function lockoutFile(dataDir: string): string {
   return join(resolve(dataDir), "vault", "lockout.json");
 }

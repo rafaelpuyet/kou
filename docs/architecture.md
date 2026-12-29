@@ -1217,7 +1217,8 @@ or the service supervisor, never from chat.
 - `POST /vault/credentials/update` takes `{ id, pin }` and the fields that change; what is missing or empty stays, the
   type never changes and the rule for asking is kept. It always needs the PIN, because another domain would let a saved
   password go somewhere else. `GET /vault/credentials/icon?id=` returns `{ logo }`, the icon the server reads from the
-  login's own site, or an empty one.
+  login's own site, or an empty one. It is kept in `vault/icons.json` under a hash of the site, together with the one
+  read from the open page when a login is used, because some sites only answer a browser.
 - Settings in both apps ask for the PIN every time the section is opened, hold it only for that visit so nothing in it
   asks again, and lock the vault on leaving.
 - The `vault` tool has two actions. `list` returns id, title and type, plus the open page's base

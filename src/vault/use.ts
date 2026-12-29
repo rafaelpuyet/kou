@@ -1,6 +1,6 @@
 import type { Page } from "patchright";
 import { redact } from "../logger.js";
-import { pictureOf } from "./picture.js";
+import { keepIcon, pictureOf } from "./picture.js";
 import { extractBaseDomain, getCredential, loadVault, loginsForSite } from "./store.js";
 import type { StoredCredential } from "./types.js";
 
@@ -92,6 +92,7 @@ export async function describeUse(options: {
     shopSite === undefined ? siteLogo(page, site) : undefined,
     Promise.all(items.map((item, index) => item.image !== undefined && index < PICTURES ? pictureOf(item.image, site) : undefined)),
   ]);
+  if (credential.type === "login" && logo !== undefined) await keepIcon(dataDir, site, logo);
   return {
     type: credential.type,
     site,

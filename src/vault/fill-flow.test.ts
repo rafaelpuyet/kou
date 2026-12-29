@@ -405,7 +405,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       assert.equal(await pictureOf(address, "localhost"), undefined, why);
     }
 
-    assert.equal(await siteIcon("localhost", site("/pay")), use?.logo, "the same icon outside the browser");
+    assert.equal(await siteIcon(dir, "localhost", [site("/nowhere"), site("/pay")]), use?.logo, "the same icon outside the browser");
 
     await browser({ action: "open", url: site("/to-gateway") });
     await browser({ action: "act", do: "click", selector: "#go" });
