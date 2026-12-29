@@ -74,18 +74,15 @@ describe("typeText", () => {
 });
 
 describe("dictation insertion", () => {
-  const VK_V = 0x56;
-
   function dictation(over: Partial<ComputerBackend>, options: { insertLimitMs?: number; putMs?: number; loan?: boolean } = {}) {
-    const keys: number[] = [];
+    const pastes: number[] = [];
     const typed: string[] = [];
     const clipboard: Array<string | number> = [];
     const { backend } = recordingBackend({
       foregroundWindow: () => 7,
       focusWindow: () => true,
-      pastesWithCtrlV: () => true,
       modifiersHeld: () => false,
-      key: (vk, down) => { if (down) keys.push(vk); },
+      paste: (window) => { pastes.push(window); },
       text: (text) => { typed.push(text); },
       ...over,
     });
@@ -103,47 +100,31 @@ describe("dictation insertion", () => {
       ...(options.insertLimitMs === undefined ? {} : { insertLimitMs: options.insertLimitMs }),
       borrow: async () => (options.loan === false ? null : loan),
     }).type!;
-    return { type, keys, typed, clipboard };
+    return { type, pastes, typed, clipboard };
   }
 
   it("pastes at once when the shortcut keys are up and gives the clipboard back later", async () => {
     let checks = 0;
-    const { type, keys, typed, clipboard } = dictation({ modifiersHeld: () => (checks += 1) < 3 });
+    const { type, pastes, typed, clipboard } = dictation({ modifiersHeld: () => (checks += 1) < 3 });
     assert.deepEqual(await type("hola mundo", { window: 7 }), { ok: true, text: "hola mundo" });
-    assert.deepEqual([keys.at(-1), typed, checks], [VK_V, [], 3]);
+    assert.deepEqual([pastes, typed, checks], [[7], [], 3]);
     assert.equal(clipboard[0], "hola mundo");
     assert.ok(Number(clipboard[1]) >= 1_000);
   });
 
-  it("types when the clipboard cannot be lent or the window does not paste", async () => {
-    for (const { type, keys, typed, clipboard } of [dictation({}, { loan: false }), dictation({ pastesWithCtrlV: () => false })]) {
-      assert.equal((await type("hola mundo", { window: 7 })).ok, true);
-      assert.deepEqual([typed.join(""), keys, clipboard], ["hola mundo", [], []]);
-    }
+  it("never types letter by letter: without the clipboard it leaves everything as it was", async () => {
+    const { type, pastes, typed, clipboard } = dictation({}, { loan: false });
+    assert.deepEqual([(await type("hola mundo", { window: 7 })).ok, pastes, typed, clipboard], [false, [], [], []]);
   });
 
   it("gives the clipboard back without pasting when the limit passes or the window changes", async () => {
     const late = dictation({}, { insertLimitMs: 150, putMs: 300 });
     assert.deepEqual(await late.type("hola", { window: 7 }), { ok: false, error: "inserting the text took too long" });
-    assert.deepEqual([late.keys, late.typed, late.clipboard], [[], [], ["hola", 0]]);
+    assert.deepEqual([late.pastes, late.typed, late.clipboard], [[], [], ["hola", 0]]);
 
     let current = 7;
     const moved = dictation({ foregroundWindow: () => current, modifiersHeld: () => { current = 8; return false; } });
     assert.equal((await moved.type("hola", { window: 7 })).ok, false);
-    assert.deepEqual([moved.keys, moved.typed, moved.clipboard], [[], [], ["hola", 0]]);
-  });
-
-  it("stops typing for good at the limit or when nobody waits, and says part was written", async () => {
-    const slow = (): void => { const until = Date.now() + 60; while (Date.now() < until); };
-    const limited = dictation({ text: (text) => { slow(); limited.typed.push(text); } }, { insertLimitMs: 300, loan: false });
-    assert.deepEqual(await limited.type("hola ".repeat(50), { window: 7 }), { ok: false, error: "inserting the text took too long", partial: true });
-    const written = limited.typed.length;
-    assert.ok(written > 0 && limited.typed.every((part) => part.length === 1 || part === limited.typed[1]));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(limited.typed.length, written);
-
-    const closed = new AbortController();
-    const left = dictation({ text: () => closed.abort() }, { loan: false });
-    assert.equal((await left.type("hola mundo", { window: 7, signal: closed.signal })).ok, false);
+    assert.deepEqual([moved.pastes, moved.typed, moved.clipboard], [[], [], ["hola", 0]]);
   });
 });

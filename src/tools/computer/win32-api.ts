@@ -46,6 +46,7 @@ export interface Win32Api {
   getCurrentThreadId: () => number;
   getAsyncKeyState: (vk: number) => number;
   getClassName: (handle: number, name: Buffer, max: number) => number;
+  postMessage: (handle: number, message: number, wParam: number, lParam: number) => number;
   keybdEvent: (vk: number, scan: number, flags: number, extra: number) => void;
   switchToThisWindow: (handle: number, altTab: number) => void;
   getLastError: () => number;
@@ -122,6 +123,7 @@ export function loadWin32Api(): Win32Api | null {
       getCurrentThreadId: kernel32.func("uint32 __stdcall GetCurrentThreadId()"),
       getAsyncKeyState: user32.func("int16 __stdcall GetAsyncKeyState(int vKey)"),
       getClassName: user32.func("int __stdcall GetClassNameW(uintptr_t hWnd, void *lpClassName, int nMaxCount)"),
+      postMessage: user32.func("int __stdcall PostMessageW(uintptr_t hWnd, uint32 msg, uintptr_t wParam, intptr_t lParam)"),
       keybdEvent: user32.func(
         "void __stdcall keybd_event(uint8 bVk, uint8 bScan, uint32 dwFlags, uintptr_t dwExtraInfo)",
       ),

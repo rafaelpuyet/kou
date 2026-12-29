@@ -5,8 +5,6 @@ import { log } from "../../logger.js";
 import { tsWorkerExecArgv } from "../../worker-exec.js";
 import type { ComputerBackend } from "./backend.js";
 
-const VK_CONTROL = 0x11;
-const VK_V = 0x56;
 const SAVE_TIMEOUT_MS = 2_000;
 const MODIFIER_WAIT_MS = 1_500;
 /** Nothing tells when a program has read the clipboard, so a slower one would paste the old content. */
@@ -72,39 +70,32 @@ export async function borrowClipboard(signal: AbortSignal): Promise<ClipboardLoa
   };
 }
 
-/** Pastes `text` into `window`; false when nothing was sent, so the caller can type it. */
+/** Pastes `text` into `window`; throws when nothing was pasted. */
 export async function pasteText(
   backend: ComputerBackend,
   text: string,
   window: number,
   signal: AbortSignal,
   borrow: typeof borrowClipboard = borrowClipboard,
-): Promise<boolean> {
-  if (backend.pastesWithCtrlV?.(window) !== true) return false;
+): Promise<void> {
   const loan = await borrow(signal);
-  if (loan === null) return false;
+  if (loan === null) throw new Error("the clipboard could not be saved, so it was not used");
   let pasted = false;
   try {
     const held = Date.now() + MODIFIER_WAIT_MS;
     while (backend.modifiersHeld?.() === true) {
-      if (signal.aborted || Date.now() > held) return false;
+      signal.throwIfAborted();
+      if (Date.now() > held) throw new Error("a modifier key is still down");
       await sleep(20);
     }
-    if (!(await loan.put(text, signal))) return false;
+    const ready = await loan.put(text, signal);
     signal.throwIfAborted();
+    if (!ready) throw new Error("the clipboard changed or is busy");
     if (backend.foregroundWindow() !== window) throw new Error("the target window lost focus before pasting");
-    backend.key(VK_CONTROL, true, false);
-    try {
-      backend.key(VK_V, true, false);
-      pasted = true;
-      backend.key(VK_V, false, false);
-    } finally {
-      backend.key(VK_CONTROL, false, false);
-    }
-    return true;
-  } catch (err) {
-    if (pasted) return true;
-    throw err;
+    if (backend.paste === undefined) throw new Error("this computer cannot paste");
+    // Set before asking: a failure halfway may already have pasted, and the program still has to read.
+    pasted = true;
+    backend.paste(window);
   } finally {
     loan.giveBack(pasted ? TARGET_READ_MS : 0);
   }

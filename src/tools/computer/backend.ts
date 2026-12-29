@@ -26,8 +26,8 @@ export interface ComputerBackend {
   focusWindow(handle: number): boolean;
   /** True while Shift, Ctrl, Alt or the Windows key is down. */
   modifiersHeld?(): boolean;
-  /** False for windows, such as some terminals, where Ctrl+V does something else. */
-  pastesWithCtrlV?(window: number): boolean;
+  /** Asks that window to paste, in the way its kind of program understands. */
+  paste?(window: number): void;
 }
 
 /** Gives the foreground back to a captured window, retrying until Windows settles it. */

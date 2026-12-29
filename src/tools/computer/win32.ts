@@ -25,8 +25,15 @@ const SW_RESTORE = 9;
 const VK_MENU = 0x12;
 /** Shift, Ctrl, Alt and both Windows keys. */
 const MODIFIER_KEYS = [0x10, 0x11, VK_MENU, 0x5b, 0x5c];
-/** Terminals that hand Ctrl+V to the program inside instead of pasting. */
-const NO_CTRL_V_CLASSES = new Set(["ConsoleWindowClass", "mintty", "PuTTY"]);
+const VK_SHIFT = 0x10;
+const VK_CONTROL = 0x11;
+const VK_INSERT = 0x2d;
+const VK_V = 0x56;
+/** Terminals hand Ctrl+V to the program inside; these paste with Shift+Insert. */
+const SHIFT_INSERT_CLASSES = new Set(["mintty", "PuTTY"]);
+const WM_SYSCOMMAND = 0x112;
+/** The console window's own Edit > Paste. */
+const CONSOLE_PASTE = 0xfff1;
 
 const BUTTON_FLAGS: Record<MouseButton, { down: number; up: number }> = {
   left: { down: MOUSEEVENTF_LEFTDOWN, up: MOUSEEVENTF_LEFTUP },
@@ -221,10 +228,24 @@ export class WindowsBackend implements ComputerBackend {
     return MODIFIER_KEYS.some((key) => api.getAsyncKeyState(key) < 0);
   }
 
-  pastesWithCtrlV(window: number): boolean {
-    const name = Buffer.alloc(256);
-    const length = this.api().getClassName(window, name, 128);
-    return length > 0 && !NO_CTRL_V_CLASSES.has(name.toString("utf16le", 0, length * 2));
+  paste(window: number): void {
+    const api = this.api();
+    const buffer = Buffer.alloc(256);
+    const name = buffer.toString("utf16le", 0, api.getClassName(window, buffer, 128) * 2);
+    if (name === "ConsoleWindowClass") {
+      if (api.postMessage(window, WM_SYSCOMMAND, CONSOLE_PASTE, 0) === 0) {
+        throw new Error("SendInput failed for keyboard input: the console does not accept messages from Kou");
+      }
+      return;
+    }
+    const [held, pressed] = SHIFT_INSERT_CLASSES.has(name) ? [VK_SHIFT, VK_INSERT] : [VK_CONTROL, VK_V];
+    this.key(held, true, false);
+    try {
+      this.key(pressed, true, pressed === VK_INSERT);
+      this.key(pressed, false, pressed === VK_INSERT);
+    } finally {
+      this.key(held, false, false);
+    }
   }
 
   captureScreen(): ScreenCapture {

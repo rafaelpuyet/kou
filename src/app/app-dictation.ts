@@ -2,7 +2,6 @@ import type { PushOptions } from "../gateway/index.js";
 import { cleanDictationText } from "../voice/dictation.js";
 import { transcribeAudio } from "../voice/transcribe.js";
 import { pasteText, type borrowClipboard } from "../tools/computer/paste-text.js";
-import { typeText } from "../tools/computer/type-text.js";
 import { restoreForegroundWindow } from "../tools/computer/backend.js";
 import type { ComputerController } from "../tools/computer/index.js";
 import { log } from "../logger.js";
@@ -88,7 +87,6 @@ export function createDictationHandlers({ voice, computer, insertLimitMs = INSER
       const started = Date.now();
       const limit = AbortSignal.timeout(insertLimitMs);
       const stop = options?.signal ? AbortSignal.any([limit, options.signal]) : limit;
-      const progress = { typed: 0 };
       try {
         const text = cleanDictationText(raw);
         if (text === "") return { ok: false, error: "no speech was recognized" };
@@ -98,14 +96,14 @@ export function createDictationHandlers({ voice, computer, insertLimitMs = INSER
         }
         const inserted = options?.continuation === true ? ` ${text}` : text;
         const target = options?.window ?? computer.backend.foregroundWindow();
-        const pasted = target !== null && (await pasteText(computer.backend, inserted, target, stop, borrow));
-        if (!pasted) await typeText(computer.backend, inserted, stop, options?.window, progress);
-        log.info(`[dictation] ${pasted ? "pasted" : "typed"} in ${Date.now() - started}ms (${text.length} chars)`);
+        if (target === null) return { ok: false, error: "there is no window in front to paste into" };
+        await pasteText(computer.backend, inserted, target, stop, borrow);
+        log.info(`[dictation] pasted in ${Date.now() - started}ms (${text.length} chars)`);
         return { ok: true, text };
       } catch (err) {
         const message = limit.aborted ? "inserting the text took too long" : err instanceof Error ? err.message : String(err);
-        log.info(`[dictation] insertion stopped after ${Date.now() - started}ms, ${progress.typed} chars typed: ${message}`);
-        return { ok: false, error: message, ...(progress.typed > 0 ? { partial: true } : {}) };
+        log.info(`[dictation] insertion stopped after ${Date.now() - started}ms: ${message}`);
+        return { ok: false, error: message };
       }
     },
   };
