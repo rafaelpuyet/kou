@@ -215,6 +215,7 @@ export function fakeSession(url: string, raw: RawField[] = LOGIN_FIELDS): Browse
   return {
     openUrl: () => url,
     ranCode: () => false,
+    closeScriptedPopups: async () => undefined,
     registerProtection: () => undefined,
     extract: async () => ({ url, title: "page", text: "" }),
     getPage: async () => fakePage(raw, url),

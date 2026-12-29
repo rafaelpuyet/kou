@@ -112,7 +112,6 @@ export async function navigate(
   ctx.hasOpened = true;
   releasePage(ctx, page, from);
   // No response means the same document with another hash: the filled fields are still there.
-  if (res !== null) clearProtectionForPage(ctx, page);
   persist(ctx);
   return { ...(await pageMeta(ctx, page)), status: res?.status() ?? null };
 }

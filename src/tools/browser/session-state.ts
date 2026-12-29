@@ -52,6 +52,8 @@ export interface SessionContext {
   readonly protectedPages: Map<Page, ProtectedField[]>;
   /** Pages whose current document ran code of the agent: it could be listening to what is typed. */
   readonly scriptedPages: Set<Page>;
+  /** Windows each tab opened, and the ones those opened: they can reach into its later documents. */
+  readonly popups: WeakMap<Page, Set<Page>>;
   /** Values that must never cross, on any page. */
   readonly protectedSecrets: Set<string>;
   /** Every value filled on each site: protected there and in the tabs that came from it. */
@@ -88,6 +90,7 @@ export function createSessionContext(
     refs: new Map(),
     protectedPages: new Map(),
     scriptedPages: new Set(),
+    popups: new WeakMap(),
     protectedSecrets: new Set(),
     filledSites: new Map(),
     tabSeq: 0,

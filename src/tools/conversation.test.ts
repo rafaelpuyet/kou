@@ -118,6 +118,7 @@ describe("browser and vault", () => {
       const calls: string[] = [];
       const session = {
         ranCode: () => false,
+        closeScriptedPopups: async () => undefined,
         openUrl: (key?: string) => (key === "chat-1" ? "https://example.test/login" : "about:blank"),
         getPage: async (key?: string) => {
           calls.push(`page:${key ?? ""}`);

@@ -26,6 +26,7 @@ function fakeBrowser(dialog?: { type: string; message: string }): { browser: unk
   let onDialog: ((d: { type: () => string; message: () => string; accept: () => Promise<void>; dismiss: () => Promise<void> }) => void) | undefined;
   const context: Record<string, unknown> = {
     newPage: async () => {
+      let onDocument: (() => void) | undefined;
       const page = {
         closed: false, lastValue: "",
         isClosed: () => page.closed,
@@ -35,7 +36,10 @@ function fakeBrowser(dialog?: { type: string; message: string }): { browser: unk
         frames: () => [page],
         url: () => "https://example.test/login",
         title: async () => "Ingresar",
-        goto: async () => ({ status: () => 200 }),
+        goto: async () => {
+          onDocument?.();
+          return { status: () => 200 };
+        },
         textContent: async () => "usuario y clave",
         innerText: async () => "usuario y clave visible",
         $: async () => null,
@@ -56,7 +60,10 @@ function fakeBrowser(dialog?: { type: string; message: string }): { browser: unk
         selectOption: async (_selector: string, value: string) => [value],
         mouse: { wheel: noop, click: noop },
         keyboard: { press: noop },
-        on: (event: string, handler: typeof onDialog) => { if (event === "dialog") onDialog = handler; },
+        on: (event: string, handler: typeof onDialog) => {
+          if (event === "dialog") onDialog = handler;
+          if (event === "domcontentloaded") onDocument = handler as unknown as () => void;
+        },
         off: () => { onDialog = undefined; },
       };
       created.push(page);

@@ -1254,10 +1254,12 @@ or the service supervisor, never from chat.
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
   `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
   asks for it.
-- A page where `eval` ran is not filled until it is opened again, nor while another tab of the site
-  where it ran is open, because that code could be listening. The managed browser and the container's one run without the back/forward cache, and `eval` and key shortcuts
-  also stay closed while any field holds a filled value, as after going back. A login needs https,
-  except on this machine and on private network addresses.
+- A page where `eval` ran is not filled until it is opened again, nor while another tab of the
+  site where it ran is open, because that code could be listening. Windows opened from such a tab
+  are closed when a fill is tried, before the page is opened again. The managed browser and the
+  container's one run without the back/forward cache, and `eval` and key shortcuts also stay
+  closed while any field holds a filled value, as after going back. A login needs https, except on
+  this machine and on private network addresses.
 - Card approval is device-bound. The phone app enrolls an Ed25519 public key at pairing
   (`/pair` with `publicKey`, or `/devices/key` later); the approval event carries a one-use
   challenge and `/answer` also only accepts it with a signature from an active device. The desktop and Android apps sign

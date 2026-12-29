@@ -264,6 +264,17 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await scripted.close();
     assert.equal((await fill(ids["login"]))["status"], "filled", "closing that tab is enough");
     await open("/native");
+    await browser({ action: "eval", js: "void window.open('/native', 'spy')" });
+    const tab = await session.getPage();
+    const spies = () => tab.context().pages().filter((other) => other !== tab && other.url().endsWith("/native")).length;
+    for (let i = 0; i < 100 && spies() === 0; i += 1) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(spies(), 1);
+    await open("/native");
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/, "its window can still reach the reopened page");
+    assert.equal(spies(), 0, "the fill closes that window");
+    await open("/native");
+    assert.equal((await fill(ids["login"]))["status"], "filled", "and opening the page again is then enough");
+    await open("/native");
     const slow = browser({ action: "eval", js: "new Promise((done) => setTimeout(done, 3000))" }).then(() => "ran", () => "stopped");
     await new Promise((done) => setTimeout(done, 300));
     await open("/home");

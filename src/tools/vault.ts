@@ -116,6 +116,7 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     // Frames load after their page does; a page that never finishes is read as it is.
     if (loaded) await page.waitForLoadState("load", { timeout: FRAMES_TIMEOUT_MS }).catch(() => undefined);
     if (!loaded) return { error: "the page is still loading; try again" };
+    await session.closeScriptedPopups(page);
     return ranCode() ?? locateFields(page, stored.type, site, classify);
   };
   const found = await locate();
