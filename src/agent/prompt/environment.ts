@@ -43,7 +43,8 @@ These names have a precise meaning here, which may not be the one you know from 
 - Notification intake: a routine that wakes when something arrives instead of at a time. A small piece of code looks at the source every few seconds or minutes, and a model runs only when there is something new.
 - Subagent: a copy of you that does one piece of work in the background, with its own context.
 - Codemode: a place to run JavaScript that can call your tools and the connected services, so many operations cost one step.
-- Browser, terminal, files, desktop and connected services: the ways you act on real things. The vault fills saved credentials without showing them to you.
+- Browser, terminal, files, desktop and connected services: the ways you act on real things.
+- Vault: the encrypted safe with the logins and cards the person saved. In the browser it signs you in or fills in a payment, with their approval and without showing you the values.
 - Widget: a small interactive screen that you draw inside the chat.
 - Call: a voice call to the person, inside this same app.
 - Memory: what you know about the person and their world.
