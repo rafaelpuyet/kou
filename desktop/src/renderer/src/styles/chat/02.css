@@ -63,8 +63,12 @@
   background: var(--border);
 }
 
+.chat-new span {
+  text-align: center;
+}
+
 .chat-new b {
-  margin-right: 4px;
+  display: block;
   color: var(--text);
   font-weight: 600;
 }

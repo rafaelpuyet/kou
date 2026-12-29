@@ -106,7 +106,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                       <div key={row.key} className="chat-day">{day}</div>
                     ) : (
                       <div key={row.key} className="chat-new">
-                        <span><b>{t("chat.new")}</b> {[day, formatClock(row.at, locale)].filter(Boolean).join(", ")}</span>
+                        <span><b>{t("chat.new")}</b>{" "}{[day, formatClock(row.at, locale)].filter(Boolean).join(" ")}</span>
                       </div>
                     );
                   }
