@@ -14,7 +14,7 @@ import { browserLaunchOptions, resolveBrowserExecutable } from "../tools/browser
 import type { PreApprovalRequest } from "../tools/context/context.js";
 import { setAuto, showsTotal } from "./auto.js";
 import { pictureOf } from "./picture.js";
-import { addCredential, createPin, lockVault, unlockVault, vaultFile } from "./store.js";
+import { addCredential, createPin, getCredential, lockVault, unlockVault, vaultFile } from "./store.js";
 
 type Result = Record<string, unknown>;
 
@@ -134,6 +134,8 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       res.setHeader("content-type", "text/html");
       res.end(pages[path] ?? {
         "/total": `<p>Shipping $3.990</p><p>Total $74.970</p>${pages["/pay"]}`,
+        "/total-first": `<p>Total $74.970 CLP</p><input autocomplete="cc-number"><input autocomplete="cc-exp">`,
+        "/total-last": `<p>Total $74.970 CLP</p><input autocomplete="cc-csc">`,
         "/total-gateway": `<p>Total $74.970</p>${pages["/pay"]?.replace('action="/got"', `action="${other}/got"`)}`,
         "/to-gateway": `<a id="go" href="${other}/pay">Pay</a>`,
         "/frame-same": `<h1>Shop</h1><iframe src="/native"></iframe>`,
@@ -431,6 +433,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await assert.rejects(setAuto(dir, card, { ...rule, perPurchase: 1 }, "654321"), /wrong PIN/);
     await assert.rejects(setAuto(dir, card, { ...rule, perPurchase: null, perMonth: null, shops: null }, PIN), /needs a limit/);
 
+    assert.deepEqual(await pay("/total"), [false, "filled"], "a $ of nobody knows which country, the first time");
     assert.deepEqual(await pay("/total"), [true, "filled"]);
     assert.deepEqual(await pay("/total", { amount: 3990 }), [false, "filled"], "less than the total the page shows");
     assert.deepEqual(await pay("/pay"), [false, "filled"], "a page that does not show the total");
@@ -448,6 +451,14 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.equal(asked[0]?.vault?.automatic, undefined, "another site on the way");
     await setAuto(dir, card, rule, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "the month is spent");
+    await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
+    const counted = async () => (await getCredential(dir, card))?.auto?.spent?.length ?? 0;
+    const before = await counted();
+    assert.deepEqual(await pay("/total-first"), [true, "partial"]);
+    assert.deepEqual(await pay("/total-last"), [true, "partial"]);
+    assert.equal(await counted(), before + 1, "two steps of one payment");
+    assert.deepEqual(await pay("/total-first"), [true, "partial"]);
+    assert.equal(await counted(), before + 2, "the number asked for again is another payment");
     await setAuto(dir, card, { ...rule, shops: ["example.com"], perMonth: null }, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "another shop");
 
@@ -474,12 +485,15 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
 
   it("reads the total of a page, and gives up when it is not clear", () => {
     for (const [text, amount, currency] of [["Total: $74.970", 74970, "CLP"], ["Total 1.234,50 €", 1234.5, "EUR"], ["Now USD 1,234.50", 1234.5, "USD"], ["Items $4\nTotal $9.90", 9.9, "USD"]] as const) {
-      assert.equal(showsTotal(text, amount, currency), true, text);
+      assert.equal(showsTotal(text, amount, currency, true), true, text);
     }
+    assert.equal(showsTotal("Total $45.000", 45_000, "CLP", false), false, "these may be dollars of anywhere");
+    assert.equal(showsTotal("Total $45.000 CLP. RUT 12.345.678-9", 45_000, "CLP", false), true);
     for (const [text, amount, currency] of [
       ["Total $74.970, before $99.990", 74970, "CLP"], ["Total $50.00", 50, "CLP"], ["Total US$50", 50, "CLP"], ["Total $50 USD", 50, "CLP"],
       ["Total 74.970", 74970, "CLP"], ["Total €50 or $50", 50, "USD"], ["", 50, "USD"],
-    ] as const) assert.equal(showsTotal(text, amount, currency), false, text);
+      ["Now $50, then 74.990", 50, "USD"], ["Total $74 970", 74, "CLP"], ["Total $50", 50, "EUR"],
+    ] as const) assert.equal(showsTotal(text, amount, currency, true), false, text);
   });
 
   it("lists by title while locked and lets the fill ask for the PIN", async () => {

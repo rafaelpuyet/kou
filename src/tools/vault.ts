@@ -8,7 +8,7 @@ import { typeIntoField, valueForField } from "../vault/inject.js";
 import { locateFields } from "../vault/locate.js";
 import { changeCredential, extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
 import type { Credential } from "../vault/types.js";
-import { paysAlone, rememberRoute, reservePayment, settlePayment } from "../vault/auto.js";
+import { type Payment, paysAlone, rememberRoute, reservePayment, settlePayment } from "../vault/auto.js";
 import { describeUse, shopOf, type Purchase } from "../vault/use.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
@@ -154,8 +154,13 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
   };
   // Without a chat nobody would see it happen, and a locked vault needs the PIN anyway.
   const early = state === "locked" ? undefined : await check();
-  const payment = purchase === undefined ? undefined
-    : { purchase, shop: shopOf(purchase.site, site, session.visited(key)), path: [...new Set([...session.visited(key), site, found.receiver ?? site])] };
+  const paymentOf = ({ receiver: to = site, targets }: Exclude<Awaited<ReturnType<typeof locate>>, { error: string }>): Payment | undefined => purchase && {
+    purchase,
+    shop: shopOf(purchase.site, site, session.visited(key)),
+    path: [...new Set([...session.visited(key), site, to])],
+    parts: [...new Set(targets.map((target) => target.field.fieldType))],
+  };
+  const payment = paymentOf(found);
   const credential = early !== undefined && "credential" in early ? early.credential : undefined;
   const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page)));
   let remember = false;
@@ -186,16 +191,20 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     // Reading the page takes time, and it may have moved meanwhile.
     if (siteNow() !== site) return { error: `the page left ${site}; open it again and call fill` };
     const { credential } = checked;
+    const paid = credential.type === "card" ? paymentOf(now) : undefined;
+    const asksNow = { error: "this payment is no longer what the person allowed; call fill again and they will be asked" };
+    // The page had time to change since it was read.
+    if (paid !== undefined && automatic && !(await paysAlone(credential, paid, page))) return asksNow;
+    const counted = paid !== undefined && automatic ? await reservePayment(ctx.dataDir, chosen, paid) : undefined;
+    if (counted === null) return asksNow;
     const planned = now.targets.map((target) => ({ ...target, value: valueForField(credential, target.field) ?? "" }));
     const fields = now.targets.map(({ frame, field, handle }) => ({ frame, selector: field.selector, handle }));
     const values = planned.flatMap(({ value, field }) => (value === "" ? [] : [{ value, fieldType: field.fieldType }]));
     // Checked again right here, with nothing to wait for before the protection closes eval.
-    const scripted = ranCode(now.receiver ?? site);
-    if (scripted !== null) return scripted;
-    const paid = credential.type === "card" ? payment : undefined;
-    const counted = paid !== undefined && automatic ? await reservePayment(ctx.dataDir, chosen, paid) : undefined;
-    if (counted === null) {
-      return { error: "this payment no longer fits what the person allowed; call fill again and they will be asked" };
+    const scripted = siteNow() === site ? ranCode(now.receiver ?? site) : asksNow;
+    if (scripted !== null) {
+      if (counted !== undefined) await settlePayment(ctx.dataDir, chosen, counted, null);
+      return scripted;
     }
     session.registerProtection(fields, values, page, site);
     if (now.receiver !== undefined) session.registerProtection([], values, page, now.receiver);
@@ -209,12 +218,13 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
       else refused.add(field.fieldType);
     }
     const result = outcome(parts, refused);
-    told(result["status"] !== undefined && counted?.again !== true);
-    if (paid !== undefined && automatic && result["status"] !== "filled") {
-      await settlePayment(ctx.dataDir, chosen, paid, result["status"] === "partial" ? "unfinished" : "cancelled");
-    } else if (paid !== undefined && !automatic && result["status"] !== undefined) {
+    const used = result["status"] !== undefined;
+    told(used && counted?.before === undefined);
+    if (counted !== undefined && result["status"] !== "filled") {
+      await settlePayment(ctx.dataDir, chosen, counted, used ? (result["missing"] as string[]) : null);
+    } else if (paid !== undefined && !automatic && used) {
       await rememberRoute(ctx.dataDir, chosen, paid);
-    } else if (remember && result["status"] !== undefined) {
+    } else if (remember && used) {
       await changeCredential(ctx.dataDir, chosen, (saved) => ({ ...saved, auto: {} }));
     }
     return { ...result, ...(chosen === id ? {} : { used: credential.title }) };

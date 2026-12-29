@@ -6,6 +6,7 @@ import type { Purchase } from "./use.js";
 
 /** A payment typed in two steps of the same page counts once. */
 const SAME_PAYMENT_MS = 15 * 60_000;
+const READ_TIMEOUT_MS = 5_000;
 
 export interface AutoRule {
   currency?: string;
@@ -72,68 +73,92 @@ export interface Payment {
   shop: string;
   /** Every site the tab went through and the one that gets the card: a stranger in between makes it another way. */
   path: readonly string[];
+  /** The parts of the card that the page asks for. */
+  parts: readonly string[];
 }
 
-const routeOf = ({ shop, path }: Payment): string => [shop, ...path].join(">");
-const stayed = ({ shop, path }: Payment): boolean => path.every((site) => site === shop);
+/** A payment already counted, and what was still missing if it is the next step of an earlier one. */
+export interface Counted {
+  at: number;
+  way: string;
+  before?: string[];
+}
 
-function withinRule(auto: AutoUse, payment: Payment, now: number): boolean {
-  const { purchase, shop } = payment;
-  const { currency, perPurchase = null, perMonth = null, shops = [] } = auto;
+const wayOf = ({ purchase, shop, path }: Payment): string => `${purchase.currency} ${[shop, ...path].join(">")}`;
+const approved = (auto: AutoUse, payment: Payment): boolean => auto.routes?.includes(wayOf(payment)) === true;
+
+function allows(auto: AutoUse, payment: Payment): boolean {
+  const { purchase, shop, path } = payment;
+  const { currency, perPurchase = null, shops = [] } = auto;
   if (currency === undefined || purchase.currency !== currency || purchase.recurring !== undefined) return false;
   if (perPurchase !== null && purchase.amount > perPurchase) return false;
-  if (shops !== null && !(shops.includes(shop) && (stayed(payment) || auto.routes?.includes(routeOf(payment))))) return false;
-  return perMonth === null || spentThisMonth(auto, now) + purchase.amount <= perMonth;
+  return shops === null || (shops.includes(shop) && (path.every((site) => site === shop) || approved(auto, payment)));
 }
 
-const opened = (auto: AutoUse, { purchase, shop }: Payment, now: number) =>
-  auto.spent?.find((item) => item.unfinished === true && item.shop === shop && item.amount === purchase.amount && now - item.at < SAME_PAYMENT_MS);
+/** The earlier step of this same payment, when the page only asks for what was missing there. */
+const earlier = (auto: AutoUse, payment: Payment, now: number) =>
+  auto.spent?.find((item) => item.left !== undefined && item.way === wayOf(payment) && item.amount === payment.purchase.amount
+    && now - item.at < SAME_PAYMENT_MS && payment.parts.every((part) => item.left?.includes(part)));
+
+const fits = (auto: AutoUse, payment: Payment, now: number): boolean =>
+  allows(auto, payment) && (typeof auto.perMonth !== "number" || earlier(auto, payment, now) !== undefined
+    || spentThisMonth(auto, now) + payment.purchase.amount <= auto.perMonth);
 
 /** Whether this payment needs nobody. Anything unclear asks. */
-export async function paysAlone(credential: Credential, payment: Payment, page: Page, now = Date.now()): Promise<boolean> {
-  const { auto } = credential;
-  if (auto === undefined || (opened(auto, payment, now) === undefined && !withinRule(auto, payment, now))) return false;
-  const texts = await Promise.all(page.frames().map((frame) => frame.evaluate(() => document.body.innerText).catch(() => "")));
-  return showsTotal(texts.join("\n"), payment.purchase.amount, payment.purchase.currency);
+export async function paysAlone({ auto }: Credential, payment: Payment, page: Page, now = Date.now()): Promise<boolean> {
+  if (auto === undefined || !fits(auto, payment, now)) return false;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("the page does not answer")), READ_TIMEOUT_MS); });
+  try {
+    const texts = await Promise.race([late, Promise.all(page.frames().map((frame) => frame.evaluate(() => document.body?.innerText ?? "")))]);
+    return showsTotal(texts.join("\n"), payment.purchase.amount, payment.purchase.currency, approved(auto, payment));
+  } catch {
+    // A part that cannot be read could say another total.
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-/** Counts it before anything is typed; null when it no longer fits, and `again` when it is the next step of one already counted. */
-export async function reservePayment(dataDir: string, id: string, payment: Payment, now = Date.now()): Promise<{ again: boolean } | null> {
-  let again = false;
-  const fits = await changeCredential(dataDir, id, (credential) => {
-    const { auto } = credential;
-    if (auto === undefined) return null;
-    const open = opened(auto, payment, now);
-    if (open === undefined && !withinRule(auto, payment, now)) return null;
-    again = open !== undefined;
-    // Older months no longer count towards anything.
-    const spent = (auto.spent ?? []).filter((item) => item !== open && monthOf(item.at) === monthOf(now));
-    return { ...credential, auto: { ...auto, spent: [...spent, { at: now, shop: payment.shop, amount: payment.purchase.amount }] } };
-  });
-  return fits ? { again } : null;
-}
-
-/** What became of a counted payment: nothing was typed, or part of the card is still to be asked for. */
-export async function settlePayment(dataDir: string, id: string, payment: Payment, state: "cancelled" | "unfinished"): Promise<void> {
+/** Counts it before anything is typed; null when it no longer fits. */
+export async function reservePayment(dataDir: string, id: string, payment: Payment, now = Date.now()): Promise<Counted | null> {
+  let counted: Counted | null = null;
   await changeCredential(dataDir, id, (credential) => {
-    const spent = [...(credential.auto?.spent ?? [])];
-    const index = spent.map((item) => item.shop === payment.shop && item.amount === payment.purchase.amount).lastIndexOf(true);
-    const item = spent[index];
-    if (credential.auto === undefined || item === undefined) return null;
-    spent.splice(index, 1, ...(state === "cancelled" ? [] : [{ ...item, unfinished: true as const }]));
-    return { ...credential, auto: { ...credential.auto, spent } };
+    const { auto } = credential;
+    if (auto === undefined || !fits(auto, payment, now)) return null;
+    const step = earlier(auto, payment, now);
+    const way = wayOf(payment);
+    counted = { at: step?.at ?? now, way, ...(step?.left !== undefined ? { before: step.left } : {}) };
+    // Older months no longer count towards anything.
+    const spent = (auto.spent ?? []).filter((item) => item !== step && (monthOf(item.at) === monthOf(now) || item.left !== undefined));
+    return { ...credential, auto: { ...auto, spent: [...spent, { at: counted.at, way, amount: payment.purchase.amount }] } };
+  });
+  return counted;
+}
+
+/** What became of a counted payment that did not fill the whole card: the parts still to be asked for, or null if nothing was typed. */
+export async function settlePayment(dataDir: string, id: string, { at, way, before }: Counted, missing: string[] | null): Promise<void> {
+  // What an earlier step filled is not missing, whatever this page shows.
+  const left = missing === null ? before : missing.filter((part) => before?.includes(part) ?? true);
+  await changeCredential(dataDir, id, (credential) => credential.auto === undefined ? null : {
+    ...credential,
+    auto: {
+      ...credential.auto,
+      spent: (credential.auto.spent ?? []).flatMap((item) => item.at !== at || item.way !== way ? [item] : left === undefined ? [] : [{ ...item, left }]),
+    },
   });
 }
 
-/** The person approved paying this shop by this way: from now on it counts as the shop. */
+/** The person approved paying this shop, by this way and in this currency: from now on it is known. */
 export async function rememberRoute(dataDir: string, id: string, payment: Payment): Promise<void> {
-  if (stayed(payment)) return;
   await changeCredential(dataDir, id, (credential) =>
-    credential.auto === undefined || credential.type !== "card" ? null
-      : { ...credential, auto: { ...credential.auto, routes: [...new Set([...(credential.auto.routes ?? []), routeOf(payment)])] } });
+    credential.auto === undefined || credential.type !== "card" || approved(credential.auto, payment) ? null
+      : { ...credential, auto: { ...credential.auto, routes: [...(credential.auto.routes ?? []), wayOf(payment)] } });
 }
 
-const NUMBER = String.raw`\d[\d.,'’\u00a0\u202f]*\d|\d`;
+const NUMBER = String.raw`\d(?:[\d.,'’\u00a0\u202f]| (?=\d{3}(?!\d)))*\d|\d`;
+/** Written like money although nothing says so; a number with a dash after it is an identity one. */
+const LOOSE = /(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+[.,]\d{2})(?![\d-]|[.,]\d)/g;
 
 function amountOf(raw: string, decimals: number): number {
   const text = raw.replace(/['’\s]/g, "");
@@ -143,17 +168,25 @@ function amountOf(raw: string, decimals: number): number {
   return Number(`${whole.replace(/[.,]/g, "")}.${cents || "0"}`);
 }
 
-/** The page must show that total and no larger amount of money, and speak of one currency only. */
-export function showsTotal(text: string, amount: number, currency: string): boolean {
+function signOf(currency: string, currencyDisplay: "symbol" | "narrowSymbol"): string {
+  // International English says US$ and MX$; a bare $ is only the narrow sign.
+  const parts = new Intl.NumberFormat("en-001", { style: "currency", currency, currencyDisplay }).formatToParts(1);
+  return parts.find((part) => part.type === "currency")?.value ?? "";
+}
+
+/** The page must show that total and no larger amount of money, and speak of one currency only. A sign that several
+ * currencies share, such as $, is not enough unless the page writes the code or the person already paid here (`known`). */
+export function showsTotal(text: string, amount: number, currency: string, known: boolean): boolean {
   const others = Intl.supportedValuesOf("currency").filter((code) => code !== currency);
   if (new RegExp(`(?<![A-Z])(?:${others.join("|")})(?![A-Z])`).test(text)) return false;
   const signs = new Set(text.match(/(?:[A-Z]{1,2})?\p{Sc}/gu) ?? []);
-  const own = new Set(["$", `${currency.slice(0, 2)}$`, ...["narrowSymbol", "symbol"].map((currencyDisplay) =>
-    new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay } as Intl.NumberFormatOptions).formatToParts(1).find((part) => part.type === "currency")?.value ?? "")]);
+  const named = known || new RegExp(`(?<![A-Z])${currency}(?![A-Z])`).test(text);
+  const own = new Set([signOf(currency, "symbol"), `${currency.slice(0, 2)}$`, ...(named ? [signOf(currency, "narrowSymbol")] : [])]);
   if (signs.size > 1 || [...signs].some((sign) => !own.has(sign))) return false;
   const decimals = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   const mark = String.raw`(?:\p{Sc}|${currency})`;
-  const shown = [...text.matchAll(new RegExp(`${mark}\\s*(${NUMBER})|(${NUMBER})\\s*${mark}`, "gu"))]
+  const marked = [...text.matchAll(new RegExp(`${mark}\\s*(${NUMBER})|(${NUMBER})\\s*${mark}`, "gu"))]
     .map((match) => amountOf(match[1] ?? match[2] ?? "", decimals));
-  return shown.includes(amount) && Math.max(...shown) === amount;
+  const loose = (text.match(LOOSE) ?? []).map((raw) => amountOf(raw, decimals)).filter(Number.isFinite);
+  return marked.includes(amount) && Math.max(...marked, ...loose) === amount;
 }

@@ -8,9 +8,10 @@ export interface AutoUse {
   perMonth?: number | null;
   /** Null is any shop. */
   shops?: string[] | null;
-  /** Ways to pay a shop through other sites that the person approved by hand. */
+  /** Currency, shop and sites on the way of the payments the person approved by hand. */
   routes?: string[];
-  spent?: Array<{ at: number; shop: string; amount: number; unfinished?: true }>;
+  /** `left`: the parts of the card that the page had still not asked for. */
+  spent?: Array<{ at: number; way: string; amount: number; left?: string[] }>;
 }
 
 export interface LoginCredential {

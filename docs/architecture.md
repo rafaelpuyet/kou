@@ -1284,10 +1284,11 @@ or the service supervisor, never from chat.
   `{ currency, perPurchase, perMonth, shops }`, where a null limit is no limit and null `shops` is any shop, which needs
   one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. It only applies
   while the vault is open, so the first use after a restart takes the PIN. A card asks as usual when the currency is
-  another, a limit would be passed, the payment is recurring, the shop is not listed, or the page does not show
-  that total as its largest amount in a single currency. A listed shop that charges through other sites is
-  asked for once; the same way there counts as the shop afterwards. Payments are counted before typing and released if
-  nothing was typed. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the
+  another, a limit would be passed, the payment is recurring, the shop is not listed, or the page, read again right before
+  typing, does not show that total as its largest amount in a single currency. A shop that charges through other sites,
+  or that writes only a sign that several currencies share, such as `$`, is asked for once; the same way and currency are
+  known afterwards. Payments are counted before typing and released if nothing was typed; a second step that only asks for
+  the missing parts of the card counts once. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the
   fields are filled; filling is not proof that the shop charged.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
