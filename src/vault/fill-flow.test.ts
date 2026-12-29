@@ -438,7 +438,11 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.deepEqual(await pay("/total"), [true, "filled"], "the first time too");
     await setAuto(dir, card, { ...rule, perPurchase: 70_000 }, PIN);
     assert.deepEqual(await pay("/total", { amount: 3990 }), [false, "filled"], "the page shows more than the limit");
-    await setAuto(dir, card, rule, PIN);
+    await setAuto(dir, card, { ...rule, perPurchase: null, perMonth: 230_000 }, PIN);
+    assert.deepEqual(await pay("/total", { amount: 3990 }), [true, "filled"]);
+    assert.deepEqual(await pay("/total", { amount: 3990 }), [true, "filled"]);
+    assert.deepEqual(await pay("/total", { amount: 3990 }), [false, "filled"], "saying less than the page does not stretch the month");
+    await setAuto(dir, card, { ...rule, perMonth: 400_000 }, PIN);
     assert.deepEqual(await pay("/pay"), [false, "filled"], "a page that does not show the total");
     assert.deepEqual(await pay("/total", { currency: "USD" }), [false, "filled"]);
     assert.deepEqual(await pay("/total", { recurring: "every month" }), [false, "filled"]);

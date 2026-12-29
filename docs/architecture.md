@@ -1286,7 +1286,7 @@ or the service supervisor, never from chat.
   one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. From the first payment, a
   card asks only when the shop is not listed, a limit would be passed, the currency is another or it charges again
   later. The shop is the open site, or the one its tab came from when a payment service charges for it. Limits are held to
-  the largest amount on the page, read again right before typing; a page that does not show the declared amount, or shows
+  the largest amount on the page, also in the month's count, read again right before typing; a page that does not show the declared amount, or shows
   another currency, asks. A sign that several currencies share, such as `$`, is taken for the currency of the rule. Payments
   are counted before typing and released if nothing was typed; a second step that only asks for the missing parts of the
   card counts once. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are

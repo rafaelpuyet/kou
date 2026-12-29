@@ -8,8 +8,8 @@ export interface AutoUse {
   perMonth?: number | null;
   /** Null is any shop. */
   shops?: string[] | null;
-  /** `left`: the parts of the card that the page had still not asked for. */
-  spent?: Array<{ at: number; way: string; amount: number; left?: string[] }>;
+  /** `shown`: the largest amount on the page, when it was not the one paid. `left`: the parts of the card that the page had still not asked for. */
+  spent?: Array<{ at: number; way: string; amount: number; shown?: number; left?: string[] }>;
 }
 
 export interface LoginCredential {

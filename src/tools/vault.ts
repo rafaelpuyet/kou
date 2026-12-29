@@ -162,7 +162,7 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
   };
   const payment = paymentOf(found);
   const credential = early !== undefined && "credential" in early ? early.credential : undefined;
-  const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page)));
+  const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page) !== null));
   let remember = false;
   let told = (_used: boolean): void => undefined;
   const happened = new Promise<boolean>((resolve) => { told = resolve; });
@@ -194,8 +194,9 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     const paid = credential.type === "card" ? paymentOf(now) : undefined;
     const asksNow = { error: "this payment is no longer what the person allowed; call fill again and they will be asked" };
     // The page had time to change since it was read.
-    if (paid !== undefined && automatic && !(await paysAlone(credential, paid, page))) return asksNow;
-    const counted = paid !== undefined && automatic ? await reservePayment(ctx.dataDir, chosen, paid) : undefined;
+    const shown = paid !== undefined && automatic ? await paysAlone(credential, paid, page) : undefined;
+    if (shown === null) return asksNow;
+    const counted = paid !== undefined && shown !== undefined ? await reservePayment(ctx.dataDir, chosen, paid, shown) : undefined;
     if (counted === null) return asksNow;
     const planned = now.targets.map((target) => ({ ...target, value: valueForField(credential, target.field) ?? "" }));
     const fields = now.targets.map(({ frame, field, handle }) => ({ frame, selector: field.selector, handle }));

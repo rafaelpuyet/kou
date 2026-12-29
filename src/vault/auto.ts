@@ -20,14 +20,16 @@ const monthOf = (at: number): string => {
   return `${date.getFullYear()}-${date.getMonth()}`;
 };
 
-export function spentThisMonth(auto: AutoUse, now = Date.now()): number {
-  return (auto.spent ?? []).filter((item) => monthOf(item.at) === monthOf(now)).reduce((sum, item) => sum + item.amount, 0);
+type Spent = NonNullable<AutoUse["spent"]>[number];
+
+function thisMonth(auto: AutoUse, amountOf: (item: Spent) => number, now = Date.now()): number {
+  return (auto.spent ?? []).filter((item) => monthOf(item.at) === monthOf(now)).reduce((sum, item) => sum + amountOf(item), 0);
 }
 
 /** What the apps show and edit; the ledger stays inside. */
 export function autoSummary(auto: AutoUse): AutoRule & { spent?: number } {
   const { spent: _spent, ...rule } = auto;
-  return rule.currency === undefined ? rule : { ...rule, spent: spentThisMonth(auto) };
+  return rule.currency === undefined ? rule : { ...rule, spent: thisMonth(auto, (item) => item.amount) };
 }
 
 const invalid = (message: string): VaultError => new VaultError(400, "invalid_field", message);
@@ -91,7 +93,7 @@ function fits(auto: AutoUse, payment: Payment, now: number, shown = payment.purc
   if (currency === undefined || purchase.currency !== currency || purchase.recurring !== undefined) return false;
   if (shops !== null && !shops.includes(shop)) return false;
   if (typeof perPurchase === "number" && shown > perPurchase) return false;
-  return typeof perMonth !== "number" || earlier(auto, payment, now) !== undefined || spentThisMonth(auto, now) + shown <= perMonth;
+  return typeof perMonth !== "number" || earlier(auto, payment, now) !== undefined || thisMonth(auto, (item) => item.shown ?? item.amount, now) + shown <= perMonth;
 }
 
 /** The earlier step of this same payment, when the page only asks for what was missing there. */
@@ -99,35 +101,36 @@ const earlier = (auto: AutoUse, payment: Payment, now: number) =>
   auto.spent?.find((item) => item.left !== undefined && item.way === wayOf(payment) && item.amount === payment.purchase.amount
     && now - item.at < SAME_PAYMENT_MS && payment.parts.every((part) => item.left?.includes(part)));
 
-/** Whether this payment needs nobody: it is within what the person set, and the page confirms the amount if there is a limit to hold it to. */
-export async function paysAlone({ auto }: Credential, payment: Payment, page: Page, now = Date.now()): Promise<boolean> {
-  if (auto === undefined || !fits(auto, payment, now)) return false;
-  if (typeof auto.perPurchase !== "number" && typeof auto.perMonth !== "number") return true;
+/** The amount the limits are held to when this payment needs nobody, or null when the person decides. The page has to confirm it if there is a limit. */
+export async function paysAlone({ auto }: Credential, payment: Payment, page: Page, now = Date.now()): Promise<number | null> {
+  if (auto === undefined || !fits(auto, payment, now)) return null;
+  if (typeof auto.perPurchase !== "number" && typeof auto.perMonth !== "number") return payment.purchase.amount;
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("the page does not answer")), READ_TIMEOUT_MS); });
   try {
     const texts = await Promise.race([late, Promise.all(page.frames().map((frame) => frame.evaluate(() => document.body?.innerText ?? "")))]);
     const shown = largestShown(texts.join("\n"), payment.purchase.amount, payment.purchase.currency);
-    return shown !== null && fits(auto, payment, now, shown);
+    return shown !== null && fits(auto, payment, now, shown) ? shown : null;
   } catch {
     // A part that cannot be read could say another total.
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
 /** Counts it before anything is typed; null when it no longer fits. */
-export async function reservePayment(dataDir: string, id: string, payment: Payment, now = Date.now()): Promise<Counted | null> {
+export async function reservePayment(dataDir: string, id: string, payment: Payment, shown: number, now = Date.now()): Promise<Counted | null> {
   let counted: Counted | null = null;
   await changeAuto(dataDir, id, ({ auto }) => {
-    if (auto === undefined || !fits(auto, payment, now)) return undefined;
+    if (auto === undefined || !fits(auto, payment, now, shown)) return undefined;
     const step = earlier(auto, payment, now);
     const way = wayOf(payment);
+    const { amount } = payment.purchase;
     counted = { at: step?.at ?? now, way, ...(step?.left !== undefined ? { before: step.left } : {}) };
     // Older months no longer count towards anything.
     const spent = (auto.spent ?? []).filter((item) => item !== step && (monthOf(item.at) === monthOf(now) || item.left !== undefined));
-    return { ...auto, spent: [...spent, { at: counted.at, way, amount: payment.purchase.amount }] };
+    return { ...auto, spent: [...spent, { at: counted.at, way, amount, ...(shown !== amount ? { shown } : {}) }] };
   });
   return counted;
 }
