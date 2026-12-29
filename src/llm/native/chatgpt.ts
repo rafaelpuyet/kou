@@ -2,7 +2,7 @@
 import type { LanguageModelV4Usage } from "@ai-sdk/provider";
 import { historyItems, splitTurn, toolAnswer } from "./chatgpt-history.js";
 import { ChatgptRpc, failure } from "./chatgpt-rpc.js";
-import type { NativeClient, NativeEvent, NativeFailure, NativeModel, NativeRequest, NativeSession, NativeStatus, NativeToolResult } from "./client.js";
+import type { NativeClient, NativeEvent, NativeFailure, NativeLimits, NativeModel, NativeRequest, NativeSession, NativeStatus, NativeToolResult } from "./client.js";
 import { MODEL_REASONING_LEVELS } from "../model-profiles.js";
 import { EventQueue } from "./event-queue.js";
 import { findProgram } from "./process.js";
@@ -180,6 +180,16 @@ async function ask<T>(program: string, options: ChatgptOptions, question: (rpc: 
   }
 }
 
+type RateWindow = { usedPercent: number; windowDurationMins: number | null; resetsAt: number | null } | null;
+type RateLimits = { limitId: string | null; limitName: string | null; planType: string | null; primary: RateWindow; secondary: RateWindow };
+
+const windowsOf = ({ limitName, primary, secondary }: RateLimits): NativeLimits["windows"] => [primary, secondary].flatMap((window) => window === null ? [] : [{
+  usedPercent: window.usedPercent,
+  ...(limitName ? { name: limitName } : {}),
+  ...(window.windowDurationMins === null ? {} : { minutes: window.windowDurationMins }),
+  ...(window.resetsAt === null ? {} : { resetsAt: new Date(window.resetsAt * 1000).toISOString() }),
+}]);
+
 type ListedModel = { model: string; hidden: boolean; inputModalities?: string[]; supportedReasoningEfforts?: Array<{ reasoningEffort: string }> };
 
 export function createChatgptClient(options: ChatgptOptions = {}): NativeClient {
@@ -199,6 +209,17 @@ export function createChatgptClient(options: ChatgptOptions = {}): NativeClient 
       } catch {
         return { installed: true, signedIn: false };
       }
+    },
+    async limits(): Promise<NativeLimits> {
+      const path = program();
+      if (path === undefined) throw failure("missing", "ChatGPT's client is not installed.");
+      const { rateLimits, rateLimitsByLimitId } = await ask(path, options, (rpc) => rpc.call("account/rateLimits/read", {})) as {
+        rateLimits: RateLimits; rateLimitsByLimitId?: Record<string, RateLimits> | null;
+      };
+      return {
+        ...(rateLimits.planType ? { plan: rateLimits.planType } : {}),
+        windows: Object.values(rateLimitsByLimitId ?? { main: rateLimits }).flatMap(windowsOf),
+      };
     },
     async models(): Promise<NativeModel[]> {
       const path = program();

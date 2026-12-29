@@ -15,7 +15,7 @@
   justify-items: start;
 }
 
-.providers > :is(ul, form, .provider-search, .provider-section, .error-state, .provider-confirm) {
+.providers > :is(ul, form, details, .provider-search, .error-state, .provider-confirm) {
   width: 100%;
 }
 
@@ -122,35 +122,14 @@
   color: var(--risk);
 }
 
-.provider-section {
-  display: grid;
-  gap: var(--air-sm);
-  justify-items: start;
-  margin-top: var(--air-md);
-}
-
-.provider-section > :is(.option-list, .advanced, .provider-form),
 .provider-form > .field {
   width: 100%;
 }
 
-.plan-row {
-  flex-wrap: wrap;
-}
-
-.plan-row .device-confirm {
-  padding: 0;
-}
-
-.provider-routines {
-  width: 100%;
-}
-
-.provider-section h4 {
+.provider-notice {
+  max-width: 60ch;
   margin: 0;
   color: var(--text-2);
-  font-size: var(--text-ui);
-  font-weight: 400;
 }
 
 .provider-form {

@@ -18,6 +18,11 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const plan = JSON.parse(readFileSync(join(here, "plan.json"), "utf8"));
+if (process.argv[2] === "usage") {
+  const bucket = { window: "weekly", remaining_fraction: 0.88, reset_time: "2026-01-05T00:00:00Z" };
+  console.log(JSON.stringify({ command: { data: { groups: [{ name: "Example models", buckets: [bucket, { window: "weekly" }] }] } } }));
+  process.exit();
+}
 const note = (entry) => appendFileSync(join(here, "log"), JSON.stringify(entry) + "\\n");
 const home = process.argv[process.argv.indexOf("--gemini-dir") + 1];
 const read = (...path) => existsSync(join(home, ...path)) ? readFileSync(join(home, ...path), "utf8") : null;
@@ -235,6 +240,7 @@ describe("Antigravity", () => {
     const { client } = setup(dir, {});
     assert.deepEqual(await client.status(), { installed: true, signedIn: true });
     assert.deepEqual(await client.models(), [{ id: "example", images: true, reasoningLevels: ["low", "medium", "high"] }, { id: "plain", images: true, reasoningLevels: [] }]);
+    assert.deepEqual(await client.limits(), { windows: [{ usedPercent: 12, minutes: 10080, resetsAt: "2026-01-05T00:00:00Z" }] });
     assert.equal((await setup(dir, { tier: undefined }).client.status()).signedIn, false);
     assert.equal((await setup(dir, { error: -32000 }).client.status()).signedIn, false);
   }));

@@ -3,20 +3,19 @@ import { join } from "node:path";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { writeFileAtomicSync } from "../../atomic.js";
 import { readJsonObject, readJsonObjectToUpdate } from "../../storage/json-object.js";
-import { isRoutineRun } from "../../tools/run-scope.js";
 import { keepInstallation } from "./antigravity-home.js";
-import { nativeError, type NativeClient, type NativeClientId, type NativeModel, type NativeSession, type NativeStatus } from "./client.js";
+import { nativeError, type NativeClient, type NativeClientId, type NativeLimits, type NativeModel, type NativeSession, type NativeStatus } from "./client.js";
 import { nativeModel } from "./model.js";
 import { officialClient } from "./registry.js";
 
 export interface ClientSettings {
   enabled: boolean;
-  routines: boolean;
 }
 
 const QUERY_TIMEOUT_MS = 10_000;
 const STATUS_TTL_MS = 15_000;
 const MODELS_TTL_MS = 60_000;
+const LIMITS_TTL_MS = 60_000;
 
 const pathOf = (dataDir: string): string => join(dataDir, "official-clients.json");
 
@@ -32,11 +31,7 @@ export function loadClientSettings(dataDir: string): void {
 
 export function clientSettings(id: NativeClientId): ClientSettings {
   const saved = recordOf(Object.hasOwn(stored, id) ? stored[id] : undefined);
-  return {
-    enabled: saved["enabled"] === true,
-    // Unattended use of the Claude plan is the person's own decision.
-    routines: typeof saved["routines"] === "boolean" ? saved["routines"] : id !== "claude",
-  };
+  return { enabled: saved["enabled"] === true };
 }
 
 export function saveClientSettings(dataDir: string, id: NativeClientId, patch: Partial<ClientSettings>): void {
@@ -68,9 +63,7 @@ export function clientModel(client: NativeClient, modelId: string): LanguageMode
   return nativeModel({
     ...client,
     start(request) {
-      const refused = clientDisabled(client) ?? (isRoutineRun() && !clientSettings(client.id).routines
-        ? `${client.label} is not allowed in routines`
-        : undefined);
+      const refused = clientDisabled(client);
       if (refused !== undefined) throw nativeError(client.id, "not-allowed", refused);
       const session = client.start(request);
       const tracked: NativeSession = {
@@ -107,6 +100,11 @@ function ask<T>(client: NativeClient, what: string, ttl: number, query: () => Pr
 export function clientStatus(client: NativeClient, fresh = false): Promise<NativeStatus> {
   return ask(client, "status", fresh ? 0 : STATUS_TTL_MS, () => client.status())
     .catch(() => ({ installed: false, signedIn: false }));
+}
+
+/** Undefined when the client could not say. */
+export function clientLimits(client: NativeClient): Promise<NativeLimits | undefined> {
+  return ask(client, "limits", LIMITS_TTL_MS, () => client.limits()).catch(() => undefined);
 }
 
 /** Undefined when the client could not say. */

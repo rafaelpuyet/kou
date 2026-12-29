@@ -162,8 +162,6 @@ export const OfficialClientSchema = z.looseObject({
   signedIn: z.boolean(),
   version: z.string().optional(),
   enabled: z.boolean(),
-  /** Whether routines may use it; otherwise their backup model answers. */
-  routines: z.boolean(),
 });
 export type OfficialClient = z.infer<typeof OfficialClientSchema>;
 
@@ -173,12 +171,35 @@ export type OfficialClientsResponse = z.infer<typeof OfficialClientsResponseSche
 /** `PUT /clients/:id`. It answers the changed client, or 400 with an `OfficialClientError`. */
 export const OfficialClientPatchSchema = z.strictObject({
   enabled: z.boolean().optional(),
-  routines: z.boolean().optional(),
 });
 export type OfficialClientPatch = z.infer<typeof OfficialClientPatchSchema>;
 
 export const OfficialClientErrorSchema = z.enum(["not_installed", "signed_out", "name_taken"]);
 export type OfficialClientError = z.infer<typeof OfficialClientErrorSchema>;
+
+/** One of the periods a plan is limited by. */
+export const PlanWindowSchema = z.looseObject({
+  /** Length of the period: 300 is five hours and 10080 a week. */
+  minutes: z.number().optional(),
+  /** What it covers, when it is not the whole plan. */
+  name: z.string().optional(),
+  usedPercent: z.number(),
+  resetsAt: z.string().optional(),
+});
+export type PlanWindow = z.infer<typeof PlanWindowSchema>;
+
+/** `GET /clients/limits`: how much is left of each plan in use. */
+export const PlanLimitsSchema = z.looseObject({
+  id: z.string(),
+  /** The plan, as the service names it. */
+  plan: z.string().optional(),
+  /** Absent when the client could not say. */
+  windows: z.array(PlanWindowSchema).optional(),
+});
+export type PlanLimits = z.infer<typeof PlanLimitsSchema>;
+
+export const PlanLimitsResponseSchema = z.looseObject({ clients: z.array(PlanLimitsSchema) });
+export type PlanLimitsResponse = z.infer<typeof PlanLimitsResponseSchema>;
 
 export const ConnectorDeclarationSchema = z.looseObject({
   id: z.string(),

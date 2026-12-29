@@ -47,8 +47,6 @@ interface RunScope {
   /** Input modalities of the model actually chosen for this run. */
   capabilities?: ModelCapabilities;
   routineName?: string;
-  /** Background work a routine started, which has no routine name of its own. */
-  routineOwned?: boolean;
   routineReport?: import("../routine/sessions.js").RoutineReport;
   signal?: AbortSignal;
   /** Marks this run as a computer user so the on-screen indicator stays on for the whole turn. */
@@ -138,7 +136,6 @@ export function withWorkerScope<T>(fn: () => Promise<T>, opts: WorkerScopeOption
     ...(capabilities !== undefined ? { capabilities: { ...capabilities } } : {}),
     ...(opts.approver !== undefined ? { approver: opts.approver } : {}),
     ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-    ...(isRoutineRun(cur) ? { routineOwned: true } : {}),
     worker: true,
   };
   return runScoped(scope, fn);
@@ -164,7 +161,6 @@ export function withNonInteractiveScope<T>(
       ? profile !== "" ? { modelProfile: profile } : {}
       : cur?.modelProfile !== undefined ? { modelProfile: cur.modelProfile } : {}),
     ...(effective !== undefined ? { capabilities: { ...effective } } : {}),
-    ...(isRoutineRun(cur) ? { routineOwned: true } : {}),
     nonInteractive: true,
   };
   return runScoped(scope, fn);
@@ -172,16 +168,6 @@ export function withNonInteractiveScope<T>(
 
 export function currentRunScope(): RunScope | undefined {
   return storage.getStore();
-}
-
-export function isRoutineRun(scope = storage.getStore()): boolean {
-  return (scope?.routineName ?? "").trim() !== "" || scope?.routineOwned === true;
-}
-
-/** Keeps the mark of a routine on background work resumed after a restart. */
-export function withRoutineOwned<T>(owned: boolean, fn: () => T): T {
-  if (!owned) return fn();
-  return storage.run({ sendRef: { used: false, silent: false }, ...storage.getStore(), routineOwned: true }, fn);
 }
 
 /** Runs a model call attributed to a fixed origin without changing the rest of the scope. */

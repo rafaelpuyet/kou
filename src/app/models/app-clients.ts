@@ -1,11 +1,13 @@
 // The official clients as the apps see them: what is on this computer and what the person allows.
-import type { OfficialClient, OfficialClientError, OfficialClientPatch } from "@kou/protocol";
-import { clientSettings, clientStatus, saveClientSettings } from "../../llm/native/access.js";
+import type { OfficialClient, OfficialClientError, OfficialClientPatch, PlanLimits } from "@kou/protocol";
+import { clientLimits, clientSettings, clientStatus, saveClientSettings } from "../../llm/native/access.js";
 import type { NativeClient } from "../../llm/native/client.js";
 import { officialClient, officialClients } from "../../llm/native/registry.js";
 
 export interface ClientHandlers {
   list(): Promise<OfficialClient[]>;
+  /** What is left of the plans in use. */
+  limits(): Promise<PlanLimits[]>;
   /** Undefined for a client the product does not know. */
   change(id: string, patch: OfficialClientPatch): Promise<OfficialClient | { error: OfficialClientError } | undefined>;
 }
@@ -23,7 +25,9 @@ export function createClientHandlers(deps: {
 }): ClientHandlers {
   return {
     list: () => Promise.all(officialClients().map(view)),
-    async change(id, { enabled, routines }) {
+    limits: () => Promise.all(officialClients().filter(({ id }) => clientSettings(id).enabled)
+      .map(async (client) => ({ id: client.id, ...await clientLimits(client) }))),
+    async change(id, { enabled }) {
       const client = officialClient(id);
       if (client === undefined) return undefined;
       if (enabled === true) {
@@ -32,11 +36,8 @@ export function createClientHandlers(deps: {
         if (!status.installed) return { error: "not_installed" };
         if (!status.signedIn) return { error: "signed_out" };
       }
-      if (enabled !== undefined || routines !== undefined) {
-        saveClientSettings(deps.dataDir, client.id, {
-          ...(enabled !== undefined ? { enabled } : {}),
-          ...(routines !== undefined ? { routines } : {}),
-        });
+      if (enabled !== undefined) {
+        saveClientSettings(deps.dataDir, client.id, { enabled });
         deps.changed(id);
       }
       return view(client);

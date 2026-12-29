@@ -1,12 +1,13 @@
 import { Icon } from "../../components/Icon";
 import { AccountList } from "../../components/screens/AccountList";
+import { planProblem } from "../../components/screens/providers/plans";
 import { accountReady } from "../../lib/accounts";
 import { useAppStore } from "../../store/app";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingEntrySteps({ state }: { state: OnboardingController }) {
-  const { address, busy, codeInput, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, reports, runSync, selected, setAddress, setCodeInput, setError, setStep, startLocal, step, t, toggleReport } = state;
-  const ready = (reports ?? []).some(accountReady);
+  const { address, busy, codeInput, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, plans, reports, runSync, selected, selectedPlans, setAddress, setCodeInput, setError, setStep, startLocal, step, t, togglePlan, toggleReport } = state;
+  const ready = (reports ?? []).some(accountReady) || plans.some((plan) => planProblem(plan, t) === null);
   const linkAddress = useAppStore((app) => app.linkAddress);
   return (
     <>
@@ -159,7 +160,15 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
               ) : (
                 <>
                   {error ? notice(error) : (
-                    <AccountList reports={reports ?? []} selected={selected} disabled={busy} onToggle={toggleReport} />
+                    <AccountList
+                      reports={reports ?? []}
+                      plans={plans}
+                      selected={selected}
+                      selectedPlans={selectedPlans}
+                      disabled={busy}
+                      onToggle={toggleReport}
+                      onTogglePlan={togglePlan}
+                    />
                   )}
                 </>
               )}
@@ -169,7 +178,7 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                     type="button"
                     className="btn btn-primary btn-lg"
                     onClick={() => void runSync()}
-                    disabled={busy || looking || selected.size === 0}
+                    disabled={busy || looking || selected.size + selectedPlans.size === 0}
                   >
                     {t("onboarding.providerContinue")}
                   </button>

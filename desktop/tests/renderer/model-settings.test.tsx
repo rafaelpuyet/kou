@@ -122,7 +122,7 @@ it("adds a provider by key without asking for a model, even when its models cann
   });
   show();
   await openProvider(/Add provider/);
-  fireEvent.click(await screen.findByRole("radio", { name: /Another provider/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Another provider/ }));
   fireEvent.change(document.querySelector("#provider-name")!, { target: { value: "Lab" } });
   fireEvent.change(document.querySelector("#provider-address")!, { target: { value: "http://192.0.2.7:9000/v1" } });
   expect(screen.getByText("The key travels unencrypted to this address.")).toBeTruthy();
@@ -194,8 +194,8 @@ it("saves the decision model with the same button as the profiles", async () => 
   expect(api.setModelProfiles).not.toHaveBeenCalled();
 });
 
-it("uses the person's plan through the official app, with routines apart, and stops using it", async () => {
-  const plan = { id: "claude", installed: true, signedIn: true, enabled: false, routines: false };
+it("lists every provider as one choice, uses a plan after its warning and stops using it", async () => {
+  const plan = { id: "claude", installed: true, signedIn: true, enabled: false };
   api.clients.mockResolvedValue([plan, { ...plan, id: "chatgpt", signedIn: false }]);
   api.setClient.mockImplementation(async (_id, next) => {
     Object.assign(plan, next);
@@ -207,46 +207,25 @@ it("uses the person's plan through the official app, with routines apart, and st
   await openProvider(/Add provider/);
   expect(await screen.findByText("Sign in to Codex on the computer where Kou runs")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /ChatGPT/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /OpenCode Go/ })).toBeTruthy();
 
+  fireEvent.click(screen.getByRole("button", { name: /Your Claude plan/ }));
+  expect(screen.getByText(/may restrict/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+  expect(api.setClient).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: /Your Claude plan/ }));
   api.setClient.mockRejectedValueOnce(new ApiError(400, "signed_out"));
-  for (const failed of [true, false]) {
-    fireEvent.click(screen.getByRole("button", { name: "Use Your Claude plan" }));
-    const notice = screen.getByRole("group", { name: "Your Claude plan" });
-    expect(within(notice).getByText(/may restrict/)).toBeTruthy();
-    fireEvent.click(within(notice).getByRole("button", { name: "Use" }));
-    if (failed) expect((await screen.findByRole("alert")).textContent).toContain("Sign in to Claude Code");
-  }
+  fireEvent.click(screen.getByRole("button", { name: "Use" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Sign in to Claude Code");
+  fireEvent.click(screen.getByRole("button", { name: "Use" }));
 
-  expect(await screen.findByRole("heading", { name: "Your Claude plan" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("switch", { name: "Use in routines" }));
-  await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"));
-  fireEvent.click(screen.getByRole("button", { name: "Stop using" }));
+  const stop = await screen.findByRole("button", { name: "Stop using" });
+  expect(screen.queryByRole("switch")).toBeNull();
+  fireEvent.click(stop);
   fireEvent.click(within(await screen.findByRole("group")).getByRole("button", { name: "Stop using" }));
   expect(await screen.findByRole("button", { name: "Add provider" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Claude/ })).toBeNull();
   expect(api.setClient.mock.calls.at(-1)).toEqual(["claude", { enabled: false }]);
   expect(api.removeProvider).not.toHaveBeenCalled();
-});
-
-it("warns before using the Google plan", async () => {
-  const plan = { id: "antigravity", installed: true, signedIn: true, enabled: false, routines: true };
-  api.clients.mockResolvedValue([plan]);
-  api.setClient.mockImplementation(async (_id, next) => {
-    Object.assign(plan, next);
-    providers.push({ name: "antigravity", baseURL: "", origin: "config", models: [model("antigravity/example")] });
-    return { ...plan };
-  });
-  show();
-  await openProvider(/Add provider/);
-  const use = { name: "Use Your Google plan" };
-  fireEvent.click(await screen.findByRole("button", use));
-  const notice = screen.getByRole("group", { name: "Your Google plan" });
-  expect(within(notice).getByText(/may suspend/)).toBeTruthy();
-  fireEvent.click(within(notice).getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", use)));
-  expect(api.setClient).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", use));
-  fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Use" }));
-  expect(await screen.findByRole("heading", { name: "Your Google plan" })).toBeTruthy();
-  expect(screen.getByRole("switch", { name: "Use in routines" }).getAttribute("aria-checked")).toBe("true");
 });

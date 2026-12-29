@@ -4,13 +4,12 @@ import type { ModelProvider, OfficialClient } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import { getBridge } from "../../../lib/bridge";
 import { apiFor } from "../../../session/manager";
-import { SwitchRow } from "../../../screens/settings/SwitchRow";
 import { useAppStore } from "../../../store/app";
 import { Icon } from "../../Icon";
 import { ProviderLogo } from "../../ProviderLogo";
 import { normalizeSearch, PAY_PER_USE_PROVIDER, providerLabel } from "../helpers";
 import { bareModel } from "../model-fields/types";
-import { planName } from "./PlanList";
+import { planName } from "./plans";
 import { ProviderBack, providerLine } from "./ProvidersPanel";
 import type { ClientsState } from "./useOfficialClients";
 
@@ -132,17 +131,6 @@ export function ProviderDetail({
           <small>{providerLine(provider, t, plan)}</small>
         </div>
       </div>
-      {plan && (
-        <div className="provider-routines">
-          <SwitchRow
-            id="plan-routines"
-            label={t("settings.planRoutines")}
-            checked={plan.routines}
-            disabled={busy}
-            onChange={(routines) => void run(() => onPlanChange(plan.id, { routines }), t("settings.planFailed"))}
-          />
-        </div>
-      )}
       {models.length > 7 && (
         <label className="provider-search">
           <Icon name="search" size={16} />

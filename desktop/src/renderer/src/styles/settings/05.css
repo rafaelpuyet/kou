@@ -272,7 +272,90 @@
   justify-self: start;
 }
 
+/* Plans */
+
+.plan-usage,
+.plan-windows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-usage > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--air-md);
+  padding-block: 18px;
+  border-top: 1px solid var(--hair);
+}
+
+.plan-usage > li:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+
+.plan-usage .usage-name {
+  align-items: flex-start;
+}
+
+.plan-usage .section-hint {
+  margin: 0;
+}
+
+.plan-windows {
+  display: grid;
+  gap: 16px;
+}
+
+.plan-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+}
+
+.plan-window :is(small, .plan-meter) {
+  grid-column: 1 / -1;
+}
+
+.plan-window-used {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.is-high .plan-window-used {
+  color: var(--risk);
+}
+
+.plan-meter {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+}
+
+.plan-meter::-webkit-meter-inner-element {
+  display: block;
+}
+
+.plan-meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--hair);
+}
+
+.plan-meter::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.is-high .plan-meter::-webkit-meter-optimum-value {
+  background: var(--risk);
+}
+
 @container (max-width: 640px) {
+  .plan-usage > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .usage-table .is-extra {
     display: none;
   }

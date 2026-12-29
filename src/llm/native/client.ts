@@ -1,6 +1,7 @@
 // The contract between the harness and an official client that keeps its own agent loop.
 // The client asks for a tool and waits; the harness runs it with its own rules and answers.
 import { randomUUID } from "node:crypto";
+import type { PlanLimits } from "@kou/protocol";
 import { APICallError, type LanguageModelV4CallOptions, type LanguageModelV4FinishReason, type LanguageModelV4FunctionTool, type LanguageModelV4Prompt, type LanguageModelV4ToolResultOutput, type LanguageModelV4Usage } from "@ai-sdk/provider";
 
 export type NativeClientId = "claude" | "chatgpt" | "antigravity" | "grok";
@@ -50,6 +51,8 @@ export interface NativeStatus {
   version?: string;
 }
 
+export type NativeLimits = Required<Pick<PlanLimits, "windows">> & Pick<PlanLimits, "plan">;
+
 export interface NativeClient {
   id: NativeClientId;
   label: string;
@@ -57,6 +60,8 @@ export interface NativeClient {
   /** Asks the client itself: its credential files are never opened. */
   status(): Promise<NativeStatus>;
   models(): Promise<NativeModel[]>;
+  /** How much of the plan is spent. No model is called. */
+  limits(): Promise<NativeLimits>;
 }
 
 export type NativeFailure = "missing" | "signed-out" | "limit" | "not-allowed" | "overloaded" | "failed";

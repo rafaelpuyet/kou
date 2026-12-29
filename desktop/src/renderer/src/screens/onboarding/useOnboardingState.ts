@@ -1,4 +1,4 @@
-import type { ConnectorReport, ModelCatalog } from "../../api/models";
+import type { ConnectorReport, ModelCatalog, OfficialClient } from "../../api/models";
 import type { SyncResult } from "../../lib/accounts";
 import { useI18n } from "../../i18n";
 import { useAppStore } from "../../store/app";
@@ -26,6 +26,8 @@ export function useOnboardingState() {
   const [looking, setLooking] = useState(false);
   const [reports, setReports] = useState<ConnectorReport[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [plans, setPlans] = useState<OfficialClient[]>([]);
+  const [selectedPlans, setSelectedPlans] = useState<Set<string>>(new Set());
   const [results, setResults] = useState<SyncResult[]>([]);
   const [sources, setSources] = useState<string[]>([]);
 
@@ -54,7 +56,7 @@ export function useOnboardingState() {
   const [sessionName, setSessionName] = useState("Kou");
   const page = useRef<HTMLDivElement>(null);
 
-  return { addInstance, address, busy, catalog, catalogError, codeInput, error, fallback, fallbackReasoning, finishOnboarding, keyOptional, localPhase, localRef, page, looking, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualFrom, manualModel, manualModelsError, manualName, manualProvider, manualTest, onboardingTarget, pendingRef, primary, probing, profileName, reasoning, reports, results, selected, sessionFrom, sessionName, setAddress, setBusy, setCatalog, setCatalogError, setCodeInput, setError, setFallback, setFallbackReasoning, setKeyOptional, setLocalPhase, setLooking, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrefs, setPrimary, setProbing, setProfileName, setReasoning, setReports, setResults, setSelected, setSessionFrom, setSessionName, setSources, setStep, sources, startedRef, step, t };
+  return { addInstance, address, busy, catalog, catalogError, codeInput, error, fallback, fallbackReasoning, finishOnboarding, keyOptional, localPhase, localRef, page, looking, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualFrom, manualModel, manualModelsError, manualName, manualProvider, manualTest, onboardingTarget, pendingRef, plans, primary, probing, profileName, reasoning, reports, results, selected, selectedPlans, sessionFrom, sessionName, setAddress, setBusy, setCatalog, setCatalogError, setCodeInput, setError, setFallback, setFallbackReasoning, setKeyOptional, setLocalPhase, setLooking, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPlans, setPrefs, setPrimary, setProbing, setProfileName, setReasoning, setReports, setResults, setSelected, setSelectedPlans, setSessionFrom, setSessionName, setSources, setStep, sources, startedRef, step, t };
 }
 
 export type OnboardingState = ReturnType<typeof useOnboardingState>;

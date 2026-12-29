@@ -7,9 +7,9 @@ import { childEnv } from "../../tools/context/context-env.js";
 import { earlierConversation, writeEarlier, type Turns } from "./antigravity-history.js";
 import { AGENT, createHome } from "./antigravity-home.js";
 import { conversationOf, promptOf } from "./antigravity-prompt.js";
-import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
+import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeLimits, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
 import { EventQueue } from "./event-queue.js";
-import { findProgram, startProgram } from "./process.js";
+import { findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
 import { ProgramRpc, type RpcMessage } from "./rpc.js";
 import { serveTools, type ToolServer } from "./tool-server.js";
 
@@ -24,6 +24,11 @@ const INERT = new Set(["manage_task", "list_resources", "read_resource"]);
 const UNRESTRICTED = "goal";
 const KEPT = ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"];
 const SETTINGS = { AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_CLI_MODEL_API_MAX_RETRIES: "0" };
+
+function environment(): Record<string, string> {
+  const env = processEnv();
+  return childEnv({ ...Object.fromEntries(KEPT.map((name) => [name, env[name]])), ...SETTINGS });
+}
 
 export interface AntigravityOptions {
   program?: string;
@@ -72,10 +77,9 @@ class AntigravityProgram {
     onMessage: (message: RpcMessage) => void, onEnd: (error: Error) => void) {
     const folder = createHome(system, tools);
     this.folder = folder;
-    const env = processEnv();
     const child = startProgram(program, [
       "acp", "--gemini-dir", folder.home, "--agent", AGENT, "--process-per-session", "--disable-telemetry", "--include-default-customizations=false",
-    ], { cwd: folder.work, env: childEnv({ ...Object.fromEntries(KEPT.map((name) => [name, env[name]])), ...SETTINGS }) });
+    ], { cwd: folder.work, env: environment() });
     child.on("error", folder.remove);
     child.on("close", folder.remove);
     this.rpc = new ProgramRpc(child, {
@@ -286,6 +290,30 @@ async function ask(path: string): Promise<Opened> {
   }
 }
 
+const PERIODS: Record<string, number> = { "5h": 300, five_hour: 300, daily: 1_440, weekly: 10_080, monthly: 43_200 };
+interface Bucket { name?: string; window?: string; remaining_fraction?: number; reset_time?: string }
+
+/** Its own command for this, which calls no model. */
+async function limits(path: string): Promise<NativeLimits> {
+  const child = startProgram(path, ["usage", "--output-format", "json"], { cwd: privateFolder("antigravity"), env: environment() });
+  const late = setTimeout(() => stopProgram(child), QUESTION_MS);
+  child.stdin.on("error", () => undefined).end();
+  child.stderr.resume();
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; });
+  await new Promise<void>((resolve, reject) => { child.once("close", () => resolve()).once("error", reject); }).finally(() => clearTimeout(late));
+  const { command } = JSON.parse(out) as { command?: { data?: { groups?: Array<{ name?: string; buckets?: Bucket[] }> } } };
+  const groups = command?.data?.groups;
+  if (groups === undefined) throw failure("failed", "Antigravity did not say how much of the plan is left.");
+  return { windows: groups.flatMap(({ name, buckets = [] }) => buckets.flatMap(({ remaining_fraction: left, reset_time: resetsAt, window }) => {
+    const minutes = PERIODS[window ?? ""];
+    return left === undefined ? [] : [{
+      usedPercent: Math.round((1 - left) * 100),
+      ...(groups.length > 1 && name ? { name } : {}), ...(minutes ? { minutes } : {}), ...(resetsAt ? { resetsAt } : {}),
+    }];
+  })) };
+}
+
 export function createAntigravityClient(options: AntigravityOptions = {}): NativeClient {
   const path = (): string | undefined => options.program ?? findProgram("agy");
   return {
@@ -300,6 +328,11 @@ export function createAntigravityClient(options: AntigravityOptions = {}): Nativ
       } catch {
         return { installed: true, signedIn: false };
       }
+    },
+    async limits(): Promise<NativeLimits> {
+      const program = path();
+      if (program === undefined) throw failure("missing", "Antigravity is not installed.");
+      return limits(program);
     },
     async models(): Promise<NativeModel[]> {
       const program = path();

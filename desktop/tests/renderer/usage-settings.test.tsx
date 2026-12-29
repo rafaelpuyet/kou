@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   settings: vi.fn(),
   setSettings: vi.fn(),
   usage: vi.fn(),
+  planLimits: vi.fn(),
 }));
 
 vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
@@ -84,6 +85,7 @@ function Harness({ telemetryEnabled = true }: { telemetryEnabled?: boolean }) {
 beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   api.usage.mockResolvedValue(null);
+  api.planLimits.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -112,6 +114,23 @@ describe("usage settings panel", () => {
     await waitFor(() => expect(api.usage).toHaveBeenCalledWith(30));
     fireEvent.click(screen.getByLabelText("All"));
     await waitFor(() => expect(api.usage).toHaveBeenCalledWith(0));
+  });
+
+  it("shows what is left of each plan and when it starts again, before the rest", async () => {
+    api.planLimits.mockResolvedValue([
+      { id: "claude", plan: "pro", windows: [
+        { minutes: 300, name: null, usedPercent: 42, resetsAt: Date.now() + 60_000 },
+        { minutes: 10080, name: "Opus", usedPercent: 100, resetsAt: null },
+      ] },
+      { id: "chatgpt", plan: null, windows: null },
+    ]);
+    render(<Harness />);
+    const hours = await screen.findByRole("meter", { name: "5 hours" });
+    expect(hours.getAttribute("value")).toBe("42");
+    expect(hours.closest("li")?.textContent).toMatch(/42% used.*Resets: To/);
+    expect(screen.getByRole("meter", { name: "Week, Opus" }).closest("li")?.textContent).toContain("Used up");
+    expect(screen.getByText(/could not say how much is left/)).toBeTruthy();
+    expect(hours.compareDocumentPosition(screen.getByText("What Kou has used")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("opens with the change against the period before, only when the record covers it", async () => {

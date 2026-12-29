@@ -18,6 +18,7 @@ function fakeClient(calls: Call[]) {
     label: "Example client",
     status: async () => ({ installed: true, signedIn: true }),
     models: async () => [],
+    limits: async () => ({ windows: [] }),
     start(request) {
       seen.started.push(request);
       let closed = false;

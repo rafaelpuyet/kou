@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { LanguageModelV4Usage } from "@ai-sdk/provider";
-import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
+import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeLimits, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
 import { EventQueue } from "./event-queue.js";
 import { grokHome, OWN_TOOL, PROFILE, systemWith, USE_TOOL } from "./grok-home.js";
 import { findProgram, startProgram } from "./process.js";
@@ -12,6 +12,7 @@ import { serveTools, type ToolServer } from "./tool-server.js";
 const QUESTION_MS = 20_000;
 const SIGNED_IN = "cached_token";
 const LEVELS = ["low", "medium", "high", "xhigh"];
+const PERIODS: Record<string, number> = { USAGE_PERIOD_TYPE_WEEKLY: 10_080, USAGE_PERIOD_TYPE_MONTHLY: 43_200 };
 /** Tools of the client that only reach Kou's. */
 const HARMLESS = new Set([USE_TOOL, "search_tool"]);
 /** Calls the client did not announce are taken together when they arrive at once. */
@@ -244,6 +245,19 @@ export function createGrokClient(options: GrokOptions = {}): NativeClient {
       const program = path();
       if (program === undefined) return { installed: false, signedIn: false };
       return { installed: true, signedIn: await ask(program, async () => true).catch(() => false) };
+    },
+    async limits(): Promise<NativeLimits> {
+      const program = path();
+      if (program === undefined) throw failure("missing", "Grok is not installed.");
+      const { config, subscription_tier: plan } = await ask(program, ({ rpc }) => rpc.call("_x.ai/billing", {})) as {
+        config?: { creditUsagePercent?: number; currentPeriod?: { type?: string; end?: string } }; subscription_tier?: string | null;
+      };
+      const { creditUsagePercent: usedPercent, currentPeriod: period } = config ?? {};
+      const minutes = PERIODS[period?.type ?? ""];
+      return {
+        ...(plan ? { plan } : {}),
+        windows: usedPercent === undefined ? [] : [{ usedPercent, ...(minutes ? { minutes } : {}), ...(period?.end ? { resetsAt: period.end } : {}) }],
+      };
     },
     async models(): Promise<NativeModel[]> {
       const program = path();

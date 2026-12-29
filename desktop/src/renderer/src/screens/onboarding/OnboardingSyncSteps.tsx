@@ -6,7 +6,8 @@ import { providerName, providerService } from "../../components/screens/helpers"
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingSyncSteps({ state }: { state: OnboardingController }) {
-  const { busy, catalog, catalogError, error, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, sources, step, t } = state;
+  const { busy, catalog, catalogError, error, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, step, t } = state;
+  const linked = results.some((result) => result.linked);
   return (
     <>
           {step === "sync" ? (
@@ -36,7 +37,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       <Icon name={result.ok ? "check" : "alert"} size={16} />
                       <span className="onboarding-result-body">
                         <span className="onboarding-result-label">
-                          {result.label} · {providerService(result.provider) ? t("onboarding.opencodeAccount") : providerName(result.provider)}
+                          {result.sourceId.startsWith("plan:") ? result.label : `${result.label} · ${providerService(result.provider) ? t("onboarding.opencodeAccount") : providerName(result.provider)}`}
                         </span>
                         {result.reason ? (
                           <span className="onboarding-result-reason">{result.reason}</span>
@@ -55,7 +56,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
               {!busy && error ? notice(error) : null}
               {!busy ? (
                 <div className="onboarding-actions">
-                  {sources.length > 0 ? (
+                  {linked ? (
                     <button
                       type="button"
                       className="btn btn-primary btn-lg"
@@ -75,7 +76,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    onClick={() => openManual(sources.length === 0, "sync")}
+                    onClick={() => openManual(!linked, "sync")}
                   >
                     {t("onboarding.providerManual")}
                   </button>

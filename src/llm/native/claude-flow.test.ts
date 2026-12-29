@@ -18,12 +18,19 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 const flag = (name) => args[args.indexOf(name) + 1];
-const { calls = [], account } = JSON.parse(readFileSync(new URL("./script.json", import.meta.url)));
+const { calls = [], account, usage } = JSON.parse(readFileSync(new URL("./script.json", import.meta.url)));
 const out = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const seen = { args, env: Object.keys(process.env), results: [], pid: process.pid };
 const save = () => writeFileSync(new URL("./seen.json", import.meta.url), JSON.stringify(seen));
 if (args[0] === "--version") { console.log("9.8.7 (Example)"); process.exit(); }
 if (args[0] === "auth") { console.log(JSON.stringify(account)); process.exit(); }
+if (!args.includes("--system-prompt-file")) {
+  for await (const line of createInterface({ input: process.stdin })) {
+    const { request_id, request } = JSON.parse(line);
+    out({ type: "control_response", response: { subtype: "success", request_id, response: request.subtype === "get_usage" ? usage : {} } });
+  }
+  process.exit();
+}
 seen.system = readFileSync(flag("--system-prompt-file"), "utf8");
 seen.files = flag("--system-prompt-file");
 if (args.includes("--resume")) seen.past = readFileSync(flag("--resume"), "utf8").trim().split("\\n").map((line) => JSON.parse(line));
@@ -154,6 +161,9 @@ describe("a turn with the installed Claude Code", () => {
       const { seen } = await run(dir, { calls: [{ text: "ok" }] });
       assert.equal(seen.env.includes("ANTHROPIC_API_KEY"), false);
       assert.ok(seen.env.includes("CLAUDE_CODE_DISABLE_ATTACHMENTS"), "a path written with @ is never read by the client itself");
+      for (const name of ["ENVIRONMENT_INFO", "CURRENT_DATE"]) {
+        assert.ok(seen.env.includes(`CLAUDE_CODE_DISABLE_${name}`), "a note of the client behind each message would spoil the cache of the earlier ones");
+      }
       assert.equal(seen.tools, undefined);
     } finally {
       delete process.env["ANTHROPIC_API_KEY"];
@@ -179,13 +189,18 @@ describe("a turn with the installed Claude Code", () => {
     }
   }));
 
-  it("counts only a plan as signed in", async () => withDir("kou-claude-test-", async (dir) => {
+  it("counts only a plan as signed in and says what is left of it", async () => withDir("kou-claude-test-", async (dir) => {
     writeFileSync(join(dir, "claude.mjs"), PROGRAM);
     const client = createClaudeClient({ program: () => join(dir, "claude.mjs") });
     for (const [account, signedIn] of [[{ loggedIn: true, authMethod: "claude.ai" }, true], [{ loggedIn: true, authMethod: "api_key" }, false], [{ loggedIn: false, authMethod: "none" }, false]] as const) {
       writeFileSync(join(dir, "script.json"), JSON.stringify({ account }));
       assert.deepEqual(await client.status(), { installed: true, signedIn, version: "9.8.7" });
     }
+    const window = (utilization: number, resets_at: string | null) => ({ utilization, resets_at });
+    writeFileSync(join(dir, "script.json"), JSON.stringify({ usage: { subscription_type: "pro", rate_limits: { five_hour: window(42, "2026-01-01T05:00:00Z"), seven_day: window(51, null), seven_day_opus: null, seven_day_sonnet: window(3, null) } } }));
+    assert.deepEqual(await client.limits(), { plan: "pro", windows: [
+      { minutes: 300, usedPercent: 42, resetsAt: "2026-01-01T05:00:00Z" }, { minutes: 10080, usedPercent: 51 }, { minutes: 10080, usedPercent: 3, name: "Sonnet" },
+    ] });
     assert.deepEqual(await createClaudeClient({ program: () => undefined }).status(), { installed: false, signedIn: false });
   }));
 });

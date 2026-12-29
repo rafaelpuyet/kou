@@ -15,6 +15,10 @@ export async function handleClientRoutes(
     json(res, 200, { clients: await clients?.list() ?? [] });
     return true;
   }
+  if (method === "GET" && url.pathname === "/clients/limits") {
+    json(res, 200, { clients: await clients?.limits() ?? [] });
+    return true;
+  }
   const id = /^\/clients\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
   if (method !== "PUT" || id === undefined) return false;
   if (clients === undefined) return unavailable(res);

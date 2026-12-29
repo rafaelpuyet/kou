@@ -28,6 +28,10 @@ function fakeClient(id: NativeClientId) {
     label: `Example ${id}`,
     status: async () => ({ installed: fake.installed, signedIn: fake.signedIn, version: "1.0.0", account: "person@example.com" }),
     models: async () => [{ id: "big", context: 200_000, images: true, reasoningLevels: ["low", "high", "unknown"] }],
+    limits: async () => {
+      if (!fake.signedIn) throw new Error("signed out");
+      return { plan: "pro", windows: [{ minutes: 300, usedPercent: 42, resetsAt: "2026-01-01T05:00:00.000Z" }] };
+    },
     start(request) {
       fake.started += 1;
       let step = 0;
@@ -109,7 +113,7 @@ it("turns a client on, offers its models and runs a turn with Kou's tools; the c
     assert.equal(existsSync(join(dir, "official-clients.json")), false);
     Object.assign(claude, { installed: true, signedIn: true });
     assert.deepEqual(await app.handlers.clients.change("claude", { enabled: true }),
-      { id: "claude", label: "Example claude", installed: true, signedIn: true, version: "1.0.0", enabled: true, routines: false });
+      { id: "claude", label: "Example claude", installed: true, signedIn: true, version: "1.0.0", enabled: true });
 
     const [provider] = await listed(app);
     assert.deepEqual(provider, { name: "claude", label: "Example claude", baseURL: "", origin: "account", decisionModels: [],
@@ -124,50 +128,28 @@ it("turns a client on, offers its models and runs a turn with Kou's tools; the c
     assert.match(readFileSync(join(dir, "usage.jsonl"), "utf8"), /"provider":"claude","model":"big","outcome":"ok"/);
 
     const file = join(dir, "official-clients.json");
-    await writeFile(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), later: { enabled: true } }));
+    await writeFile(file, JSON.stringify({ later: { enabled: true }, claude: { enabled: true, routines: false } }));
     const again = start();
     assert.deepEqual((await listed(again)).map(({ name }) => name), ["claude"]);
-    await again.handlers.clients.change("claude", { routines: true });
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { claude: { enabled: true, routines: true }, later: { enabled: true } });
+    await again.handlers.clients.change("claude", { enabled: false });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).later, { enabled: true });
   }));
 
-it("lets the backup answer when the client is off, and in routines and their helpers until they are allowed", () =>
+it("answers in routines and helpers as the profile says, and lets the backup answer when the client is off", () =>
   installation(async ({ claude, start }) => {
     const app = start();
     for (const id of ["claude", "chatgpt"]) await app.handlers.clients.change(id, { enabled: true });
     const routine = <T>(fn: () => Promise<T>) => withRunScope({ sendRef: { used: false, silent: false }, routineName: "example" }, fn);
     assert.equal(await say(app), "answer from claude");
     assert.equal(await withWorkerScope(() => say(app)), "answer from claude", "a chat helper may use it");
-    const before = claude.started;
-    assert.equal(await routine(() => say(app)), "answer from chatgpt");
-    assert.equal(await routine(() => withWorkerScope(() => withNonInteractiveScope(() => say(app)))), "answer from chatgpt");
-    assert.equal(claude.started, before);
-    await app.handlers.clients.change("claude", { routines: true });
     assert.equal(await routine(() => say(app)), "answer from claude");
+    assert.equal(await routine(() => withWorkerScope(() => withNonInteractiveScope(() => say(app)))), "answer from claude");
 
     await app.handlers.providers.remove("claude");
     assert.deepEqual((await listed(app)).map(({ name }) => name), ["chatgpt"]);
     assert.equal(await say(app), "answer from chatgpt");
     await app.handlers.clients.change("chatgpt", { enabled: false });
     assert.equal(app.models.resolveModel().modelError, "Example claude is turned off in this installation");
-  }));
-
-it("answers in routines with Antigravity unless the person turns it off there", () =>
-  withDir("kou-clients-", async (dir) => {
-    const { client } = fakeClient("antigravity");
-    const restore = replaceClients([client]);
-    try {
-      await writeFile(join(dir, "official-clients.json"), JSON.stringify({ antigravity: { enabled: true } }));
-      const models = createModelsSubsystem({ config: { ...defaults, dataDir: dir }, dataDir: dir });
-      const { clients } = createCatalogHandlers({ base: { dataDir: dir, state: { catalogCache: null } } as unknown as AppBase, models });
-      const routine = () => withRunScope({ sendRef: { used: false, silent: false }, routineName: "example" }, () =>
-        runOnce({ model: models.createProviderFor("antigravity/big").model, messages, stopWhen: stepCountIs(1) }));
-      assert.equal((await routine()).text, "answer from antigravity");
-      await clients.change("antigravity", { routines: false });
-      await assert.rejects(routine());
-    } finally {
-      restore();
-    }
   }));
 
 it("ends a client that is waiting for a tool when it is turned off or Kou closes", () =>
@@ -213,9 +195,14 @@ it("serves the clients over HTTP to paired devices, without account details", ()
         const res = await fetch(base + path, { method: body === undefined ? "GET" : "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
         return [res.status, await res.json()] as const;
       };
-      const chat = { id: "chatgpt", label: "Example chatgpt", installed: true, signedIn: true, version: "1.0.0", enabled: false, routines: true };
-      assert.deepEqual(await call("/clients"), [200, { clients: [{ ...chat, id: "claude", label: "Example claude", routines: false }, chat] }]);
+      const chat = { id: "chatgpt", label: "Example chatgpt", installed: true, signedIn: true, version: "1.0.0", enabled: false };
+      assert.deepEqual(await call("/clients"), [200, { clients: [{ ...chat, id: "claude", label: "Example claude" }, chat] }]);
+      assert.deepEqual(await call("/clients/limits"), [200, { clients: [] }], "a plan that is off is not asked");
       assert.deepEqual(await call("/clients/chatgpt", { enabled: true }), [200, { ...chat, enabled: true }]);
+      chatgpt.signedIn = false;
+      assert.deepEqual(await call("/clients/limits"), [200, { clients: [{ id: "chatgpt" }] }]);
+      chatgpt.signedIn = true;
+      assert.deepEqual(await call("/clients/limits"), [200, { clients: [{ id: "chatgpt", plan: "pro", windows: [{ minutes: 300, usedPercent: 42, resetsAt: "2026-01-01T05:00:00.000Z" }] }] }]);
       chatgpt.signedIn = false;
       assert.deepEqual(await call("/clients/chatgpt", { enabled: true }), [400, { error: "signed_out" }]);
       assert.equal((await call("/clients/other", { enabled: true }))[0], 404);

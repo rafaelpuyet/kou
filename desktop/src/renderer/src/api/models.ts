@@ -118,7 +118,8 @@ export type {
 export {
   parseConnectorReport,
   parseConnectorImport,
-  parseOfficialClient
+  parseOfficialClient,
+  parsePlanLimits
 } from "./models/connectors";
 export type {
   ConnectorSourceStatus,
@@ -127,7 +128,9 @@ export type {
   ConnectorCredential,
   ConnectorTest,
   ConnectorImport,
-  OfficialClient
+  OfficialClient,
+  PlanLimits,
+  PlanWindow
 } from "./models/connectors";
 export {
   parseCallLiveEvent,

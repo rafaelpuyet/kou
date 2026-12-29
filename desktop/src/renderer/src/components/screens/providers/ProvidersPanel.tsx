@@ -7,7 +7,7 @@ import { ProviderLogo } from "../../ProviderLogo";
 import { providerLabel, type Translate } from "../helpers";
 import type { CatalogState } from "../useModelCatalog";
 import { AddProvider } from "./AddProvider";
-import { planName, planProblem } from "./PlanList";
+import { planName, planProblem } from "./plans";
 import { ProviderDetail } from "./ProviderDetail";
 import { useOfficialClients } from "./useOfficialClients";
 
@@ -129,12 +129,12 @@ export function ProvidersPanel({ activeId, local, state }: { activeId: string; l
   );
 }
 
-export function ProviderBack({ disabled = false, onBack }: { disabled?: boolean; onBack: () => void }) {
+export function ProviderBack({ label, disabled = false, onBack }: { label?: string; disabled?: boolean; onBack: () => void }) {
   const { t } = useI18n();
   return (
     <button type="button" className="btn btn-ghost btn-sm provider-back" disabled={disabled} onClick={onBack}>
       <Icon name="arrowLeft" size={16} />
-      {t("settings.manageProviders")}
+      {label ?? t("settings.manageProviders")}
     </button>
   );
 }

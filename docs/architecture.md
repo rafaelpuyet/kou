@@ -1370,11 +1370,12 @@ or the service supervisor, never from chat.
   unmodified program with its own prompt and tools, never opens its credential files, and uses the one account
   signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
   answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
-  `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`, `routines`) and
-  `PUT /clients/:id` changes `enabled` or `routines`; turning one on fails with `not_installed`,
+  `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`) and
+  `PUT /clients/:id` changes `enabled`; turning one on fails with `not_installed`,
   `signed_out` or `name_taken`. All are off by default, and a provider of the installation with the same name
-  wins. While a client is off, or in a routine it is not allowed in (Claude by default), the profile's
-  backup model answers. Antigravity runs through its ACP interface with a private configuration folder that is
+  wins. While a client is off, the profile's
+  backup model answers. `GET /clients/limits` asks each client in use, without calling a model, how much of the plan is spent: its
+  `windows` carry `usedPercent`, the length in `minutes` and `resetsAt`, and are absent when the client could not say. Antigravity runs through its ACP interface with a private configuration folder that is
   deleted after each turn and asks for one tool at a time. Kou writes the earlier turns in the conversation
   Antigravity has just opened there and opens it again, so it goes on from its own turns; if it does not tell
   back exactly the same ones, it receives them as text (`src/llm/native/antigravity-history.ts`). Kou

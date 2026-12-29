@@ -4,11 +4,12 @@ import type { OnboardingActionsA } from "./useOnboardingActionsA";
 import { ApiError } from "../../api/client";
 import { normalizeHttpUrl, PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
 import { HOSTED_BASE_URLS } from "../../../../shared/providers";
-import { linkAccounts } from "../../lib/accounts";
+import { planFailure, planName } from "../../components/screens/providers/plans";
+import { linkAccounts, type SyncResult } from "../../lib/accounts";
 import { DEFAULT_HOST_CONFIG, type ManualFrom } from "./types";
 
 export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { busy, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, probing, reports, selected, setBusy, setCatalog, setCatalogError, setError, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, t } = ctx;
+  const { busy, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, plans, probing, reports, selected, selectedPlans, setBusy, setCatalog, setCatalogError, setError, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, t } = ctx;
   async function runSync() {
     const context = localRef.current;
     if (!context || busy) return;
@@ -17,12 +18,18 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
     setError(null);
     setResults([]);
     setSources([]);
+    const started: SyncResult[] = [];
+    for (const { id, enabled } of plans.filter((plan) => selectedPlans.has(plan.id))) {
+      const failure = enabled ? null : await context.api.setClient(id, { enabled: true }).then(() => null, (caught) => planFailure(caught, id, t));
+      started.push({ sourceId: `plan:${id}`, label: planName(id, t), provider: id, linked: failure === null, ok: failure === null, reason: failure });
+      setResults([...started]);
+    }
     const chosen = (reports ?? []).filter((report) => selected.has(report.id));
-    const synced = await linkAccounts(context.api, chosen, t, setResults);
-    const good = synced.filter((result) => result.linked).map((result) => result.sourceId);
-    setSources(good);
+    const linked = await linkAccounts(context.api, chosen, t, (results) => setResults([...started, ...results]));
+    const synced = [...started, ...linked];
+    setSources(linked.filter((result) => result.linked).map((result) => result.sourceId));
     setBusy(false);
-    if (good.length === 0) setError(t("onboarding.providerSyncFailed"));
+    if (!synced.some((result) => result.linked)) setError(t("onboarding.providerSyncFailed"));
     else if (synced.every((result) => result.ok)) await loadCatalog();
   }
 

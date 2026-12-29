@@ -1,26 +1,27 @@
-import { useEffect, useState } from "react";
-import { HOSTED_BASE_URLS } from "../../../../../shared/providers";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ConnectorReport, ModelProvider, OfficialClient } from "../../../api/models";
 import { useI18n } from "../../../i18n";
 import { accountReady, linkAccounts } from "../../../lib/accounts";
-import { getBridge } from "../../../lib/bridge";
 import { apiFor } from "../../../session/manager";
-import { AccountList } from "../AccountList";
-import { normalizeHttpUrl } from "../helpers";
-import { KeyInput } from "../KeyInput";
-import { KeyProviderList } from "../KeyProviderList";
-import { PlanList } from "./PlanList";
+import { Icon } from "../../Icon";
+import { ProviderLogo } from "../../ProviderLogo";
+import { connectorStateText } from "../helpers";
+import { keyProviders } from "../KeyProviderList";
+import { OptionRow } from "../OptionRow";
+import { KeyForm } from "./KeyForm";
+import { planFailure, planName, planNotice, planProblem } from "./plans";
 import { ProviderBack } from "./ProvidersPanel";
 import type { ClientsState } from "./useOfficialClients";
 
-const COMPATIBLE = "openai-compatible";
-
-/** Plain http is only private inside this computer. */
-function travelsOpen(address: string): boolean {
-  const url = normalizeHttpUrl(address);
-  return url !== null && url.startsWith("http:") && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+interface Entry {
+  id: string;
+  title: string;
+  hint: string;
+  /** Without it the provider cannot be added yet, and the hint says why. */
+  onChoose?: () => void;
 }
 
+/** Every provider Kou can use. Choosing one adds it, or asks for what it still needs. */
 export function AddProvider({
   activeId,
   providers,
@@ -39,16 +40,11 @@ export function AddProvider({
 }) {
   const { t } = useI18n();
   const [reports, setReports] = useState<ConnectorReport[] | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [accountError, setAccountError] = useState<string | null>(null);
-  const [kind, setKind] = useState("");
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [key, setKey] = useState("");
-  const [keyError, setKeyError] = useState<string | null>(null);
-  const [unread, setUnread] = useState(false);
-  const [busy, setBusy] = useState<"plan" | "accounts" | "key" | null>(null);
-  const linked = providers.filter((item) => item.origin !== "key").map((item) => item.name);
+  const [chosen, setChosen] = useState<{ id: string; title: string; notice?: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const linked = providers.filter((item) => item.origin === "account").map((item) => item.name);
 
   useEffect(() => {
     let stopped = false;
@@ -60,174 +56,138 @@ export function AddProvider({
       .catch(() => {
         if (stopped) return;
         setReports([]);
-        setAccountError(t("onboarding.connectorsFailed"));
+        setError(t("onboarding.connectorsFailed"));
       });
     return () => {
       stopped = true;
     };
   }, [activeId]);
 
-  function toggle(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  function open(next: typeof chosen) {
+    setError(null);
+    setChosen(next);
+    requestAnimationFrame(() => title.current?.focus());
   }
 
-  async function link() {
+  async function add(id: string, action: () => Promise<string | undefined>) {
     if (busy) return;
-    setBusy("accounts");
-    setAccountError(null);
+    setBusy(id);
+    setError(null);
     try {
-      const results = await linkAccounts(await apiFor(activeId), (reports ?? []).filter((report) => selected.has(report.id)), t);
-      const good = new Set(results.filter((result) => result.linked).map((result) => result.provider));
-      const failed = results.filter((result) => !result.linked);
-      if (failed.length === 0) return await onAdded(good.size === 1 ? [...good][0] : undefined);
-      setAccountError(failed.map((result) => `${result.label}: ${result.reason}`).join(" "));
-    } catch {
-      setAccountError(t("onboarding.providerImportFailed"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function startPlan(id: OfficialClient["id"]) {
-    setBusy("plan");
-    try {
-      await onPlanChange(id, { enabled: true });
-      await onAdded(id);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  function edit(change: () => void) {
-    change();
-    setKeyError(null);
-    setUnread(false);
-  }
-
-  async function save() {
-    if (busy) return;
-    const baseUrl = HOSTED_BASE_URLS[kind] ?? normalizeHttpUrl(address);
-    const invalid = !baseUrl
-      ? t(address.trim() ? "onboarding.urlInvalid" : "onboarding.providerUrlRequired")
-      : kind !== COMPATIBLE && !key.trim() ? t("onboarding.providerKeyRequired") : null;
-    setKeyError(invalid);
-    if (invalid || !baseUrl) return;
-    setBusy("key");
-    try {
-      if (!unread) {
-        const models = await apiFor(activeId).then((api) => api.providerModels(baseUrl, key.trim())).catch(() => []);
-        if (models.length === 0) {
-          setUnread(true);
-          return;
-        }
-      }
-      const host = getBridge()?.host;
-      if (!host) throw new Error();
-      await onAdded(await host.addProvider({ kind, name: name.trim(), baseUrl, apiKey: key.trim() }));
+      await onAdded(await action());
     } catch (caught) {
-      const taken = caught instanceof Error && caught.message.includes("linked account");
-      setKeyError(t(taken ? "settings.accountLinked" : "settings.providerAddFailed"));
+      setError(caught instanceof Error ? caught.message : t("settings.providerAddFailed"));
     } finally {
       setBusy(null);
     }
   }
 
-  const custom = kind === COMPATIBLE;
-  const hosted = HOSTED_BASE_URLS[kind];
-  const pending = (reports ?? []).some((report) => accountReady(report) && !linked.includes(report.id));
+  const startPlan = (id: OfficialClient["id"]) => add(id, async () => {
+    await onPlanChange(id, { enabled: true }).catch((caught: unknown) => {
+      throw new Error(planFailure(caught, id, t));
+    });
+    return id;
+  });
+
+  const link = (report: ConnectorReport) => add(report.id, async () => {
+    const results = await linkAccounts(await apiFor(activeId), [report], t);
+    const good = new Set(results.filter((result) => result.linked).map((result) => result.provider));
+    if (good.size === 0) throw new Error(results.map((result) => result.reason).filter(Boolean).join(" "));
+    return good.size === 1 ? [...good][0] : undefined;
+  });
+
+  const plans = clients.filter((client) => !client.enabled).map((client): Entry => {
+    const name = planName(client.id, t);
+    const problem = planProblem(client, t);
+    const notice = planNotice(client.id, t);
+    return {
+      id: client.id, title: name, hint: problem ?? t("settings.planReady"),
+      ...(problem ? {} : { onChoose: () => (notice ? open({ id: client.id, title: name, notice }) : void startPlan(client.id)) }),
+    };
+  });
+  const accounts = (reports ?? []).filter((report) => !linked.includes(report.id)).map((report): Entry => ({
+    id: report.id, title: report.label, hint: connectorStateText(report, t),
+    ...(accountReady(report) ? { onChoose: () => void link(report) } : {}),
+  }));
+  const keys = keyProviders(t).filter(({ value }) => !linked.includes(value)).map(({ value, label, hint }): Entry => ({
+    id: value, title: label, hint, onChoose: () => open({ id: value, title: label }),
+  }));
+  const entries = [...plans, ...accounts, ...keys];
+  const unavailable = entries.filter((entry) => !entry.onChoose);
+
+  const list = (rows: Entry[]): ReactNode => (
+    <ul className="provider-list">
+      {rows.map((entry) => {
+        const logo = <ProviderLogo provider={entry.id} label={entry.title} size={32} />;
+        return (
+          <li key={`${entry.id} ${entry.title}`}>
+            {entry.onChoose ? (
+              <button type="button" className="provider-line" disabled={busy !== null} onClick={entry.onChoose}>
+                {logo}
+                <span className="option-text">
+                  <strong>{entry.title}</strong>
+                  <small>{entry.hint}</small>
+                </span>
+                {busy === entry.id ? <span className="spinner" aria-hidden="true" /> : <Icon name="chevronRight" size={16} />}
+              </button>
+            ) : (
+              <OptionRow logo={logo} title={entry.title} hint={entry.hint} />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const failure = error && <p className="error-text" role="alert">{error}</p>;
+
+  if (chosen) {
+    return (
+      <>
+        <ProviderBack label={t("settings.addProvider")} disabled={busy !== null} onBack={() => open(null)} />
+        <div className="provider-head">
+          <ProviderLogo provider={chosen.id} label={chosen.title} size={40} />
+          <h3 ref={title} tabIndex={-1}>{chosen.title}</h3>
+        </div>
+        {chosen.notice ? (
+          <>
+            <p className="provider-notice">{chosen.notice}</p>
+            {failure}
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void startPlan(chosen.id as OfficialClient["id"])}>
+              {busy && <span className="spinner" aria-hidden="true" />}
+              {t("settings.planUse")}
+            </button>
+          </>
+        ) : (
+          <KeyForm activeId={activeId} kind={chosen.id} onAdded={onAdded} />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
       <ProviderBack disabled={busy !== null} onBack={onBack} />
-      <h3 className="provider-title" tabIndex={-1}>{t("settings.addProvider")}</h3>
-      {clients.length > 0 && <PlanList clients={clients} disabled={busy !== null} onUse={startPlan} />}
-      <section className="provider-section" aria-labelledby="provider-accounts">
-        <h4 id="provider-accounts">{t("onboarding.providerDetected")}</h4>
-        {reports === null ? (
-          <div className="settings-loading" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            <span>{t("common.loading")}</span>
-          </div>
-        ) : reports.length > 0 || !accountError ? (
-          <AccountList reports={reports} selected={selected} linked={linked} disabled={busy !== null} onToggle={toggle} />
-        ) : null}
-        {accountError && <p className="error-text" role="alert">{accountError}</p>}
-        {pending && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null || selected.size === 0} onClick={() => void link()}>
-            {busy === "accounts" && <span className="spinner" aria-hidden="true" />}
-            {t("settings.accountLink")}
-          </button>
-        )}
-      </section>
-      <section className="provider-section" aria-labelledby="provider-key">
-        <h4 id="provider-key">{t("settings.providerUseKey")}</h4>
-        <KeyProviderList
-          id="add-provider"
-          value={kind}
-          linked={providers.filter((item) => item.origin === "account").map((item) => item.name)}
-          disabled={busy !== null}
-          onChange={(next) => edit(() => setKind(next))}
-        />
-        {kind && (
-          <form
-            className="provider-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            {custom && (
-              <>
-                <div className="field">
-                  <label className="field-label" htmlFor="provider-name">{t("onboarding.providerName")}</label>
-                  <input
-                    id="provider-name"
-                    className="input"
-                    autoComplete="off"
-                    maxLength={100}
-                    placeholder={t("onboarding.providerNamePlaceholder")}
-                    value={name}
-                    disabled={busy !== null}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="provider-address">{t("onboarding.providerBaseUrl")}</label>
-                  <input
-                    id="provider-address"
-                    className="input"
-                    inputMode="url"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={t("onboarding.providerCustomUrlPlaceholder")}
-                    value={address}
-                    disabled={busy !== null}
-                    onChange={(event) => edit(() => setAddress(event.target.value))}
-                  />
-                  {travelsOpen(address) && <span className="field-hint">{t("settings.providerHttp")}</span>}
-                </div>
-              </>
-            )}
-            <div className="field">
-              <label className="field-label" htmlFor="provider-api-key">
-                {t(custom ? "settings.providerKeyOptional" : "onboarding.providerApiKey")}
-              </label>
-              <KeyInput id="provider-api-key" value={key} disabled={busy !== null} onChange={(value) => edit(() => setKey(value))} />
-              {hosted && <span className="field-hint">{t("onboarding.providerKeyWhere", { host: new URL(hosted).host })}</span>}
-            </div>
-            {unread && <p className="field-hint" role="alert">{t("settings.providerListUnread")}</p>}
-            {keyError && <p className="error-text" role="alert">{keyError}</p>}
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null}>
-              {busy === "key" && <span className="spinner" aria-hidden="true" />}
-              {t(unread ? "settings.providerSaveAnyway" : "settings.add")}
-            </button>
-          </form>
-        )}
-      </section>
+      <h3 ref={title} className="provider-title" tabIndex={-1}>{t("settings.addProvider")}</h3>
+      {failure}
+      {reports === null ? (
+        <div className="settings-loading" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <span>{t("common.loading")}</span>
+        </div>
+      ) : (
+        <>
+          {list(entries.filter((entry) => entry.onChoose))}
+          {unavailable.length > 0 && (
+            <details className="advanced welcome-unavailable">
+              <summary>
+                <Icon name="chevronRight" size={16} />
+                {t("welcome.unavailable", { count: unavailable.length })}
+              </summary>
+              {list(unavailable)}
+            </details>
+          )}
+        </>
+      )}
     </>
   );
 }

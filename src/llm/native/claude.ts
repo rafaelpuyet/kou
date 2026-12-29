@@ -8,7 +8,7 @@ import type { APICallError } from "@ai-sdk/provider";
 import { childEnv } from "../../tools/context/context-env.js";
 import { ClaudeStream } from "./claude-stream.js";
 import { claudeTurns, splitTurns, transcriptOf } from "./claude-history.js";
-import { nativeError, type NativeClient, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus } from "./client.js";
+import { nativeError, type NativeClient, type NativeLimits, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus } from "./client.js";
 import { findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
 import { clientToolName, serveTools, type ToolServer } from "./tool-server.js";
 
@@ -31,6 +31,9 @@ const SETTINGS = {
   CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
   // A path written with @ would be read by the client itself, past the permissions of the harness.
   CLAUDE_CODE_DISABLE_ATTACHMENTS: "1",
+  // The client puts these notes behind the newest message, so the earlier conversation would never match its cache.
+  CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO: "1",
+  CLAUDE_CODE_DISABLE_CURRENT_DATE: "1",
   // Every tool is shown whole and waits for as long as its approval takes.
   ENABLE_TOOL_SEARCH: "false",
   CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH: "1000000",
@@ -127,13 +130,13 @@ function start(request: NativeRequest, options: ClaudeOptions): NativeSession {
   return { read: () => stream.read(), answer: (results) => tools?.answer(results), close };
 }
 
-async function ask(program: string, args: string[], options: ClaudeOptions): Promise<string | undefined> {
+async function ask(program: string, args: string[], options: ClaudeOptions, question = ""): Promise<string | undefined> {
   return new Promise((resolve) => {
     const child = startProgram(program, args, { cwd: privateFolder("claude"), env: clientEnv(options.env) });
     let out = "";
     const timer = setTimeout(() => stopProgram(child), STATUS_TIMEOUT_MS);
     const done = (value: string | undefined): void => { clearTimeout(timer); resolve(value); };
-    child.stdin.on("error", () => undefined).end();
+    child.stdin.on("error", () => undefined).end(question);
     child.stderr.resume();
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => { out += chunk; });
     child.once("error", () => done(undefined));
@@ -158,6 +161,29 @@ async function status(options: ClaudeOptions): Promise<NativeStatus> {
   }
 }
 
+const WINDOWS = [["five_hour", 300], ["seven_day", 10_080], ["seven_day_opus", 10_080, "Opus"], ["seven_day_sonnet", 10_080, "Sonnet"]] as const;
+
+async function limits(options: ClaudeOptions): Promise<NativeLimits> {
+  const program = (options.program ?? (() => findProgram("claude")))();
+  const out = program === undefined ? undefined : await ask(program, [
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+    "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--tools", "",
+  ], options, `${JSON.stringify({ type: "control_request", request_id: "limits", request: { subtype: "get_usage", skip_behaviors: true } })}\n`);
+  const line = out?.split("\n").find((text) => text.includes('"control_response"'));
+  const said = (JSON.parse(line ?? "{}") as { response?: { response?: {
+    subscription_type?: string | null; rate_limits?: Record<string, { utilization?: number; resets_at?: string | null } | null>;
+  } } }).response?.response;
+  if (said?.rate_limits === undefined) throw nativeError("claude", "failed", "Claude Code did not say how much of the plan is left.");
+  const { rate_limits: rates, subscription_type: plan } = said;
+  return {
+    ...(plan ? { plan } : {}),
+    windows: WINDOWS.flatMap(([key, minutes, name]) => {
+      const { utilization, resets_at: resetsAt } = rates[key] ?? {};
+      return utilization === undefined ? [] : [{ minutes, usedPercent: utilization, ...(name ? { name } : {}), ...(resetsAt ? { resetsAt } : {}) }];
+    }),
+  };
+}
+
 export function createClaudeClient(options: ClaudeOptions = {}): NativeClient {
   return {
     id: "claude",
@@ -165,6 +191,7 @@ export function createClaudeClient(options: ClaudeOptions = {}): NativeClient {
     start: (request) => start(request, options),
     status: () => status(options),
     models: async () => MODELS,
+    limits: () => limits(options),
   };
 }
 

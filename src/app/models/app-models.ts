@@ -37,7 +37,7 @@ import {
 } from "../../llm/model-profiles.js";
 import { normalizeWindow, resolveContextWindow } from "../../session/context-window.js";
 import { getSession } from "../../session/index.js";
-import { currentRunScope, withRoutineOwned } from "../../tools/run-scope.js";
+import { currentRunScope } from "../../tools/run-scope.js";
 import { clientDisabled, loadClientSettings } from "../../llm/native/access.js";
 import { log } from "../../logger.js";
 import { NO_MODEL_CONFIGURED } from "../config.js";
@@ -298,8 +298,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     const chosen = modelForProfile(profile);
     for (const ref of [chosen.model, chosen.fallback]) {
       if (!ref || signal.aborted) continue;
-      // Nobody is waiting for this check, so it follows the permission of routines.
-      if ((await withRoutineOwned(true, () => streamOnce(createProviderFor(ref).model, signal))).ok) return true;
+      if ((await streamOnce(createProviderFor(ref).model, signal)).ok) return true;
     }
     return false;
   });

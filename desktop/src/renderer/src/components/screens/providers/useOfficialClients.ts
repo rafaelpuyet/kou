@@ -5,7 +5,7 @@ import { apiFor } from "../../../session/manager";
 export interface ClientsState {
   /** `undefined` until they load; empty when this instance does not offer them. */
   clients: OfficialClient[] | undefined;
-  change: (id: OfficialClient["id"], next: { enabled?: boolean; routines?: boolean }) => Promise<void>;
+  change: (id: OfficialClient["id"], next: { enabled: boolean }) => Promise<void>;
 }
 
 export function useOfficialClients(activeId: string): ClientsState {

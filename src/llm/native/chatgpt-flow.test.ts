@@ -31,6 +31,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   appendFileSync(here + "/log", line + "\\n");
   if (message.method === "initialize") send({ id: message.id, result: { userAgent: "kou/" + plan.version + " (test)" } });
   else if (message.method === "account/read") send({ id: message.id, result: { account: plan.account } });
+  else if (message.method === "account/rateLimits/read") send({ id: message.id, result: plan.limits });
   else if (message.method === "model/list") send({ id: message.id, result: { data: plan.models, nextCursor: null } });
   else if (message.method === "thread/start") send({ id: message.id, result: { thread: { id: "t" } } });
   else if (message.method === "thread/inject_items") {
@@ -141,11 +142,17 @@ describe("ChatGPT's client", () => {
     old.close();
   }));
 
-  it("reports the plan sign-in and the models it offers", () => withDir("kou-chatgpt-", async (dir) => {
+  it("reports the plan, what is left of it and the models it offers", () => withDir("kou-chatgpt-", async (dir) => {
     const models = [{ model: "example-model", hidden: false, inputModalities: ["text", "image"], supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "unknown" }] }, { model: "old", hidden: true }];
     const { client } = setup(dir, { account: { type: "chatgpt" }, models });
     assert.deepEqual(await client.status(), { installed: true, signedIn: true, version: "0.179.0" });
     assert.deepEqual(await client.models(), [{ id: "example-model", images: true, reasoningLevels: ["low"] }]);
+    const main = { limitId: "main", limitName: null, planType: "plus", primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1767225600 }, secondary: { usedPercent: 30, windowDurationMins: 10080, resetsAt: null } };
+    const extra = { ...main, limitName: "Extra", secondary: null };
+    assert.deepEqual(await setup(dir, { limits: { rateLimits: main, rateLimitsByLimitId: { main, extra } } }).client.limits(), { plan: "plus", windows: [
+      { usedPercent: 12, minutes: 300, resetsAt: "2026-01-01T00:00:00.000Z" }, { usedPercent: 30, minutes: 10080 },
+      { usedPercent: 12, name: "Extra", minutes: 300, resetsAt: "2026-01-01T00:00:00.000Z" },
+    ] });
     assert.equal((await setup(dir, { account: { type: "apiKey" } }).client.status()).signedIn, false);
   }));
 });

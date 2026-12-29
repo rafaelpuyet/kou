@@ -111,7 +111,6 @@ export interface OfficialClient {
   installed: boolean;
   signedIn: boolean;
   enabled: boolean;
-  routines: boolean;
 }
 
 export function parseOfficialClient(raw: unknown): OfficialClient | null {
@@ -122,6 +121,38 @@ export function parseOfficialClient(raw: unknown): OfficialClient | null {
     installed: json.installed === true,
     signedIn: json.signedIn === true,
     enabled: json.enabled === true,
-    routines: json.routines === true,
+  };
+}
+
+/** One of the periods a plan is limited by. */
+export interface PlanWindow {
+  minutes: number | null;
+  name: string | null;
+  usedPercent: number;
+  resetsAt: number | null;
+}
+
+export interface PlanLimits {
+  id: OfficialClient["id"];
+  plan: string | null;
+  /** `null` when the official app could not say. */
+  windows: PlanWindow[] | null;
+}
+
+export function parsePlanLimits(raw: unknown): PlanLimits | null {
+  const json = asObject(raw);
+  const client = parseOfficialClient(raw);
+  return client && {
+    id: client.id,
+    plan: str(json.plan) || null,
+    windows: Array.isArray(json.windows) ? json.windows.map(asObject).map((window) => {
+      const resetsAt = Date.parse(str(window.resetsAt));
+      return {
+        minutes: typeof window.minutes === "number" ? window.minutes : null,
+        name: str(window.name) || null,
+        usedPercent: num(window.usedPercent),
+        resetsAt: Number.isNaN(resetsAt) ? null : resetsAt,
+      };
+    }) : null,
   };
 }

@@ -56,6 +56,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, method, params } = message;
   if (method === undefined) asked.get(id)(message.result);
   else if (method === "initialize") send({ id, result: { authMethods: plan.methods.map((id) => ({ id })) } });
+  else if (method === "_x.ai/billing") send({ id, result: { config: { creditUsagePercent: 80, currentPeriod: { type: "USAGE_PERIOD_TYPE_WEEKLY", end: "2026-01-05T00:00:00Z" } }, subscription_tier: "Example" } });
   else if (method === "session/new") send({ id, result: { sessionId: "new", models } });
   else if (method === "session/load") {
     server = params.mcpServers[0];
@@ -181,6 +182,7 @@ describe("Grok", () => {
     const { client } = setup(dir, {});
     assert.deepEqual(await client.status(), { installed: true, signedIn: true });
     assert.deepEqual(await client.models(), [{ id: "example", images: true, reasoningLevels: ["low", "high"], context: 500000 }]);
+    assert.deepEqual(await client.limits(), { plan: "Example", windows: [{ usedPercent: 80, minutes: 10080, resetsAt: "2026-01-05T00:00:00Z" }] });
     assert.deepEqual(await setup(dir, { methods: ["grok.com"] }).client.status(), { installed: true, signedIn: false });
   }));
 });
