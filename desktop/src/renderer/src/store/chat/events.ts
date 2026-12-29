@@ -138,7 +138,7 @@ export function applyServerEvent(
     case "retry": {
       if (event.errorId !== null) {
         const errorId = event.errorId;
-        items = items.filter((item) => !(item.kind === "error" && item.id === errorId));
+        items = items.filter((item) => !(item.kind === "error" && item.id <= errorId));
       }
       break;
     }

@@ -17,6 +17,7 @@ import { useEmblem } from "../../SessionEmblem";
 import { buildTimelineRows } from "../helpers";
 import { groupFailureRows, groupToolRows } from "./rows";
 import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
+import { useLeavingError } from "./useLeavingError";
 
 export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<ChatTimelineHandle>) {
   const { activeId, sessionId, chat, searchQuery, activeMatchKey } = props;
@@ -213,11 +214,12 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
   };
 
   const hasQuery = searchQuery.trim().length > 0;
+  const { shown, leavingKey } = useLeavingError(chat.items, activeKey);
   const rows = useMemo(() => {
-    const grouped = groupToolRows(buildTimelineRows(chat.items));
+    const grouped = groupToolRows(buildTimelineRows(shown));
     // A search has to reach each failure on its own.
     return hasQuery ? grouped : groupFailureRows(grouped);
-  }, [chat.items, hasQuery]);
+  }, [shown, hasQuery]);
   const itemByKey = useMemo(
     () => new Map(chat.items.map((item) => [item.key, item])),
     [chat.items],
@@ -251,6 +253,7 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
     away,
     showNew,
     highlightKey,
+    leavingKey,
     jumpTo,
     beginLoadEarlier,
     handleScroll,

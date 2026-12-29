@@ -80,6 +80,18 @@ function callsFirst(items: TimelineItem[]): TimelineItem[] {
   return ordered;
 }
 
+/** A failure of the model is news until the conversation goes on: only the last one is left, and only at the end. */
+export function currentItems(items: TimelineItem[]): TimelineItem[] {
+  const isOutage = (item: TimelineItem) => item.kind === "assistant" && item.failure?.job === "";
+  // What a routine or a script reports is not a sign that the model answers again.
+  const isReport = (item: TimelineItem) =>
+    (item.kind === "assistant" && item.notice) || (item.kind === "tool" && item.outcome !== undefined);
+  const wentOn = items.findLastIndex((item) => item.kind !== "error" && !isReport(item));
+  const pending = items.slice(wentOn + 1);
+  const last = pending.findLast((item) => item.kind === "error") ?? pending.findLast(isOutage);
+  return items.filter((item) => item === last || (item.kind !== "error" && !isOutage(item)));
+}
+
 export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
   const rows: TimelineRow[] = [];
   let lastDay: string | null = null;

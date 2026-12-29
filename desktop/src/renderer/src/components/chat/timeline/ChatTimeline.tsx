@@ -36,6 +36,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
     away,
     showNew,
     highlightKey,
+    leavingKey,
     jumpTo,
     beginLoadEarlier,
     handleScroll,
@@ -177,6 +178,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                     active ? "is-search-active" : null,
                     highlightKey === item.key ? "is-jump-target" : null,
                     waits ? "is-waiting" : null,
+                    leavingKey === item.key ? "is-leaving" : null,
                   ]
                     .filter(Boolean)
                     .join(" ");
@@ -186,6 +188,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                       key={row.key}
                       className={className}
                       data-item-key={item.key}
+                      inert={leavingKey === item.key}
                       onDoubleClick={
                         selectable && !selectMode
                           ? (event) => {

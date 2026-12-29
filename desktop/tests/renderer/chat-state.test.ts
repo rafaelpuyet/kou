@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseHistoryPage,
-  parsePushEvent,
-} from "../../src/renderer/src/api/models";
+import { parseHistoryPage, parsePushEvent } from "../../src/renderer/src/api/models";
 import { groupFailureRows, groupToolRows } from "../../src/renderer/src/components/chat/ChatTimeline";
-import { buildTimelineRows, waitsForCall } from "../../src/renderer/src/components/chat/helpers";
+import { buildTimelineRows, currentItems, waitsForCall } from "../../src/renderer/src/components/chat/helpers";
 import { pendingActionCount, pendingActionKinds } from "../../src/renderer/src/lib/attention";
 import {
   applyServerEvent,
@@ -256,8 +253,11 @@ describe("chat item state", () => {
     const exhausted = parsePushEvent({ id: 4, kind: "notice", code: "routine.exhausted", params: { job: "digest" } });
     const quiet = parsePushEvent({ id: 5, kind: "error", code: "server", actions: ["model"] });
     const all = [exhausted, quiet].reduce((chat, event) => applyServerEvent(chat, event).chat, second.chat);
-    const rows = groupFailureRows(groupToolRows(buildTimelineRows(all.items))).filter((row) => row.type !== "day");
-    expect(rows).toMatchObject([{ type: "failures", failures: [{ id: 1 }, { id: 2 }, { id: 4 }, { id: 5 }] }]);
+    const rows = groupFailureRows(groupToolRows(buildTimelineRows(currentItems(all.items)))).filter((row) => row.type !== "day");
+    expect(rows).toMatchObject([
+      { type: "failures", failures: [{ id: 2 }, { id: 4 }] },
+      { type: "item", item: { kind: "error", id: 5 } },
+    ]);
     const own = groupFailureRows(buildTimelineRows(third.chat.items)).filter((row) => row.type !== "day");
     expect(own.at(-1)).toMatchObject({ type: "item", item: { kind: "error" } });
   });

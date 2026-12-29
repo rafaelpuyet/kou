@@ -210,13 +210,6 @@ export function noticeFailure(code: string, params: Record<string, unknown>): Pi
   return { failure: { job: text(params.job), reason: text(params.reason) } };
 }
 
-/** Something that failed on its own, with no message of the person to send again. */
-export function isBackgroundFailure(item: TimelineItem): item is AssistantMessageItem | ErrorItem {
-  if (item.kind === "assistant") return item.failure !== undefined;
-  if (item.kind !== "error" || item.userMessageId !== undefined) return false;
-  return !item.error.retryable && !item.error.actions.some((action) => action.toLowerCase() === "retry");
-}
-
 export function isRoutineNotice(kind: string, text: string, code = ""): boolean {
   if (kind !== "notice" || code !== "") return false;
   return !/^(?:Approval \S+:|\[call started by [^\]]+\]|the turn (?:was )?stopped)/.test(text);

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parsePushEvent } from "../../src/renderer/src/api/models";
+import { parseHistoryPage, parsePushEvent } from "../../src/renderer/src/api/models";
+import { ChatTimeline } from "../../src/renderer/src/components/chat/ChatTimeline";
 import { ApprovalRequest } from "../../src/renderer/src/components/chat/ApprovalRequest";
 import { SearchBar } from "../../src/renderer/src/components/chat/SearchBar";
 import { ErrorCard } from "../../src/renderer/src/components/chat/ErrorCard";
@@ -9,7 +10,7 @@ import { ChatHeader } from "../../src/renderer/src/components/chat/ChatHeader";
 import { ToolGroup } from "../../src/renderer/src/components/chat/TimelineItemView";
 import { TaskPicker } from "../../src/renderer/src/components/chat/TaskPicker";
 import { useSessionsStore } from "../../src/renderer/src/store/sessions";
-import type { ToolItem } from "../../src/renderer/src/store/chat";
+import { applyServerEvent, chatFromHistoryPage, emptyChat, prependHistoryPage, type InstanceChat, type ToolItem } from "../../src/renderer/src/store/chat";
 import type { TodoSummary } from "../../src/renderer/src/api/models";
 
 const todos = vi.hoisted(() => vi.fn());
@@ -278,4 +279,72 @@ it("tells who a permission is for apart from what it says, and keeps other calls
   rerender(<ApprovalRequest event={event({ path: "notes.md" })} />);
   expect(container.querySelector("dl")).toBeNull();
   expect(container.textContent).toContain("notes.md");
+});
+
+describe("failed replies", () => {
+  const timeline = (chat: InstanceChat) => (
+    <ChatTimeline
+      activeId="desk"
+      sessionId="s"
+      chat={{ ...chat, status: "ready" }}
+      searchQuery=""
+      activeMatchKey={null}
+      selectMode={false}
+      selectedKeys={new Set()}
+      onToggleSelect={() => undefined}
+      onSelectItem={() => undefined}
+      onOpenImage={() => undefined}
+      onReply={() => undefined}
+    />
+  );
+  const failure = (id: number, userMessageId?: number) => ({ id, kind: "error", code: "server", retryable: true, actions: ["retry", "model"], userMessageId });
+  const receive = (chat: InstanceChat, ...events: object[]) =>
+    events.reduce<InstanceChat>((current, event) => applyServerEvent(current, parsePushEvent(event)).chat, chat);
+  const history = (...messages: object[]) => parseHistoryPage({ messages, approvals: [], cursor: 9, before: null });
+  const errors = () => screen.queryAllByRole("button", { name: "Retry" }).length;
+
+  it("leaves with the next message, before the server answers, and comes back only if that one fails", async () => {
+    const failed = receive(emptyChat(), { id: 1, kind: "user", text: "hi" }, failure(2, 1));
+    const view = render(timeline(failed));
+    expect(errors()).toBe(1);
+    const sent: InstanceChat = {
+      ...failed,
+      items: [...failed.items, { kind: "user", key: "local-1", id: 0, text: "again", at: 3, attachments: [], status: "sending" } as never],
+    };
+    view.rerender(timeline(sent));
+    await waitFor(() => expect(view.container.querySelector(".error-card")).toBeNull());
+    expect(screen.getByText("again")).toBeTruthy();
+    view.rerender(timeline(receive(failed, { id: 3, kind: "user", text: "again" }, failure(4, 3))));
+    expect(view.container.querySelectorAll(".error-card")).toHaveLength(1);
+    expect(view.container.querySelector('[data-item-key="e-4"] .error-card')).toBeTruthy();
+  });
+
+  it("shows one after two failures in a row, and none of them while it retries", () => {
+    const twice = receive(emptyChat(), { id: 1, kind: "user", text: "hi" }, failure(2, 1), failure(3, 1));
+    const view = render(timeline(twice));
+    expect(errors()).toBe(1);
+    view.unmount();
+    render(timeline(receive(twice, { id: 4, kind: "retry", errorId: 3 })));
+    expect(errors()).toBe(0);
+  });
+
+  it("tells the same from history, also with older pages", () => {
+    const answered = chatFromHistoryPage(
+      history({ id: 5, kind: "user", text: "two" }, failure(6, 5), { id: 7, kind: "message", role: "assistant", text: "here it is" }),
+      emptyChat(),
+    );
+    const view = render(timeline(answered));
+    expect(errors()).toBe(0);
+    view.rerender(timeline(prependHistoryPage(answered, history({ id: 1, kind: "user", text: "one" }, failure(2, 1)))));
+    expect(screen.getByText("one")).toBeTruthy();
+    expect(errors()).toBe(0);
+  });
+
+  it("stays while only a routine reports, and keeps what the routine said", () => {
+    const chat = receive(emptyChat(), { id: 1, kind: "user", text: "hi" }, failure(2, 1), { id: 3, kind: "notice", code: "routine.exhausted", params: { job: "digest" } });
+    const view = render(timeline(chat));
+    expect(errors()).toBe(1);
+    view.rerender(timeline(receive(chat, { id: 4, kind: "message", role: "assistant", text: "back" })));
+    expect(screen.getByText(/digest/)).toBeTruthy();
+  });
 });

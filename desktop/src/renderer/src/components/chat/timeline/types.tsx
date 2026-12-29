@@ -1,4 +1,4 @@
-import type { AssistantMessageItem, ErrorItem, InstanceChat, ToolItem } from "../../../store/chat";
+import type { AssistantMessageItem, InstanceChat, ToolItem } from "../../../store/chat";
 import type { ReplyTarget, TimelineItemRow, TimelineRow } from "../helpers";
 import type { OpenImageHandler } from "../media/types";
 
@@ -6,7 +6,7 @@ export type RenderRow =
   | Exclude<TimelineRow, TimelineItemRow>
   | TimelineItemRow
   | { type: "tools"; key: string; tools: ToolItem[] }
-  | { type: "failures"; key: string; failures: (AssistantMessageItem | ErrorItem)[] };
+  | { type: "failures"; key: string; failures: AssistantMessageItem[] };
 
 export interface ChatTimelineHandle {
   scrollToBottom: () => void;

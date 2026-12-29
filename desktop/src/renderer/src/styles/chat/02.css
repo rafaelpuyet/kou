@@ -67,6 +67,26 @@
   position: relative;
 }
 
+.chat-item.is-leaving {
+  display: grid;
+  animation: error-leave 0.18s ease forwards;
+}
+
+.chat-item.is-leaving > * {
+  min-height: 0;
+  margin-block: 0;
+  overflow: hidden;
+}
+
+@keyframes error-leave {
+  from { grid-template-rows: 1fr; }
+  to { grid-template-rows: 0fr; margin-block: 0; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-item.is-leaving { display: none; }
+}
+
 .bubble-row {
   display: flex;
   align-items: center;

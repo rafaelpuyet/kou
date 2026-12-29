@@ -27,6 +27,7 @@ export {
 export {
   bubbleSide,
   buildTimelineRows,
+  currentItems,
   isPlainMessage,
   isRichText,
   isSelectableItem,
