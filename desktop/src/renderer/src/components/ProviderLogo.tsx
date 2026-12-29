@@ -32,6 +32,7 @@ const ALIASES: Record<string, ProviderLogoKind> = {
   "oc-go": "opencode",
   google: "gemini",
   gemini: "gemini",
+  antigravity: "gemini",
   deepseek: "deepseek",
   openrouter: "openrouter",
   nvidia: "nvidia",

@@ -107,7 +107,7 @@ export function parseConnectorImport(raw: unknown): ConnectorImport {
 
 /** An official app installed where the server runs, which lends the person's plan. */
 export interface OfficialClient {
-  id: "claude" | "chatgpt";
+  id: "claude" | "chatgpt" | "antigravity";
   installed: boolean;
   signedIn: boolean;
   enabled: boolean;
@@ -116,7 +116,7 @@ export interface OfficialClient {
 
 export function parseOfficialClient(raw: unknown): OfficialClient | null {
   const json = asObject(raw);
-  if (json.id !== "claude" && json.id !== "chatgpt") return null;
+  if (json.id !== "claude" && json.id !== "chatgpt" && json.id !== "antigravity") return null;
   return {
     id: json.id,
     installed: json.installed === true,

@@ -5,8 +5,10 @@ import { useI18n } from "../../../i18n";
 import { ProviderLogo } from "../../ProviderLogo";
 import type { Translate } from "../helpers";
 
-const APPS = { claude: "Claude Code", chatgpt: "Codex" } as const;
-const PLANS = { claude: "settings.planClaude", chatgpt: "settings.planChatgpt" } as const;
+const APPS = { claude: "Claude Code", chatgpt: "Codex", antigravity: "Antigravity" } as const;
+const PLANS = { claude: "settings.planClaude", chatgpt: "settings.planChatgpt", antigravity: "settings.planAntigravity" } as const;
+/** What the person should know before Kou uses the plan. */
+const NOTICES = { claude: "settings.planClaudeNotice", chatgpt: null, antigravity: "settings.planAntigravityNotice" } as const;
 
 export function planName(id: OfficialClient["id"], t: Translate): string {
   return t(PLANS[id]);
@@ -36,11 +38,10 @@ export function PlanList({
   onUse: (id: OfficialClient["id"]) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<OfficialClient["id"] | null>(null);
   const [busy, setBusy] = useState<OfficialClient["id"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const claude = useRef<HTMLButtonElement>(null);
   const blocked = disabled || busy !== null;
 
   useEffect(() => {
@@ -48,8 +49,9 @@ export function PlanList({
   }, [asking]);
 
   function closeConfirm() {
-    setAsking(false);
-    requestAnimationFrame(() => claude.current?.focus());
+    const id = asking;
+    setAsking(null);
+    requestAnimationFrame(() => document.getElementById(`plan-use-${id}`)?.focus());
   }
 
   async function use(client: OfficialClient) {
@@ -73,7 +75,8 @@ export function PlanList({
         {clients.map((client) => {
           const name = planName(client.id, t);
           const problem = planProblem(client, t);
-          const confirming = asking && client.id === "claude";
+          const notice = NOTICES[client.id];
+          const confirming = notice !== null && asking === client.id;
           return (
             <div key={client.id} className="option-row plan-row">
               <ProviderLogo provider={client.id} />
@@ -85,11 +88,10 @@ export function PlanList({
                 <button
                   type="button"
                   id={`plan-use-${client.id}`}
-                  ref={client.id === "claude" ? claude : undefined}
                   className="btn btn-soft btn-sm"
                   aria-labelledby={`plan-use-${client.id} plan-${client.id}`}
                   disabled={blocked}
-                  onClick={() => (client.id === "claude" ? setAsking(true) : void use(client))}
+                  onClick={() => (notice === null ? void use(client) : setAsking(client.id))}
                 >
                   {busy === client.id && <span className="spinner" aria-hidden="true" />}
                   {t("settings.planUse")}
@@ -103,7 +105,7 @@ export function PlanList({
                   }}
                 >
                   <legend className="sr-only">{name}</legend>
-                  <span>{t("settings.planClaudeNotice")}</span>
+                  <span>{t(notice)}</span>
                   <div className="profile-row">
                     <button type="button" ref={cancel} className="btn btn-ghost btn-sm" disabled={blocked} onClick={closeConfirm}>
                       {t("common.cancel")}

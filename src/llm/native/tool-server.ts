@@ -1,4 +1,4 @@
-// Offers the harness tools to one Claude Code run over MCP on the loopback interface.
+// Offers the harness tools to one run of a client over MCP on the loopback interface.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -52,7 +52,7 @@ interface Answer {
   resolve: (output: LanguageModelV4ToolResultOutput) => void;
 }
 
-export interface ClaudeTools {
+export interface ToolServer {
   url: string;
   token: string;
   config: (tokenVariable: string) => string;
@@ -62,7 +62,11 @@ export interface ClaudeTools {
   close: () => void;
 }
 
-export async function serveTools(tools: LanguageModelV4FunctionTool[]): Promise<ClaudeTools> {
+/** `onCall` names a call of a client that does not send its id along. */
+export async function serveTools(
+  tools: LanguageModelV4FunctionTool[],
+  onCall?: (name: string, input: unknown) => string | undefined,
+): Promise<ToolServer> {
   const token = randomBytes(32).toString("base64url");
   const expected = Buffer.from(`Bearer ${token}`);
   const names = new Map(tools.map((tool) => [clientToolName(tool.name), tool.name]));
@@ -86,7 +90,8 @@ export async function serveTools(tools: LanguageModelV4FunctionTool[]): Promise<
   };
 
   const callTool = async (id: unknown, params: Record<string, unknown>, res: ServerResponse): Promise<void> => {
-    const callId = (params["_meta"] as Record<string, unknown> | undefined)?.["claudecode/toolUseId"];
+    const callId = (params["_meta"] as Record<string, unknown> | undefined)?.["claudecode/toolUseId"]
+      ?? onCall?.(String(params["name"]), params["arguments"] ?? {});
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
     const send = (message: object): void => { res.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", ...message })}\n\n`); };
     if (typeof callId !== "string") {

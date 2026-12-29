@@ -1,8 +1,9 @@
+import { antigravityClient } from "./antigravity.js";
 import { chatgptClient } from "./chatgpt.js";
 import { claudeClient } from "./claude.js";
 import type { NativeClient } from "./client.js";
 
-let clients: readonly NativeClient[] = [claudeClient, chatgptClient];
+let clients: readonly NativeClient[] = [claudeClient, chatgptClient, antigravityClient];
 
 export function officialClients(): readonly NativeClient[] {
   return clients;

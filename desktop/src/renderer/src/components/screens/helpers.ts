@@ -38,6 +38,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
   chatgpt: "ChatGPT",
   claude: "Claude",
+  antigravity: "Antigravity",
   codex: "Codex",
   deepseek: "DeepSeek",
   google: "Google",

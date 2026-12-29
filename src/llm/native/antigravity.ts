@@ -1,0 +1,257 @@
+// Google's plan through the Antigravity the person installed and signed in to. It runs its own loop, unmodified.
+import { randomUUID } from "node:crypto";
+import type { LanguageModelV4Usage } from "@ai-sdk/provider";
+import { processEnv } from "../../env.js";
+import { childEnv } from "../../tools/context/context-env.js";
+import { AGENT, createHome } from "./antigravity-home.js";
+import { promptOf } from "./antigravity-prompt.js";
+import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
+import { EventQueue } from "./event-queue.js";
+import { findProgram, startProgram } from "./process.js";
+import { ProgramRpc, type RpcMessage } from "./rpc.js";
+import { serveTools, type ToolServer } from "./tool-server.js";
+
+const QUESTION_MS = 20_000;
+const READY_MS = 15_000;
+const LEVELS = ["low", "medium", "high", "xhigh"];
+const LEVEL = /-(low|medium|high|xhigh)$/;
+const OWN_TOOL = `mcp_${AGENT}_`;
+/** What the client keeps for itself in a restricted agent: they reach nothing but the harness. */
+const INERT = new Set(["manage_task", "list_resources", "read_resource"]);
+/** Only its unrestricted agent offers it. */
+const UNRESTRICTED = "goal";
+const KEPT = ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"];
+const SETTINGS = { AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_CLI_MODEL_API_MAX_RETRIES: "0" };
+
+export interface AntigravityOptions {
+  program?: string;
+}
+
+const failure = (kind: NativeFailure, message: string): Error => nativeError("antigravity", kind, message);
+
+type Update = { sessionUpdate?: string } & Record<string, unknown>;
+type Tokens = Partial<Record<"inputTokens" | "outputTokens" | "cachedReadTokens" | "cachedWriteTokens" | "thoughtTokens", number>>;
+
+/** The client counts the whole turn; each model call reports what it added. */
+function usageBetween(before: Tokens, after: Tokens): LanguageModelV4Usage {
+  const [noCache, output, cacheRead, cacheWrite, reasoning] = (["inputTokens", "outputTokens", "cachedReadTokens", "cachedWriteTokens", "thoughtTokens"] as const)
+    .map((key) => Math.max(0, (after[key] ?? 0) - (before[key] ?? 0))) as [number, number, number, number, number];
+  return {
+    inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite },
+    outputTokens: { total: output, text: Math.max(0, output - reasoning), reasoning },
+  };
+}
+
+/** The client writes its failures as if the model had said them. */
+function failureIn(text: string): Error | undefined {
+  if (!/^\s*⚠ agent executor error:/.test(text)) return undefined;
+  const status = Number(/\b(?:error|code|status)\W{0,3}([45]\d\d)\b/i.exec(text.replace("executor error", ""))?.[1] ?? 0);
+  let kind: NativeFailure = "failed";
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)) kind = "limit";
+  else if (status === 401 || /UNAUTHENTICATED/.test(text)) kind = "signed-out";
+  else if (status >= 500) kind = "overloaded";
+  else if (status >= 400) kind = "not-allowed";
+  return failure(kind, `Antigravity could not answer${status > 0 ? ` (${status})` : ""}.`);
+}
+
+interface Opened {
+  sessionId: string;
+  models: string[];
+  /** The account has a plan. */
+  plan: boolean;
+}
+
+/** One running client with its private configuration. */
+class AntigravityProgram {
+  readonly rpc: ProgramRpc;
+  private readonly folder;
+
+  constructor(program: string, system: string, tools: { server: ToolServer; names: string[] } | undefined,
+    onMessage: (message: RpcMessage) => void, onEnd: (error: Error) => void) {
+    const folder = createHome(system, tools);
+    this.folder = folder;
+    const env = processEnv();
+    const child = startProgram(program, [
+      "acp", "--gemini-dir", folder.home, "--agent", AGENT, "--process-per-session", "--disable-telemetry", "--include-default-customizations=false",
+    ], { cwd: folder.work, env: childEnv({ ...Object.fromEntries(KEPT.map((name) => [name, env[name]])), ...SETTINGS }) });
+    child.on("error", folder.remove);
+    child.on("close", folder.remove);
+    this.rpc = new ProgramRpc(child, {
+      client: "antigravity", label: "Antigravity", envelope: { jsonrpc: "2.0" }, codes: { [-32000]: "signed-out" }, onMessage, onEnd,
+    });
+  }
+
+  async open(): Promise<Opened> {
+    await this.rpc.call("initialize", { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: "kou", title: "Kou", version: "1" } });
+    const { sessionId, models, _meta } = await this.rpc.call("session/new", { cwd: this.folder.work, mcpServers: [] }) as {
+      sessionId: string; models?: { availableModels?: Array<{ modelId: string }> }; _meta?: { antigravity?: { tier?: unknown } };
+    };
+    return { sessionId, models: (models?.availableModels ?? []).map(({ modelId }) => modelId), plan: _meta?.antigravity?.tier !== undefined };
+  }
+}
+
+class AntigravitySession implements NativeSession {
+  private readonly events = new EventQueue();
+  private program: AntigravityProgram | undefined;
+  private server: ToolServer | undefined;
+  private seen: Tokens = {};
+  private reported: Tokens = {};
+  private ready!: (commands: string[]) => void;
+  private readonly commands = new Promise<string[]>((resolve) => { this.ready = resolve; });
+  private closed = false;
+
+  constructor(request: NativeRequest, options: AntigravityOptions) {
+    this.run(request, options).catch((error: unknown) => this.fail((error as { statusCode?: number }).statusCode !== undefined
+      ? error as Error : failure("failed", "Antigravity could not be prepared.")));
+  }
+
+  private async run(request: NativeRequest, options: AntigravityOptions): Promise<void> {
+    const path = options.program ?? findProgram("agy");
+    if (path === undefined) throw failure("missing", "Antigravity is not installed.");
+    const names = request.tools.map((tool) => tool.name);
+    const server = names.length > 0 ? await serveTools(request.tools, (name, input) => this.called(names, name, input)) : undefined;
+    this.server = server;
+    if (this.closed) { server?.close(); return; }
+    this.program = new AntigravityProgram(path, request.system, server && { server, names }, (message) => this.receive(message), (error) => this.fail(error));
+    const { rpc } = this.program;
+    const { sessionId, models, plan } = await this.program.open();
+    if (models.length === 0) throw plan ? failure("failed", "Antigravity did not list its models.") : failure("signed-out", "Antigravity is not signed in.");
+    const late = setTimeout(() => this.ready([UNRESTRICTED]), READY_MS);
+    const commands = await this.commands;
+    clearTimeout(late);
+    // Without its restrictions the client would use its own tools on this computer.
+    if (commands.includes(UNRESTRICTED)) throw failure("missing", "This version of Antigravity cannot be limited to Kou's tools.");
+    await rpc.call("session/set_model", { sessionId, modelId: modelFor(models, request) });
+    const { stopReason } = await rpc.call("session/prompt", { sessionId, prompt: promptOf(request.messages) });
+    this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
+  }
+
+  /** One tool at a time: the client asks for the next once it has this result. */
+  private called(names: string[], name: string, input: unknown): string | undefined {
+    if (this.closed || !names.includes(name)) return undefined;
+    const id = `call_${randomUUID()}`;
+    this.events.push({ type: "tool-call", id, name, input: JSON.stringify(input) });
+    this.finish("tool-calls");
+    return id;
+  }
+
+  private receive({ id, method, params = {} }: RpcMessage): void {
+    if (id !== undefined) {
+      const name = String((params["toolCall"] as { name?: unknown } | undefined)?.name);
+      this.program?.rpc.send(method === "session/request_permission"
+        ? { id, result: { outcome: { outcome: "selected", optionId: name.startsWith(OWN_TOOL) ? "allow" : "deny" } } }
+        : { id, error: { code: -32601, message: "Not available here." } });
+      return;
+    }
+    if (method === "session/update") this.update(params["update"] as Update);
+  }
+
+  private update(update: Update): void {
+    const kind = update.sessionUpdate;
+    if (kind === "agent_message_chunk" || kind === "agent_thought_chunk") {
+      const text = String((update["content"] as { text?: unknown } | undefined)?.text ?? "");
+      const failed = kind === "agent_message_chunk" ? failureIn(text) : undefined;
+      if (failed !== undefined) this.fail(failed);
+      else this.events.write(kind === "agent_thought_chunk", String(update["messageId"]), text);
+    } else if (kind === "usage_update") {
+      this.seen = (update["_meta"] as { antigravity?: { turnUsage?: Tokens } } | undefined)?.antigravity?.turnUsage ?? this.seen;
+    } else if (kind === "available_commands_update") {
+      this.ready((update["availableCommands"] as Array<{ name: string }>).map(({ name }) => name));
+    } else if (kind === "tool_call" || kind === "tool_call_update") {
+      const name = String(update["name"]);
+      if (!name.startsWith(OWN_TOOL) && !INERT.has(name) && update["status"] !== "failed") {
+        this.fail(failure("missing", "Antigravity tried to use a tool that is not Kou's."));
+      }
+    }
+  }
+
+  private finish(reason: "stop" | "tool-calls" | "length" | "content-filter"): void {
+    const added = this.seen !== this.reported;
+    this.events.push({ type: "finish", reason, ...(added ? { usage: usageBetween(this.reported, this.seen) } : {}) });
+    this.reported = this.seen;
+  }
+
+  private fail(error: Error): void {
+    this.events.push(error);
+    this.stop();
+  }
+
+  private stop(): void {
+    this.program?.rpc.close();
+    this.server?.close();
+  }
+
+  read(): AsyncIterable<NativeEvent> {
+    return this.events.read();
+  }
+
+  answer(results: NativeToolResult[]): void {
+    this.server?.answer(results);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.stop();
+    this.events.close();
+  }
+}
+
+/** The client names each level of thinking as a model of its own. */
+function modelFor(models: string[], { model, reasoning }: NativeRequest): string {
+  const levels = LEVELS.filter((level) => models.includes(`${model}-${level}`));
+  if (levels.length === 0) {
+    if (models.includes(model)) return model;
+    throw failure("not-allowed", "This Google plan does not offer the model.");
+  }
+  const wanted = reasoning === undefined || reasoning === "provider-default" ? "medium" : reasoning;
+  return `${model}-${levels.includes(wanted) ? wanted : LEVELS.includes(wanted) ? levels.at(-1) : levels[0]}`;
+}
+
+function modelsOf(ids: string[]): NativeModel[] {
+  const found = new Map<string, string[]>();
+  for (const id of ids) {
+    const level = LEVEL.exec(id)?.[1];
+    const base = level === undefined ? id : id.slice(0, -level.length - 1);
+    found.set(base, [...found.get(base) ?? [], ...(level === undefined ? [] : [level])]);
+  }
+  return [...found].map(([id, levels]) => ({
+    id, images: true, reasoningLevels: LEVELS.filter((level) => levels.includes(level)), ...(id.startsWith("gemini-") ? { context: 1_048_576 } : {}),
+  }));
+}
+
+/** Opens the client only to ask what the account offers: no model is called. */
+async function ask(path: string): Promise<Opened> {
+  const program = new AntigravityProgram(path, "", undefined, () => undefined, () => undefined);
+  const late = setTimeout(() => program.rpc.close(), QUESTION_MS);
+  try {
+    return await program.open();
+  } finally {
+    clearTimeout(late);
+    program.rpc.close();
+  }
+}
+
+export function createAntigravityClient(options: AntigravityOptions = {}): NativeClient {
+  const path = (): string | undefined => options.program ?? findProgram("agy");
+  return {
+    id: "antigravity",
+    label: "Antigravity",
+    start: (request) => new AntigravitySession(request, options),
+    async status(): Promise<NativeStatus> {
+      const program = path();
+      if (program === undefined) return { installed: false, signedIn: false };
+      try {
+        return { installed: true, signedIn: (await ask(program)).plan };
+      } catch {
+        return { installed: true, signedIn: false };
+      }
+    },
+    async models(): Promise<NativeModel[]> {
+      const program = path();
+      return program === undefined ? [] : modelsOf((await ask(program)).models);
+    },
+  };
+}
+
+export const antigravityClient = createAntigravityClient();

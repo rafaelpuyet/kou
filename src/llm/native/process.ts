@@ -1,8 +1,10 @@
 // Finds and runs an official client installed on this machine, never through a shell.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, dirname, extname, isAbsolute, join } from "node:path";
 import { processEnv } from "../../env.js";
+import type { NativeClientId } from "./client.js";
 
 const WINDOWS = process.platform === "win32";
 /** What a launcher written by npm for Windows runs. */
@@ -61,4 +63,31 @@ export function stopProgram(child: ChildProcessWithoutNullStreams): void {
   } catch {
     child.kill("SIGKILL");
   }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+const folders = new Map<NativeClientId, string>();
+
+/** One private folder per client and process, so the path a model reads stays the same between turns. */
+export function privateFolder(client: NativeClientId): string {
+  const known = folders.get(client);
+  if (known !== undefined) return known;
+  const prefix = `kou-${client}-`;
+  for (const name of readdirSync(tmpdir())) {
+    const pid = name.startsWith(prefix) ? Number.parseInt(name.slice(prefix.length), 10) : Number.NaN;
+    if (Number.isNaN(pid) || alive(pid)) continue;
+    try { rmSync(join(tmpdir(), name), { recursive: true, force: true }); } catch { /* a later start tries again */ }
+  }
+  const created = mkdtempSync(join(tmpdir(), `${prefix}${process.pid}-`));
+  process.once("exit", () => { try { rmSync(created, { recursive: true, force: true }); } catch { /* the next start removes it */ } });
+  folders.set(client, created);
+  return created;
 }

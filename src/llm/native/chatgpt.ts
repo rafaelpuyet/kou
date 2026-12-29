@@ -1,10 +1,12 @@
 // ChatGPT's plan through the official client the person installed and signed in to.
 import type { LanguageModelV4Usage } from "@ai-sdk/provider";
 import { historyItems, splitTurn, toolAnswer } from "./chatgpt-history.js";
-import { ChatgptRpc, failure, type RpcMessage } from "./chatgpt-rpc.js";
+import { ChatgptRpc, failure } from "./chatgpt-rpc.js";
 import type { NativeClient, NativeEvent, NativeFailure, NativeModel, NativeRequest, NativeSession, NativeStatus, NativeToolResult } from "./client.js";
 import { MODEL_REASONING_LEVELS } from "../model-profiles.js";
+import { EventQueue } from "./event-queue.js";
 import { findProgram } from "./process.js";
+import type { RpcMessage } from "./rpc.js";
 
 /** Older versions ignore `isolatedDynamicTools` and would show their own tools to the model. */
 const MIN_VERSION = [0, 179, 0] as const;
@@ -50,8 +52,7 @@ function usageOf(counts: Counts): LanguageModelV4Usage {
 }
 
 class ChatgptSession implements NativeSession {
-  private readonly queue: Array<NativeEvent | Error> = [];
-  private wake: (() => void) | undefined;
+  private readonly events = new EventQueue();
   private readonly names: Set<string>;
   /** Requests of the client that wait for the harness, and answers that came before their request. */
   private readonly asked = new Map<string, number | string>();
@@ -59,19 +60,18 @@ class ChatgptSession implements NativeSession {
   private turn: string | undefined;
   private calls = 0;
   private counts: Counts | undefined;
-  private block: { reasoning: boolean; id: string } | undefined;
   private rpc: ChatgptRpc | undefined;
   private closed = false;
 
   constructor(request: NativeRequest, options: ChatgptOptions) {
     this.names = new Set(request.tools.map((tool) => tool.name));
-    void this.run(request, options).catch((error: unknown) => this.push(error instanceof Error ? error : new Error(String(error))));
+    void this.run(request, options).catch((error: unknown) => this.events.push(error instanceof Error ? error : new Error(String(error))));
   }
 
   private async run(request: NativeRequest, options: ChatgptOptions): Promise<void> {
     const program = options.program ?? findProgram("codex");
     if (program === undefined) throw failure("missing", "ChatGPT's client is not installed.");
-    const rpc = new ChatgptRpc(program, options, (message) => this.receive(message), (error) => this.push(error));
+    const rpc = new ChatgptRpc(program, options, (message) => this.receive(message), (error) => this.events.push(error));
     this.rpc = rpc;
     if (!supported(await rpc.open())) throw failure("missing", "ChatGPT's client needs an update.");
     const started = await rpc.call("thread/start", {
@@ -94,18 +94,6 @@ class ChatgptSession implements NativeSession {
     await rpc.call("turn/start", { threadId, input, summary: "auto", ...(effort === undefined ? {} : { effort }) });
   }
 
-  private push(event: NativeEvent | Error): void {
-    this.queue.push(event);
-    this.wake?.();
-  }
-
-  private write(reasoning: boolean, id: string, delta: string): void {
-    if (delta === "") return;
-    const gap = this.block?.reasoning === reasoning && this.block.id !== id ? "\n\n" : "";
-    this.block = { reasoning, id };
-    this.push({ type: reasoning ? "reasoning" : "text", delta: gap + delta });
-  }
-
   private receive({ id, method, params = {} }: RpcMessage): void {
     if (id !== undefined) {
       if (method === "item/tool/call") {
@@ -117,15 +105,15 @@ class ChatgptSession implements NativeSession {
     if (method === "turn/started") this.turn = (params["turn"] as { id: string }).id;
     // The client announces the injected history as if it were new: taking it would run old calls again.
     else if (method?.startsWith("raw") && (this.turn === undefined || params["turnId"] !== this.turn)) return;
-    else if (method === "item/agentMessage/delta") this.write(false, String(params["itemId"]), String(params["delta"]));
-    else if (method === "item/reasoning/summaryTextDelta") this.write(true, `${params["itemId"]}:${params["summaryIndex"]}`, String(params["delta"]));
-    else if (method === "item/reasoning/textDelta") this.write(true, `${params["itemId"]}:text`, String(params["delta"]));
+    else if (method === "item/agentMessage/delta") this.events.write(false, String(params["itemId"]), String(params["delta"]));
+    else if (method === "item/reasoning/summaryTextDelta") this.events.write(true, `${params["itemId"]}:${params["summaryIndex"]}`, String(params["delta"]));
+    else if (method === "item/reasoning/textDelta") this.events.write(true, `${params["itemId"]}:text`, String(params["delta"]));
     else if (method === "rawResponseItem/completed") this.callOf(params["item"] as Record<string, unknown>);
     else if (method === "rawResponse/completed") this.endOfCall(params["usage"] as Counts | null);
     else if (method === "turn/completed") {
       const turn = params["turn"] as { status: string; error: { codexErrorInfo?: unknown } | null };
       if (turn.status === "completed") this.finish("stop");
-      else this.push(turnFailure(turn.error));
+      else this.events.push(turnFailure(turn.error));
     }
   }
 
@@ -133,7 +121,7 @@ class ChatgptSession implements NativeSession {
     const name = String(item["name"]);
     if (item["type"] !== "function_call" || !this.names.has(name)) return;
     this.calls += 1;
-    this.push({ type: "tool-call", id: String(item["call_id"]), name, input: String(item["arguments"]) });
+    this.events.push({ type: "tool-call", id: String(item["call_id"]), name, input: String(item["arguments"]) });
   }
 
   /** The model call is over: from here no more tool calls can join this step. */
@@ -148,23 +136,13 @@ class ChatgptSession implements NativeSession {
   }
 
   private finish(reason: "stop" | "tool-calls"): void {
-    this.push({ type: "finish", reason, ...(this.counts === undefined ? {} : { usage: usageOf(this.counts) }) });
+    this.events.push({ type: "finish", reason, ...(this.counts === undefined ? {} : { usage: usageOf(this.counts) }) });
     this.calls = 0;
     this.counts = undefined;
-    this.block = undefined;
   }
 
-  async *read(): AsyncGenerator<NativeEvent> {
-    while (!this.closed) {
-      const event = this.queue.shift();
-      if (event === undefined) {
-        await new Promise<void>((resolve) => { this.wake = resolve; });
-        continue;
-      }
-      if (event instanceof Error) throw event;
-      yield event;
-      if (event.type === "finish") return;
-    }
+  read(): AsyncGenerator<NativeEvent> {
+    return this.events.read();
   }
 
   answer(results: NativeToolResult[]): void {
@@ -186,7 +164,7 @@ class ChatgptSession implements NativeSession {
     if (this.closed) return;
     this.closed = true;
     this.rpc?.close();
-    this.wake?.();
+    this.events.close();
   }
 }
 

@@ -4,6 +4,7 @@ import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { writeFileAtomicSync } from "../../atomic.js";
 import { readJsonObject, readJsonObjectToUpdate } from "../../storage/json-object.js";
 import { isRoutineRun } from "../../tools/run-scope.js";
+import { keepInstallation } from "./antigravity-home.js";
 import { nativeError, type NativeClient, type NativeClientId, type NativeModel, type NativeSession, type NativeStatus } from "./client.js";
 import { nativeModel } from "./model.js";
 import { officialClient } from "./registry.js";
@@ -26,14 +27,15 @@ const recordOf = (value: unknown): Record<string, unknown> =>
 
 export function loadClientSettings(dataDir: string): void {
   stored = readJsonObject(pathOf(dataDir)) ?? {};
+  keepInstallation(dataDir);
 }
 
 export function clientSettings(id: NativeClientId): ClientSettings {
   const saved = recordOf(Object.hasOwn(stored, id) ? stored[id] : undefined);
   return {
     enabled: saved["enabled"] === true,
-    // Unattended use of the Claude plan is the person's own decision.
-    routines: typeof saved["routines"] === "boolean" ? saved["routines"] : id !== "claude",
+    // Unattended use of the Claude plan is the person's own decision; Antigravity's terms leave none.
+    routines: id !== "antigravity" && (typeof saved["routines"] === "boolean" ? saved["routines"] : id !== "claude"),
   };
 }
 

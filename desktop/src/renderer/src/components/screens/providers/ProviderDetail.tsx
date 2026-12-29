@@ -132,7 +132,7 @@ export function ProviderDetail({
           <small>{providerLine(provider, t, plan)}</small>
         </div>
       </div>
-      {plan && (
+      {plan && plan.id !== "antigravity" && (
         <div className="provider-routines">
           <SwitchRow
             id="plan-routines"

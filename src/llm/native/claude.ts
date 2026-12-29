@@ -1,19 +1,17 @@
 // Runs the Claude Code installed on this machine, unmodified and with the plan the person signed in with.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { APICallError } from "@ai-sdk/provider";
 import { childEnv } from "../../tools/context/context-env.js";
 import { ClaudeStream } from "./claude-stream.js";
 import { claudeTurns, splitTurns, transcriptOf } from "./claude-history.js";
-import { clientToolName, serveTools, type ClaudeTools } from "./claude-tools.js";
 import { nativeError, type NativeClient, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus } from "./client.js";
-import { findProgram, startProgram, stopProgram } from "./process.js";
+import { findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
+import { clientToolName, serveTools, type ToolServer } from "./tool-server.js";
 
-const FOLDER = "kou-claude-";
 const TOKEN_VARIABLE = "KOU_TOOLS_TOKEN";
 const STATUS_TIMEOUT_MS = 15_000;
 const LEVELS = ["low", "medium", "high", "xhigh"];
@@ -55,36 +53,10 @@ function clientEnv(extra: Record<string, string> = {}): Record<string, string> {
   return { ...Object.fromEntries([...base, ...kept]), ...SETTINGS, ...extra };
 }
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
-let folder: string | undefined;
-
-/** One private folder per process, so the path the model reads stays the same between turns. */
-function privateFolder(): string {
-  if (folder !== undefined) return folder;
-  for (const name of readdirSync(tmpdir())) {
-    const pid = name.startsWith(FOLDER) ? Number.parseInt(name.slice(FOLDER.length), 10) : Number.NaN;
-    if (Number.isNaN(pid) || alive(pid)) continue;
-    try { rmSync(join(tmpdir(), name), { recursive: true, force: true }); } catch { /* a later start tries again */ }
-  }
-  const created = mkdtempSync(join(tmpdir(), `${FOLDER}${process.pid}-`));
-  mkdirSync(join(created, "work"));
-  process.once("exit", () => { try { rmSync(created, { recursive: true, force: true }); } catch { /* the next start removes it */ } });
-  folder = created;
-  return created;
-}
-
 function start(request: NativeRequest, options: ClaudeOptions): NativeSession {
   const stream = new ClaudeStream();
   let child: ChildProcessWithoutNullStreams | undefined;
-  let tools: ClaudeTools | undefined;
+  let tools: ToolServer | undefined;
   let files: string | undefined;
   let closed = false;
 
@@ -105,8 +77,9 @@ function start(request: NativeRequest, options: ClaudeOptions): NativeSession {
     if (program === undefined) throw nativeError("claude", "missing", "Claude Code is not installed on this computer.");
     tools = request.tools.length > 0 ? await serveTools(request.tools) : undefined;
     if (closed) { tools?.close(); return; }
-    const base = privateFolder();
+    const base = privateFolder("claude");
     const cwd = join(base, "work");
+    mkdirSync(cwd, { recursive: true });
     files = mkdtempSync(join(base, "run-"));
     const { past, now } = splitTurns(claudeTurns(request.messages, tools === undefined ? undefined : clientToolName));
     const args = [
@@ -156,7 +129,7 @@ function start(request: NativeRequest, options: ClaudeOptions): NativeSession {
 
 async function ask(program: string, args: string[], options: ClaudeOptions): Promise<string | undefined> {
   return new Promise((resolve) => {
-    const child = startProgram(program, args, { cwd: privateFolder(), env: clientEnv(options.env) });
+    const child = startProgram(program, args, { cwd: privateFolder("claude"), env: clientEnv(options.env) });
     let out = "";
     const timer = setTimeout(() => stopProgram(child), STATUS_TIMEOUT_MS);
     const done = (value: string | undefined): void => { clearTimeout(timer); resolve(value); };

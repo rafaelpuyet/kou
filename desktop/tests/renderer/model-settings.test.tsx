@@ -227,3 +227,26 @@ it("uses the person's plan through the official app, with routines apart, and st
   expect(api.setClient.mock.calls.at(-1)).toEqual(["claude", { enabled: false }]);
   expect(api.removeProvider).not.toHaveBeenCalled();
 });
+
+it("warns before using the Google plan and never offers it to routines", async () => {
+  const plan = { id: "antigravity", installed: true, signedIn: true, enabled: false, routines: false };
+  api.clients.mockResolvedValue([plan]);
+  api.setClient.mockImplementation(async (_id, next) => {
+    Object.assign(plan, next);
+    providers.push({ name: "antigravity", baseURL: "", origin: "config", models: [model("antigravity/example")] });
+    return { ...plan };
+  });
+  show();
+  await openProvider(/Add provider/);
+  const use = { name: "Use Your Google plan" };
+  fireEvent.click(await screen.findByRole("button", use));
+  const notice = screen.getByRole("group", { name: "Your Google plan" });
+  expect(within(notice).getByText(/may suspend/)).toBeTruthy();
+  fireEvent.click(within(notice).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", use)));
+  expect(api.setClient).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", use));
+  fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Use" }));
+  expect(await screen.findByRole("heading", { name: "Your Google plan" })).toBeTruthy();
+  expect(screen.queryByRole("switch", { name: "Use in routines" })).toBeNull();
+});
