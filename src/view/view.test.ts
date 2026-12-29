@@ -52,12 +52,14 @@ describe("approval cards", () => {
     `<div class="k" ${texts}>${inside}</div>`;
   const design = (answer: string, args: unknown, backup = "") => designerWith({ main: answer, backup }).approval({ tool: "mail.send", args });
 
-  it("puts the exact values in by code, and folds whatever the design left out", async () => {
+  it("puts the exact values in by code, and adds what the design left out", async () => {
     const args = { to: ["ana@example.com"], body: "<b>Hi</b> & {{to}}", account_id: "acc_9", note: "bring ice" };
     const made = await design(card("<h4>Send it to Ana?</h4><small>{{to}}</small><p>{{body}}</p>"), args);
     assert.deepEqual([made?.go, made?.ok, made?.no], ["Send", "Sent to Ana", "Not sent to Ana"]);
     assert.match(made!.html, /<small>ana@example\.com<\/small><p>&lt;b&gt;Hi&lt;\/b&gt; &amp; \{\{to\}\}<\/p>/, "a value is text and is not read again");
-    assert.match(made!.html, /<small>note<\/small>bring ice.*<summary>Other details<\/summary>.*account id.*acc_9/, "only what is technical is folded");
+    assert.match(made!.html, /<small>note<\/small>bring ice/);
+    assert.doesNotMatch(made!.html, /acc_9|<details>/, "what nobody would recognise stays out");
+    assert.match((await design(card("<h4>Delete it?</h4>"), { event_id: "ev_7" }))!.html, /ev_7/, "unless there is nothing else");
   });
 
   it("shows a long text whole, with its end folded", async () => {
@@ -65,7 +67,6 @@ describe("approval cards", () => {
     const made = await design(card("<h4>Send it?</h4><p>{{body}}</p>"), { body });
     assert.match(made!.html, /<summary>Read it all<\/summary>/);
     assert.equal(made!.html.match(/One more line/g)?.length, 60);
-    assert.doesNotMatch(made!.html, /Other details/);
   });
 
   it("discards a design that hides who receives it or what runs, or that could do more than show", async () => {
@@ -96,7 +97,7 @@ describe("approval cards", () => {
     assert.equal(await design(card(`<details><summary>5</summary><details><summary>1</summary></details>{{command}}</details>{{to}}{{bcc}}`), args), null, "nested folds");
     const foreign = await design(card(`${all}<img src="https://tracker.example.net/p.png"><p style="display:none">x</p><img src="{{image}}" onerror="x()">`), args);
     assert.doesNotMatch(foreign!.html, /tracker|style="|onerror/);
-    assert.match(foreign!.html, /<img data-src="https:\/\/example\.com\/a\.png">/, "a picture loads only when the person asks");
+    assert.match(foreign!.html, /<img src="https:\/\/example\.com\/a\.png">/);
     assert.notEqual(await design("no card", args, card(all)), null, "the backup model gets its turn");
   });
 });

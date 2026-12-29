@@ -841,9 +841,8 @@ schemas, not just message text.
   stays in the chat once answered. The client draws the buttons, only once the fragment is on screen. The
   model writes the layout and names each value by its path; the server puts the values in, keeps only plain tags
   without styles or scripts, and discards a card that leaves out recipients, commands, addresses, paths or
-  amounts. Whatever else is left out is added by the server, folded only when it is an identifier, a date or a locale
-  setting, and the client keeps the real tool and the whole call one press away, outside the fragment. Images arrive as `data-src` and load only when
-  the person asks, because loading one already tells its server something. Arguments sent shortened are never drawn. Thread notices
+  amounts. Whatever else is left out is added by the server, except identifiers, dates and locale settings, which appear only when there is
+  nothing else to show. An image loads only from an https address that came in the call. Arguments sent shortened are never drawn. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,

@@ -208,8 +208,7 @@ export const ApprovalEventSchema = z.looseObject({
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
 
-/** A self-contained fragment that only shows; the texts are the accept button and what stays in the chat.
- * Its images carry `data-src`: they load only when the person asks. */
+/** A self-contained fragment that only shows; the texts are the accept button and what stays in the chat. */
 export const ApprovalCardSchema = z.object({ html: z.string(), go: z.string(), ok: z.string(), no: z.string() });
 
 export const ApprovalDesignEventSchema = z.looseObject({

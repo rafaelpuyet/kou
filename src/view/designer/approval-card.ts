@@ -16,7 +16,7 @@ const ATTRIBUTE = /([a-z-]+)(?:="([^"<>]*)")?/gi;
 const DECISIVE = new Set(("to cc bcc recipient recipients attendee attendees guest guests member members email emails channel chat phone " +
   "command commands cmd code script sql query url urls uri link links host domain path paths file files filename filepath folder dir directory cwd " +
   "destination target amount total price cost").split(" "));
-/** Left out by the design, these are folded; anything else is shown. */
+/** Left out by the design, these stay out unless there is nothing else; anything else is shown. */
 const TECHNICAL = new Set("id ids uuid format lang language locale timezone tz version encoding".split(" "));
 const DATE = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 /** A shorter list has no reason to be folded. */
@@ -62,7 +62,7 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
   if (root === null || !source.endsWith("</div>")) return null;
   const texts = attributes(root[1] ?? "");
   const label = (name: string): string => plain(texts.get(name) ?? "");
-  const [go, ok, no, more, all] = [label("data-go"), label("data-ok"), label("data-no"), label("data-more"), label("data-all")];
+  const [go, ok, no, all] = [label("data-go"), label("data-ok"), label("data-no"), label("data-all")];
   if ([go, ok, no].some((text) => text === "" || text.length > LABEL_CHARS || text.includes("{{"))) return null;
 
   /** A path may name one value or a whole list. */
@@ -91,8 +91,7 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
       const src = (given.get("src") ?? "").replace(/^\{\{\s*([^{}]+?)\s*\}\}$/, (_all, path: string) => named(path).map((leaf) => leaf.value).join(", ")).replace(/&amp;/g, "&");
       if (!images.has(src)) return "";
       for (const leaf of data) if (leaf.value === src) pictured.add(leaf);
-      // Loading it already tells its server something: the person loads it, the card does not.
-      kept.push(["data-src", escapeHtml(src)]);
+      kept.push(["src", escapeHtml(src)]);
     }
     return `<${tag}${kept.map(([key, value]) => (value ? ` ${key}="${value}"` : "")).join("")}>`;
   });
@@ -131,8 +130,7 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
   if (hidden.some((leaf) => leaf.decisive && !pictured.has(leaf))) return null;
   const rows = (list: Leaf[]): string => list.length === 0 ? "" : `<div class="rows">${list.map(({ path, value }) =>
     `<div><small>${escapeHtml(path.replace(/[._]/g, " "))}</small>${escapeHtml(value)}</div>`).join("")}</div>`;
-  const folded = hidden.filter((leaf) => leaf.technical && !pictured.has(leaf));
-  const rest = rows(hidden.filter((leaf) => !folded.includes(leaf))) + (folded.length === 0 ? "" :
-    `<details><summary>${escapeHtml(more || "…")}</summary>${rows(folded)}</details>`);
+  const told = hidden.filter((leaf) => !leaf.technical || pictured.has(leaf));
+  const rest = rows(placed.size === 0 && told.length === 0 ? hidden : told);
   return { html: `<style>${APPROVAL_KIT_CSS}</style><div class="k">${filled}${rest}</div>`, go, ok, no };
 }

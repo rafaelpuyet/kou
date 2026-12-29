@@ -18,7 +18,6 @@ import { WidgetFrame } from "./WidgetFrame";
 const DRAWING_MS = 60_000;
 /** The time left is only news when it is short. */
 const SHORT_MS = 60_000;
-const IMAGE = /(<img[^>]*) data-src="([^"]+)"/g;
 
 const isDeny = (optionId: string) => approvalOptionKey(optionId) === "chat.approvalDeny";
 
@@ -47,7 +46,6 @@ export function ApprovalCard({
   const [frame, setFrame] = useState<"waiting" | "shown" | "broken">("waiting");
   const [picked, setPicked] = useState(approval.event.vault?.accounts[0]?.id ?? "");
   const [always, setAlways] = useState(false);
-  const [images, setImages] = useState(false);
   const event = approval.event;
   const deadline = toEpoch(event.expiresAt);
   const resolvedSide = approval.resolvedSide ?? null;
@@ -144,7 +142,6 @@ export function ApprovalCard({
   }
   const drawing = !vault && frame !== "broken" && (event.designing || card !== null) && (frame === "shown" || now - since < DRAWING_MS);
   const ready = !drawing || (card !== null && frame === "shown");
-  const hosts = card && ready && !images ? [...new Set([...card.html.matchAll(IMAGE)].map((match) => new URL(match[2] ?? "").host))] : [];
   const useAction = details?.purchase
     ? t("approval.pay", { amount: formatMoney(details.purchase.amount, details.purchase.currency, locale) })
     : t("approval.enter");
@@ -154,7 +151,7 @@ export function ApprovalCard({
     <div className={`chat-card approval-card bubble-arrival${details ? " is-use" : vault ? " is-vault" : ""}`}>
       {drawing && card && (
         <WidgetFrame
-          code={images ? card.html.replace(IMAGE, '$1 src="$2"') : card.html}
+          code={card.html}
           format="html"
           title={t("chat.approvalTitle")}
           onShown={() => setFrame("shown")}
@@ -162,18 +159,6 @@ export function ApprovalCard({
         />
       )}
       {!ready && <p className="approval-wait" role="status">{t("approval.preparing")}</p>}
-      {drawing && hosts.length > 0 && (
-        <button type="button" className="approval-images" onClick={() => setImages(true)}>
-          {t("approval.loadImages", { host: hosts.join(", ") })}
-        </button>
-      )}
-      {drawing && ready && (
-        <details className="approval-source">
-          <summary>{t("chat.approvalDetails")}</summary>
-          <p>{approvalText(event, event.text || event.reason)}</p>
-          <ApprovalRequest event={event} />
-        </details>
-      )}
       {details ? (
         <VaultApproval use={details} picked={picked} onPick={enteringPin || disabled ? undefined : setPicked} always={always} onAlways={setAlways} />
       ) : use ? (

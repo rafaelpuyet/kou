@@ -23,13 +23,6 @@
   .approval-wait::after { animation: none; }
 }
 
-.approval-images {
-  margin: 12px 4px 0;
-  color: var(--accent);
-  font-weight: 500;
-  text-align: left;
-}
-
 .approval-card.is-vault {
   width: min(462px, 100%);
 }
@@ -86,22 +79,6 @@
   white-space: pre-wrap;
   overflow: auto;
   overflow-wrap: anywhere;
-}
-
-.approval-source {
-  margin: 12px 4px 0;
-  color: var(--text-2);
-}
-
-.approval-source > summary {
-  width: fit-content;
-  color: var(--text-2);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.approval-source > p {
-  margin: 10px 0 0;
 }
 
 form.approval-options > .use-pin {

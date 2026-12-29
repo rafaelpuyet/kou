@@ -361,7 +361,7 @@ it("waits for the drawn card, shows it apart from the page and falls back to the
   expect(screen.getByRole("status").textContent).toBe("Preparing the request");
   expect(screen.queryByRole("button")).toBeNull();
 
-  const html = '<div class="k"><img data-src="https://img.example.com/a.png">Hello</div>';
+  const html = '<div class="k"><img src="https://img.example.com/a.png">Hello</div>';
   const ready = drawn({ html, go: "Publish", ok: "Published", no: "Not published" });
   rerender(card(ready));
   const frame = await waitFor(() => {
@@ -373,13 +373,8 @@ it("waits for the drawn card, shows it apart from the page and falls back to the
   const size = new MessageEvent("message", { data: { source: "kou-widget", type: "resize", height: 200 } });
   Object.defineProperty(size, "source", { value: frame.contentWindow });
   act(() => void window.dispatchEvent(size));
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Show the images from img.example.com", "Deny", "Publish"]);
-  const source = screen.getByText("Details").closest("details");
-  expect(source?.textContent).toContain("use publish in social");
-  expect(source?.textContent).toContain("https://img.example.com/a.png");
-  expect(register.mock.calls[0]?.[1]).toContain(" data-src=");
-  fireEvent.click(screen.getByRole("button", { name: /Show the images/ }));
-  await waitFor(() => expect(register.mock.lastCall?.[1]).toContain('<img src="https://img.example.com/a.png"'));
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Deny", "Publish"]);
+  expect(register.mock.lastCall?.[1]).toContain('<img src="https://img.example.com/a.png"');
   fireEvent.click(screen.getByRole("button", { name: "Publish" }));
   expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once");
   rerender(card(ready, { resolvedSide: "once" }));
