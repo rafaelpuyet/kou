@@ -133,6 +133,12 @@ export async function holdsValues(ctx: SessionContext, page: Page): Promise<bool
   return held.some((boxes) => boxes.length > 0);
 }
 
+/** A tab of the same site can read this one, and a blank tab belongs to the site that opened it. */
+export function ranCode(ctx: SessionContext, page: Page, sites: string[]): boolean {
+  return [...ctx.scriptedPages].some((other) =>
+    other === page || (!other.isClosed() && ["", ...sites].includes(extractBaseDomain(other.url()))));
+}
+
 /** What a screenshot must cover: the filled fields, any box holding a value and any text repeating it. */
 export async function screenshotMasks(ctx: SessionContext, page: Page): Promise<Locator[]> {
   const masks = (await fieldsFor(ctx, page)).map((field) => field.frame.locator(field.selector));

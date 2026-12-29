@@ -74,12 +74,15 @@ export async function evaluate(
   key = MAIN_RUN,
 ): Promise<{ url: string; title: string; result: string; blocked?: "protected"; error?: string }> {
   const page = await ensurePage(ctx, key);
+  // Tied to this document: if the page moves meanwhile, the code fails instead of running in the next one.
+  const view = await page.evaluateHandle(() => globalThis, undefined, { isolatedContext: false });
   // The mark goes away with the document, so the document has to be there first: see `attachPage`.
   await page.waitForLoadState("domcontentloaded");
-  if (await holdsValues(ctx, page)) throw new Error("eval is disabled while the page holds protected credentials; it returns once the page changes");
+  // Nothing may wait between the last check and the mark: a fill could start in that gap.
+  if ((await holdsValues(ctx, page)) || ctx.protectedPages.has(page)) throw new Error("eval is disabled while the page holds protected credentials; it returns once the page changes");
   ctx.scriptedPages.add(page);
   // biome-ignore lint/security/noGlobalEval: the page JS escape hatch is intentional.
-  const value = await page.evaluate((source) => globalThis.eval(source), js, { isolatedContext: false });
+  const value = await view.evaluate((_view, source) => globalThis.eval(source), js, { isolatedContext: false });
   const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
   const leaked = leaks(ctx, page, text);
   if (leaked) {

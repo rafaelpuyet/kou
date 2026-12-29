@@ -252,6 +252,22 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await open("/native");
     await browser({ action: "eval", js: "document.addEventListener('input', () => {})" });
     assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/);
+    await open("/native");
+    whileAsking = () => browser({ action: "eval", js: "1" });
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/, "also while the person was approving");
+    whileAsking = () => undefined;
+    await open("/native");
+    await browser({ action: "eval", js: "1" });
+    const scripted = await session.getPage();
+    await browser({ action: "open", url: site("/native"), newTab: true });
+    assert.match(String((await fill(ids["login"]))["error"]), /another open tab of the site/);
+    await scripted.close();
+    assert.equal((await fill(ids["login"]))["status"], "filled", "closing that tab is enough");
+    await open("/native");
+    const slow = browser({ action: "eval", js: "new Promise((done) => setTimeout(done, 3000))" }).then(() => "ran", () => "stopped");
+    await new Promise((done) => setTimeout(done, 300));
+    await open("/home");
+    assert.equal(await slow, "stopped", "code does not outlive its document");
 
     await browser({ action: "open", url: site("/native", "shop.test") });
     assert.match(String((await fill(ids["other"]))["error"]), /login would travel to shop\.test without encryption/);

@@ -40,6 +40,7 @@ function fakeBrowser(dialog?: { type: string; message: string }): { browser: unk
         innerText: async () => "usuario y clave visible",
         $: async () => null,
         screenshot: async () => Buffer.from([137, 80, 78, 71]),
+        evaluateHandle: async () => ({ evaluate: async () => "Ingresar" }),
         evaluate: async (fn?: unknown) => {
           const source = String(fn);
           if (source.includes("querySelectorAll")) return { items: [{ tag: "button", role: "button", label: "Entrar", selector: "#login" }], total: 1 };

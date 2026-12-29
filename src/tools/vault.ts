@@ -106,14 +106,17 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     verdicts.set(asked, verdict);
     return verdict;
   });
+  const ranCode = (...sites: string[]): { error: string } | null =>
+    session.ranCode(page, [site, ...sites])
+      ? { error: "not filled: eval ran on this page or in another open tab of the site. Close that tab or open this page again, then call fill before using eval there" }
+      : null;
   const locate = async () => {
     // Also what tells a later document from this one: see `attachPage`.
     const loaded = await page.waitForLoadState("domcontentloaded", { timeout: LOAD_TIMEOUT_MS }).then(() => true, () => false);
     // Frames load after their page does; a page that never finishes is read as it is.
     if (loaded) await page.waitForLoadState("load", { timeout: FRAMES_TIMEOUT_MS }).catch(() => undefined);
     if (!loaded) return { error: "the page is still loading; try again" };
-    if (session.ranCode(page)) return { error: "not filled: eval ran on this page. Open it again with browser and call fill before using eval there" };
-    return locateFields(page, stored.type, site, classify);
+    return ranCode() ?? locateFields(page, stored.type, site, classify);
   };
   const found = await locate();
   if ("error" in found) return found;
@@ -143,6 +146,9 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     const planned = now.targets.map((target) => ({ ...target, value: valueForField(credential, target.field) ?? "" }));
     const fields = now.targets.map(({ frame, field, handle }) => ({ frame, selector: field.selector, handle }));
     const values = planned.flatMap(({ value, field }) => (value === "" ? [] : [{ value, fieldType: field.fieldType }]));
+    // Checked again right here, with nothing to wait for before the protection closes eval.
+    const scripted = ranCode(now.receiver ?? site);
+    if (scripted !== null) return scripted;
     session.registerProtection(fields, values, page, site);
     if (now.receiver !== undefined) session.registerProtection([], values, page, now.receiver);
     const parts = new Map<string, boolean>(
