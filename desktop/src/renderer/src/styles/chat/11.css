@@ -242,3 +242,52 @@
 .use-pin p {
   color: var(--text-2);
 }
+
+.use-always {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 0 4px;
+  color: var(--text-2);
+}
+
+.chat-card.use-record {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  align-self: flex-start;
+  width: min(440px, 100%);
+  margin-inline: 0 auto;
+  padding: 14px 20px 14px 14px;
+  text-shadow: none;
+}
+
+.use-record .use-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 19px;
+}
+
+.use-record > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.use-record b {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.use-record small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.use-record .use-price {
+  font-size: 16px;
+  font-weight: 600;
+}

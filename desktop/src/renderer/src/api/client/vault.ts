@@ -1,6 +1,6 @@
 import { KouApiIntegrations } from "./integrations";
 import { parseAgentError, parseCallLiveEvent, parseVaultCredential, parseVaultStatus } from "../models";
-import type { CallLiveEvent, VaultCredentialInput, VaultCredentialSummary, VaultStatus } from "../models";
+import type { CallLiveEvent, VaultAutoRule, VaultCredentialInput, VaultCredentialSummary, VaultStatus } from "../models";
 
 export class KouApiVault extends KouApiIntegrations {
   async vaultStatus(): Promise<VaultStatus> {
@@ -48,6 +48,13 @@ export class KouApiVault extends KouApiIntegrations {
     const response = await this.request("POST", "/vault/credentials", { json: input });
     if (!response.ok) await this.fail(response);
     return parseVaultCredential(await response.json());
+  }
+
+  /** Null asks every time again, and needs no PIN. */
+  async setVaultAuto(id: string, rule: VaultAutoRule | null, pin?: string): Promise<void> {
+    const { spent: _spent, ...auto } = rule ?? { spent: 0 };
+    const response = await this.request("POST", "/vault/credentials/auto", { json: { id, auto: rule && auto, ...(pin ? { pin } : {}) } });
+    if (response.status !== 200) await this.fail(response);
   }
 
   async removeVaultCredential(id: string): Promise<void> {

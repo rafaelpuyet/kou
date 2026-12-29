@@ -164,6 +164,13 @@ export function noticeText(code: string, params: Params, fallback: string): stri
       return withCause(translateNow("notice.routineRetry", { job: param(params, "job"), attempt: param(params, "attempt") }), params);
     case "routine.exhausted":
       return withCause(translateNow("notice.routineExhausted", { job: param(params, "job") }), params);
+    case "vault.login":
+      return translateNow("notice.entered", { site: param(params, "site"), title: param(params, "title") });
+    case "vault.card":
+      return translateNow("notice.paid", {
+        shop: param(params, "shop"),
+        amount: formatMoney(Number(params.amount), param(params, "currency"), currentLocale()),
+      });
     case "approval.expired":
       return translateNow("notice.approvalExpired", { requestId: param(params, "requestId") });
     case "approval.failed":

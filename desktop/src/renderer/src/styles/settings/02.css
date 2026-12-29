@@ -259,3 +259,20 @@ progress::-webkit-progress-value {
     translate: 0 5px;
   }
 }
+
+.vault-auto {
+  padding: 6px 0 18px 34px;
+}
+
+.vault-shop {
+  display: flex;
+  gap: var(--air-sm);
+}
+
+.vault-shop .input {
+  flex: 1;
+}
+
+.vault-auto .field:has(input[type="password"]) {
+  max-width: 240px;
+}

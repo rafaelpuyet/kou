@@ -6,9 +6,10 @@ import { z } from "zod";
 import type { FieldClassifier } from "../vault/detector.js";
 import { typeIntoField, valueForField } from "../vault/inject.js";
 import { locateFields } from "../vault/locate.js";
-import { extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
+import { changeCredential, extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
 import type { Credential } from "../vault/types.js";
-import { describeUse, type Purchase } from "../vault/use.js";
+import { paysAlone, rememberRoute, reservePayment, settlePayment } from "../vault/auto.js";
+import { describeUse, shopOf, type Purchase } from "../vault/use.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
 import type { ToolContext } from "./context/context.js";
@@ -151,14 +152,24 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     // An approval answered after a restart only serves for these same arguments.
     ...(stored.type === "card" ? { requiresDeviceSignature: true, site, ...receiver, amount: purchase?.amount, currency: purchase?.currency } : {}),
   };
+  // Without a chat nobody would see it happen, and a locked vault needs the PIN anyway.
+  const early = state === "locked" ? undefined : await check();
+  const payment = purchase === undefined ? undefined
+    : { purchase, shop: shopOf(purchase.site, site, session.visited(key)), path: [...new Set([...session.visited(key), site, found.receiver ?? site])] };
+  const credential = early !== undefined && "credential" in early ? early.credential : undefined;
+  const automatic = credential?.auto !== undefined && (credential.type === "login" || (payment !== undefined && await paysAlone(credential, payment, page)));
+  let remember = false;
+  let told = (_used: boolean): void => undefined;
+  const happened = new Promise<boolean>((resolve) => { told = resolve; });
   const use = await describeUse({
     dataDir: ctx.dataDir, page, credential: stored, site, ...receiver,
     visited: session.visited(key), open: state !== "locked",
     ...(stored.type === "card" ? { purchase } : { purpose }),
   });
-  const choose = (picked: string): boolean => {
+  const choose = (picked: string, always = false): boolean => {
     if (!use.accounts.some((account) => account.id === picked)) return false;
     chosen = picked;
+    remember = always && stored.type === "login";
     return true;
   };
   return gated("vault", ctx, args, async () => {
@@ -181,6 +192,11 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
     // Checked again right here, with nothing to wait for before the protection closes eval.
     const scripted = ranCode(now.receiver ?? site);
     if (scripted !== null) return scripted;
+    const paid = credential.type === "card" ? payment : undefined;
+    const counted = paid !== undefined && automatic ? await reservePayment(ctx.dataDir, chosen, paid) : undefined;
+    if (counted === null) {
+      return { error: "this payment no longer fits what the person allowed; call fill again and they will be asked" };
+    }
     session.registerProtection(fields, values, page, site);
     if (now.receiver !== undefined) session.registerProtection([], values, page, now.receiver);
     const parts = new Map<string, boolean>(
@@ -192,8 +208,17 @@ async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, p
       if (done) parts.set(field.fieldType, true);
       else refused.add(field.fieldType);
     }
-    return { ...outcome(parts, refused), ...(chosen === id ? {} : { used: credential.title }) };
-  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose } });
+    const result = outcome(parts, refused);
+    told(result["status"] !== undefined && counted?.again !== true);
+    if (paid !== undefined && automatic && result["status"] !== "filled") {
+      await settlePayment(ctx.dataDir, chosen, paid, result["status"] === "partial" ? "unfinished" : "cancelled");
+    } else if (paid !== undefined && !automatic && result["status"] !== undefined) {
+      await rememberRoute(ctx.dataDir, chosen, paid);
+    } else if (remember && result["status"] !== undefined) {
+      await changeCredential(ctx.dataDir, chosen, (saved) => ({ ...saved, auto: {} }));
+    }
+    return { ...result, ...(chosen === id ? {} : { used: credential.title }) };
+  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose, ...(automatic ? { automatic: happened } : {}) } });
 }
 
 function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): Record<string, unknown> {

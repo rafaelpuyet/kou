@@ -2,7 +2,7 @@ import { mediaOf, parseHandoffInfo, parseQuestion, parseView } from "../../api/m
 import type { HistoryMessage, PushEvent } from "../../api/models";
 import { localizedError, noticeText } from "../../lib/serverText";
 import { isSilentToolProgress } from "../../lib/tools";
-import { eventKey, isRoutineNotice, noticeFailure } from "./types";
+import { eventKey, isRoutineNotice, noticeFailure, noticeUse } from "./types";
 import type { TimelineItem, UserMessageItem } from "./types";
 
 export function historyItem(message: HistoryMessage): TimelineItem | null {
@@ -122,6 +122,7 @@ function timelineItem(message: HistoryMessage): TimelineItem | null {
         replyTo: message.replyTo,
         notice: notice && !isRoutineNotice(message.kind, message.text, message.noticeCode),
         ...noticeFailure(message.noticeCode, message.noticeParams),
+        ...noticeUse(message.noticeCode, message.noticeParams),
       };
     }
   }

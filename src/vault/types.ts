@@ -1,5 +1,18 @@
 // Sensitive fields live encrypted on disk (Stored*) and are decrypted only at injection time.
 
+/** How a credential is used without asking. For an account it is empty; limits and shops are for cards. */
+export interface AutoUse {
+  currency?: string;
+  /** Null is no limit. */
+  perPurchase?: number | null;
+  perMonth?: number | null;
+  /** Null is any shop. */
+  shops?: string[] | null;
+  /** Ways to pay a shop through other sites that the person approved by hand. */
+  routes?: string[];
+  spent?: Array<{ at: number; shop: string; amount: number; unfinished?: true }>;
+}
+
 export interface LoginCredential {
   type: "login";
   id: string;
@@ -7,6 +20,7 @@ export interface LoginCredential {
   identifier: string;
   password: string;
   domain: string;
+  auto?: AutoUse;
 }
 
 export interface CardCredential {
@@ -19,6 +33,7 @@ export interface CardCredential {
   cvv: string;
   /** Older versions tied a card to a site. No longer read; kept as it was stored. */
   domain?: string;
+  auto?: AutoUse;
 }
 
 export type Credential = LoginCredential | CardCredential;
@@ -32,19 +47,21 @@ export interface EncryptedField {
 }
 
 /** Only id/title/type stay readable, so the agent can list and identify without the key. */
-export interface StoredLoginCredential extends Omit<LoginCredential, "password" | "identifier" | "domain"> {
+export interface StoredLoginCredential extends Omit<LoginCredential, "password" | "identifier" | "domain" | "auto"> {
   identifier: EncryptedField;
   domain: EncryptedField;
   password: EncryptedField;
+  auto?: EncryptedField;
 }
 
 /** Card with number, CVV and expiry encrypted. */
-export interface StoredCardCredential extends Omit<CardCredential, "number" | "cvv" | "month" | "year" | "domain"> {
+export interface StoredCardCredential extends Omit<CardCredential, "number" | "cvv" | "month" | "year" | "domain" | "auto"> {
   number: EncryptedField;
   cvv: EncryptedField;
   month: EncryptedField;
   year: EncryptedField;
   domain?: EncryptedField;
+  auto?: EncryptedField;
 }
 
 export type StoredCredential = StoredLoginCredential | StoredCardCredential;

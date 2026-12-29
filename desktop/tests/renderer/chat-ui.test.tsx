@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseHistoryPage, parsePushEvent } from "../../src/renderer/src/api/models";
 import { ChatTimeline } from "../../src/renderer/src/components/chat/ChatTimeline";
+import { UseRecord } from "../../src/renderer/src/components/chat/VaultApproval";
 import { ApprovalCard } from "../../src/renderer/src/components/chat/ApprovalCard";
 import { ApprovalRequest } from "../../src/renderer/src/components/chat/ApprovalRequest";
 import { SearchBar } from "../../src/renderer/src/components/chat/SearchBar";
@@ -319,7 +320,7 @@ it("asks for a saved password in one sentence and takes the PIN once approved, n
   expect(screen.getByRole("alert").textContent).toBe("The PIN must be exactly 6 digits.");
   expect(answerApproval).not.toHaveBeenCalled();
   enter("123456");
-  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456");
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456", undefined, false);
   await waitFor(() => expect(pin.value).toBe(""));
   rerender(card({ errorCode: "wrong_pin", error: "x" }));
   expect(screen.getByRole("alert").textContent).toBe("Wrong PIN.");
@@ -411,9 +412,10 @@ it("shows an account or a payment with what it is for, lets the person pick and 
   expect(card("login", login).text).toBe("Sign in to power.example.com?");
   expect(container.textContent).toContain("To see the bill.");
   fireEvent.click(screen.getByRole("radio", { name: /Work/ }));
+  fireEvent.click(screen.getByRole("switch", { name: "Don't ask again for this account" }));
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   fireEvent.change(screen.getByLabelText("6-digit PIN"), { target: { value: "123456" } });
-  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456", "b");
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456", "b", true);
   rerender(card("login", login, { resolvedSide: "once" }).node);
   expect(container.textContent).toBe("You allowed signing in to power.example.com");
 
@@ -427,8 +429,20 @@ it("shows an account or a payment with what it is for, lets the person pick and 
   for (const part of ["Lamps", "lamps.example.com", "$74.50", "pay.example.net takes the payment", "Grey", "$70", "$4.50", "every month", "•••• 1111"]) expect(text).toContain(part);
   expect(container.querySelector("img"), "a picture that did not travel inside is not asked for").toBeNull();
   expect(screen.getByRole("button", { name: "Pay $74.50" })).toBeTruthy();
+  rerender(card("card", { ...pay, site: "evil.example", receiver: "pay.example.net" }).node);
+  expect(container.textContent, "the open page, also when shop and receiver are others").toContain("evil.example");
   rerender(card("card", pay, { resolvedSide: "no" }).node);
   expect(container.textContent).toBe("Lamps was not paid");
+  const alone = applyServerEvent(emptyChat(), parsePushEvent({
+    id: 9, kind: "notice", text: "74.5 USD to Lamps with Visa", code: "vault.card",
+    params: { title: "Visa", site: "pay.example.net", shop: "Lamps", last4: "1111", amount: 74.5, currency: "USD" },
+  }));
+  expect(alone.effects.notify?.text).toBe("Kou used your card at Lamps: $74.50");
+  const [told] = alone.chat.items;
+  if (told?.kind !== "assistant" || !told.use) throw new Error("no record");
+  const record = render(<UseRecord use={told.use} />);
+  expect(record.container.textContent).toContain("On pay.example.net with Visa •••• 1111, without asking$74.50");
+  record.unmount();
   rerender(card("card", { ...pay, purchase: undefined }).node);
   expect(screen.queryByRole("button", { name: /Pay/ }), "nobody approves an amount that is not shown").toBeNull();
 });

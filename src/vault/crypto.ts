@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:crypto";
 import { parse } from "tldts";
 import { processEnv } from "../env.js";
-import type { Credential, EncryptedField, StoredCredential } from "./types.js";
+import type { AutoUse, Credential, EncryptedField, StoredCredential } from "./types.js";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
@@ -136,9 +136,16 @@ function openField(key: Buffer, id: string, field: string, sealed: EncryptedFiel
 }
 
 export function sealCredential(credential: Credential, key: Buffer): StoredCredential {
+  const { auto } = credential;
+  const sealed = sealFields(credential, key);
+  // Sealed like the rest: whoever can write the file cannot raise a limit.
+  return auto === undefined ? sealed : { ...sealed, auto: sealField(key, credential.id, "auto", JSON.stringify(auto)) };
+}
+
+function sealFields(credential: Credential, key: Buffer): StoredCredential {
   const id = credential.id;
   if (credential.type === "login") {
-    const { password, identifier, domain, ...clear } = credential;
+    const { password, identifier, domain, auto: _auto, ...clear } = credential;
     return {
       ...clear,
       identifier: sealField(key, id, "identifier", identifier),
@@ -146,7 +153,7 @@ export function sealCredential(credential: Credential, key: Buffer): StoredCrede
       password: sealField(key, id, "password", password),
     };
   }
-  const { number, cvv, month, year, domain, ...clear } = credential;
+  const { number, cvv, month, year, domain, auto: _auto, ...clear } = credential;
   return {
     ...clear,
     number: sealField(key, id, "number", number),
@@ -158,8 +165,20 @@ export function sealCredential(credential: Credential, key: Buffer): StoredCrede
 }
 
 export function openCredential(stored: StoredCredential, key: Buffer, allowLegacy: boolean): Credential {
+  const { auto } = stored;
+  const credential = openFields(stored, key, allowLegacy);
+  if (!isEncryptedField(auto)) return credential;
+  try {
+    return { ...credential, auto: JSON.parse(openField(key, stored.id, "auto", auto, false)) as AutoUse };
+  } catch {
+    // An older version changed the PIN without knowing this field: the credential asks again.
+    return credential;
+  }
+}
+
+function openFields(stored: StoredCredential, key: Buffer, allowLegacy: boolean): Credential {
   if (stored.type === "login") {
-    const { password, identifier, domain, ...clear } = stored;
+    const { password, identifier, domain, auto: _auto, ...clear } = stored;
     return {
       ...clear,
       identifier: openField(key, stored.id, "identifier", identifier, allowLegacy),
@@ -167,7 +186,7 @@ export function openCredential(stored: StoredCredential, key: Buffer, allowLegac
       password: openField(key, stored.id, "password", password, allowLegacy),
     };
   }
-  const { number, cvv, month, year, domain, ...clear } = stored;
+  const { number, cvv, month, year, domain, auto: _auto, ...clear } = stored;
   return {
     ...clear,
     number: openField(key, stored.id, "number", number, allowLegacy),

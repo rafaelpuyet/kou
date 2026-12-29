@@ -13,6 +13,7 @@ export async function answerApproval(
   side: string,
   pin?: string,
   credentialId?: string,
+  automatic?: boolean,
 ): Promise<void> {
   const runtime = runtimes.get(instanceId);
   if (!runtime) return;
@@ -41,7 +42,7 @@ export async function answerApproval(
       if (!kou) throw new Error(translateNow("error.bridgeUnavailable"));
       signature = await kou.deviceKey.sign(approval.event.challenge);
     }
-    await runtime.api.answer(requestId, side, signature, credentialId);
+    await runtime.api.answer(requestId, side, signature, credentialId, automatic);
     updateChat(instanceId, sessionId, (chat) => ({
       ...chat,
       approvals: chat.approvals.map((item) =>

@@ -1210,7 +1210,7 @@ or the service supervisor, never from chat.
   vault_pin_not_set` when no PIN (or legacy key) is configured.
 - Authenticated vault routes for the apps: `GET /vault/status`, `POST /vault/lock`,
   `POST /vault/unlock`, `POST /vault/pin`, `POST /vault/pin/change`, `GET|POST
-  /vault/credentials` and `POST /vault/credentials/remove`, all with the device token. Status
+  /vault/credentials`, `POST /vault/credentials/auto` and `POST /vault/credentials/remove`, all with the device token. Status
   returns `hasPin`, `unlocked`, `locked`, `legacy`, `lockoutUntil` and `retryAfterSeconds`.
   Credential responses carry only identity metadata (`id`, `title`, `type`), never secret fields.
 - The `vault` tool has two actions. `list` returns id, title and type, plus the open page's base
@@ -1228,8 +1228,8 @@ or the service supervisor, never from chat.
   total, currency, shop, products, when it charges again), and `accounts`, the one the agent proposed first and
   then the others that serve there. A card cannot be filled without `purchase`. The words and the amount come from the
   agent; the server adds the shop's own domain only when the tab really went through it on its way to the
-  payment page. Pictures of up to 60 kB are read by the server through the browser and travel inside the event, so showing
-  them asks nothing to any site. The last four digits of a card and the other accounts of a site appear only
+  payment page since the agent last opened an address. Pictures of up to 60 kB are read by the server without cookies, only from
+  public addresses or the open site, and travel inside the event, so showing them asks nothing to any site. The last four digits of a card and the other accounts of a site appear only
   while the vault is open. `POST /answer` takes an optional `credentialId` among those offered; after
   a restart only the proposed one is accepted (`409 credential_unavailable`).
 - The values are typed as a person would, so the site receives them whether it posts a form or reads
@@ -1268,7 +1268,8 @@ or the service supervisor, never from chat.
   exactly as typed (not trimmed). A domain mismatch names only the page domain, never the stored
   one.
 - The real values never enter the conversation and never cross the tool boundary in a result.
-  Every fill, login or card, always requires manual approval (once or no); listing never asks.
+  Every fill, login or card, requires manual approval (once or no) unless the person allowed that
+  credential to be used without asking (below); listing never asks.
   Routines (including system routines, falling back to the default chat session when unbound) and
   worker subagents route the fill approval to their bound/default or parent chat session; a
   context with no person (the goal reviewer) gets an unavailable denial for every approval.
@@ -1276,6 +1277,18 @@ or the service supervisor, never from chat.
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
   `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
   asks for it. The apps reject the request themselves when wrong PINs lock the vault.
+- **Use without asking.** A credential may carry a rule, sealed with the PIN key in its own `auto` field, so
+  editing the file cannot raise a limit; a version that does not know the field ignores it, and one that cannot be
+  opened means asking. `POST /vault/credentials/auto` takes `{ id, auto, pin }`: `auto: null` asks again and needs no
+  PIN, anything else does. For a login `auto` is `{}`, also set by `automatic: true` in `POST /answer`. For a card it is
+  `{ currency, perPurchase, perMonth, shops }`, where a null limit is no limit and null `shops` is any shop, which needs
+  one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. It only applies
+  while the vault is open, so the first use after a restart takes the PIN. A card asks as usual when the currency is
+  another, a limit would be passed, the payment is recurring, the shop is not listed, or the page does not show
+  that total as its largest amount in a single currency. A listed shop that charges through other sites is
+  asked for once; the same way there counts as the shop afterwards. Payments are counted before typing and released if
+  nothing was typed. Each use leaves a `notice` with code `vault.login` or `vault.card` in the chat once the
+  fields are filled; filling is not proof that the shop charged.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
   The managed browser and the
@@ -1501,7 +1514,7 @@ Every call goes through `gated()`:
   `exec.ask` patterns (glob patterns matched case-insensitively against the full shell command,
   with `.` matching newlines so chained commands are covered). MCP calls keep the existing order:
   tool/global deny, invalid or denied server access, read-only enforcement, global rule ask,
-  server `ask`, per-tool MCP rule ask. `vault.fill` always asks unless denied. Object rules merge
+  server `ask`, per-tool MCP rule ask. `vault.fill` always asks unless denied or used without asking. Object rules merge
   per action. Shell tools have no code blocklist:
   deletions and other destructive operations follow the tool description and system guidance
   (verify exactly what will be removed, never delete unsolicited files, ask the person for
@@ -1520,8 +1533,8 @@ Every call goes through `gated()`:
   The action catalog per tool lives in `src/tools/actions.ts`; MCP servers and their tools are
   listed in the same Settings tab through the existing MCP inventory and access API, and a
   configured global `mcp` rule appears as one more tool.
-- **Vault approval.** Filling a saved credential always asks, for both login and card, even with
-  no configured rules; approving takes the PIN every time (denying does not) and a card fill also requires the enrolled-device
+- **Vault approval.** Filling a saved credential asks, for both login and card, even with
+  no configured rules, unless the person allowed that credential to be used without asking, which also goes before an `ask` rule; approving takes the PIN every time (denying does not) and a card fill also requires the enrolled-device
   signature. Listing credentials never asks and also works while the vault is locked.
   `permissions.tools.vault` may ask or deny all vault actions. Any routine (including a system
   routine, which falls back to the default chat session when unbound) or worker subagent routes

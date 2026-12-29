@@ -138,6 +138,29 @@ it("manages the PIN vault over the authenticated API without leaking secrets", (
       r.close();
     }
   }));
+it("changes how a saved item is used without asking only with the PIN", () =>
+  withDir("kou-push-vault-auto-", async (dir) => {
+    const r = await rig(dir, { dataDir: dir });
+    try {
+      const send = async (path: string, body: object) => (await post(r.base, path, body, r.token)).status;
+      const read = async () => ((await (await fetch(`${r.base}/vault/credentials`, { headers: auth(r.token) })).json()) as { credentials: Array<{ id: string; last4?: string; auto?: object }> }).credentials[0];
+      assert.equal(await send("/vault/pin", { pin: "123456" }), 200);
+      assert.equal(await send("/vault/credentials", { type: "card", title: "Visa", number: "4111111111111111", expiry: "06/27", cvv: "123" }), 200);
+      const id = (await read())?.id;
+      assert.deepEqual(await read(), { id, title: "Visa", type: "card", last4: "1111" });
+      const auto = { currency: "CLP", perPurchase: 30_000, perMonth: null, shops: ["https://www.shop.example/cart"] };
+      assert.equal(await send("/vault/credentials/auto", { id, auto }), 400, "no PIN");
+      assert.equal(await send("/vault/credentials/auto", { id, auto, pin: "000000" }), 403);
+      assert.equal(await send("/vault/credentials/auto", { id, auto, pin: "123456" }), 200);
+      assert.deepEqual((await read())?.auto, { ...auto, shops: ["shop.example"], spent: 0 });
+      assert.equal(await send("/vault/pin/change", { currentPin: "123456", newPin: "654321" }), 200);
+      assert.deepEqual((await read())?.auto, { ...auto, shops: ["shop.example"], spent: 0 }, "kept through a PIN change");
+      assert.equal(await send("/vault/credentials/auto", { id, auto: null }), 200, "asking again takes no PIN");
+      assert.equal((await read())?.auto, undefined);
+    } finally {
+      r.close();
+    }
+  }));
 it("persists the vault lockout across a server restart", () =>
   withDir("kou-push-vault-restart-", async (dir) => {
     const first = await rig(dir, { dataDir: dir });
@@ -261,6 +284,16 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       const deny = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "no" }, r.token);
       assert.equal(deny.status, 200, "denying never needs the PIN");
       assert.equal(await denied, "no");
+      const { type, site, accounts } = vault.use;
+      const alone = r.channel.requestApproval("owner", {
+        tool: "vault", args: { action: "fill", type: "card", requiresDeviceSignature: true }, reason: "card",
+        vault: { ...vault, automatic: Promise.resolve(true), use: { type, site, accounts, purchase: { amount: 20, currency: "USD", shop: "Lamps" } } },
+      });
+      assert.equal(await alone, "once", "already allowed: told, not asked");
+      await new Promise(setImmediate);
+      const told = r.channel.events.since(0).at(-1);
+      assert.ok(told?.kind === "notice");
+      assert.deepEqual([told.code, told.params], ["vault.card", { title: "Visa", site: "example.com", shop: "Lamps", amount: 20, currency: "USD" }]);
     } finally {
       r.close();
     }

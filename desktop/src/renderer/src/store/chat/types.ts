@@ -30,6 +30,7 @@ export interface UserMessageItem {
 }
 
 export interface AssistantMessageItem {
+  use?: { name: string; site: string; title: string; last4: string; amount: number | null; currency: string };
   kind: "assistant";
   key: string;
   id: number;
@@ -208,6 +209,18 @@ export function noticeFailure(code: string, params: Record<string, unknown>): Pi
   if (!FAILURE_NOTICES.has(code)) return {};
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   return { failure: { job: text(params.job), reason: text(params.reason) } };
+}
+
+/** An account or a card used without asking, as it stays in the chat. */
+export function noticeUse(code: string, params: Record<string, unknown>): Pick<AssistantMessageItem, "use"> {
+  if (code !== "vault.login" && code !== "vault.card") return {};
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    use: {
+      name: text(params.shop) || text(params.site), site: text(params.site), title: text(params.title), last4: text(params.last4),
+      amount: typeof params.amount === "number" ? params.amount : null, currency: text(params.currency),
+    },
+  };
 }
 
 export function isRoutineNotice(kind: string, text: string, code = ""): boolean {

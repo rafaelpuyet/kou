@@ -1,12 +1,13 @@
 import type { VaultStatus } from "../../../api/models";
 import { formatCountdown } from "../../../lib/format";
-import { Icon } from "../../Icon";
+import { CredentialRow } from "./CredentialRow";
 import { PinInput } from "./PinInput";
 import type { useVaultSettings } from "./useVaultSettings";
 
 export function VaultContent(props: ReturnType<typeof useVaultSettings> & { status: VaultStatus }) {
   const {
     addCredential,
+    autoOpen,
     busy,
     changeOpen,
     changePin,
@@ -30,6 +31,8 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
     pin,
     pinConfirm,
     removeCredential,
+    saveAuto,
+    setAutoOpen,
     setChangeOpen,
     setCredMode,
     setCurrentPin,
@@ -140,25 +143,9 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
             ) : (
               <ul className="vault-list">
                 {credentials.map((credential) => (
-                  <li key={credential.id} className="vault-row">
-                    <Icon name={credential.type === "card" ? "card" : "globe"} size={20} />
-                    <span className="settings-switch-text">
-                      <span className="settings-switch-label">{credential.title}</span>
-                      <span className="settings-switch-hint">
-                      {credential.type === "card"
-                        ? t("settings.vaultTypeCard")
-                        : t("settings.vaultTypeLogin")}
-                    </span>
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      disabled={disabled}
-                      onClick={() => void removeCredential(credential.id)}
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </li>
+                  <CredentialRow key={credential.id} credential={credential} busy={disabled} open={autoOpen === credential.id}
+                    onToggle={() => setAutoOpen(autoOpen === credential.id ? null : credential.id)}
+                    onSave={(auto, pin) => saveAuto(credential.id, auto, pin)} onRemove={() => void removeCredential(credential.id)} />
                 ))}
               </ul>
             )}

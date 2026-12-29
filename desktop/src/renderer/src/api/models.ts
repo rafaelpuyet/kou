@@ -98,6 +98,7 @@ export {
 export type {
   VaultStatus,
   VaultUse,
+  VaultAutoRule,
   VaultCredentialSummary,
   VaultLoginInput,
   VaultCardInput,

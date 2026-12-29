@@ -3,6 +3,7 @@ import type { VaultUse } from "../../api/models";
 import { useI18n } from "../../i18n";
 import { formatMoney } from "../../lib/format";
 import { purchaseShop } from "../../lib/serverText";
+import type { AssistantMessageItem } from "../../store/chat";
 import { Icon } from "../Icon";
 
 const TINTS = ["#14493c", "#a8482a", "#33415e", "#6a4c7d", "#7a5c3e", "#1c4fc4"];
@@ -21,11 +22,15 @@ export function VaultApproval({
   use,
   picked,
   onPick,
+  always,
+  onAlways,
 }: {
   use: VaultUse;
   picked: string;
   /** Missing once the choice can no longer change. */
   onPick?: (credentialId: string) => void;
+  always: boolean;
+  onAlways: (always: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const wallet = useRef<HTMLDivElement | null>(null);
@@ -56,6 +61,11 @@ export function VaultApproval({
         ) : (
           <p className="use-with">{t("approval.withAccount", { title: accounts[0]?.title ?? "" })}</p>
         )}
+        <div className="use-always">
+          <span id={`always-${accounts[0]?.id}`}>{t("approval.always")}</span>
+          <button type="button" className="switch" role="switch" aria-checked={always} aria-labelledby={`always-${accounts[0]?.id}`}
+            disabled={!onPick} onClick={() => onAlways(!always)} />
+        </div>
       </>
     );
   }
@@ -63,6 +73,8 @@ export function VaultApproval({
   const shop = purchaseShop(use);
   const shopSite = purchase.site || use.site;
   const receiver = use.receiver || (purchase.site ? use.site : "");
+  // The page in the browser is never left unsaid.
+  const elsewhere = use.site !== shopSite && use.site !== receiver;
   const items = purchase.items;
   const step = (index: number, by: number) => {
     const next = accounts[(index + by + accounts.length) % accounts.length];
@@ -80,6 +92,7 @@ export function VaultApproval({
         </div>
         <span className="use-total">{money(purchase.amount)}</span>
       </div>
+      {elsewhere && <p className="use-receiver">{t("approval.payPage", { site: use.site })}</p>}
       {receiver && <p className="use-receiver">{t("approval.charges", { receiver })}</p>}
       {items.length > 0 && (
         <ul className="use-items">
@@ -117,5 +130,21 @@ export function VaultApproval({
         ))}
       </div>
     </>
+  );
+}
+
+/** What stays in the chat when it was used without asking. */
+export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"]> }) {
+  const { t, locale } = useI18n();
+  const saved = use.last4 ? `${use.title} •••• ${use.last4}` : use.title;
+  return (
+    <div className="chat-card use-record">
+      <Mark name={use.name} />
+      <div>
+        <b>{use.name}</b>
+        <small>{t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site })}</small>
+      </div>
+      {use.amount !== null && <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>}
+    </div>
   );
 }

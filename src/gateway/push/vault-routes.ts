@@ -6,13 +6,15 @@ import {
   addCredential,
   changePin,
   createPin,
-  loadVault,
   lockVault,
+  openVault,
   removeCredential,
   requireVaultUnlocked,
   unlockVault,
   vaultStatus,
 } from "../../vault/store.js";
+import { autoSummary, setAuto } from "../../vault/auto.js";
+import { lastDigits } from "../../vault/use.js";
 import { normalizeCardInput, normalizeLoginInput } from "../../vault/validate.js";
 
 export function vaultDir(ctx: PushChannelContext): string | undefined {
@@ -70,9 +72,14 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
     }
     if (method === "GET" && pathname === "/vault/credentials") {
       await requireVaultUnlocked(dir);
-      const stored = await loadVault(dir);
       json(res, 200, {
-        credentials: stored.map((c) => ({ id: c.id, title: c.title, type: c.type })),
+        credentials: (await openVault(dir)).map((c) => ({
+          id: c.id,
+          title: c.title,
+          type: c.type,
+          ...(c.type === "card" ? { last4: lastDigits(c.number) } : {}),
+          ...(c.auto !== undefined ? { auto: autoSummary(c.auto) } : {}),
+        })),
       });
       return true;
     }
@@ -90,6 +97,15 @@ export async function vaultRoute(ctx: PushChannelContext, req: IncomingMessage, 
                 throw new VaultError(400, "invalid_type", "type must be login or card");
               })();
       json(res, 200, await addCredential(dir, input));
+      return true;
+    }
+    if (method === "POST" && pathname === "/vault/credentials/auto") {
+      const body = await vaultBody(ctx, req, res);
+      if (body === undefined) return true;
+      const { id, auto } = body;
+      if (typeof id !== "string" || auto === undefined) throw new VaultError(400, "invalid_field", "id and auto are required");
+      await setAuto(dir, id, auto, body["pin"]);
+      json(res, 200, { ok: true });
       return true;
     }
     if (method === "POST" && pathname === "/vault/credentials/remove") {

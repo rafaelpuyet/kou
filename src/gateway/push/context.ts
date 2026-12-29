@@ -8,6 +8,7 @@ import type { DeviceStore } from "./devices.js";
 import type { NotifyService } from "./notify.js";
 import type { PushOptions } from "./options.js";
 import type { ApprovalDesign } from "../../view/designer/designer.js";
+import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { EventQueue, PushApproval } from "./queue.js";
 
 export type ResumeApproval = (answer: ApprovalChoice) => Promise<void>;
@@ -18,7 +19,7 @@ export interface ApprovalEntry {
   event: PushApproval;
   designing?: boolean;
   card?: ApprovalDesign;
-  choose?: (credentialId: string) => boolean;
+  choose?: NonNullable<PreApprovalRequest["vault"]>["choose"];
   finish: (side: ApprovalAnswer, preserve?: boolean) => ReturnType<SettleApproval>;
 }
 

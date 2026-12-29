@@ -46,6 +46,7 @@ export function ApprovalCard({
   const [since] = useState(() => Date.now());
   const [frame, setFrame] = useState<"waiting" | "shown" | "broken">("waiting");
   const [picked, setPicked] = useState(approval.event.vault?.accounts[0]?.id ?? "");
+  const [always, setAlways] = useState(false);
   const [images, setImages] = useState(false);
   const event = approval.event;
   const deadline = toEpoch(event.expiresAt);
@@ -89,7 +90,7 @@ export function ApprovalCard({
       return;
     }
     setChosenSide(allowOption.id);
-    void answerApproval(activeId, sessionId, approval.requestId, allowOption.id, value, ...(event.vault ? [picked] : [])).then(() => setPin(""));
+    void answerApproval(activeId, sessionId, approval.requestId, allowOption.id, value, event.vault ? picked : undefined, always).then(() => setPin(""));
   }
 
   let error: string | null = null;
@@ -174,7 +175,7 @@ export function ApprovalCard({
         </details>
       )}
       {details ? (
-        <VaultApproval use={details} picked={picked} onPick={enteringPin || disabled ? undefined : setPicked} />
+        <VaultApproval use={details} picked={picked} onPick={enteringPin || disabled ? undefined : setPicked} always={always} onAlways={setAlways} />
       ) : use ? (
         <>
           <div className="approval-text">

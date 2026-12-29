@@ -90,6 +90,27 @@ export async function addCredential(
   });
 }
 
+/** Rewrites one credential; false when it is not there or `change` gives it up. */
+export async function changeCredential(dataDir: string, id: string, change: (credential: Credential) => Credential | null): Promise<boolean> {
+  return withPathLock(vaultFile(dataDir), async () => {
+    const { key, legacy } = await resolveKey(dataDir);
+    const all = await loadVault(dataDir);
+    const index = all.findIndex((item) => item.id === id);
+    const stored = all[index];
+    const next = stored === undefined ? null : change(openCredential(stored, key, legacy));
+    if (next === null) return false;
+    all[index] = sealCredential(next, key);
+    await saveVault(dataDir, all);
+    return true;
+  });
+}
+
+/** Every credential open, for the person's own screens. */
+export async function openVault(dataDir: string): Promise<Credential[]> {
+  const { key, legacy } = await resolveKey(dataDir);
+  return (await loadVault(dataDir)).map((item) => openCredential(item, key, legacy));
+}
+
 /** False only when the id was not in the vault; a vault that cannot be read throws (a read
  * failure is not an empty vault) rather than reporting a miss. */
 export async function removeCredential(dataDir: string, id: string): Promise<boolean> {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../../api/client";
 import type {
+  VaultAutoRule,
   VaultCredentialInput,
   VaultCredentialSummary,
   VaultStatus,
@@ -33,6 +34,7 @@ export function useVaultSettings() {
   const [newPin, setNewPin] = useState("");
   const [newPinConfirm, setNewPinConfirm] = useState("");
 
+  const [autoOpen, setAutoOpen] = useState<string | null>(null);
   const [credMode, setCredMode] = useState<"login" | "card" | null>(null);
   const [title, setTitle] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -271,6 +273,25 @@ export function useVaultSettings() {
     }
   }
 
+  async function saveAuto(id: string, auto: VaultAutoRule | null, pin?: string): Promise<boolean> {
+    if (!activeId || busy !== null) return false;
+    setBusy(`auto:${id}`);
+    setError(null);
+    try {
+      const api = await apiFor(activeId);
+      await api.setVaultAuto(id, auto, pin);
+      await refreshCredentials(api);
+      setAutoOpen(null);
+      toast(t("settings.vaultCredentialAdded"), "success");
+      return true;
+    } catch (err) {
+      applyError(err, t("settings.vaultSaveFailed"));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function removeCredential(id: string) {
     if (!activeId || busy !== null) return;
     setBusy(`remove:${id}`);
@@ -290,6 +311,7 @@ export function useVaultSettings() {
 
   return {
     addCredential,
+    autoOpen,
     busy,
     changeOpen,
     changePin,
@@ -314,6 +336,8 @@ export function useVaultSettings() {
     pin,
     pinConfirm,
     removeCredential,
+    saveAuto,
+    setAutoOpen,
     setChangeOpen,
     setCredMode,
     setCurrentPin,

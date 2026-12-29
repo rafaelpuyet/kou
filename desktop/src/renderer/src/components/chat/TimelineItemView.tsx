@@ -15,6 +15,7 @@ import { HighlightedText } from "./HighlightedText";
 import { MessageBubble } from "./MessageBubble";
 import type { OpenImageHandler } from "./MediaAttachment";
 import { QuestionCard } from "./QuestionCard";
+import { UseRecord } from "./VaultApproval";
 import { ViewCard } from "./ViewCard";
 
 const TOOL_ICONS: Record<string, IconName> = {
@@ -108,6 +109,7 @@ export function ToolGroup({ items }: { items: ToolItem[] }) {
 }
 
 function NoticeLine({ item, searchQuery }: { item: AssistantMessageItem; searchQuery: string }) {
+  if (item.use) return <UseRecord use={item.use} />;
   return (
     <div className="chat-notice">
       <HighlightedText text={item.text} query={searchQuery} />

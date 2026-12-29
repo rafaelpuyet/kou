@@ -1,4 +1,4 @@
-import { asObject, list, num, str } from "./parse";
+import { asObject, type Json, list, num, numOrNull, str } from "./parse";
 
 export interface VaultUse {
   site: string;
@@ -60,10 +60,24 @@ export interface VaultStatus {
   retryAfterSeconds: number;
 }
 
+/** For an account only its presence counts. */
+export interface VaultAutoRule {
+  currency: string;
+  /** Null is no limit. */
+  perPurchase: number | null;
+  perMonth: number | null;
+  /** Null is any shop. */
+  shops: string[] | null;
+  spent: number;
+}
+
 export interface VaultCredentialSummary {
   id: string;
   title: string;
   type: string;
+  last4: string;
+  /** Null asks every time. */
+  auto: VaultAutoRule | null;
 }
 
 export interface VaultLoginInput {
@@ -106,5 +120,17 @@ export function parseVaultCredential(raw: unknown): VaultCredentialSummary {
     id: str(json.id),
     title: str(json.title),
     type: str(json.type),
+    last4: str(json.last4),
+    auto: json.auto === undefined ? null : parseAuto(asObject(json.auto)),
+  };
+}
+
+function parseAuto(json: Json): VaultAutoRule {
+  return {
+    currency: str(json.currency),
+    perPurchase: numOrNull(json.perPurchase),
+    perMonth: numOrNull(json.perMonth),
+    shops: json.shops === null ? null : list(json.shops).filter((shop): shop is string => typeof shop === "string"),
+    spent: num(json.spent),
   };
 }

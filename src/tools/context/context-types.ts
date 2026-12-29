@@ -89,8 +89,9 @@ export interface PreApprovalRequest {
   shown?: unknown;
   /** The external tool behind `mcp`, in its own words. */
   about?: { name: string; description?: string };
-  /** A saved account or card, and how the person picks another of those offered; false when it was not. */
-  vault?: { use: VaultUse; choose: (credentialId: string) => boolean };
+  /** A saved account or card, and how the person picks another of those offered; false when it was not.
+   * `automatic`: the person already allowed this use, so it is not asked but told, once it says that it happened. */
+  vault?: { use: VaultUse; automatic?: Promise<boolean>; choose: (credentialId: string, automatic?: boolean) => boolean };
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;
