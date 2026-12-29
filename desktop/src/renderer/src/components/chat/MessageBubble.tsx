@@ -23,8 +23,6 @@ interface MessageBubbleProps {
   activeId: string;
   sessionId: string;
   side: "own" | "other";
-  /** False inside a run of messages, whose last one says the time. */
-  showTime?: boolean;
   searchQuery: string;
   onOpenImage: OpenImageHandler;
   quoted?: { key: string; author: "user" | "other"; preview: string } | null;
@@ -100,7 +98,6 @@ function MessagePart({
   activeId,
   sessionId,
   side,
-  showTime = true,
   searchQuery,
   onOpenImage,
   quoted = null,
@@ -149,7 +146,6 @@ function MessagePart({
 
   const reaction = reactionOf(item);
   const clock = formatClock(item.at, locale);
-  const clockShown = clock !== "" && last && showTime;
   const taskDue = (due: string): string => formatDueDate(due, locale);
   const rich = Boolean(assistant && isRichText(normalizeMarkdown(assistant.text)));
   const highlightPlain =
@@ -172,18 +168,6 @@ function MessagePart({
     "bubble",
     side === "own" ? "bubble-own" : "bubble-other",
     "bubble-arrival",
-    !quoted &&
-    !replyMissing &&
-    !user?.todo &&
-    !localUpload &&
-    !item.attachments.length &&
-    !failed &&
-    !pending &&
-    displayText.length <= 48 &&
-    !displayText.includes("\n") &&
-    isPlainMessage(displayText)
-      ? "is-brief"
-      : null,
     hasAudio ? "is-audio" : null,
     rich ? "is-rich" : null,
     pending ? "is-pending" : null,
@@ -301,12 +285,7 @@ function MessagePart({
         </div>
       )}
 
-      {(clockShown || (last && statusLabel)) && (
-        <div className="bubble-meta">
-          {statusLabel && <span className="bubble-status">{statusLabel}</span>}
-          {clockShown && <span className="bubble-clock">{clock}</span>}
-        </div>
-      )}
+      {last && statusLabel && <div className="bubble-meta">{statusLabel}</div>}
 
       {last && reaction && (
         <span className="reaction-pill" title={t("chat.reaction")}>
@@ -314,9 +293,9 @@ function MessagePart({
         </span>
       )}
 
-      {(copyValue || onReply || (clock && !clockShown)) && (
+      {(copyValue || onReply || clock) && (
         <div className={`bubble-actions${showActions ? " is-visible" : ""}`}>
-          {clock && !clockShown && <span className="bubble-actions-clock">{clock}</span>}
+          {clock && <span className="bubble-actions-clock">{clock}</span>}
           {onReply && (
             <button
               type="button"

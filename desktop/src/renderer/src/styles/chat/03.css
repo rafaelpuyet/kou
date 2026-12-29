@@ -3,27 +3,21 @@
   border-color: color-mix(in srgb, var(--risk) 45%, var(--border));
 }
 
-.bubble-row.own.join-top .bubble {
-  border-top-right-radius: 8px;
+/* Messages in a row read as one block: round outside, straight where they meet. */
+.join-top .bubble,
+.media-stack .bubble:not(:first-child) {
+  border-top-left-radius: var(--radius-contact);
+  border-top-right-radius: var(--radius-contact);
 }
 
-.bubble-row.own.join-bottom .bubble {
-  border-bottom-right-radius: 8px;
-}
-
-.bubble-row.other.join-top .bubble {
-  border-top-left-radius: 8px;
-}
-
-.bubble-row.other.join-bottom .bubble {
-  border-bottom-left-radius: 8px;
+.join-bottom .bubble,
+.media-stack .bubble:not(:last-child) {
+  border-bottom-left-radius: var(--radius-contact);
+  border-bottom-right-radius: var(--radius-contact);
 }
 
 .bubble-meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  align-self: flex-end;
   font-size: var(--text-meta);
   line-height: 1.2;
   color: var(--text-3);
@@ -43,15 +37,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-}
-
-.bubble-status {
-  margin-right: 2px;
-  white-space: nowrap;
-}
-
-.bubble-clock {
-  font-variant-numeric: tabular-nums;
 }
 
 .bubble-quote {

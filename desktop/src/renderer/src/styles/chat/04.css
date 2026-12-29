@@ -1,8 +1,3 @@
-.chat-approvals {
-  display: flex;
-  flex-direction: column;
-}
-
 .chat-working-label {
   min-width: 0;
   overflow: hidden;
@@ -53,7 +48,6 @@
   max-width: min(474px, 100%);
   padding: 14px 16px;
   border-radius: 20px;
-  border-bottom-left-radius: 6px;
   background: var(--card-bubble);
   border: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
   box-shadow: 0 1px 3px var(--shade);

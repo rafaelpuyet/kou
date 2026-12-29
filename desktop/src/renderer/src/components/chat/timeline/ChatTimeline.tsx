@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { formatDayLabel } from "../../../lib/format";
+import { formatClock, formatDayLabel } from "../../../lib/format";
 import { eventKey, type AssistantMessageItem, type UserMessageItem } from "../../../store/chat";
 import { Icon } from "../../Icon";
 import { SessionSeal } from "../../SessionEmblem";
@@ -100,13 +100,20 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                   </div>
                 )}
                 {rows.map((row) => {
-                  if (row.type === "day") {
+                  if (row.type === "day" || row.type === "new") {
+                    const day = row.at > 0 ? formatDayLabel(row.at, locale, { today: t("chat.today"), yesterday: t("chat.yesterday") }) : "";
+                    return row.type === "day" ? (
+                      <div key={row.key} className="chat-day">{day}</div>
+                    ) : (
+                      <div key={row.key} className="chat-new">
+                        <span><b>{t("chat.new")}</b> {[day, formatClock(row.at, locale)].filter(Boolean).join(", ")}</span>
+                      </div>
+                    );
+                  }
+                  if (row.type === "approval") {
                     return (
-                      <div key={row.key} className="chat-day">
-                        {formatDayLabel(row.at, locale, {
-                          today: t("chat.today"),
-                          yesterday: t("chat.yesterday"),
-                        })}
+                      <div key={row.key} className="chat-item card-row">
+                        <ApprovalCard approval={row.approval} activeId={activeId} sessionId={sessionId} />
                       </div>
                     );
                   }
@@ -222,7 +229,6 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                         activeId={activeId}
                         sessionId={sessionId}
                         side={side}
-                        showTime={row.endsRun}
                         searchQuery={hasQuery ? searchQuery : ""}
                         onOpenImage={onOpenImage}
                         quoted={quoted}
@@ -234,15 +240,6 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                     </div>
                   );
                 })}
-                {chat.approvals.length > 0 && (
-                  <div className="chat-approvals">
-                    {chat.approvals.map((approval) => (
-                      <div key={approval.key} className="chat-item card-row">
-                        <ApprovalCard approval={approval} activeId={activeId} sessionId={sessionId} />
-                      </div>
-                    ))}
-                  </div>
-                )}
                 {showWorking && (
                   <div className="chat-working" role="status" aria-live="polite">
                     <span className="thinking-dots" aria-hidden="true">

@@ -11,7 +11,7 @@ import { Icon } from "../Icon";
 import { ApprovalRequest } from "./ApprovalRequest";
 import { approvalOptionKey } from "./helpers";
 import { useNow } from "./useNow";
-import { VaultApproval } from "./VaultApproval";
+import { UseAnswer, VaultApproval } from "./VaultApproval";
 import { WidgetFrame } from "./WidgetFrame";
 
 /** Past this the person decides on the call as it came. */
@@ -133,10 +133,11 @@ export function ApprovalCard({
       const outcome = card ? (allowed ? card.ok : card.no) : t(allowed ? "approval.used" : "approval.notUsed", { tool });
       text = expired ? t("approval.expired", { outcome }) : outcome;
     }
+    if (details) return <UseAnswer use={details} picked={picked} text={text} allowed={allowed} />;
     return (
-      <div className="chat-outcome">
-        <Icon name={allowed ? "check" : "x"} size={15} />
-        <span>{text}</span>
+      <div className="chat-card use-record">
+        <span className="use-mark is-answer"><Icon name={allowed ? "check" : "x"} size={18} /></span>
+        <div><b>{text}</b></div>
       </div>
     );
   }

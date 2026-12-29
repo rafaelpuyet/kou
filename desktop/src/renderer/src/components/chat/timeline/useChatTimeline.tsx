@@ -12,9 +12,10 @@ import { useI18n } from "../../../i18n";
 import { pendingActionKinds } from "../../../lib/attention";
 import { isSessionRunning, loadEarlier } from "../../../session/manager";
 import { useAppStore } from "../../../store/app";
+import { useSessionsStore } from "../../../store/sessions";
 import { chatKey } from "../../../store/chat";
 import { useEmblem } from "../../SessionEmblem";
-import { buildTimelineRows } from "../helpers";
+import { buildTimelineRows, firstNewKey, openApprovals } from "../helpers";
 import { groupFailureRows, groupToolRows } from "./rows";
 import type { ChatTimelineHandle, ChatTimelineProps } from "./types";
 import { useLeavingError } from "./useLeavingError";
@@ -33,6 +34,9 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
   const pendingPrependRef = useRef<{ height: number; top: number } | null>(null);
   const [away, setAway] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  /** Where what the person had not seen begins, until they write, leave or more arrives while away. */
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const arrived = useSessionsStore((state) => state.arrived[activeKey] ?? 0);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const isEmpty = chat.items.length === 0 && chat.approvals.length === 0;
@@ -134,6 +138,7 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
       prevCountRef.current = count;
       prevLastKeyRef.current = lastKey;
       setShowNew(false);
+      setNewKey(null);
       setAway(false);
       if (element) element.scrollTop = count > 0 ? element.scrollHeight : 0;
       return;
@@ -144,8 +149,17 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
     prevLastKeyRef.current = lastKey;
     if (!lastKey || lastKey === prevLast) return;
     if (nearBottomRef.current) scrollToBottom(false);
-    else if (count > prevCount) setShowNew(true);
-  }, [chat.items, activeKey, scrollToBottom]);
+    else if (count > prevCount) {
+      setShowNew(true);
+      if (!showNew) setNewKey(firstNewKey(chat.items, 1));
+    }
+  }, [chat.items, activeKey, scrollToBottom, showNew]);
+
+  useLayoutEffect(() => {
+    if (arrived === 0 || chat.status !== "ready") return;
+    useSessionsStore.getState().clearArrived(activeKey);
+    setNewKey(firstNewKey(chat.items, arrived));
+  }, [arrived, activeKey, chat.status, chat.items]);
 
   useEffect(() => {
     if (typeof requestAnimationFrame !== "function") {
@@ -216,10 +230,12 @@ export function useChatTimeline(props: ChatTimelineProps, ref: ForwardedRef<Chat
   const hasQuery = searchQuery.trim().length > 0;
   const { shown, leavingKey } = useLeavingError(chat.items, activeKey);
   const rows = useMemo(() => {
-    const grouped = groupToolRows(buildTimelineRows(shown));
+    const seen = shown.findIndex((item) => item.key === newKey);
+    const answered = shown.slice(seen + 1).some((item) => item.kind === "user");
+    const grouped = groupToolRows(buildTimelineRows(shown, answered ? null : newKey, openApprovals(chat)));
     // A search has to reach each failure on its own.
     return hasQuery ? grouped : groupFailureRows(grouped);
-  }, [shown, hasQuery]);
+  }, [shown, hasQuery, newKey, chat]);
   const itemByKey = useMemo(
     () => new Map(chat.items.map((item) => [item.key, item])),
     [chat.items],

@@ -9,7 +9,7 @@ import { Icon } from "../Icon";
 const TINTS = ["#14493c", "#a8482a", "#33415e", "#6a4c7d", "#7a5c3e", "#1c4fc4"];
 const tintOf = (name: string) => TINTS[[...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % TINTS.length];
 
-function Mark({ name, logo }: { name: string; logo?: string }) {
+export function Mark({ name, logo }: { name: string; logo?: string }) {
   return logo ? (
     <img className="use-mark" src={logo} alt="" />
   ) : (
@@ -133,16 +133,33 @@ export function VaultApproval({
   );
 }
 
-/** What stays in the chat when it was used without asking. */
+/** The request once answered. When it was used, its record comes after. */
+export function UseAnswer({ use, picked, text, allowed }: { use: VaultUse; picked: string; text: string; allowed: boolean }) {
+  const { t } = useI18n();
+  const account = use.accounts.find((item) => item.id === picked) ?? use.accounts[0];
+  return (
+    <div className="chat-card use-record">
+      <Mark name={use.purchase ? purchaseShop(use) : use.site} logo={use.logo} />
+      <div>
+        <b>{allowed ? (use.purchase ? purchaseShop(use) : use.site) : text}</b>
+        {allowed && <small>{use.purchase ? [account?.title, account?.last4 && `•••• ${account.last4}`].filter(Boolean).join(" ") : t("approval.withAccount", { title: account?.title ?? "" })}</small>}
+      </div>
+      {allowed && <span className="use-state"><Icon name="check" size={14} />{t("approval.allowed")}</span>}
+    </div>
+  );
+}
+
+/** What stays in the chat of an account or a card that was used. */
 export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"]> }) {
   const { t, locale } = useI18n();
   const saved = use.last4 ? `${use.title} •••• ${use.last4}` : use.title;
+  const said = t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site });
   return (
     <div className="chat-card use-record">
       <Mark name={use.name} />
       <div>
         <b>{use.name}</b>
-        <small>{t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site })}</small>
+        <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>
       </div>
       {use.amount !== null && <span className="use-price">{formatMoney(use.amount, use.currency, locale)}</span>}
     </div>

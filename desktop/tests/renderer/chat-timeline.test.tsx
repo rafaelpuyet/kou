@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatTimeline } from "../../src/renderer/src/components/chat/ChatTimeline";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import { emptyChat, type InstanceChat } from "../../src/renderer/src/store/chat";
+import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
 const loadEarlier = vi.hoisted(() => vi.fn());
 
@@ -219,4 +220,20 @@ it("reconnects without a button and offers to link again when the device is no l
     onboardingTarget: "remote",
     linkAddress: "http://192.0.2.5:8788",
   });
+});
+
+it("marks where what arrived while away begins until the person leaves or answers", () => {
+  const chat = chatWith("s1", 1);
+  const view = render(<ChatTimeline {...handlers} sessionId="s1" chat={{ ...chat, status: "loading" }} />);
+  const mark = () => view.container.querySelector(".chat-new");
+  act(() => useSessionsStore.setState({ arrived: { "inst:s1": 1 } }));
+  expect(mark()).toBeNull();
+  view.rerender(<ChatTimeline {...handlers} sessionId="s1" chat={chat} />);
+  expect(mark()?.nextElementSibling?.textContent).toContain("hello s1");
+  const reply = { ...chatWith("again", 3).items[0], key: "e-3" } as InstanceChat["items"][number];
+  view.rerender(<ChatTimeline {...handlers} sessionId="s1" chat={{ ...chat, items: [...chat.items, reply] }} />);
+  expect(mark()).toBeNull();
+  view.rerender(<ChatTimeline {...handlers} sessionId="s2" chat={chatWith("s2", 3)} />);
+  view.rerender(<ChatTimeline {...handlers} sessionId="s1" chat={chat} />);
+  expect(mark()).toBeNull();
 });

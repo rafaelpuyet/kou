@@ -63,18 +63,6 @@
   padding: var(--air-sm) var(--air-md);
 }
 
-.bubble.is-audio .bubble-meta {
-  margin-top: -18px;
-  align-self: flex-end;
-  max-width: 44%;
-}
-
-.bubble.is-audio:has(.voice-transcription[open], .error-text, .is-loading) .bubble-meta,
-.bubble.is-audio:is(.is-pending, .is-failed) .bubble-meta {
-  margin-top: 0;
-  max-width: none;
-}
-
 .bubble:has(.attachment-file-wrap) {
   width: min(312px, 90%);
 }

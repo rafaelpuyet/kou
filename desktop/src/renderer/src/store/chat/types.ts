@@ -30,7 +30,7 @@ export interface UserMessageItem {
 }
 
 export interface AssistantMessageItem {
-  use?: { name: string; site: string; title: string; last4: string; amount: number | null; currency: string };
+  use?: { name: string; site: string; title: string; last4: string; amount: number | null; currency: string; asked: boolean };
   kind: "assistant";
   key: string;
   id: number;
@@ -218,7 +218,7 @@ export function noticeUse(code: string, params: Record<string, unknown>): Pick<A
   return {
     use: {
       name: text(params.shop) || text(params.site), site: text(params.site), title: text(params.title), last4: text(params.last4),
-      amount: typeof params.amount === "number" ? params.amount : null, currency: text(params.currency),
+      amount: typeof params.amount === "number" ? params.amount : null, currency: text(params.currency), asked: params.asked === 1,
     },
   };
 }

@@ -10,17 +10,17 @@
 }
 
 .approval-card h4 {
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 .use-site {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
   padding: 0 4px;
 }
@@ -29,19 +29,19 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 17px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   object-fit: contain;
   color: #fff;
-  font-size: 25px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .approval-card .use-why {
-  margin-top: 18px;
+  margin-top: 14px;
   padding: 0 4px;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -100,7 +100,7 @@
 
 .use-buy {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: flex-start;
   padding: 0 4px;
 }
@@ -111,10 +111,10 @@
 }
 
 .use-total {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
@@ -256,19 +256,26 @@
 .chat-card.use-record {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   align-self: flex-start;
-  width: min(440px, 100%);
+  width: min(400px, 100%);
   margin-inline: 0 auto;
-  padding: 14px 20px 14px 14px;
+  padding: 11px 16px 11px 11px;
   text-shadow: none;
 }
 
-.use-record .use-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  font-size: 19px;
+.use-mark.is-answer {
+  background: var(--touch);
+  color: var(--text-2);
+}
+
+.use-state {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 13px;
 }
 
 .use-record > div {
@@ -288,6 +295,6 @@
 }
 
 .use-record .use-price {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }

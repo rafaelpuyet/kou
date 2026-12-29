@@ -14,6 +14,8 @@ export interface InstanceSessions {
 interface SessionsState {
   byInstance: Record<string, InstanceSessions>;
   unread: Record<string, number>;
+  /** What was unread in a chat when the person came back to it, until the chat marks where it begins. */
+  arrived: Record<string, number>;
   setLoading: (instanceId: string) => void;
   setSessions: (instanceId: string, list: Session[], preferredActiveId?: string | null) => void;
   setStatus: (instanceId: string, status: SessionsStatus, error?: string | null) => void;
@@ -22,6 +24,7 @@ interface SessionsState {
   removeInstance: (instanceId: string) => void;
   markUnread: (key: string, count?: number) => void;
   clearUnread: (key: string) => void;
+  clearArrived: (key: string) => void;
 }
 
 function initial(instanceId: string): InstanceSessions {
@@ -31,6 +34,7 @@ function initial(instanceId: string): InstanceSessions {
 export const useSessionsStore = create<SessionsState>((set, get) => ({
   byInstance: {},
   unread: {},
+  arrived: {},
 
   setLoading(instanceId) {
     set((state) => {
@@ -121,6 +125,10 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
       }
       return { byInstance, unread };
     });
+  },
+
+  clearArrived(key) {
+    set(({ arrived: { [key]: _seen, ...arrived } }) => ({ arrived }));
   },
 
   markUnread(key, count = 1) {
