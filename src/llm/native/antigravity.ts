@@ -51,7 +51,7 @@ function usageBetween(before: Tokens, after: Tokens): LanguageModelV4Usage {
 
 /** The client writes its failures as if the model had said them. */
 function failureIn(text: string): Error | undefined {
-  if (!/^\s*⚠ agent executor error:/.test(text)) return undefined;
+  if (!/^\s*⚠ (?:agent executor error:|[^\n]*\bquota reached\b)/i.test(text)) return undefined;
   const status = Number(/\b(?:error|code|status)\W{0,3}([45]\d\d)\b/i.exec(text.replace("executor error", ""))?.[1] ?? 0);
   let kind: NativeFailure = "failed";
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)) kind = "limit";

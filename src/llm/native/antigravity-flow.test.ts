@@ -247,6 +247,8 @@ describe("Antigravity", () => {
       const text = `\n⚠ agent executor error: generating and executing: Error ${code}, Message: raw detail`;
       await assert.rejects(step(setup(dir, { steps: [{ text }] }).start()), failsWith(statusCode));
     }
+    const used = "\n⚠ Individual quota reached. raw detail. Resets in 1h2m3s.\n";
+    await assert.rejects(step(setup(dir, { steps: [{ text: used }] }).start()), failsWith(402), "a plan with nothing left is not an answer");
     await assert.rejects(step(setup(dir, { error: -32000 }).start()), failsWith(401));
     await assert.rejects(step(setup(dir, { models: [], tier: undefined }).start()), failsWith(401));
     await assert.rejects(step(setup(dir, { models: [] }).start()), failsWith(500), "a list that did not arrive is asked again");
