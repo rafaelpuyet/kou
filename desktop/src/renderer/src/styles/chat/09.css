@@ -1,3 +1,35 @@
+.approval-wait {
+  margin: 0;
+  padding: 2px 4px 10px;
+  color: var(--text-2);
+}
+
+.approval-wait::after {
+  content: "";
+  display: block;
+  height: 3px;
+  margin-top: 16px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--hair) 30%, var(--accent) 50%, var(--hair) 70%) 0 / 300% 100%;
+  animation: approval-wait 1.5s linear infinite;
+}
+
+@keyframes approval-wait {
+  from { background-position: 100%; }
+  to { background-position: -50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approval-wait::after { animation: none; }
+}
+
+.approval-images {
+  margin: 12px 4px 0;
+  color: var(--accent);
+  font-weight: 500;
+  text-align: left;
+}
+
 .approval-card.is-vault {
   width: min(462px, 100%);
 }
@@ -47,4 +79,18 @@
 .markdown-image-host {
   font-size: var(--text-meta);
   color: var(--text-3);
+}
+
+.approval-raw {
+  max-height: 320px;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }

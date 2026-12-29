@@ -341,6 +341,57 @@ it("asks for a saved password in one sentence and takes the PIN once approved, n
   expect(container.textContent).not.toContain("Power bill");
 });
 
+it("waits for the drawn card, shows it apart from the page and falls back to the call when it cannot be drawn", async () => {
+  answerApproval.mockResolvedValue(undefined);
+  const register = vi.fn(async (_id: string, _html: string) => undefined);
+  Object.defineProperty(window, "kou", { configurable: true, value: { widget: { register, release: vi.fn(async () => undefined) } } });
+  const asked = applyServerEvent(emptyChat(), parsePushEvent({
+    id: 1, kind: "approval", requestId: "r", text: "mcp", tool: "mcp", reasonCode: "mcp.ask", reasonParams: { tool: "publish", server: "social" },
+    details: JSON.stringify({ body: "Hello", image: "https://img.example.com/a.png" }), designing: true,
+    expiresAt: Date.now() + 3_600_000, options: [{ id: "once", text: "Yes" }, { id: "no", text: "No" }],
+  })).chat;
+  const drawn = (card?: object) => applyServerEvent(asked, parsePushEvent({ id: 2, kind: "approval-design", requestId: "r", card })).chat;
+  const card = (chat: InstanceChat, patch: object = {}) => {
+    const [approval] = chat.approvals;
+    if (!approval) throw new Error("no approval");
+    return <ApprovalCard approval={{ ...approval, ...patch }} activeId="desk" sessionId="s" />;
+  };
+  const { container, rerender } = render(card(asked));
+  expect(screen.getByRole("status").textContent).toBe("Preparing the request");
+  expect(screen.queryByRole("button")).toBeNull();
+
+  const html = '<div class="k"><img data-src="https://img.example.com/a.png">Hello</div>';
+  const ready = drawn({ html, go: "Publish", ok: "Published", no: "Not published" });
+  rerender(card(ready));
+  const frame = await waitFor(() => {
+    const node = container.querySelector("iframe");
+    if (!node) throw new Error("no frame");
+    return node;
+  });
+  expect(screen.queryByRole("button")).toBeNull();
+  const size = new MessageEvent("message", { data: { source: "kou-widget", type: "resize", height: 200 } });
+  Object.defineProperty(size, "source", { value: frame.contentWindow });
+  act(() => void window.dispatchEvent(size));
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Show the images from img.example.com", "Deny", "Publish"]);
+  expect(register.mock.calls[0]?.[1]).toContain(" data-src=");
+  fireEvent.click(screen.getByRole("button", { name: /Show the images/ }));
+  await waitFor(() => expect(register.mock.lastCall?.[1]).toContain('<img src="https://img.example.com/a.png"'));
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once");
+  rerender(card(ready, { resolvedSide: "once" }));
+  expect(container.textContent).toBe("Published");
+  rerender(card(ready, { expired: true }));
+  expect(container.textContent).toBe("The request expired. Not published");
+  cleanup();
+
+  const raw = render(card(drawn()));
+  expect(raw.container.textContent).toContain("Hello");
+  expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+  raw.rerender(card(drawn(), { resolvedSide: "no" }));
+  expect(raw.container.textContent).toBe("publish was not used");
+  Reflect.deleteProperty(window, "kou");
+});
+
 describe("failed replies", () => {
   const timeline = (chat: InstanceChat) => (
     <ChatTimeline

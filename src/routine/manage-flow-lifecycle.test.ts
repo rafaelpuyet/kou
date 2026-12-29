@@ -284,7 +284,7 @@ describe("chat sessions", () => {
       }
       const drawn = await runTool(routineTool(dir, { drawWidget: async (_title: string, brief: string) => `<div>${brief}</div>` }), { action: "create", name: "brief", schedule, widget: { title: "Agenda", brief: "Two events" }, sessionId });
       assert.equal(drawn["ok"], true);
-      assert.deepEqual((await loadRoutineJobs(dir)).find((job) => job.name === "brief")?.view, { title: "Agenda", code: "<div>Two events</div>", format: "html" });
+      assert.deepEqual((await loadRoutineJobs(dir)).find((job) => job.name === "brief")?.view, { title: "Agenda", code: "<!--own-card--><div>Two events</div>", format: "html" });
       assert.equal((await runTool(tool, { action: "edit", name: "card", widget: { title: "Agenda", brief: "x" } }))["ok"], false, "nothing changes when it cannot be drawn");
       const replacement = { title: "Agenda 2", code: "<div>ok</div>", format: "html" };
       assert.equal((await runTool(tool, { action: "edit", name: "card", widget: replacement }))["ok"], true);

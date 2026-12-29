@@ -6,6 +6,8 @@ import { redact } from "../../logger.js";
 import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import { fillAsksPin, requirePinSince, VaultError } from "../../vault/store.js";
+import type { ApprovalDesign } from "../../view/designer/designer.js";
+import { canDraw, drawApproval } from "./approval-card.js";
 import { type ApprovalDetails, SECRET_FIELD, approvalDetails } from "./approval-details.js";
 import { json, readBody } from "./http.js";
 import type { PushChannelContext, SettleApproval } from "./context.js";
@@ -84,6 +86,7 @@ export function requestApproval(
   const timeout = ctx.opts.approvalTimeout ?? approvalTimeoutMs();
   // The expiry travels with the event: a phone opening later knows how much is left, and the
   // history does not offer a question that no longer waits for an answer.
+  const designing = canDraw(ctx, { tool: req.tool, preview, ...details });
   const event = ctx.queue.push({
     kind: "approval",
     sessionId: sessionOf(ctx, sessionId),
@@ -100,6 +103,7 @@ export function requestApproval(
     ...(req.reasonParams !== undefined ? { reasonParams: req.reasonParams } : {}),
     ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
     ...(requiresVaultUnlock ? { requiresVaultUnlock: true } : {}),
+    ...(designing ? { designing } : {}),
   });
   const notificationBody =
     req.reason.trim() !== "" ? `${req.tool}: ${req.reason}`.trim() : req.tool.trim() || "Approval required";
@@ -113,7 +117,10 @@ export function requestApproval(
     ...(requiresSignature ? { requiresSignature: true } : {}),
   });
 
-  return new Promise((resolve) => trackApproval(ctx, event, resolve, signal));
+  return new Promise((resolve) => {
+    trackApproval(ctx, event, resolve, signal);
+    if (designing) void drawApproval(ctx, event, req.about);
+  });
 }
 
 export async function restorePrompts(ctx: PushChannelContext): Promise<void> {
@@ -142,6 +149,7 @@ export async function restorePrompts(ctx: PushChannelContext): Promise<void> {
           return resume(side).catch((err: unknown) => approvalNotice(ctx, event, err));
         }
       });
+      if (event.designing) void drawApproval(ctx, event);
     } catch (err) {
       closeApproval(ctx, event, "unavailable", approvalError(ctx, err));
     }
@@ -169,7 +177,7 @@ export function trackApproval(ctx: PushChannelContext, event: PushApproval, sett
   const timer = setTimeout(() => end("expired"), Math.max(0, event.expiresAt - Date.now()));
   timer.unref();
   const onAbort = (): void => end("interrupted");
-  ctx.approvals.set(event.requestId, { event, finish });
+  ctx.approvals.set(event.requestId, { event, finish, designing: event.designing === true });
   signal?.addEventListener("abort", onAbort, { once: true });
   if (signal?.aborted) onAbort();
   else if (event.expiresAt <= Date.now()) end("expired");
@@ -250,10 +258,12 @@ export function waiting(
   detailsShortened?: boolean;
   recipientsShortened?: boolean;
   callId?: string;
+  designing?: true;
+  card?: ApprovalDesign;
 }> {
   const now = Date.now();
   const defaultId = sessionOf(ctx, undefined);
-  return [...ctx.approvals.values()].flatMap(({ event: e }) =>
+  return [...ctx.approvals.values()].flatMap(({ event: e, designing, card }) =>
     e.expiresAt > now && inSession(ctx, e, sessionId, defaultId)
       ? [
           {
@@ -273,6 +283,8 @@ export function waiting(
             ...(e.detailsShortened === true ? { detailsShortened: true } : {}),
             ...(e.recipientsShortened === true ? { recipientsShortened: true } : {}),
             ...(e.callId !== undefined ? { callId: e.callId } : {}),
+            ...(designing === true ? { designing } : {}),
+            ...(card !== undefined ? { card } : {}),
           },
         ]
       : [],

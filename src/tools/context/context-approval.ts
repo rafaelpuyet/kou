@@ -8,7 +8,7 @@ import { APPROVAL_UNAVAILABLE_REASON } from "../policy.js";
 import { ToolBlockedError } from "../gate.js";
 import { assertTurnOpen, currentRunScope } from "../run-scope.js";
 import { materializeImages } from "../images.js";
-import type { ToolContext } from "./context-types.js";
+import type { PreApprovalRequest, ToolContext } from "./context-types.js";
 import { markUntrusted, rawToolResults } from "./context-untrusted.js";
 
 const NON_APPROVAL_REASONS = {
@@ -30,9 +30,10 @@ function jsonArgs(args: unknown): unknown {
   return JSON.parse(JSON.stringify(args) ?? "null");
 }
 
+type Shown = Pick<PreApprovalRequest, "shown" | "about">;
 type BlockApproval = (status: ToolBlockedError["status"], reason: string) => Promise<never>;
 
-async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval, shown?: unknown): Promise<ApprovalAnswer> {
+async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval, { shown, about }: Shown): Promise<ApprovalAnswer> {
   const scope = currentRunScope();
   const resumed = scope?.resumedApproval;
   const approver = scope?.approver ?? ctx.approver;
@@ -61,6 +62,7 @@ async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, ver
       tool: name,
       args,
       ...(shown !== undefined ? { shown } : {}),
+      ...(about !== undefined ? { about } : {}),
       reason: verdict.reason,
       ...(verdict.reasonCode !== undefined ? { reasonCode: verdict.reasonCode } : {}),
       ...(verdict.reasonParams !== undefined ? { reasonParams: verdict.reasonParams } : {}),
@@ -78,7 +80,7 @@ export async function gated<T>(
   ctx: ToolContext,
   args: unknown,
   fn: () => Promise<T>,
-  validation?: { path?: () => void | Promise<void>; shown?: unknown },
+  validation?: { path?: () => void | Promise<void> } & Shown,
 ): Promise<T> {
   // Spill any inline image so raw base64 never reaches the model.
   assertTurnOpen(name, args);
@@ -117,7 +119,7 @@ export async function gated<T>(
     return run();
   }
 
-  const answer = await approvalAnswer(name, ctx, args, verdict, block, validation?.shown);
+  const answer = await approvalAnswer(name, ctx, args, verdict, block, validation ?? {});
   if (answer !== "once") {
     const reason = NON_APPROVAL_REASONS[answer] ?? NON_APPROVAL_REASONS.unrecognized;
     return block(answer === "no" ? "user-denied" : "no-response", reason);

@@ -6,10 +6,20 @@ import { formatCountdown } from "../../lib/format";
 import { approvalErrorText, approvalText, isVaultApproval, vaultUse } from "../../lib/serverText";
 import { answerApproval } from "../../session/manager";
 import type { ApprovalItem } from "../../store/chat";
+import { toolDisplayName } from "../../lib/tools";
 import { Icon } from "../Icon";
 import { ApprovalRequest } from "./ApprovalRequest";
 import { approvalOptionKey } from "./helpers";
 import { useNow } from "./useNow";
+import { WidgetFrame } from "./WidgetFrame";
+
+/** Past this the person decides on the call as it came. */
+const DRAWING_MS = 60_000;
+/** The time left is only news when it is short. */
+const SHORT_MS = 60_000;
+const IMAGE = /(<img[^>]*) data-src="([^"]+)"/g;
+
+const isDeny = (optionId: string) => approvalOptionKey(optionId) === "chat.approvalDeny";
 
 const focusNow = (input: HTMLInputElement | null) => input?.focus();
 
@@ -32,6 +42,9 @@ export function ApprovalCard({
   const [approving, setApproving] = useState(false);
   const [pin, setPin] = useState("");
   const [pinShort, setPinShort] = useState(false);
+  const [since] = useState(() => Date.now());
+  const [frame, setFrame] = useState<"waiting" | "shown" | "broken">("waiting");
+  const [images, setImages] = useState(false);
   const event = approval.event;
   const deadline = toEpoch(event.expiresAt);
   const resolvedSide = approval.resolvedSide ?? null;
@@ -40,11 +53,6 @@ export function ApprovalCard({
   const now = useNow(active, 1000);
   const expired = approval.expired === true || (!resolved && deadline > 0 && deadline <= now);
   const options = event.options;
-
-  const baseLabel = (optionId: string, optionText: string): string => {
-    const key = approvalOptionKey(optionId);
-    return key ? t(key) : optionText;
-  };
 
   const labelFor = (optionId: string, optionText: string): string => {
     const key = approvalOptionKey(optionId);
@@ -55,17 +63,8 @@ export function ApprovalCard({
     return t(key);
   };
 
-  const resolvedOption = resolvedSide
-    ? options.find((option) => option.id === resolvedSide)
-    : undefined;
-  const resolvedLabel = resolvedSide
-    ? resolvedOption
-      ? baseLabel(resolvedOption.id, resolvedOption.text)
-      : resolvedSide
-    : "";
-
   const disabled = resolved || expired || Boolean(approval.resolving);
-  const allowOption = options.find((option) => approvalOptionKey(option.id) !== "chat.approvalDeny");
+  const allowOption = options.find((option) => !isDeny(option.id));
   const needsPin = event.requiresVaultUnlock;
   const enteringPin = needsPin && approving && allowOption !== undefined;
   const lockoutUntil = approval.lockoutUntil ?? 0;
@@ -73,7 +72,7 @@ export function ApprovalCard({
 
   function chooseOption(optionId: string) {
     if (disabled) return;
-    if (needsPin && approvalOptionKey(optionId) !== "chat.approvalDeny") {
+    if (needsPin && !isDeny(optionId)) {
       setApproving(true);
       return;
     }
@@ -107,10 +106,6 @@ export function ApprovalCard({
     footer = <span className="error-text">{t("vault.lockedOut", { time: formatCountdown(lockoutUntil - now) })}</span>;
   } else if (error) {
     footer = <span className="error-text" role="alert">{error}</span>;
-  } else if (resolved) {
-    footer = t("chat.approvalResolved", { side: resolvedLabel });
-  } else if (expired) {
-    footer = t("chat.approvalExpired");
   } else if (approval.resolving) {
     footer = (
       <span className="approval-resolving">
@@ -118,35 +113,53 @@ export function ApprovalCard({
         <span>{event.requiresSignature ? t("chat.approvalSigning") : t("common.loading")}</span>
       </span>
     );
-  } else if (deadline > 0) {
+  } else if (deadline > 0 && deadline - now < SHORT_MS) {
     footer = t("chat.approvalExpiresIn", { time: formatCountdown(Math.max(0, deadline - now)) });
   }
 
   const vault = isVaultApproval(event);
   const use = vault ? vaultUse(event) : null;
-  if (vault && (resolved || expired)) {
-    const allowed = resolvedSide !== null && approvalOptionKey(resolvedSide) !== "chat.approvalDeny";
-    const outcome = expired ? "approval.vaultClosed" : allowed ? "approval.vaultAllowed" : "approval.vaultDenied";
-    const item = use ? t("approval.vaultItem", { title: use.title, site: use.site }) : t("tool.name.vault");
+  const card = vault ? null : event.card;
+  if (resolved || expired) {
+    const allowed = resolvedSide !== null && !isDeny(resolvedSide);
+    let text: string;
+    if (vault) {
+      const item = use ? t("approval.vaultItem", { title: use.title, site: use.site }) : t("tool.name.vault");
+      text = t(expired ? "approval.vaultClosed" : allowed ? "approval.vaultAllowed" : "approval.vaultDenied", { item });
+    } else {
+      const tool = String(event.reasonParams.tool ?? "") || (event.tool ? toolDisplayName(event.tool, t) : "Kou");
+      const outcome = card ? (allowed ? card.ok : card.no) : t(allowed ? "approval.used" : "approval.notUsed", { tool });
+      text = expired ? t("approval.expired", { outcome }) : outcome;
+    }
     return (
       <div className="chat-outcome">
         <Icon name={allowed ? "check" : "x"} size={15} />
-        <span>{t(outcome, { item })}</span>
+        <span>{text}</span>
       </div>
     );
   }
+  const drawing = !vault && frame !== "broken" && (event.designing || card !== null) && (frame === "shown" || now - since < DRAWING_MS);
+  const ready = !drawing || (card !== null && frame === "shown");
+  const hosts = card && ready && !images ? [...new Set([...card.html.matchAll(IMAGE)].map((match) => new URL(match[2] ?? "").host))] : [];
   const pinId = `approval-pin-${approval.requestId}`;
 
   return (
-    <div
-      className={`chat-card approval-card bubble-arrival${expired ? " is-expired" : ""}${
-        resolved ? " is-resolved" : ""
-      }${vault ? " is-vault" : ""}`}
-    >
-      <div className="approval-label">
-        <Icon name="permission" size={20} />
-        {t("chat.approvalTitle")}
-      </div>
+    <div className={`chat-card approval-card bubble-arrival${vault ? " is-vault" : ""}`}>
+      {drawing && card && (
+        <WidgetFrame
+          code={images ? card.html.replace(IMAGE, '$1 src="$2"') : card.html}
+          format="html"
+          title={t("chat.approvalTitle")}
+          onShown={() => setFrame("shown")}
+          onError={() => setFrame("broken")}
+        />
+      )}
+      {!ready && <p className="approval-wait" role="status">{t("approval.preparing")}</p>}
+      {drawing && hosts.length > 0 && (
+        <button type="button" className="approval-images" onClick={() => setImages(true)}>
+          {t("approval.loadImages", { host: hosts.join(", ") })}
+        </button>
+      )}
       {use ? (
         <>
           <div className="approval-text">
@@ -159,12 +172,14 @@ export function ApprovalCard({
           )}
           <div className="approval-detail">{t(use.card ? "approval.vaultCardNote" : "approval.vaultLoginNote")}</div>
         </>
-      ) : (
-        <div className="approval-text" title={event.tool === "mcp" ? String(event.reasonParams.tool ?? "") : undefined}>
-          {approvalText(event, event.text || event.reason)}
-        </div>
+      ) : !drawing && (
+        <>
+          <div className="approval-text" title={event.tool === "mcp" ? String(event.reasonParams.tool ?? "") : undefined}>
+            {approvalText(event, event.text || event.reason)}
+          </div>
+          {!vault && <ApprovalRequest event={event} />}
+        </>
       )}
-      {!vault && <ApprovalRequest event={event} />}
       {enteringPin ? (
         <form className="approval-options" onSubmit={submitPin}>
           <input
@@ -190,37 +205,28 @@ export function ApprovalCard({
             {labelFor(allowOption.id, allowOption.text)}
           </button>
           {options
-            .filter((option) => approvalOptionKey(option.id) === "chat.approvalDeny")
+            .filter((option) => isDeny(option.id))
             .map((option) => (
               <button key={option.id} type="button" className="approval-option is-deny" disabled={disabled}
                 onClick={() => chooseOption(option.id)}>
-                {baseLabel(option.id, option.text)}
+                {labelFor(option.id, option.text)}
               </button>
             ))}
         </form>
-      ) : options.length > 0 && (
+      ) : ready && options.length > 0 && (
         <div className="approval-options">
-          {options.map((option) => {
-            const key = approvalOptionKey(option.id);
-            const isDeny = key === "chat.approvalDeny";
-            const selected = resolvedSide === option.id;
+          {[...options].sort((a, b) => Number(isDeny(b.id)) - Number(isDeny(a.id))).map((option) => {
             const sending = Boolean(approval.resolving) && chosenSide === option.id;
-            const label = labelFor(option.id, option.text);
+            const label = drawing && card && option.id === allowOption?.id ? card.go : labelFor(option.id, option.text);
             return (
               <button
                 key={option.id}
                 type="button"
-                className={`approval-option${isDeny ? " is-deny" : " is-primary"}${
-                  selected ? " is-selected" : ""
-                }${resolved && !selected ? " is-dim" : ""}`}
+                className={`approval-option${isDeny(option.id) ? " is-deny" : " is-primary"}`}
                 disabled={disabled}
                 onClick={() => chooseOption(option.id)}
               >
-                {sending ? (
-                  <span className="spinner" />
-                ) : selected ? (
-                  <Icon name="check" size={15} />
-                ) : null}
+                {sending && <span className="spinner" />}
                 <span>{label}</span>
               </button>
             );

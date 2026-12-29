@@ -45,6 +45,7 @@ export async function rig(
     usage?: PushOptions["usage"];
     resolveSession?: PushOptions["resolveSession"];
     subagents?: PushOptions["subagents"];
+    designer?: PushOptions["designer"];
   } = {},
 ): Promise<Rig> {
   const channel = new PushChannel({
@@ -71,6 +72,7 @@ export async function rig(
     ...(opts.decisionModel !== undefined ? { decisionModel: opts.decisionModel } : {}),
     ...(opts.usage !== undefined ? { usage: opts.usage } : {}),
     ...(opts.resolveSession !== undefined ? { resolveSession: opts.resolveSession } : {}),
+    ...(opts.designer !== undefined ? { designer: opts.designer } : {}),
     ...(opts.subagents !== undefined ? { subagents: opts.subagents } : {}),
   });
   await channel.listen();

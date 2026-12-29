@@ -86,6 +86,8 @@ export interface PreApprovalRequest {
   args: unknown;
   /** What the person decides on when `args` only name the external tool being called. */
   shown?: unknown;
+  /** The external tool behind `mcp`, in its own words. */
+  about?: { name: string; description?: string };
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;

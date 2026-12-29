@@ -12,6 +12,7 @@ import type {
   VoiceTestResult,
   VoiceTestSettings,
 } from "../../voice/voice-api.js";
+import type { Designer } from "../../view/designer/designer.js";
 import type { DeviceStore } from "./devices.js";
 import type {
   LiveDecisionModelOptions,
@@ -38,6 +39,8 @@ export interface Catalog {
 export interface PushOptions {
   port?: number;
   host?: string;
+  /** Draws the card of each approval. */
+  designer?: Designer;
   /** Where kou.db and queue.sqlite live. */
   dataDir?: string;
   /** Stable local server identity; derived from dataDir when omitted. */

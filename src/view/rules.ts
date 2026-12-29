@@ -1,3 +1,6 @@
+/** Opens a widget that brings its own background and corners: clients draw no card around it. */
+export const OWN_CARD = "<!--own-card-->";
+
 export interface ViewInput {
   title: string;
   code: string;

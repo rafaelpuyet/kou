@@ -1,4 +1,9 @@
 export const approvalsEn = {
+  "approval.preparing": "Preparing the request",
+  "approval.loadImages": "Show the images from {host}",
+  "approval.used": "{tool} was used",
+  "approval.notUsed": "{tool} was not used",
+  "approval.expired": "The request expired. {outcome}",
   "approval.shortened": "Part of the content is not shown here.",
   "approval.recipientsShortened": "Some recipients are missing: they don't all fit here.",
   "approval.to": "To",
@@ -57,6 +62,11 @@ export const approvalsEn = {
 };
 
 export const approvalsEs: typeof approvalsEn = {
+  "approval.preparing": "Preparando el permiso",
+  "approval.loadImages": "Ver las imágenes de {host}",
+  "approval.used": "Se usó {tool}",
+  "approval.notUsed": "No se usó {tool}",
+  "approval.expired": "El permiso caducó. {outcome}",
   "approval.shortened": "Parte del contenido no se muestra aquí.",
   "approval.recipientsShortened": "Faltan destinatarios: aquí no caben todos.",
   "approval.to": "Para",

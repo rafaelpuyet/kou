@@ -197,6 +197,14 @@ export function applyServerEvent(
       }
       break;
     }
+    case "approval-design": {
+      approvals = approvals.map((approval) =>
+        approval.requestId === event.requestId
+          ? { ...approval, event: { ...approval.event, designing: false, card: event.card } }
+          : approval,
+      );
+      break;
+    }
     case "approval-done": {
       approvals = approvals.map((approval) =>
         approval.requestId === event.requestId

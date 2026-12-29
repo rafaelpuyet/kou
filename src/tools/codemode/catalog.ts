@@ -11,7 +11,7 @@ export interface CodemodeInput {
   code?: string;
 }
 
-function clipDescription(text: string, max = 400): string {
+export function clipDescription(text: string, max = 400): string {
   return text.length <= max ? text : `${text.slice(0, max - 3)}...`;
 }
 

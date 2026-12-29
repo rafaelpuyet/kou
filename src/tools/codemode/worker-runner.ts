@@ -17,7 +17,7 @@ import {
 } from "./constants.js";
 import type { McpCatalogEntry } from "../../mcp/tools.js";
 import type { CodemodeHostMessage, CodemodeWorkerInput, CodemodeWorkerMessage } from "./protocol.js";
-import { describeError, formatValidationError } from "./catalog.js";
+import { clipDescription, describeError, formatValidationError } from "./catalog.js";
 import { tsWorkerExecArgv } from "../../worker-exec.js";
 
 export interface CodemodeOptions {
@@ -218,7 +218,7 @@ export async function runInWorker(
           withoutUntrustedMarking(() =>
             gated("mcp", ctx, { server: entry.originalServer, tool: entry.originalTool, toolKey: entry.name, readOnly: entry.readOnly }, async () => {
               return entry.call(input as Record<string, unknown>, { abortSignal: controller.signal });
-            }, { shown: input }),
+            }, { shown: input, about: { name: entry.name, ...(entry.description !== undefined ? { description: clipDescription(entry.description) } : {}) } }),
           ),
         );
         return { ok: true, value };

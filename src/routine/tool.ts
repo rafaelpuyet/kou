@@ -17,7 +17,7 @@ import { currentRunScope } from "../tools/run-scope.js";
 import { activeRoutineSession } from "./sessions.js";
 import { InputSchema, MUTATING_JOB_ACTIONS, type Input, type RoutineJobToolDeps } from "./tool-schema.js";
 import { isDreamingRun, errorMessage, resolveRoutineSession, systemRoutineRejection, assertPromptUsable, repairPathFromInput } from "./tool-helpers.js";
-import { viewFormat } from "../view/rules.js";
+import { OWN_CARD, viewFormat } from "../view/rules.js";
 import { runManualRoutine } from "./manual-run.js";
 
 export type { RoutineExecuteFn, RoutineJobToolDeps } from "./tool-schema.js";
@@ -29,8 +29,9 @@ type RoutineView = NonNullable<RoutineJobRecord["view"]>;
 /** Drawn before the jobs are locked: it takes as long as the model does. */
 async function preparedWidget(widget: Input["widget"], draw: RoutineJobToolDeps["drawWidget"]): Promise<RoutineView | undefined | null> {
   if (widget === undefined) return undefined;
-  const code = widget.code ?? (widget.brief === undefined ? null : await draw?.(widget.title, widget.brief)) ?? null;
-  return code === null ? null : { title: widget.title, code, format: widget.format ?? viewFormat(code) };
+  const drawn = widget.code === undefined && widget.brief !== undefined ? await draw?.(widget.title, widget.brief) : undefined;
+  const code = widget.code ?? (drawn == null ? undefined : OWN_CARD + drawn);
+  return code === undefined ? null : { title: widget.title, code, format: widget.format ?? viewFormat(drawn ?? code) };
 }
 
 export function createRoutineJobTool(deps: RoutineJobToolDeps): Tool {

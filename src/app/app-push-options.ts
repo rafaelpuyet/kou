@@ -1,3 +1,4 @@
+import { appDesigner } from "./app-designer.js";
 import type { Gateway, PushOptions } from "../gateway/index.js";
 import { activeSubagents } from "../subagents/delegate-task.js";
 import { transcribeAudio } from "../voice/transcribe.js";
@@ -63,6 +64,7 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
   const catalogHandlers = createCatalogHandlers({ base, models });
   return {
     dataDir,
+    designer: appDesigner(models),
     google,
     // Open turns with a durable checkpoint are resumed after boot; the push queue must not
     // close them as failed.

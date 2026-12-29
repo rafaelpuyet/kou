@@ -832,7 +832,17 @@ schemas, not just message text.
   objects after that; the values of `to`, `cc`, `bcc`, `recipient` and `recipients` are cut only when
   nothing else is left to shorten. `detailsShortened: true` tells the client to say on the card that part
   of the content is not shown, also when the arguments cannot be read at all, and
-  `recipientsShortened: true` that recipients are missing. Thread notices
+  `recipientsShortened: true` that recipients are missing.
+  An approval other than a `vault` fill also gets a card, drawn by the same designer as widgets while the
+  request already waits. `designing: true` announces it and one `approval-design` event with the `requestId`
+  ends it, with `card: {html, go, ok, no}` or without `card` when neither model could draw it within 45
+  seconds; the client then shows the call as it came. `/history` carries the same `designing` and `card`.
+  `html` is a self-contained fragment for the widget sandbox, `go` the accept button, and `ok` and `no` what
+  stays in the chat once answered. The client draws the buttons, only once the fragment is on screen. The
+  model writes the layout and names each value by its path; the server puts the values in, keeps only plain tags
+  without styles or scripts, and discards a card that leaves out recipients, commands, addresses, paths or
+  amounts. Whatever else is left out is added by the server. Images arrive as `data-src` and load only when
+  the person asks, because loading one already tells its server something. Arguments sent shortened are never drawn. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,

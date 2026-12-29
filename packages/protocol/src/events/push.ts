@@ -184,8 +184,24 @@ export const ApprovalEventSchema = z.looseObject({
   details: z.string().optional(),
   detailsShortened: z.boolean().optional(),
   recipientsShortened: z.boolean().optional(),
+  designing: z.boolean().optional(),
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
+
+/** A self-contained fragment that only shows; the texts are the accept button and what stays in the chat.
+ * Its images carry `data-src`: they load only when the person asks. */
+export const ApprovalCardSchema = z.object({ html: z.string(), go: z.string(), ok: z.string(), no: z.string() });
+
+export const ApprovalDesignEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("approval-design"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  requestId: z.string(),
+  /** Missing when it could not be drawn: the client shows the call as it came. */
+  card: ApprovalCardSchema.optional(),
+});
+export type ApprovalDesignEvent = z.infer<typeof ApprovalDesignEventSchema>;
 
 export const ApprovalDoneEventSchema = z.looseObject({
   id: z.number(),
@@ -315,6 +331,7 @@ export const PushEventSchema = z.discriminatedUnion("kind", [
   ProgressEventSchema,
   TurnStatusEventSchema,
   ApprovalEventSchema,
+  ApprovalDesignEventSchema,
   ApprovalDoneEventSchema,
   QuestionEventSchema,
   QuestionDoneEventSchema,

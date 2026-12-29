@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { EventStore, insertEvent, query, related, sessionScope } from "./event-store.js";
 import { isRetiredDraftApproval } from "./events.js";
 import type { ApprovalRecovery } from "../../tools/context/context.js";
+import type { ApprovalDesign } from "../../view/designer/designer.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import type { TurnStatus } from "../channel.js";
 import type { CallOrigin } from "../call/invites.js";
@@ -113,7 +114,10 @@ export type PushEvent = {
       detailsShortened?: boolean;
       /** What is left out includes recipients. */
       recipientsShortened?: boolean;
+      /** A card is being drawn; `approval-design` says when it is over. */
+      designing?: true;
     }
+  | { id: number; kind: "approval-design"; at: number; sessionId?: string; requestId: string; card?: ApprovalDesign }
   | { id: number; kind: "approval-done"; at: number; sessionId?: string; requestId: string; side: ApprovalAnswer; reason?: string }
   | { id: number; kind: "question"; at: number; sessionId?: string; question: string; options: readonly string[]; questions?: import("../../tools/ask-user.js").AskQuestion["questions"]; expiresAt?: number }
   | ({ id: number; kind: "question-done"; at: number; sessionId?: string; questionId: number } & QuestionResolution)
@@ -291,6 +295,11 @@ export class EventQueue {
         AND (kind!='user' OR json_extract(body, '$.clarificationId') IS NULL) ORDER BY id DESC LIMIT 1`,scope,kind))))
       .sort((a, b) => b.id - a.id)[0];
     return newest?.kind === "user" || newest?.kind === "message" ? newest : undefined;
+  }
+
+  lastUserText(session: string | undefined): string | undefined {
+    const last = this.store.read(db => query(db,"SELECT body FROM events INDEXED BY by_kind WHERE session=? AND kind='user' ORDER BY id DESC LIMIT 1",session ?? "")[0]);
+    return last?.kind === "user" ? last.text : undefined;
   }
 
   byReference(kind: PushEvent["kind"], key: string | number): PushEvent | undefined {

@@ -39,6 +39,15 @@ function requestLines(json: string): Array<[string, string]> | null {
   }
 }
 
+/** The call as it came, one argument per line; null when it is not whole. */
+function asLines(json: string): string | null {
+  try {
+    return JSON.stringify(JSON.parse(json), null, 2);
+  } catch {
+    return null;
+  }
+}
+
 /** What the call carries: who it goes to apart from what it says, and always every argument. */
 export function ApprovalRequest({ event }: { event: PushEvent }) {
   const { t } = useI18n();
@@ -68,9 +77,11 @@ export function ApprovalRequest({ event }: { event: PushEvent }) {
     );
   }
   const said = event.details || event.preview || event.reasonCode ? event.details || event.preview : event.reason !== event.text ? event.reason : "";
-  const detail = [tool, said].filter(Boolean).join(" · ");
+  const raw = asLines(said);
+  const detail = raw ? "" : [tool, said].filter(Boolean).join(" · ");
   return (
     <>
+      {raw && <pre className="approval-raw">{raw}</pre>}
       {detail && <div className="approval-detail">{detail}</div>}
       {notice}
     </>

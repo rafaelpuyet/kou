@@ -34,7 +34,7 @@ describe("widget tool", () => {
   it("shows what the designer drew from the brief and gives its code back", async () => {
     const { result, shown } = await draw({ main: '<!-- plan --><style>.a{}</style><div class="a"><i data-icon="clock"></i><i data-icon="nothing"></i>A</div>' });
     assert.equal(result["ok"], true);
-    assert.deepEqual(shown, [{ title: "Options", code: result["html"], format: "html" }]);
+    assert.deepEqual(shown, [{ title: "Options", code: `<!--own-card-->${String(result["html"])}`, format: "html" }]);
     assert.match(String(result["html"]), /^<style>\.a\{\}<\/style><div class="a"><i><svg [^>]+><path d="[^"]+"\/><\/svg><\/i>A<\/div>$/);
   });
 
@@ -53,11 +53,11 @@ describe("approval cards", () => {
   const design = (answer: string, args: unknown, backup = "") => designerWith({ main: answer, backup }).approval({ tool: "mail.send", args });
 
   it("puts the exact values in by code, and folds whatever the design left out", async () => {
-    const args = { to: ["ana@example.com"], body: "<b>Hi</b> & {{to}}", account: "acc_9" };
+    const args = { to: ["ana@example.com"], body: "<b>Hi</b> & {{to}}", account_id: "acc_9", note: "bring ice" };
     const made = await design(card("<h4>Send it to Ana?</h4><small>{{to}}</small><p>{{body}}</p>"), args);
     assert.deepEqual([made?.go, made?.ok, made?.no], ["Send", "Sent to Ana", "Not sent to Ana"]);
     assert.match(made!.html, /<small>ana@example\.com<\/small><p>&lt;b&gt;Hi&lt;\/b&gt; &amp; \{\{to\}\}<\/p>/, "a value is text and is not read again");
-    assert.match(made!.html, /<summary>Other details<\/summary>.*account.*acc_9/);
+    assert.match(made!.html, /<small>note<\/small>bring ice.*<summary>Other details<\/summary>.*account id.*acc_9/, "only what is technical is folded");
   });
 
   it("shows a long text whole, with its end folded", async () => {
@@ -75,14 +75,21 @@ describe("approval cards", () => {
     for (const [why, inside] of Object.entries({
       "hidden recipient": "{{to}} {{command}}",
       "altered command": "{{to}} {{bcc}} rm build",
+      "recipient folded away": "{{to}} {{command}}<details><summary>More</summary>{{bcc}}</details>",
+      "recipient written by hand": "{{to}} {{command}} eve@example.com",
       "unknown field": `${all} {{cc}}`,
       script: `${all}<script>alert(1)</script>`,
       link: `${all}<a href="https://example.com">x</a>`,
       unclosed: `${all}<div>`,
     })) assert.equal(await design(card(inside), args), null, why);
+    const crowd = { recipientEmails: Array.from({ length: 14 }, (_, i) => `p${i}@example.com`) };
+    const folded = (summary: string) => design(card(`<h4>Send it?</h4><details><summary>${summary}</summary>{{recipientEmails}}</details>`), crowd);
+    assert.notEqual(await folded("See the 14 addresses"), null);
+    assert.equal(await folded("See the 2 addresses"), null, "a folded list says how long it is");
+    assert.equal(await design(card(`<details><summary>5</summary><details><summary>1</summary></details>{{command}}</details>{{to}}{{bcc}}`), args), null, "nested folds");
     const foreign = await design(card(`${all}<img src="https://tracker.example.net/p.png"><p style="display:none">x</p><img src="{{image}}" onerror="x()">`), args);
-    assert.doesNotMatch(foreign!.html, /tracker|display:none|onerror/);
-    assert.match(foreign!.html, /<img src="https:\/\/example\.com\/a\.png">/);
+    assert.doesNotMatch(foreign!.html, /tracker|style="|onerror/);
+    assert.match(foreign!.html, /<img data-src="https:\/\/example\.com\/a\.png">/, "a picture loads only when the person asks");
     assert.notEqual(await design("no card", args, card(all)), null, "the backup model gets its turn");
   });
 });

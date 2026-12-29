@@ -1,7 +1,7 @@
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import { viewFormat } from "../view/rules.js";
+import { OWN_CARD, viewFormat } from "../view/rules.js";
 import { NO_PERSON_NOTE } from "./ask-user.js";
 import { CLARIFY_IN_CALL } from "../gateway/call/call-mode.js";
 import { currentRunScope } from "./run-scope.js";
@@ -54,7 +54,7 @@ export function createUiTools(ctx: ToolContext): { clarify: Tool; widget: Tool }
         if (ref?.fn === undefined) return { ok: false, error: "This channel cannot show widgets." };
         const code = await ctx.designer?.widget(title, brief, options?.abortSignal);
         if (code == null) return { ok: false, error: "The widget could not be drawn. Answer with text." };
-        await ref.fn({ title, code, format: viewFormat(code) });
+        await ref.fn({ title, code: OWN_CARD + code, format: viewFormat(code) });
         return { ok: true, title, html: code };
       }),
   });

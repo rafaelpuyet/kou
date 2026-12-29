@@ -5,6 +5,7 @@ import { until, withDir } from "../../testing/toolkit.js";
 import { gated, type ToolContext } from "../../tools/context/context.js";
 import { Policy } from "../../tools/policy.js";
 import { Gateway } from "../index.js";
+import type { ApprovalBrief } from "../../view/designer/designer.js";
 import type { PushEvent } from "./queue.js";
 import { auth, post, rig } from "../push-test-helpers.js";
 
@@ -284,3 +285,49 @@ it("an approval that arrived while the app was closed is waiting when it opens",
     r.close();
   });
 });
+
+it("sends the card of an approval once drawn, keeps it for who opens later and says when it could not be drawn", () =>
+  withDir("kou-push-approval-card-", async (dir) => {
+    const card = { html: "<div>Send it?</div>", go: "Send", ok: "Sent", no: "Not sent" };
+    const drawn: Array<(design: typeof card | null) => void> = [];
+    const briefs: ApprovalBrief[] = [];
+    const r = await rig(dir, { approvalTimeout: 4000, designer: {
+      approval: (brief) => {
+        briefs.push(brief);
+        return new Promise((resolve) => { drawn.push(resolve); });
+      },
+      widget: async () => null,
+    } });
+    type Waiting = { approvals: Array<{ requestId: string; designing?: true; card?: typeof card }> };
+    const read = async () => ((await (await fetch(`${r.base}/history`, { headers: auth(r.token) })).json()) as Waiting).approvals;
+    const designs = () => r.channel.events.since(0).filter((event) => event.kind === "approval-design");
+    try {
+      r.channel.events.push({ kind: "user", sessionId: "kou", text: "Write to Ana" });
+      const about = { name: "send", description: "Sends a message" };
+      const first = r.channel.requestApproval("owner", { tool: "mcp", args: {}, shown: { to: "ana@example.com", token: "synthetic" }, about, reason: "asks" });
+      assert.equal((await read())[0]?.designing, true, "the request already waits while its card is drawn");
+      assert.deepEqual(briefs, [{ tool: "mcp", ...about, args: { to: "ana@example.com", token: "[REDACTED]" }, request: "Write to Ana" }]);
+      drawn[0]?.(card);
+      await until(() => designs().length === 1);
+      const [waiting] = await read();
+      assert.deepEqual([waiting?.designing, waiting?.card], [undefined, card]);
+      await post(r.base, "/answer", { requestId: waiting?.requestId, side: "once" }, r.token);
+      assert.equal(await first, "once");
+
+      const second = r.channel.requestApproval("owner", { tool: "exec", args: { cmd: "ls" }, reason: "asks" });
+      drawn[1]?.(null);
+      await until(() => designs().length === 2);
+      const [plain] = await read();
+      assert.deepEqual([plain?.designing, plain?.card], [undefined, undefined], "the person decides on the call as it came");
+      await post(r.base, "/answer", { requestId: plain?.requestId, side: "no" }, r.token);
+      assert.equal(await second, "no");
+
+      const long = new AbortController();
+      void r.channel.requestApproval("owner", { tool: "exec", args: { cmd: "word ".repeat(9_000) }, reason: "asks" }, long.signal);
+      void r.channel.requestApproval("owner", { tool: "vault", args: { action: "fill" }, reason: "asks" }, long.signal);
+      assert.ok((await read()).every((item) => item.designing === undefined), "neither a shortened call nor a saved password is drawn");
+      long.abort();
+    } finally {
+      r.close();
+    }
+  }));
