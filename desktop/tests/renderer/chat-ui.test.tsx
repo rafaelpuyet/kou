@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseHistoryPage, parsePushEvent } from "../../src/renderer/src/api/models";
 import { ChatTimeline } from "../../src/renderer/src/components/chat/ChatTimeline";
+import { ApprovalCard } from "../../src/renderer/src/components/chat/ApprovalCard";
 import { ApprovalRequest } from "../../src/renderer/src/components/chat/ApprovalRequest";
 import { SearchBar } from "../../src/renderer/src/components/chat/SearchBar";
 import { ErrorCard } from "../../src/renderer/src/components/chat/ErrorCard";
@@ -13,10 +14,11 @@ import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 import { applyServerEvent, chatFromHistoryPage, emptyChat, prependHistoryPage, type InstanceChat, type ToolItem } from "../../src/renderer/src/store/chat";
 import type { TodoSummary } from "../../src/renderer/src/api/models";
 
-const todos = vi.hoisted(() => vi.fn());
+const { todos, answerApproval } = vi.hoisted(() => ({ todos: vi.fn(), answerApproval: vi.fn() }));
 
 vi.mock("../../src/renderer/src/session/manager", () => ({
   apiFor: async () => ({ todos }),
+  answerApproval,
   retryTurn: vi.fn(),
 }));
 
@@ -279,6 +281,54 @@ it("tells who a permission is for apart from what it says, and keeps other calls
   rerender(<ApprovalRequest event={event({ path: "notes.md" })} />);
   expect(container.querySelector("dl")).toBeNull();
   expect(container.textContent).toContain("notes.md");
+});
+
+it("asks for a saved password in one sentence and takes the PIN once approved, never showing its arguments", async () => {
+  answerApproval.mockResolvedValue(undefined);
+  const named = JSON.stringify({ title: "Power bill", site: "power.example.com" });
+  const receive = (extra: object = {}) =>
+    applyServerEvent(emptyChat(), parsePushEvent({
+      id: 1, kind: "approval", requestId: "r", text: `vault: ${named}`, reasonCode: "vault.login", preview: named,
+      requiresVaultUnlock: true, expiresAt: Date.now() + 60_000, options: [{ id: "once", text: "Allow" }, { id: "no", text: "No" }], ...extra,
+    }));
+  const { chat, effects } = receive();
+  const [approval] = chat.approvals;
+  if (!approval) throw new Error("no approval");
+  expect(effects.notify?.text).toBe("Use Power bill on power.example.com");
+  const card = (patch: object = {}) => <ApprovalCard approval={{ ...approval, ...patch }} activeId="desk" sessionId="s" />;
+  const { container, rerender } = render(card());
+  expect(container.textContent).toContain("Use Power bill on power.example.com");
+  expect(container.textContent).not.toContain("{");
+  expect(screen.queryByLabelText("6-digit PIN")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  expect(answerApproval).not.toHaveBeenCalled();
+  const pin = screen.getByLabelText<HTMLInputElement>("6-digit PIN");
+  expect(document.activeElement).toBe(pin);
+  const enter = (value: string) => void (fireEvent.change(pin, { target: { value } }), fireEvent.submit(pin));
+  enter("123");
+  expect(screen.getByRole("alert").textContent).toBe("The PIN must be exactly 6 digits.");
+  expect(answerApproval).not.toHaveBeenCalled();
+  enter("123456");
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456");
+  await waitFor(() => expect(pin.value).toBe(""));
+  rerender(card({ errorCode: "wrong_pin", error: "x" }));
+  expect(screen.getByRole("alert").textContent).toBe("Wrong PIN.");
+  rerender(card({ errorCode: "locked_out", error: "x", lockoutUntil: Date.now() + 30_000 }));
+  expect(screen.getByText(/Too many attempts/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "no");
+  rerender(card({ resolvedSide: "once" }));
+  expect(container.textContent).toBe("Allowed: Power bill on power.example.com");
+
+  const paying = receive({ reasonCode: "vault.card", preview: JSON.stringify({ title: "Visa", site: "shop.example.com", receiver: "pay.example.net" }) });
+  rerender(card({ event: paying.chat.approvals[0]?.event }));
+  expect(container.textContent).toContain("Pay with Visa on shop.example.com");
+  expect(container.textContent).toContain("pay.example.net receives the card details");
+  const older = receive({ reasonCode: "vault.ask" });
+  expect(older.effects.notify?.text).toBe("Kou needs your permission to use saved passwords and cards.");
+  rerender(card({ event: older.chat.approvals[0]?.event }));
+  expect(container.textContent).toContain("Kou needs your permission to use saved passwords and cards.");
+  expect(container.textContent).not.toContain("Power bill");
 });
 
 describe("failed replies", () => {

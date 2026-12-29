@@ -241,6 +241,22 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                         onChange={(event) => setPassword(event.target.value)}
                       />
                     </div>
+                    <div className="field">
+                      <label className="field-label" htmlFor="vault-cred-domain">
+                        {t("settings.vaultDomain")}
+                      </label>
+                      <input
+                        id="vault-cred-domain"
+                        className="input"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder={t("vault.domainPlaceholder")}
+                        value={domain}
+                        disabled={disabled}
+                        onChange={(event) => setDomain(event.target.value)}
+                      />
+                      <span className="field-hint">{t("settings.vaultDomainHint")}</span>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -295,22 +311,6 @@ export function VaultContent(props: ReturnType<typeof useVaultSettings> & { stat
                     </div>
                   </>
                 )}
-                <div className="field">
-                  <label className="field-label" htmlFor="vault-cred-domain">
-                    {t("settings.vaultDomain")}
-                  </label>
-                  <input
-                    id="vault-cred-domain"
-                    className="input"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={t("vault.domainPlaceholder")}
-                    value={domain}
-                    disabled={disabled}
-                    onChange={(event) => setDomain(event.target.value)}
-                  />
-                  <span className="field-hint">{t("settings.vaultDomainHint")}</span>
-                </div>
                 <div className="settings-save">
                   <button
                     type="button"

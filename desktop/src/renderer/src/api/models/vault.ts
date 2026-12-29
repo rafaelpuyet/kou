@@ -29,7 +29,6 @@ export interface VaultCardInput {
   number: string;
   expiry: string;
   cvv: string;
-  domain: string;
 }
 
 export type VaultCredentialInput = VaultLoginInput | VaultCardInput;

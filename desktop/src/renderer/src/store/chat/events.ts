@@ -1,7 +1,7 @@
 import { mediaOf, parseAgentError, parseQuestion, parseView, toEpoch } from "../../api/models";
 import type { CallInvitation, PushEvent, QuestionResult } from "../../api/models";
 import { resolveLocale, translate, type MessageKey } from "../../i18n";
-import { approvalReasonText, localizedError, noticeText } from "../../lib/serverText";
+import { approvalText, localizedError, noticeText } from "../../lib/serverText";
 import { activityKey, isSilentToolProgress, toolDisplayName } from "../../lib/tools";
 import { useAppStore } from "../app";
 import { matchOptimisticUser, upsertItem } from "./history";
@@ -192,9 +192,7 @@ export function applyServerEvent(
         effects.notify = {
           kind: "approval",
           action: true,
-          text: event.reasonCode
-            ? approvalReasonText(event.reasonCode, event.reasonParams, fallback)
-            : fallback,
+          text: approvalText(event, fallback),
         };
       }
       break;

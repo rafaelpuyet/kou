@@ -221,13 +221,12 @@ export function useVaultSettings() {
         },
       };
     }
-    if (!trimmedTitle || !number.trim() || !expiry.trim() || !cvv.trim() || !trimmedDomain) {
+    if (!trimmedTitle || !number.trim() || !expiry.trim() || !cvv.trim()) {
       return { error: t("vault.required") };
     }
     if (!/^\d[\d\s-]{7,}$/.test(number.trim())) return { error: t("vault.cardNumberInvalid") };
     if (!validExpiry(expiry)) return { error: t("vault.expiryInvalid") };
     if (!/^\d{3,4}$/.test(cvv.trim())) return { error: t("vault.cvvInvalid") };
-    if (!validDomain(trimmedDomain)) return { error: t("vault.domainInvalid") };
     return {
       input: {
         type: "card",
@@ -235,7 +234,6 @@ export function useVaultSettings() {
         number: number.trim(),
         expiry: expiry.trim(),
         cvv: cvv.trim(),
-        domain: trimmedDomain,
       },
     };
   }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerSettings } from "../../src/renderer/src/api/models";
 import { ServerUpdate } from "../../src/renderer/src/components/screens/ServerUpdate";
 import { I18nProvider } from "../../src/renderer/src/i18n";
+import { VaultSettings } from "../../src/renderer/src/components/screens/VaultSettings";
 import { SettingsScreen } from "../../src/renderer/src/screens/SettingsScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import type { UpdateStatus } from "../../src/shared/update";
@@ -21,6 +22,7 @@ const api = vi.hoisted(() => ({
   applyServerUpdate: vi.fn(),
   vaultStatus: vi.fn(),
   vaultCredentials: vi.fn(),
+  addVaultCredential: vi.fn(async () => undefined),
 }));
 
 vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
@@ -244,4 +246,20 @@ it("polls after applying until the server reports the new version", async () => 
   expect(screen.getByText("Up to date")).toBeTruthy();
   expect(screen.getAllByText("2.0.0")).toHaveLength(2);
   expect(api.serverUpdate).toHaveBeenCalledTimes(2);
+});
+
+it("saves a card without asking for a website, which only a login has", async () => {
+  api.vaultStatus.mockResolvedValue({ hasPin: true, unlocked: true, locked: false, legacy: false, lockoutUntil: null, retryAfterSeconds: 0 });
+  setInstance("remote");
+  render(<VaultSettings />);
+  fireEvent.click(await screen.findByRole("button", { name: "Add login" }));
+  expect(screen.getByLabelText("Domain")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+  expect(screen.queryByLabelText("Domain")).toBeNull();
+  const card = { Title: "Visa", "Card number": "4111 1111 1111 1111", "Expiry (MM/YY)": "12/30", CVV: "123" };
+  for (const [label, value] of Object.entries(card)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(api.addVaultCredential).toHaveBeenCalledWith({ type: "card", title: "Visa", number: "4111 1111 1111 1111", expiry: "12/30", cvv: "123" }),
+  );
 });
