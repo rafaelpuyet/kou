@@ -241,7 +241,7 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       const picked: string[] = [];
       let happened = (_id: string | null): void => undefined;
       const vault = {
-        use: { type: "card" as const, site: "example.com", accounts: [{ id: "a", title: "Visa" }, { id: "b", title: "Other" }] },
+        use: { type: "card" as const, site: "example.com", logo: "data:image/png;base64,AA==", accounts: [{ id: "a", title: "Visa" }, { id: "b", title: "Other" }] },
         choose: (id: string) => id !== "x" && picked.push(id) > 0,
         automatic: false,
         used: new Promise<string | null>((resolve) => { happened = resolve; }),
@@ -318,7 +318,7 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       assert.equal(records().length, 0, "nothing is told until it happens");
       happened("b");
       await new Promise(setImmediate);
-      assert.deepEqual(records().map((event) => event.kind === "notice" && [event.params?.["title"], event.params?.["asked"]]), [["Other", 1], ["Other", 1]], "an approved use stays in the chat too, with the one picked");
+      assert.deepEqual(records().map((event) => event.kind === "notice" && [event.params?.["title"], event.params?.["asked"], event.params?.["logo"]]), Array(2).fill(["Other", 1, "data:image/png;base64,AA=="]), "an approved use stays in the chat too, with the one picked");
       const { type, site, accounts } = vault.use;
       const alone = r.channel.requestApproval("owner", {
         tool: "vault", args: { action: "fill", type: "card", requiresDeviceSignature: true }, reason: "card",

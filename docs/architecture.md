@@ -1299,7 +1299,7 @@ or the service supervisor, never from chat.
   are counted before typing and released if nothing was typed; a second step that only asks for the missing parts of the
   card counts once.
 - Each use, approved or not, leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
-  filled, with `asked: 1` when the person approved it; only the others notify the phone. The clients show it as a card in
+  filled, with the site's `logo` when it was read and `asked: 1` when the person approved it; only the others notify the phone. The clients show it as a card in
   the place of the request. Filling is not proof that the shop charged.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.

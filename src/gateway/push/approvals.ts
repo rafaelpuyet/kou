@@ -74,6 +74,7 @@ async function tellUse(ctx: PushChannelContext, { use, used, automatic }: NonNul
       title, site, shop,
       ...(account?.last4 !== undefined ? { last4: account.last4 } : {}),
       ...(purchase !== undefined ? { amount: purchase.amount, currency: purchase.currency } : {}),
+      ...(use.logo !== undefined ? { logo: use.logo } : {}),
       ...(automatic ? {} : { asked: 1 }),
     },
   });

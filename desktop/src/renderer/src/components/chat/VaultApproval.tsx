@@ -156,7 +156,7 @@ export function UseRecord({ use }: { use: NonNullable<AssistantMessageItem["use"
   const said = t(use.amount === null ? "approval.enteredWith" : "approval.paidWith", { title: saved, site: use.site });
   return (
     <div className="chat-card use-record">
-      <Mark name={use.name} />
+      <Mark name={use.name} logo={use.logo} />
       <div>
         <b>{use.name}</b>
         <small>{use.asked ? said : t("approval.unasked", { use: said })}</small>
