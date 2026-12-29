@@ -153,6 +153,33 @@ export const ModelCatalogResponseSchema = z.looseObject({
 });
 export type ModelCatalogResponse = z.infer<typeof ModelCatalogResponseSchema>;
 
+/** An official client on the server's computer that Kou runs with the plan signed in there. Credentials,
+ *  account and client output never travel. */
+export const OfficialClientSchema = z.looseObject({
+  id: z.string(),
+  label: z.string(),
+  installed: z.boolean(),
+  signedIn: z.boolean(),
+  version: z.string().optional(),
+  enabled: z.boolean(),
+  /** Whether routines may use it; otherwise their backup model answers. */
+  routines: z.boolean(),
+});
+export type OfficialClient = z.infer<typeof OfficialClientSchema>;
+
+export const OfficialClientsResponseSchema = z.looseObject({ clients: z.array(OfficialClientSchema) });
+export type OfficialClientsResponse = z.infer<typeof OfficialClientsResponseSchema>;
+
+/** `PUT /clients/:id`. It answers the changed client, or 400 with an `OfficialClientError`. */
+export const OfficialClientPatchSchema = z.strictObject({
+  enabled: z.boolean().optional(),
+  routines: z.boolean().optional(),
+});
+export type OfficialClientPatch = z.infer<typeof OfficialClientPatchSchema>;
+
+export const OfficialClientErrorSchema = z.enum(["not_installed", "signed_out", "name_taken"]);
+export type OfficialClientError = z.infer<typeof OfficialClientErrorSchema>;
+
 export const ConnectorDeclarationSchema = z.looseObject({
   id: z.string(),
   label: z.string(),

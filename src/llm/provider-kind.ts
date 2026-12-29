@@ -1,4 +1,4 @@
-export type ProviderKind = "openai" | "openai-compatible" | "openai-responses";
+export type ProviderKind = "openai" | "openai-compatible" | "openai-responses" | "official-client";
 
 export function pickKind(name: string, baseURL: string): ProviderKind {
   const n = name.trim().toLowerCase();

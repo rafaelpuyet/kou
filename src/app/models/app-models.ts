@@ -1,10 +1,8 @@
 import {
   createProvider,
-  isKeyedProvider,
-  loadProvidersCatalog,
   modelCapabilities,
+  officialClientFor,
   resolveModelMetadata,
-  splitModelId,
   UNKNOWN_MODEL_CAPABILITIES,
 } from "../../llm/provider.js";
 import type { ModelCapabilities } from "../../llm/provider.js";
@@ -16,10 +14,8 @@ import {
   saveContextWindow,
   saveModelCapabilities,
 } from "./model-capabilities-store.js";
-import { hasCredential } from "../../llm/credentials.js";
 import { withRequestLimit } from "../../llm/request-size.js";
 import { withUsageCapture } from "../../llm/usage.js";
-import { processEnv } from "../../env.js";
 import {
   normalizeDecisionModel,
   requestDecision,
@@ -41,17 +37,20 @@ import {
 } from "../../llm/model-profiles.js";
 import { normalizeWindow, resolveContextWindow } from "../../session/context-window.js";
 import { getSession } from "../../session/index.js";
-import { currentRunScope } from "../../tools/run-scope.js";
+import { currentRunScope, withRoutineOwned } from "../../tools/run-scope.js";
+import { clientDisabled, loadClientSettings } from "../../llm/native/access.js";
 import { log } from "../../logger.js";
 import { NO_MODEL_CONFIGURED } from "../config.js";
 import type { AppBase } from "../app-bootstrap.js";
 
+import { providerOptionsFor } from "./provider-options.js";
 import { ProfileHealth } from "./profile-health.js";
 import { streamOnce } from "../../llm/connectors/probe.js";
 
 export type ResolvedRunModel = ResolvedModel & { capabilities: ModelCapabilities };
 
 export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config" | "dataDir">) {
+  loadClientSettings(dataDir);
   // Named model profiles live in kou.config.json (or the app's Model profiles settings) and keep
   // their object identity so every closure sees live edits without a restart.
   const modelProfiles: ModelProfiles = normalizeModelProfiles(config.modelProfiles);
@@ -59,50 +58,6 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   // Global decision model for codemode `classify`: mutated in place so live edits apply.
   const decisionModel: DecisionModel = normalizeDecisionModel(config.decisionModel);
 
-  /** Builds provider options for a canonical `provider/model` reference. Catalog providers resolve
-   *  through their providers.json entry; manual endpoints fall back to the runtime endpoint env. */
-  const providerOptionsFor = (modelRef: string) => {
-    const trimmed = modelRef.trim();
-    const { prefix } = splitModelId(trimmed);
-    if (prefix !== undefined && isKeyedProvider(prefix)) return { model: trimmed };
-    const catalog = loadProvidersCatalog();
-    const env = processEnv();
-    const envProvider = (env["PROVIDER"] ?? "").trim();
-    const envBase = (env["BASE_URL"] ?? "").trim();
-    const envKey = (env["API_KEY"] ?? "").trim();
-    const entry = prefix !== undefined ? catalog[prefix] : undefined;
-    if (prefix !== undefined && envProvider === prefix && (envBase !== "" || envKey !== "")) {
-      return {
-        name: prefix,
-        ...(envBase !== "" ? { baseURL: envBase } : entry?.baseURL.trim() ? { baseURL: entry.baseURL.trim() } : {}),
-        ...(envKey !== "" ? { apiKey: envKey } : {}),
-        model: trimmed,
-      };
-    }
-    if (prefix !== undefined && entry !== undefined && entry.baseURL.trim() !== "") {
-      const entryKey = entry.apiKeyEnv ? (env[entry.apiKeyEnv] ?? "").trim() : "";
-      const liveKey = hasCredential(prefix);
-      // A lone API_KEY is OpenAI's: any other entry has its own address and must not receive it.
-      const manualKey = envKey !== "" && envProvider === "" && (envBase !== "" || prefix === "openai");
-      if (entryKey !== "" || liveKey || !manualKey) return { model: trimmed };
-    }
-    // An endpoint named for one provider does not answer for another that is no longer configured.
-    if (prefix !== undefined && entry === undefined && !["", "openai-compatible"].includes(envProvider)) return { model: trimmed };
-    if (prefix !== undefined) {
-      return {
-        name: prefix,
-        ...(envBase !== "" ? { baseURL: envBase } : {}),
-        ...(envKey !== "" ? { apiKey: envKey } : {}),
-        model: trimmed,
-      };
-    }
-    return {
-      ...(envProvider !== "" ? { name: envProvider } : {}),
-      ...(envBase !== "" ? { baseURL: envBase } : {}),
-      ...(envKey !== "" ? { apiKey: envKey } : {}),
-      model: trimmed,
-    };
-  };
   const createProviderFor = (modelRef: string): ReturnType<typeof createProvider> => {
     const provider = createProvider(providerOptionsFor(modelRef));
     return {
@@ -163,7 +118,10 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     const ref = modelRef.trim();
     if (ref === "") return NO_MODEL_CONFIGURED;
     try {
-      const plan = resolveProviderPlan(providerOptionsFor(ref));
+      const options = providerOptionsFor(ref);
+      const client = officialClientFor(options);
+      if (client !== undefined) return clientDisabled(client);
+      const plan = resolveProviderPlan(options);
       if (plan.baseURL.trim() === "" && plan.kind !== "openai") {
         return `No provider endpoint configured for model "${ref}"`;
       }
@@ -309,6 +267,9 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     }
     const fallbackRefRaw = profile.fallback === null ? "" : modelRefFor(profile.fallback);
     const fallbackRef = fallbackRefRaw !== "" && fallbackRefRaw !== primaryRef ? fallbackRefRaw : "";
+    // The run starts and its backup answers, as with any other model that fails.
+    if (modelError !== undefined && fallbackRef !== "" && officialClientFor(providerOptionsFor(primaryRef)) !== undefined
+      && modelRefError(fallbackRef) === undefined) modelError = undefined;
     return {
       profile: profile.id,
       observe: (execute, signal, session) => health.run(profile.id, execute, currentRunScope()?.chatSessionId ?? session ?? ctx.sessionId, signal),
@@ -337,7 +298,8 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     const chosen = modelForProfile(profile);
     for (const ref of [chosen.model, chosen.fallback]) {
       if (!ref || signal.aborted) continue;
-      if ((await streamOnce(createProviderFor(ref).model, signal)).ok) return true;
+      // Nobody is waiting for this check, so it follows the permission of routines.
+      if ((await withRoutineOwned(true, () => streamOnce(createProviderFor(ref).model, signal))).ok) return true;
     }
     return false;
   });

@@ -3,6 +3,7 @@
 
 import { streamText } from "ai";
 import { providerText } from "../../gateway/turn-error.js";
+import { openModelRun } from "../native/client.js";
 import { createProvider, fetchCatalogModels, type ProviderCatalog } from "../provider.js";
 import { providerFor } from "./catalog.js";
 import type { ConnectorCredential } from "./types.js";
@@ -100,8 +101,10 @@ export async function testModel(name: string, build: () => Parameters<typeof str
  *  whole allowance thinking did answer. */
 export async function streamOnce(model: Parameters<typeof streamText>[0]["model"], signal?: AbortSignal): Promise<{ ok: boolean; error?: string }> {
   let failure: unknown;
+  const { providerOptions, onEnd } = openModelRun();
   const result = streamText({
     model,
+    providerOptions,
     prompt: PROBE_PROMPT,
     maxOutputTokens: 32,
     abortSignal: signal ? AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]) : AbortSignal.timeout(PROBE_TIMEOUT_MS),
@@ -111,7 +114,11 @@ export async function streamOnce(model: Parameters<typeof streamText>[0]["model"
     },
   });
   let text = "";
-  for await (const delta of result.textStream) text += delta;
+  try {
+    for await (const delta of result.textStream) text += delta;
+  } finally {
+    onEnd();
+  }
   if (text.trim() === "" && (failure !== undefined || (await result.finishReason) !== "length")) {
     return { ok: false, error: failure === undefined ? "the provider replied empty" : providerText(failure) };
   }

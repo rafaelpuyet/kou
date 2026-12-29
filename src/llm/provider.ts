@@ -34,6 +34,8 @@ export {
   fetchCatalog,
   modelCapabilities,
   NO_MODEL_CAPABILITIES,
+  officialClientCatalog,
+  officialClientFor,
   resolveModelMetadata,
   UNKNOWN_MODEL_CAPABILITIES,
 } from "./provider-main.js";

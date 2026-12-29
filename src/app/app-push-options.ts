@@ -162,6 +162,7 @@ export function createPushOptions(deps: PushOptionsDeps): PushOptions {
       return records !== undefined;
     },
     connectors: catalogHandlers.connectors,
+    clients: catalogHandlers.clients,
     providers: catalogHandlers.providers,
     setup: createSetupHandlers({ base, models, voice, memory }),
   };

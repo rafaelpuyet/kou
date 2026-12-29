@@ -1,6 +1,7 @@
 import { streamText, tool, zodSchema, type Tool } from "ai";
 import { z } from "zod";
 import { collectOnce } from "../../llm/loop.js";
+import { openModelRun } from "../../llm/native/client.js";
 import { HANDOFF_MAX_WORDS, handoffWordCount } from "./browser-handoff.js";
 import { gated } from "../context/context.js";
 import type { ToolContext } from "../context/context.js";
@@ -136,13 +137,15 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
             const body = pages
               .map((page, index) => `[${index + 1}] ${page.url}\n${page.text}`)
               .join("\n\n---\n\n");
+            const { providerOptions, onEnd } = openModelRun();
             const seen = await collectOnce(streamText({
               model: answerModel,
+              providerOptions,
               abortSignal: options?.abortSignal,
               prompt:
                 `${ANSWER_RULES}\nUse only these sources and cite [n].\n\n` +
                 `Question: ${question}\n\nSources:\n${body}`,
-            }));
+            })).finally(onEnd);
             const parsed = parseAnswer(seen.text);
             const quotes = parsed.quotes.filter((quote) => body.includes(quote));
             return {

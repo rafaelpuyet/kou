@@ -5,6 +5,7 @@ import { json } from "./http.js";
 import { handleAdminRoutes } from "./admin-routes.js";
 import { handleCallRoutes } from "./call-routes.js";
 import { handleChatRoutes } from "./chat-routes.js";
+import { handleClientRoutes } from "./client-routes.js";
 import { handleConnectorRoutes } from "./connector-routes.js";
 import { handleDevicesRoutes } from "./devices-routes.js";
 import { handleDictationRoutes } from "./dictation-routes.js";
@@ -61,6 +62,7 @@ export async function route(
   if (await handleSessionRoutes(ctx, req, res, url, method)) return;
   if (await handleSetupRoutes(ctx, req, res, url, method)) return;
   if (await handleRoutineRoutes(ctx, req, res, url, method)) return;
+  if (await handleClientRoutes(ctx, req, res, url, method)) return;
   if (await handleConnectorRoutes(ctx, req, res, url, method)) return;
   if (await handleProviderRoutes(ctx, req, res, url, method)) return;
   if (await handleVoiceRoutes(ctx, req, res, url, method)) return;

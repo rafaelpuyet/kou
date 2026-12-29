@@ -16,13 +16,16 @@ import { testCredential, testModel } from "../../llm/connectors/probe.js";
 import { forgetProvider, hasCredentialSource, registerCredential } from "../../llm/credentials.js";
 import { forgetKeyedProvider, keyedProvider, setKeyedProvider } from "../../llm/keyed-providers.js";
 import { processEnv } from "../../env.js";
-import { fetchCatalog, fetchDecisionModels, installedProviders, isKeyedProvider, loadProvidersCatalog } from "../../llm/provider.js";
+import { fetchCatalog, fetchDecisionModels, installedProviders, isKeyedProvider, loadProvidersCatalog, officialClientCatalog, officialClientFor } from "../../llm/provider.js";
 import type { AppBase } from "../app-bootstrap.js";
 import type { ModelsSubsystem } from "./app-models.js";
+import { clientSettings } from "../../llm/native/access.js";
+import { officialClient, officialClients } from "../../llm/native/registry.js";
+import { createClientHandlers } from "./app-clients.js";
 import { linkCompanion } from "./accounts.js";
 import { addCustomModel, customModels, forgetCustomModels, removeCustomModel } from "./custom-models.js";
 
-export type CatalogHandlers = Required<Pick<PushOptions, "catalog" | "connectors" | "providers">>;
+export type CatalogHandlers = Required<Pick<PushOptions, "catalog" | "clients" | "connectors" | "providers">>;
 
 interface CatalogDeps {
   base: AppBase;
@@ -49,6 +52,12 @@ function forgetEnvironmentEndpoint(provider: string): void {
   const copy = env["OPENCODE_GO_API_KEY"]?.trim();
   if ((provider === "oc-go" || provider === "opencode") && copy && keys.includes(copy)) delete env["OPENCODE_GO_API_KEY"];
 }
+
+const nameTaken = (name: string): boolean => installedProviders().includes(name) || environmentEndpoint()?.name === name;
+
+/** Official clients the person turned on, unless a provider of the installation has their name. */
+const activeClients = () => officialClients().filter((client) =>
+  clientSettings(client.id).enabled && !nameTaken(client.id) && officialClientFor({ model: `${client.id}/` }) !== undefined);
 
 export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHandlers {
   const { dataDir, state } = base;
@@ -84,29 +93,41 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     const names = [...new Set([...own, ...(endpoint !== undefined && actual[endpoint.name] !== undefined ? [endpoint.name] : [])])];
     const withPrefix = (provider: string, id: string): string =>
       actual[provider]?.baseURL.trim() === "" || id.startsWith(`${provider}/`) ? id : `${provider}/${id}`;
-    const parts = await Promise.all(
-      names.map(async (name) => {
+    const withAdded = (provider: string, published: Array<{ id: string }>) => {
+      const known = new Set(published.map((m) => m.id));
+      const added = customModels(dataDir, provider)
+        .map((id) => ({ id: `${provider}/${id}`, custom: true }))
+        .filter((m) => !known.has(m.id));
+      return [...published, ...added];
+    };
+    const fromClients = activeClients().map(async (client) => ({
+      name: client.id,
+      label: client.label,
+      baseURL: "",
+      models: withAdded(client.id, (await officialClientCatalog(client) ?? []).map((m) => ({ ...m, id: `${client.id}/${m.id}` }))),
+      decisionModels: [],
+      origin: "account" as const,
+    }));
+    const parts = await Promise.all([
+      ...names.map(async (name) => {
         const context = { catalog: actual, catalogCwd: process.cwd() };
         const [fetched, decisionModels] = await Promise.all([
           fetchCatalog(name, context),
           fetchDecisionModels(name, { ...context, catalog: original }),
         ]);
         const published = fetched.map((m) => ({ ...m, id: withPrefix(name, m.id) }));
-        const known = new Set(published.map((m) => m.id));
-        const added = customModels(dataDir, name)
-          .map((id) => ({ id: `${name}/${id}`, custom: true }))
-          .filter((m) => !known.has(m.id));
         const label = isKeyedProvider(name) ? keyedProvider(name)?.label : undefined;
         return {
           name,
           baseURL: actual[name]?.baseURL ?? "",
-          models: [...published, ...added],
+          models: withAdded(name, published),
           decisionModels,
           origin: hasCredentialSource(name) ? "account" as const : isKeyedProvider(name) ? "key" as const : "config" as const,
           ...(label ? { label } : {}),
         };
       }),
-    );
+      ...fromClients,
+    ]);
     // A provider with no published list is not hidden: it is shown empty and the person chooses
     // where it is from and types the model. Hiding it is what left someone with no way out
     // after importing an account that does answer.
@@ -150,8 +171,17 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     },
   };
   const requireListed = (provider: string): void => {
-    if (!installedProviders().includes(provider) && environmentEndpoint()?.name !== provider) throw new Error("unknown provider");
+    if (!nameTaken(provider) && !activeClients().some(({ id }) => id === provider)) throw new Error("unknown provider");
   };
+  const clients = createClientHandlers({
+    dataDir,
+    nameTaken,
+    changed: (provider) => {
+      invalidate();
+      models.forgetProviderCapabilities(provider);
+      void models.refreshCapabilities();
+    },
+  });
   const providers: CatalogHandlers["providers"] = {
     addModel: (provider, model) => {
       requireListed(provider);
@@ -179,9 +209,14 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       void models.refreshCapabilities();
     },
     test: (model) => testModel(model, () => models.createProviderFor(model).model),
-    remove: (name: string) => {
+    remove: async (name: string) => {
       const provider = name.trim();
       if (provider === "") throw new Error("provider name is required");
+      if (officialClient(provider) !== undefined && !nameTaken(provider)) {
+        await clients.change(provider, { enabled: false });
+        forgetCustomModels(dataDir, provider);
+        return;
+      }
       if (isKeyedProvider(provider)) throw new Error("this provider is managed on the server's computer");
       const companion = COMPANIONS[provider];
       for (const id of companion === undefined ? [provider] : [provider, companion]) {
@@ -197,5 +232,5 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       void models.refreshCapabilities();
     },
   };
-  return { catalog, connectors, providers };
+  return { catalog, clients, connectors, providers };
 }

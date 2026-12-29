@@ -7,10 +7,13 @@ import {
   loadProvidersCatalog,
   publishedModelRows,
   maySign,
+  splitModelId,
   type ProviderContext,
   type ProviderOptions,
   type ProviderResult,
 } from "./provider-catalog.js";
+import { chosenClient, clientDisabled, clientModel, clientModels } from "./native/access.js";
+import type { NativeClient } from "./native/client.js";
 import { MODEL_REASONING_LEVELS } from "./model-profiles.js";
 import { isFreeModel, servedModels } from "./opencode-zen.js";
 import {
@@ -21,7 +24,20 @@ import {
 } from "./provider-fetch.js";
 import { resolveProviderPlan } from "./provider-plan.js";
 
+/** The official client that answers a reference. A provider of the installation with that name wins. */
+export function officialClientFor(opts: ProviderOptions, ctx: ProviderContext = {}): NativeClient | undefined {
+  if (opts.name || opts.baseURL || opts.apiKey) return undefined;
+  const { prefix } = splitModelId(opts.model);
+  const client = chosenClient(prefix);
+  return client === undefined || (ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd))[client.id] !== undefined ? undefined : client;
+}
+
 export function createProvider(opts: ProviderOptions, ctx: ProviderContext = {}): ProviderResult {
+  const client = officialClientFor(opts, ctx);
+  if (client !== undefined) {
+    const { id } = splitModelId(opts.model);
+    return { kind: "official-client", model: clientModel(client, id), provider: client.id, modelId: id, baseURL: "" };
+  }
   const plan = resolveProviderPlan(opts, ctx);
   const binding = plan.binding;
   const ambientEnv = ctx.env ?? processEnv();
@@ -126,6 +142,20 @@ export function modelCapabilities(model: CatalogModel | undefined): ModelCapabil
   };
 }
 
+/** What an official client says about its models; undefined when it is off or could not say. */
+export async function officialClientCatalog(client: NativeClient): Promise<CatalogModel[] | undefined> {
+  if (clientDisabled(client) !== undefined) return undefined;
+  return (await clientModels(client))?.map(({ id, context, images, reasoningLevels = [] }) => {
+    const levels = MODEL_REASONING_LEVELS.filter((level) => reasoningLevels.includes(level));
+    return {
+      id,
+      ...(context !== undefined ? { context } : {}),
+      ...(images !== undefined ? { images } : {}),
+      ...(levels.length > 0 ? { reasoning: true, reasoningLevels: levels } : {}),
+    };
+  });
+}
+
 const CAPABILITY_ATTEMPTS = 3;
 const CAPABILITY_RETRY_DELAY_MS = 200;
 
@@ -141,6 +171,11 @@ export async function resolveModelMetadata(
   ctx: ProviderContext = {},
 ): Promise<CatalogModel | undefined> {
   try {
+    const client = officialClientFor(opts, ctx);
+    if (client !== undefined) {
+      const { id } = splitModelId(opts.model);
+      return (await officialClientCatalog(client))?.find((model) => model.id === id);
+    }
     const plan = resolveProviderPlan(opts, ctx);
     const catalog = ctx.catalog ?? loadProvidersCatalog(ctx.catalogCwd);
     const name = "__active_model__";

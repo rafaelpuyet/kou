@@ -74,6 +74,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
 | `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
+| `official-clients.json` | per official client (`claude`, `chatgpt`): `enabled` and `routines`; absent until the person turns one on |
 | `custom-models.json` | model ids the person added by hand, by provider |
 | `scratch/codemode/` | spilled codemode outputs larger than the inline bound |
 | `chrome-profile/` | container Chromium profile (CDP on 127.0.0.1:9222) |
@@ -1356,6 +1357,16 @@ or the service supervisor, never from chat.
   `/systemone/` and appends `/systemone`; every other base appends `/systemone`), sends
   `Authorization: Bearer` only when a credential is present, times out after 30 s, and returns
   validated `{ model, answers }` or the provider's short error text (`src/llm/decision-model.ts`).
+- **Official clients**: Claude Code (`claude/<model>`) and Codex (`chatgpt/<model>`), installed on the server's
+  computer and signed in there by the person, can answer as one more model (`src/llm/native/`). Kou runs the
+  unmodified program with its own prompt and tools, never opens its credential files, and uses the one account
+  signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
+  answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
+  `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`, `routines`) and
+  `PUT /clients/:id` changes `enabled` or `routines`; turning one on fails with `not_installed`,
+  `signed_out` or `name_taken`. All are off by default, and a provider of the installation with the same name
+  wins. While a client is off, or in a routine it is not allowed in (Claude by default), the profile's backup
+  model answers. `DELETE /providers` turns a client off.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
   detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by
   asking only for its model list (no model is called, and a failed check is reported in `test` without

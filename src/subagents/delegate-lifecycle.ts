@@ -11,7 +11,7 @@ import {
   type SubagentRun,
 } from "./sessions.js";
 import { clearTurnCheckpoint } from "../session/turn-checkpoints.js";
-import { currentRunScope } from "../tools/run-scope.js";
+import { currentRunScope, withRoutineOwned } from "../tools/run-scope.js";
 import { finishRunDelivery } from "./delegate-delivery.js";
 import { runWorkerRound } from "./delegate-runs.js";
 import { activeRuns, notifyActive, trackWorker } from "./delegate-state.js";
@@ -57,7 +57,7 @@ export async function runSession(
     if (run.phase === "delivering" && run.outcome !== undefined) {
       resumedDelivery = true;
     } else {
-      outcome = await runWorkerRound(dataDir, session, run, deps, controller, resume !== undefined);
+      outcome = await withRoutineOwned(run.routineOwned, () => runWorkerRound(dataDir, session, run, deps, controller, resume !== undefined));
     }
   } finally {
     if (activeRuns.get(session.id)?.controller === controller) {
@@ -140,7 +140,7 @@ export async function runGoalSession(
         run.task = nextPrompt;
         run.nextPrompt = nextPrompt;
         saveSubagentRun(dataDir, run);
-        outcome = await runWorkerRound(dataDir, session, run, deps, controller, firstRound);
+        outcome = await withRoutineOwned(run.routineOwned, () => runWorkerRound(dataDir, session, run, deps, controller, firstRound));
         firstRound = false;
         if (controller.signal.aborted || outcome === undefined) return;
       } else {
@@ -155,15 +155,16 @@ export async function runGoalSession(
       run.outcome = { id: outcome.id, goal: outcome.goal, ok: outcome.ok, result: outcome.result };
       saveSubagentRun(dataDir, run);
 
+      const { review } = deps;
       let verdict: GoalVerdict;
       try {
-        verdict = await deps.review({
+        verdict = await withRoutineOwned(run.routineOwned, () => review({
           workerSessionId: "session-" + session.id,
           goal,
           answer: outcome.result,
           signal: controller.signal,
           ...(session.profile !== undefined ? { profile: session.profile } : {}),
-        });
+        }));
       } catch (err) {
         if (controller.signal.aborted) return;
         const msg = err instanceof Error ? err.message : String(err);

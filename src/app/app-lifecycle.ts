@@ -1,3 +1,4 @@
+import { closeClients } from "../llm/native/access.js";
 import type { Channel, Gateway } from "../gateway/index.js";
 import type { AppBase } from "./app-bootstrap.js";
 import type { Tools } from "./app-tools.js";
@@ -49,6 +50,7 @@ export function createStopHandler({
       await subagents.drain();
       await review.queue.drain();
     } finally {
+      closeClients();
       try {
         await Promise.allSettled([tools.processes.shutdown(), tools.browser.close(), tools.mcp.close()]);
       } finally {

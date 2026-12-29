@@ -164,6 +164,8 @@ export interface PushOptions {
     extract: (connector: string, source: string) => Promise<ConnectorCredential>;
     test?: (credential: ConnectorCredential) => Promise<CredentialTest>;
   };
+  /** Official clients of this computer (`/clients`). */
+  clients?: import("../../app/models/app-clients.js").ClientHandlers;
   /** Linked providers: remove an entry (`DELETE /providers`) or ask one of its models for a real answer. */
   providers?: {
     test?: (model: string) => Promise<CredentialTest>;
