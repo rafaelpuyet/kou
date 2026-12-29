@@ -7,7 +7,7 @@ import { opencodeService } from "./opencode-zen.js";
 import { resolveProviderPlan } from "./provider-plan.js";
 import {
   withEnvHeaders,
-  urlWithinBase,
+  maySign,
   type ProviderContext,
 } from "./provider-catalog.js";
 
@@ -135,14 +135,8 @@ export async function requestDecision(
       throw new Error(`credential for provider '${plan.binding.provider}' is no longer available`);
     }
     apiKey = credential.apiKey.trim();
-    if (
-      plan.binding.synchronized &&
-      credential.baseURL !== undefined &&
-      !urlWithinBase(baseURL, credential.baseURL)
-    ) {
-      throw new Error(
-        `the synchronized credential for '${plan.binding.provider}' only signs its original endpoint`,
-      );
+    if (!maySign(credential, baseURL, plan.binding.endpointBound)) {
+      throw new Error(`the credential for '${plan.binding.provider}' only signs its original endpoint`);
     }
     const boundEnv = { ...(opts.env ?? processEnv()), ...credential.env };
     const template = withEnvHeaders(plan.binding.headersTemplate, boundEnv);

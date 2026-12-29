@@ -125,7 +125,7 @@ export interface ProviderContext {
 
 export interface ProviderBinding {
   provider: string;
-  synchronized: boolean;
+  endpointBound: boolean;
   headersTemplate?: Record<string, string>;
 }
 
@@ -134,10 +134,16 @@ export function normalizeBaseURL(value: string): string {
 }
 
 export function urlWithinBase(url: string, baseURL: string): boolean {
-  const target = url.trim();
-  const base = normalizeBaseURL(baseURL);
-  if (target === "" || base === "") return false;
-  return target === base || target.startsWith(`${base}/`) || target.startsWith(`${base}?`);
+  if (!URL.canParse(url) || !URL.canParse(baseURL)) return false;
+  const target = new URL(url);
+  const base = new URL(baseURL);
+  const path = base.pathname.replace(/\/+$/, "");
+  return target.origin === base.origin && (target.pathname === path || target.pathname.startsWith(`${path}/`));
+}
+
+/** Checked with the credential read for this request: the provider may have changed since it was prepared. */
+export function maySign(credential: ResolvedCredential, url: string, preparedBound = false): boolean {
+  return !(preparedBound || credential.endpointBound) || urlWithinBase(url, credential.baseURL ?? "");
 }
 
 export async function credentialsFor(
@@ -239,7 +245,7 @@ export async function publishedModelRows(
   }
   const env = credentials.env;
   const resolved = credentials.resolved;
-  if (resolved?.synchronized === true && !urlWithinBase(`${base}/models`, resolved.baseURL ?? "")) {
+  if (resolved !== undefined && !maySign(resolved, `${base}/models`, entry.apiKeyEnv === KEYED_API_KEY)) {
     return undefined;
   }
   const noRedirect = resolved !== undefined || ctx.redirectError === true;

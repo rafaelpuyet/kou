@@ -14,7 +14,8 @@ export interface ResolvedCredential {
   apiKeyEnv?: string;
   baseURL?: string;
   env: Record<string, string>;
-  synchronized: boolean;
+  /** It only signs requests to its own `baseURL`: a synchronized source or a hand-entered provider. */
+  endpointBound: boolean;
 }
 
 interface FixedCredential {
@@ -74,6 +75,11 @@ export function hasCredentialSource(provider: string): boolean {
   return sourceByProvider.has(provider);
 }
 
+/** Whether the key and the address of this provider belong together and may change together. */
+export function isEndpointBound(provider: string): boolean {
+  return sourceByProvider.has(provider) || keyedProvider(provider) !== undefined;
+}
+
 export function hasCredential(provider: string): boolean {
   return sourceByProvider.has(provider) || fixedCredential(provider) !== undefined;
 }
@@ -99,7 +105,7 @@ export async function resolveCredential(provider: string): Promise<ResolvedCrede
       apiKeyEnv: credential.apiKeyEnv,
       baseURL: credential.baseURL,
       env: { ...(credential.env ?? {}), [credential.apiKeyEnv]: credential.apiKey },
-      synchronized: true,
+      endpointBound: true,
     };
   }
   const fixed = fixedCredential(provider);
@@ -110,7 +116,7 @@ export async function resolveCredential(provider: string): Promise<ResolvedCrede
     ...(fixed.apiKeyEnv === undefined ? {} : { apiKeyEnv: fixed.apiKeyEnv }),
     ...(fixed.baseURL === undefined ? {} : { baseURL: fixed.baseURL }),
     env: { ...fixed.env },
-    synchronized: false,
+    endpointBound: isEndpointBound(provider),
   };
 }
 

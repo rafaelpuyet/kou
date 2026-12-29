@@ -6,7 +6,7 @@ import { resolveCredential, type ResolvedCredential } from "./credentials.js";
 import {
   loadProvidersCatalog,
   publishedModelRows,
-  urlWithinBase,
+  maySign,
   type ProviderContext,
   type ProviderOptions,
   type ProviderResult,
@@ -150,13 +150,7 @@ export async function resolveModelMetadata(
     if (plan.binding !== undefined) {
       bound = await resolveCredential(plan.binding.provider);
       if (bound === undefined || bound.apiKey.trim() === "") return undefined;
-      if (
-        plan.binding.synchronized &&
-        (bound.baseURL ?? "").trim() !== "" &&
-        !urlWithinBase(plan.baseURL, bound.baseURL as string)
-      ) {
-        return undefined;
-      }
+      if (!maySign(bound, plan.baseURL, plan.binding.endpointBound)) return undefined;
       env = { ...(ctx.env ?? processEnv()), ...bound.env };
     } else {
       env = {

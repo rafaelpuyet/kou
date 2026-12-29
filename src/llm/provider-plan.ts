@@ -1,5 +1,5 @@
 import { processEnv } from "../env.js";
-import { credentialEnv, hasCredential, hasCredentialSource } from "./credentials.js";
+import { credentialEnv, hasCredential, hasCredentialSource, isEndpointBound } from "./credentials.js";
 import {
   loadProvidersCatalog,
   normalizeBaseURL,
@@ -77,7 +77,7 @@ export function resolveProviderPlan(
       !hasManualKey && useRegistry && hasCredential(prefix)
         ? {
             provider: prefix,
-            synchronized: sourceRegistered,
+            endpointBound: isEndpointBound(prefix),
             ...(entry.headers === undefined ? {} : { headersTemplate: entry.headers }),
           }
         : undefined;
@@ -102,7 +102,7 @@ export function resolveProviderPlan(
   const kind = pickKind(effectiveName, manualBase);
   const binding: ProviderBinding | undefined =
     !hasManualKey && useRegistry && hasCredential(effectiveName)
-      ? { provider: effectiveName, synchronized: hasCredentialSource(effectiveName) }
+      ? { provider: effectiveName, endpointBound: isEndpointBound(effectiveName) }
       : undefined;
   return {
     kind,

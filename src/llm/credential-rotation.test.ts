@@ -11,6 +11,7 @@ import { streamText, type LanguageModel } from "ai";
 import { extractCredential } from "./connectors/index.js";
 import { providerFor } from "./connectors/catalog.js";
 import { clearCredentials, registerCredential } from "./credentials.js";
+import { forgetKeyedProvider, setKeyedProvider } from "./keyed-providers.js";
 import {
   createProvider,
   fetchCatalogModels,
@@ -248,6 +249,33 @@ describe("synchronized credential rotation", () => {
         assert.equal(request.headers["x-account"], "account-ambient");
       }
     } finally {
+      clearCredentials();
+    }
+  });
+
+  it("never sends a hand-entered provider's new key to the address a prepared model still has", async () => {
+    clearCredentials();
+    const cap = capture(new Response(SSE, { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const typed = (host: string, apiKey: string) =>
+      setKeyedProvider({ provider: "typed", api: "openai-completions", baseURL: `https://${host}/v1`, apiKey });
+    try {
+      typed("OLD.example.com", "key-old");
+      const prepared = createProvider({ model: "typed/m" }).model;
+      assert.equal(await runModel(prepared), undefined);
+      typed("new.example.com", "key-new");
+      assert.match(String(await runModel(prepared)), /only signs its original endpoint/);
+      assert.equal(await runModel(createProvider({ model: "typed/m" }).model), undefined);
+
+      const beforeRemoval = createProvider({ model: "typed/m" }).model;
+      forgetKeyedProvider("typed");
+      registerCredential({ provider: "typed", baseURL: "https://other.example.com/v1", api: "openai-completions", apiKeyEnv: "TYPED_KEY", apiKey: "key-other", models: [] });
+      assert.match(String(await runModel(beforeRemoval)), /only signs its original endpoint/);
+      assert.deepEqual(
+        cap.seen.map(({ url, headers }) => [new URL(url).host, headers["authorization"]]),
+        [["old.example.com", "Bearer key-old"], ["new.example.com", "Bearer key-new"]],
+      );
+    } finally {
+      cap.restore();
       clearCredentials();
     }
   });

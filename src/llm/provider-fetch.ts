@@ -5,7 +5,7 @@ import { currentRunScope } from "../tools/run-scope.js";
 import { resolveCredential } from "./credentials.js";
 import { opencodeService } from "./opencode-zen.js";
 import {
-  urlWithinBase,
+  maySign,
   withEnvHeaders,
   type ProviderBinding,
 } from "./provider-catalog.js";
@@ -223,8 +223,8 @@ export function boundFetch(
     }
     const apiKey = credential.apiKey.trim();
     if (apiKey === "") throw new Error(`credential for provider '${binding.provider}' is empty`);
-    if (binding.synchronized && !urlWithinBase(urlOf(input), credential.baseURL ?? "")) {
-      throw new Error(`the synchronized credential for '${binding.provider}' only signs its original endpoint`);
+    if (!maySign(credential, urlOf(input), binding.endpointBound)) {
+      throw new Error(`the credential for '${binding.provider}' only signs its original endpoint`);
     }
     const headers = new Headers(init.headers ?? {});
     if (binding.headersTemplate !== undefined) {
