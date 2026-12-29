@@ -49,6 +49,7 @@ const pages: Record<string, string> = {
       document.querySelector("#ask").onclick = () => confirm("use " + pass.value + "?");
       document.querySelector("#covered").onclick = () => { pass.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh"; };
     </script>`,
+  "/repeats": `<h1>Account</h1><p>${USER}</p>`,
   "/two-step": `<form action="/step-two"><input name="login"><input type="password" name="later" style="opacity:0"><button id="go">Next</button></form>`,
   "/step-two": `<form method="post" action="/got"><input type="hidden" name="login" value="x"><input name="password" type="password"></form>`,
   "/rut": `<form id="search"><input name="q"></form><form method="post" action="/got"><input name="rut"><input name="password" type="password"><button id="go">Enter</button></form>`,
@@ -204,6 +205,16 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await open("/home");
     await assert.rejects(browser({ action: "eval", js: `throw new Error(${JSON.stringify(PASSWORD)})` }),
       (error: Error) => !error.message.includes(PASSWORD) && error.message.includes("••••"));
+  });
+
+  it("still covers what a later site repeats after its tab is replaced", async () => {
+    await open("/native");
+    assert.equal((await fill(ids["login"]))["status"], "filled");
+    await (await session.getPage()).goto(site("/repeats", "127.0.0.1"));
+    await browser({ action: "eval", js: "1" });
+    await browser({ action: "open", url: site("/repeats?again", "127.0.0.1") });
+    const seen = JSON.stringify(await browser({ action: "read" }));
+    assert.deepEqual([seen.includes("Account"), seen.includes(USER)], [true, false]);
   });
 
   it("covers the filled fields and their repetitions in a screenshot, also inside a frame", async () => {

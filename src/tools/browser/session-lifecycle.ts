@@ -118,6 +118,8 @@ export async function replacePage(ctx: SessionContext, old: Page): Promise<Page>
   await setupPage(ctx, page, context);
   attachPage(ctx, page);
   for (const entry of ctx.pages.values()) if (entry.page === old) entry.page = page;
+  // The new tab goes on from where the old one was, so what it must cover goes with it.
+  for (const { tabs } of ctx.filledSites.values()) tabs.set(page, tabs.get(old) === true);
   clearProtectionForPage(ctx, old);
   await old.close().catch(() => undefined);
   return page;
