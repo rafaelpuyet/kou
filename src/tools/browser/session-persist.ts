@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { writeFileAtomicSync } from "../../atomic.js";
+import { clean } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 
 interface SavedTab {
@@ -35,7 +36,7 @@ export function persist(ctx: SessionContext): void {
     if (entry.page.isClosed()) continue;
     let url = "";
     try {
-      url = entry.page.url();
+      url = clean(ctx, entry.page, entry.page.url());
     } catch {
       continue;
     }

@@ -2,9 +2,12 @@ import { basename } from "node:path";
 import type { Dialog, Frame, Page } from "patchright";
 import { MASKED } from "./redaction.js";
 import { ensurePage } from "./session-lifecycle.js";
-import { clean, fieldsFor, holdPage, leaks, meta, reinforce } from "./session-protection.js";
+import { clean, fieldsFor, holdPage, leaks, meta } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { MAIN_RUN, MAX_ACT_STEPS, type ActStep, type ActStepResult } from "./types.js";
+
+/** Part of a filled value pasted elsewhere would no longer be recognised as the value. */
+const CLIPBOARD_KEYS = /^(control|controlormeta|meta)\+(.*\+)?(c|x|keyc|keyx|insert)$|^shift\+delete$/i;
 
 /** Runs one or more interactions in order; each step reports what changed. */
 export async function act(
@@ -38,9 +41,10 @@ export async function act(
       result.value = MASKED;
       result.protected = true;
     }
+    // The browser quotes the element it failed on, value included.
+    if (result.error !== undefined) result.error = clean(ctx, page, result.error);
     if (result.dialog !== undefined) result.dialog.message = clean(ctx, page, result.dialog.message);
   }
-  await reinforce(ctx, page);
   return { ...(await meta(ctx, page)), steps: results };
 }
 
@@ -50,24 +54,24 @@ function frameAt(page: Page, index: number): Frame {
   return frame;
 }
 
-function targetFor(
+async function targetFor(
   ctx: SessionContext,
   step: ActStep,
   key: string,
   page: Page,
-): { selector?: string; frameIndex: number; at?: { x: number; y: number }; protected?: boolean } {
+): Promise<{ selector?: string; frameIndex: number; at?: { x: number; y: number }; protected?: boolean }> {
   if (step.at !== undefined) return { frameIndex: 0, at: step.at };
   if (step.ref !== undefined) {
     const hit = ctx.refs.get(key)?.get(step.ref);
     if (hit === undefined) throw new Error(`unknown ref ${step.ref}; call find again`);
     return { selector: hit.selector, frameIndex: hit.frameIndex, protected: hit.protected === true };
   }
-  if (step.selector !== undefined && step.selector.trim() !== "")
-    return {
-      selector: step.selector,
-      frameIndex: 0,
-      protected: fieldsFor(ctx, page).some((field) => field.selector === step.selector),
-    };
+  if (step.selector !== undefined && step.selector.trim() !== "") {
+    const { selector } = step;
+    const matches = (await fieldsFor(ctx, page)).map((field) =>
+      field.handle.evaluate((el, css) => (el as Element).matches(css), selector).catch(() => false));
+    return { selector, frameIndex: 0, protected: (await Promise.all(matches)).includes(true) };
+  }
   throw new Error(`act '${step.do}' requires ref, selector or at`);
 }
 
@@ -110,6 +114,9 @@ async function runStep(
     return { do: step.do, ok: true };
   }
   if (step.do === "press") {
+    if (ctx.protectedPages.has(page) && CLIPBOARD_KEYS.test(step.value ?? "")) {
+      throw new Error("copying is closed while a credential is filled on this page");
+    }
     await page.keyboard.press(step.value ?? "Enter");
     return { do: step.do, ok: true };
   }
@@ -129,7 +136,7 @@ async function runStep(
     return { do: step.do, ok: true, value: `${scrollY}/${height}` };
   }
 
-  const target = targetFor(ctx, step, key, page);
+  const target = await targetFor(ctx, step, key, page);
   if (
     target.protected === true &&
     (step.do === "fill" || step.do === "select" || step.do === "upload")

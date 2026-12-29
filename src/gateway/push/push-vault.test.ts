@@ -80,8 +80,9 @@ it("manages the PIN vault over the authenticated API without leaking secrets", (
       const storedCard = await getCredential(dir, card.id);
       assert.equal(storedLogin?.type === "login" ? storedLogin.domain : "", "example.com");
       assert.equal(
-        storedCard?.type === "card" ? `${storedCard.month}/${storedCard.year}/${storedCard.domain}` : "",
-        "6/2027/example.com",
+        storedCard?.type === "card" ? `${storedCard.month}/${storedCard.year}/${String(storedCard.domain)}` : "",
+        "6/2027/undefined",
+        "a card belongs to no site, whatever an older client sends",
       );
 
       const listRes = await get("/vault/credentials");
@@ -171,7 +172,7 @@ it("persists the vault lockout across a server restart", () =>
       second.close();
     }
   }));
-it("gates a vault fill approval on unlocking while keeping the card signature", () =>
+it("asks for the PIN on every vault fill approval while keeping the card signature", () =>
   withDir("kou-push-vault-approval-", async (dir) => {
     const key = deviceKey();
     const r = await rig(dir, { dataDir: dir, publicKey: key.raw, approvalTimeout: 8000 });
@@ -239,14 +240,17 @@ it("gates a vault fill approval on unlocking while keeping the card signature", 
       assert.equal(approved.status, 200);
       assert.equal(await answer, "once");
 
-      assert.equal((await post(r.base, "/vault/lock", {}, r.token)).status, 200);
-      const denied = issue("deny while locked");
+      const denied = issue("again, with the vault still open");
       const page2 = await pendingApprovals();
       const secondApproval = page2.events.filter((e) => e.kind === "approval").at(-1);
       assert.ok(secondApproval !== undefined && secondApproval.requestId !== approval.requestId);
       assert.equal(secondApproval.requiresVaultUnlock, true);
+      const again = sign(null, Buffer.from(secondApproval.challenge ?? "", "utf8"), key.privateKey).toString("base64");
+      const withoutPin = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "once", signature: again }, r.token);
+      assert.equal(withoutPin.status, 423, "the PIN of an earlier approval does not serve for this one");
+      assert.equal(((await withoutPin.json()) as { code?: string }).code, "vault_locked");
       const deny = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "no" }, r.token);
-      assert.equal(deny.status, 200, "denying never needs the vault unlocked");
+      assert.equal(deny.status, 200, "denying never needs the PIN");
       assert.equal(await denied, "no");
     } finally {
       r.close();

@@ -96,10 +96,12 @@ describe("browser and vault", () => {
       await seedCard(dir);
       const once = async () => "once" as const;
       const listed = await runVault(vaultCtx(dir, async () => assert.fail("list must not ask")), fakeSession("https://google.com"), { action: "list" });
+      const elsewhere = await runVault(vaultCtx(dir), fakeSession("https://example.org"), { action: "list" });
       const filled = await runVault(vaultCtx(dir, once), fakeSession("https://accounts.google.com/signin"), { action: "fill", credentialId: id });
-      assert.deepEqual([(listed["credentials"] as Array<Record<string, string>>).map((c) => [c["type"], c["title"]]), /s3cret|google\.com|4111111111111111/.test(JSON.stringify(listed))], [[["login", "Personal"], ["card", "Visa"]], false]);
-      assert.deepEqual([filled["status"], filled["fieldsInjected"], filled["protectionActive"], JSON.stringify(filled).includes("s3cret")], ["filled", 2, true, false]);
-      assert.deepEqual([(await runVault(vaultCtx(dir, once), fakeSession("https://google.com", []), { action: "fill", credentialId: id }))["error"], (await runVault(vaultCtx(dir, once), fakeSession("https://evil.com/login"), { action: "fill", credentialId: id }))["error"]], ["no credential fields detected on this page", "domain mismatch: credential is not authorized for evil.com"]);
+      assert.deepEqual([(listed["credentials"] as Array<Record<string, string>>).map((c) => [c["type"], c["title"]]), /s3cret|google\.com|4111111111111111/.test(JSON.stringify(elsewhere))], [[["login", "Personal"], ["card", "Visa"]], false]);
+      assert.deepEqual([(listed["credentials"] as Array<Record<string, unknown>>).map((c) => c["usableHere"]), listed["page"]], [[true, true], "google.com"]);
+      assert.deepEqual([filled["status"], filled["filled"], filled["missing"], JSON.stringify(filled).includes("s3cret")], ["filled", ["identifier", "password"], [], false]);
+      assert.deepEqual([(await runVault(vaultCtx(dir, once), fakeSession("https://google.com", []), { action: "fill", credentialId: id }))["error"], (await runVault(vaultCtx(dir, once), fakeSession("https://evil.com/login"), { action: "fill", credentialId: id }))["error"]], ["no login fields on this page; open the page that asks for them and call fill again", "domain mismatch: credential is not authorized for evil.com"]);
       const leaked = await runVault(vaultCtx(dir, once), fakeSession("https://evil.com/login"), { action: "fill", credentialId: id });
       assert.equal(JSON.stringify(leaked).includes("google.com"), false, "a mismatch never reveals the stored domain");
       const shared = await seedLogin(dir, "victim.github.io");
@@ -115,13 +117,10 @@ describe("browser and vault", () => {
       const id = await seedLogin(dir, "example.test");
       const calls: string[] = [];
       const session = {
-        currentUrl: async (key?: string) => {
-          calls.push(`url:${key ?? ""}`);
-          return key === "chat-1" ? "https://example.test/login" : "about:blank";
-        },
+        openUrl: (key?: string) => (key === "chat-1" ? "https://example.test/login" : "about:blank"),
         getPage: async (key?: string) => {
           calls.push(`page:${key ?? ""}`);
-          return fakePage(key === "chat-1" ? LOGIN_FIELDS : []);
+          return fakePage(LOGIN_FIELDS, "https://example.test/login");
         },
         registerProtection: (_fields: unknown, values: Array<{ fieldType: string }>, _page: unknown, site: string) => {
           calls.push(`protect:${site}:${values.map((item) => item.fieldType).join()}`);
@@ -132,33 +131,31 @@ describe("browser and vault", () => {
         { sendRef: { used: false, silent: false }, sessionId: "chat-1" },
         () => runVault(vaultCtx(dir, once), session, { action: "fill", credentialId: id }),
       );
-      assert.deepEqual([filled["status"], filled["fieldsInjected"]], ["filled", 2]);
+      assert.deepEqual(filled["status"], "filled");
       const other = await withRunScope(
         { sendRef: { used: false, silent: false }, sessionId: "chat-2" },
         () => runVault(vaultCtx(dir, once), session, { action: "fill", credentialId: id }),
       );
-      assert.equal(other["error"], "domain mismatch: credential is not authorized for this page");
-      assert.deepEqual(calls, ["url:chat-1", "url:chat-1", "page:chat-1", "protect:example.test:identifier,password", "url:chat-2"], "vault reads and fills the run's own tab");
+      assert.match(String(other["error"]), /no site is open/);
+      assert.deepEqual(calls, ["page:chat-1", "protect:example.test:identifier,password"], "vault reads and fills the run's own tab");
     })));
 
   it("asks manual approval for every vault fill and denies it without a valid answer", () =>
     withVaultKey(() => withDir("kou-vault-", async (dir) => {
       const card = await seedCard(dir);
       const login = await seedLogin(dir);
-      const requests: Array<{ args: unknown; reason: string }> = [];
-      const approve = async (req: { args: unknown; reason: string }) => { requests.push({ args: req.args, reason: req.reason }); return "once" as const; };
+      const requests: Array<{ args: unknown; reason: string; shown?: unknown }> = [];
+      const approve = async (req: { args: unknown; reason: string; shown?: unknown }) => { requests.push({ args: req.args, reason: req.reason, shown: req.shown }); return "once" as const; };
       const out = await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card });
-      assert.deepEqual([out["status"], out["fieldsInjected"], JSON.stringify(out).includes("4111111111111111")], ["filled", 3, false]);
+      assert.deepEqual([out["status"], out["filled"], JSON.stringify(out).includes("4111111111111111")], ["filled", ["card-number", "card-expiry", "card-cvv"], false]);
       const loginOut = await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login });
       assert.equal(loginOut["status"], "filled");
       assert.deepEqual(requests, [
-        { args: { action: "fill", type: "card", credentialId: card, requiresDeviceSignature: true }, reason: "card payment requires manual approval" },
-        { args: { action: "fill", type: "login", credentialId: login }, reason: "filling a saved credential requires manual approval" },
-      ], "every fill asks approval, and the card asks for the device signature");
+        { args: { action: "fill", type: "card", credentialId: card, requiresDeviceSignature: true, site: "google.com" }, reason: "card payment requires manual approval", shown: { title: "Visa", site: "google.com" } },
+        { args: { action: "fill", type: "login", credentialId: login }, reason: "filling a saved credential requires manual approval", shown: { title: "Personal", site: "google.com" } },
+      ], "every fill asks approval, says which credential and where, and the card asks for the device signature");
       await assert.rejects(runVault(vaultCtx(dir, async () => "no"), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card }), /approval denied/);
       await assert.rejects(runVault(vaultCtx(dir, async () => "no"), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login }), /approval denied/);
       await assert.rejects(runVault(vaultCtx(dir), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login }), /No approver was available/);
-      const legacy = await seedCard(dir, "");
-      assert.equal((await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: legacy }))["error"], "credential has no authorized domain; remove it and add it again");
     })));
 });

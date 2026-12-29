@@ -1,119 +1,174 @@
 // Credential tool: the agent lists and fills credentials without ever seeing a secret.
-// Every fill stops at a human approval before anything is injected.
+// Every fill stops at a human approval before anything is typed.
 import { tool, zodSchema } from "ai";
 import type { Tool } from "ai";
 import { z } from "zod";
-import { detectFields } from "../vault/detector.js";
-import { injectCredential, valueForField } from "../vault/inject.js";
-import { applyProtection } from "../vault/protection.js";
-import { extractBaseDomain, getCredential, loadVault, vaultLockedMessage } from "../vault/store.js";
-import type { StoredCredential } from "../vault/types.js";
+import type { FieldClassifier } from "../vault/detector.js";
+import { typeIntoField, valueForField } from "../vault/inject.js";
+import { locateFields } from "../vault/locate.js";
+import { extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
+import type { Credential } from "../vault/types.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
 import type { ToolContext } from "./context/context.js";
 import type { BrowserSession } from "./browser/browser.js";
 
-const VaultAction = z.enum(["list", "fill"]);
-
-/** The browser session exposes the live page URL without reading its text. */
-async function currentPageUrl(ctx: ToolContext, session: BrowserSession): Promise<string> {
-  return session.currentUrl(browserRunKey(ctx.agentId));
-}
-
-function publicView(credential: StoredCredential): Record<string, string> {
-  // Only the identity crosses the tool boundary: domain and expiry are sealed at rest.
-  return { id: credential.id, title: credential.title, type: credential.type };
-}
+const NO_PIN = "the vault has no PIN yet; the person has to create one in Settings";
+const LOAD_TIMEOUT_MS = 15_000;
+const FRAMES_TIMEOUT_MS = 5_000;
 
 export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool {
   return tool({
     description:
-      "Uses saved credentials without exposing them. `list` shows what is available " +
-      "(title and type). `fill` injects a credential into the current page after " +
-      "checking the page domain matches the credential; every fill requires manual approval. " +
-      "Credentials are domain-matched: a login or card is only injected on its " +
-      "authorized domain (anti-phishing). The real values never enter the conversation.",
+      "Signs in or pays on the browser's current page with a credential the person saved, without showing you its " +
+      "values. First open the site's sign-in or payment page with `browser`. `list` returns id, title and type of " +
+      "each credential, and `usableHere` for the current page. `fill` (credentialId) asks the person to approve, " +
+      "every time, and types it into the page's fields. An account works only on the site it was saved for; a card " +
+      "works on any payment page. The person enters their PIN in every approval, so a locked vault is normal: call `fill` anyway. The result says which fields " +
+      "were `filled` and which are `missing`. It never submits: press the button yourself and check the result.",
     inputSchema: zodSchema(
       z.object({
-        action: VaultAction,
+        action: z.enum(["list", "fill"]),
         credentialId: z.string().optional().describe("Credential id from `list` (required for 'fill')"),
       }),
     ),
     execute: async (input: { action: "list" | "fill"; credentialId?: string }) =>
       input.action === "list"
-        ? gated("vault", ctx, { action: "list" }, async () => {
-            const locked = await vaultLockedMessage(ctx.dataDir);
-            if (locked !== null) return { error: locked };
-            const stored = await loadVault(ctx.dataDir);
-            return { credentials: stored.map(publicView) };
-          })
+        ? gated("vault", ctx, { action: "list" }, () => list(ctx, session))
         : await fill(ctx, session, input.credentialId),
   });
 }
 
-/** Detect → protect → inject: only counts cross the tool boundary. */
-async function injectIntoPage(ctx: ToolContext, session: BrowserSession, credentialId: string): Promise<unknown> {
-  const credential = await getCredential(ctx.dataDir, credentialId);
-  if (credential === null) return { error: `credential not found: ${credentialId}` };
-  const page = await session.getPage(browserRunKey(ctx.agentId));
-  const fields = await detectFields(page, ctx.classifyFields, credential.type);
-  if (fields.length === 0) return { error: "no credential fields detected on this page" };
-  await applyProtection(page, fields);
-  const values = fields.flatMap((field) => {
-    const value = valueForField(credential, field);
-    return value === null ? [] : [{ value, fieldType: field.fieldType }];
-  });
-  const result = await injectCredential(page, credential, fields);
-  session.registerProtection(fields, result.fieldsInjected > 0 ? values : [], page, extractBaseDomain(credential.domain));
+/** Only the identity crosses the tool boundary: the saved domain stays sealed. */
+async function list(ctx: ToolContext, session: BrowserSession): Promise<unknown> {
+  const { state } = await vaultAccess(ctx.dataDir);
+  if (state === "unconfigured") return { credentials: [], error: NO_PIN };
+  const saved = (await loadVault(ctx.dataDir)).map(({ id, title, type }) => ({ id, title, type }));
+  const page = extractBaseDomain(session.openUrl(browserRunKey(ctx.agentId)));
+  const where = page === "" ? {} : { page };
+  if (state === "locked") {
+    return {
+      ...where,
+      locked: true,
+      credentials: saved,
+      note: "The vault is locked, which is normal. Open the site's page, choose by title and call fill: the person is asked for the PIN in the approval.",
+    };
+  }
+  const here = await loginsForSite(ctx.dataDir, page);
+  const credentials = saved.map((item) => ({ ...item, usableHere: item.type === "card" ? page !== "" : here.has(item.id) }));
+  const order = (item: (typeof credentials)[number]): number => (item.usableHere ? (item.type === "login" ? 0 : 1) : 2);
   return {
-    status: "filled",
-    fieldsInjected: result.fieldsInjected,
-    fieldsTotal: result.fieldsTotal,
-    protectionActive: true,
+    ...where,
+    credentials: credentials.sort((a, b) => order(a) - order(b)),
+    ...(page === "" ? { note: "No site is open: open the sign-in or payment page first." } : {}),
   };
 }
 
 /** A mismatch never names the stored domain: only the public page domain may cross the boundary. */
-function domainMismatch(currentUrl: string, allowedDomain: string): string | null {
-  const allowed = extractBaseDomain(allowedDomain);
+function domainMismatch(site: string, credential: Credential): string | null {
+  if (credential.type === "card") return null;
+  const allowed = extractBaseDomain(credential.domain);
   if (allowed === "") return "credential has no authorized domain; remove it and add it again";
-  const current = extractBaseDomain(currentUrl);
-  if (current === "" || current !== allowed) {
-    return `domain mismatch: credential is not authorized for ${current === "" ? "this page" : current}`;
-  }
-  return null;
+  return site === allowed ? null : `domain mismatch: credential is not authorized for ${site}`;
 }
 
 async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | undefined): Promise<unknown> {
   const id = (rawId ?? "").trim();
   if (id === "") throw new Error("vault 'fill' requires credentialId");
+  const missing = { error: `credential not found: ${id}` };
+  const { state } = await vaultAccess(ctx.dataDir);
+  if (state === "unconfigured") return { error: NO_PIN };
   const stored = (await loadVault(ctx.dataDir)).find((c) => c.id === id);
-  if (stored === undefined) return { error: `credential not found: ${id}` };
-  // When the vault is locked the approval still goes out: the app asks for the PIN there,
-  // unlocks the vault, and only then can the fill run (or fail clearly if still locked).
-  const lockedBefore = await vaultLockedMessage(ctx.dataDir);
-  if (lockedBefore === null) {
+  if (stored === undefined) return missing;
+
+  const key = browserRunKey(ctx.agentId);
+  const siteNow = (): string => extractBaseDomain(session.openUrl(key));
+  const site = siteNow();
+  if (site === "") return { error: "no site is open: open the sign-in or payment page with browser, then call fill" };
+  const check = async (): Promise<{ credential: Credential } | { error: string }> => {
     const credential = await getCredential(ctx.dataDir, id);
-    if (credential === null || credential.type !== stored.type) {
-      return { error: `credential not found: ${id}` };
-    }
-    const mismatch = domainMismatch(await currentPageUrl(ctx, session), credential.domain);
-    if (mismatch !== null) return { error: mismatch };
+    if (credential === null || credential.type !== stored.type) return missing;
+    const mismatch = domainMismatch(site, credential);
+    return mismatch === null ? { credential } : { error: mismatch };
+  };
+  // A locked vault still asks: the app requests the PIN in that same approval.
+  if (state !== "locked") {
+    const early = await check();
+    if ("error" in early) return early;
   }
-  const args =
-    stored.type === "card"
-      ? { action: "fill", type: "card", credentialId: id, requiresDeviceSignature: true }
-      : { action: "fill", type: "login", credentialId: id };
+  const page = await session.getPage(key);
+  // Asked once for the same fields: the page is read again after the approval.
+  const verdicts = new Map<string, ReturnType<FieldClassifier>>();
+  const { classifyFields } = ctx;
+  const classify: FieldClassifier | undefined = classifyFields && ((facts, kind) => {
+    const asked = JSON.stringify(facts);
+    const verdict = verdicts.get(asked) ?? classifyFields(facts, kind);
+    verdicts.set(asked, verdict);
+    return verdict;
+  });
+  const locate = async () => {
+    // Also what tells a later document from this one: see `attachPage`.
+    const loaded = await page.waitForLoadState("domcontentloaded", { timeout: LOAD_TIMEOUT_MS }).then(() => true, () => false);
+    // Frames load after their page does; a page that never finishes is read as it is.
+    if (loaded) await page.waitForLoadState("load", { timeout: FRAMES_TIMEOUT_MS }).catch(() => undefined);
+    return loaded ? locateFields(page, stored.type, site, classify) : { error: "the page is still loading; try again" };
+  };
+  const found = await locate();
+  if ("error" in found) return found;
+
+  const receiver = found.receiver === undefined ? {} : { receiver: found.receiver };
+  const args = {
+    action: "fill",
+    type: stored.type,
+    credentialId: id,
+    // An approval answered after a restart only serves for these same arguments.
+    ...(stored.type === "card" ? { requiresDeviceSignature: true, site, ...receiver } : {}),
+  };
   return gated("vault", ctx, args, async () => {
     const locked = await vaultLockedMessage(ctx.dataDir);
     if (locked !== null) return { error: locked };
-    // The domain is sealed at rest: unseal it so the anti-phishing check runs on plaintext.
-    const credential = await getCredential(ctx.dataDir, id);
-    if (credential === null || credential.type !== stored.type) {
-      return { error: `credential not found: ${id}` };
+    if (siteNow() !== site) return { error: `the page left ${site} while the person was approving; open it again and call fill` };
+    const checked = await check();
+    if ("error" in checked) return checked;
+    const now = await locate();
+    if ("error" in now) return now;
+    if (now.receiver !== found.receiver) {
+      return { error: `the card would now go to ${now.receiver ?? site}, not to ${found.receiver ?? site} as approved; call fill again` };
     }
-    const mismatch = domainMismatch(await currentPageUrl(ctx, session), credential.domain);
-    if (mismatch !== null) return { error: mismatch };
-    return injectIntoPage(ctx, session, id);
-  });
+    // Reading the page takes time, and it may have moved meanwhile.
+    if (siteNow() !== site) return { error: `the page left ${site}; open it again and call fill` };
+    const { credential } = checked;
+    const planned = now.targets.map((target) => ({ ...target, value: valueForField(credential, target.field) ?? "" }));
+    const fields = now.targets.map(({ frame, field, handle }) => ({ frame, selector: field.selector, handle }));
+    const values = planned.flatMap(({ value, field }) => (value === "" ? [] : [{ value, fieldType: field.fieldType }]));
+    session.registerProtection(fields, values, page, site);
+    if (now.receiver !== undefined) session.registerProtection([], values, page, now.receiver);
+    const parts = new Map<string, boolean>(
+      (stored.type === "card" ? ["card-number", "card-expiry", "card-cvv"] : ["identifier", "password"]).map((part) => [part, false]),
+    );
+    const refused = new Set<string>();
+    for (const { handle, field, value } of planned) {
+      const done = value !== "" && (await typeIntoField(handle, field, value));
+      if (done) parts.set(field.fieldType, true);
+      else refused.add(field.fieldType);
+    }
+    return outcome(parts, refused);
+  }, { shown: { title: stored.title, site, ...receiver } });
+}
+
+function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): unknown {
+  const filled = [...parts.keys()].filter((part) => parts.get(part) === true && !refused.has(part));
+  const missing = [...parts.keys()].filter((part) => !filled.includes(part));
+  if (filled.length === 0) return { error: "the page did not accept the values; use browser handoff", missing };
+  if (missing.length === 0) {
+    return { status: "filled", filled, missing, note: "Nothing was submitted. Press the page's button and check that it worked." };
+  }
+  return {
+    status: "partial",
+    filled,
+    missing,
+    note: refused.size > 0
+      ? `The page did not accept ${[...refused].join(", ")}. Use browser handoff for what is missing.`
+      : "This page does not show the missing fields. If it asks for them in a next step, press its button and call fill again there.",
+  };
 }

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { withPathLock } from "../atomic.js";
-import { openCredential, sealCredential, vaultKey, vaultKeyConfigured } from "./crypto.js";
+import { extractBaseDomain, openCredential, sealCredential, vaultKey, vaultKeyConfigured } from "./crypto.js";
 import { loadVault, saveVault } from "./file.js";
 import { loadPin } from "./lockout.js";
 import { pinFile, vaultFile } from "./paths.js";
-import { VaultError, unlockedKey } from "./state.js";
+import { pinEnteredSince, VaultError, unlockedKey } from "./state.js";
 import type { Credential, NewCredential } from "./types.js";
 
 export type { Credential, EncryptedField, NewCredential, StoredCredential } from "./types.js";
@@ -34,11 +34,17 @@ export async function vaultAccess(dataDir: string): Promise<VaultAccess> {
     : { state: "unconfigured", message: "vault locked — set a PIN in Settings" };
 }
 
-/** Synchronous lock check for callers that only need the flag (approval event creation). */
-export function vaultLockedSync(dataDir: string): boolean {
-  const pin = existsSync(pinFile(dataDir));
-  if (pin) return unlockedKey(dataDir) === undefined;
-  return !vaultKeyConfigured();
+/** Every fill asks for the PIN, also while the vault is open; only a legacy vault has none to ask for. */
+export function fillAsksPin(dataDir: string): boolean {
+  return existsSync(pinFile(dataDir)) || !vaultKeyConfigured();
+}
+
+/** Throws unless the person entered the PIN after that moment. */
+export async function requirePinSince(dataDir: string, since: number): Promise<void> {
+  await requireVaultUnlocked(dataDir);
+  if (existsSync(pinFile(dataDir)) && !pinEnteredSince(dataDir, since)) {
+    throw new VaultError(423, "vault_locked", "enter the PIN to approve");
+  }
 }
 
 /** Throws the user-facing 423 error when the vault cannot be used right now. */
@@ -96,6 +102,18 @@ export async function removeCredential(dataDir: string, id: string): Promise<boo
     await saveVault(dataDir, kept);
     return true;
   });
+}
+
+/** Ids of the logins saved for this site, which is all the caller learns about their domains. */
+export async function loginsForSite(dataDir: string, site: string): Promise<Set<string>> {
+  if (site === "") return new Set();
+  const { key, legacy } = await resolveKey(dataDir);
+  const stored = await loadVault(dataDir);
+  return new Set(stored.flatMap((item) => {
+    if (item.type !== "login") return [];
+    const { domain = "" } = openCredential(item, key, legacy);
+    return extractBaseDomain(domain) === site ? [item.id] : [];
+  }));
 }
 
 /** Decrypts one credential. Only the injection path calls this. */

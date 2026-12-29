@@ -111,7 +111,8 @@ export async function navigate(
   const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout });
   ctx.hasOpened = true;
   releasePage(ctx, page, from);
-  clearProtectionForPage(ctx, page);
+  // No response means the same document with another hash: the filled fields are still there.
+  if (res !== null) clearProtectionForPage(ctx, page);
   persist(ctx);
   return { ...(await pageMeta(ctx, page)), status: res?.status() ?? null };
 }

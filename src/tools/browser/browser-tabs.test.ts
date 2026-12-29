@@ -225,20 +225,25 @@ describe("browser tab persistence", () => {
     await session.open("https://shop.example.com/pay", false, "run-a");
     const tab = fake.created[0]!;
     session.registerProtection([], [
-      { value: "4111111112111111", fieldType: "card-number" }, { value: "12", fieldType: "card-expiry" }, { value: "987", fieldType: "card-cvv" },
+      { value: "4111111112111111", fieldType: "card-number" }, { value: "12/27", fieldType: "card-expiry" }, { value: "987", fieldType: "card-cvv" },
       { value: "12.345.678-5", fieldType: "identifier" }, { value: "me@example.com", fieldType: "identifier" }, { value: "hunter2", fieldType: "password" },
     ], tab as never, "example.com");
     const read = async (page: FakePage, run: string, body: string): Promise<boolean> => {
       page.body = body;
-      return (await session.read(1_000, run)).blocked === "protected";
+      const seen = await session.read(1_000, run);
+      return seen.blocked === "protected" || seen.text.includes("••••");
     };
-    const scoped = ["code 987", "until 12", "me@example.com"];
+    const scoped = ["code 987", "until 12/27", "me@example.com"];
     const always = ["4111 1111 1211 1111", "4111111112111111", "account 123456785", "hunter2"];
     const all = (page: FakePage, run: string, texts: string[]) => texts.reduce<Promise<boolean[]>>(async (done, text) => [...await done, await read(page, run, text)], Promise.resolve([]));
     const yes = (texts: string[]) => texts.map(() => true);
     const no = (texts: string[]) => texts.map(() => false);
 
     tab.redirect("https://example.com/confirmation");
+    tab.body = "Total $1987, me@example.com";
+    assert.equal((await session.read(1_000, "run-a")).text, "Total $1987, ••••", "the rest of the page stays readable");
+    tab.body = "12 345 678 - 5";
+    assert.equal((await session.read(1_000, "run-a")).blocked, "protected", "a value the page wrote its own way");
     assert.deepEqual(await all(tab, "run-a", [...scoped, ...always]), yes([...scoped, ...always]), "confirmation on the same site");
     tab.redirect("https://bank.example.net/receipt");
     assert.deepEqual(await all(tab, "run-a", scoped), yes(scoped), "a redirect to another site stays covered");

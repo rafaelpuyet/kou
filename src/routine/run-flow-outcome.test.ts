@@ -368,7 +368,7 @@ describe("routine approvals and handoff", () => {
       };
 
       const approved = await run(["channel"]);
-      assert.deepEqual([approved.filled?.["status"], approved.filled?.["fieldsInjected"]], ["filled", 2]);
+      assert.deepEqual([approved.filled?.["status"], approved.filled?.["filled"]], ["filled", ["identifier", "password"]]);
       assert.deepEqual(
         [approved.requests.length, approved.requests[0]?.tool, approved.requests[0]?.sessionId, approved.requests[0]?.reason],
         [1, "vault", bound.id, "filling a saved credential requires manual approval"],

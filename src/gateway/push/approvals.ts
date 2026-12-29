@@ -5,7 +5,7 @@ import { approvalTimeoutMs } from "../../llm/loop.js";
 import { redact } from "../../logger.js";
 import type { PreApprovalRequest } from "../../tools/context/context.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
-import { VaultError, requireVaultUnlocked, vaultLockedSync } from "../../vault/store.js";
+import { fillAsksPin, requirePinSince, VaultError } from "../../vault/store.js";
 import { type ApprovalDetails, SECRET_FIELD, approvalDetails } from "./approval-details.js";
 import { json, readBody } from "./http.js";
 import type { PushChannelContext, SettleApproval } from "./context.js";
@@ -72,7 +72,7 @@ export function requestApproval(
     req.args !== null &&
     (req.args as { action?: unknown }).action === "fill" &&
     ctx.opts.dataDir !== undefined &&
-    vaultLockedSync(ctx.opts.dataDir);
+    fillAsksPin(ctx.opts.dataDir);
   const requestId = randomBytes(8).toString("hex");
   const challenge = randomBytes(32).toString("hex");
   const options: PushOption[] = [
@@ -327,7 +327,7 @@ export async function answer(ctx: PushChannelContext, req: IncomingMessage, res:
     const dir = vaultDir(ctx, );
     if (dir !== undefined) {
       try {
-        await requireVaultUnlocked(dir);
+        await requirePinSince(dir, event.at);
       } catch (err) {
         if (!(err instanceof VaultError)) throw err;
         json(res, err.status, { error: err.message, code: err.code });

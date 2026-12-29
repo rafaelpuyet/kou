@@ -1,8 +1,8 @@
 import type { ChildProcess } from "node:child_process";
 import type { Browser, Page } from "patchright";
-import type { DetectedField } from "../../vault/detector.js";
 import { processEnv } from "../../env.js";
 import { browserLaunchOptions, type BrowserKind, type BrowserLaunchOptions } from "./launch.js";
+import type { ProtectedField } from "./session-protection.js";
 import type { RefTarget } from "./types.js";
 
 export interface PageEntry {
@@ -48,9 +48,9 @@ export interface SessionContext {
   connecting?: Promise<void>;
   /** Refs from the last `find`, per run. A ref is never reused across finds. */
   readonly refs: Map<string, Map<string, RefTarget>>;
-  /** Fields the vault protected on one page, and the values that must never cross. */
-  protectedFields: DetectedField[];
-  protectedPage?: Page;
+  /** Pages whose current document the vault filled, with the fields it used. */
+  readonly protectedPages: Map<Page, ProtectedField[]>;
+  /** Values that must never cross, on any page. */
   readonly protectedSecrets: Set<string>;
   /** Every value filled on each site: protected there and in the tabs that came from it. */
   readonly filledSites: Map<string, FilledSite>;
@@ -84,7 +84,7 @@ export function createSessionContext(
     active: new Map(),
     opening: new Map(),
     refs: new Map(),
-    protectedFields: [],
+    protectedPages: new Map(),
     protectedSecrets: new Set(),
     filledSites: new Map(),
     tabSeq: 0,

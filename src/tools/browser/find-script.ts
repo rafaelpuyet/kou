@@ -16,7 +16,9 @@ export interface FindPayload {
 }
 
 /** Runs inside the page: what a person could touch, with a stable selector. */
-export const FIND_SCRIPT = (input: { what: string; limit: number }): FindPayload => {
+export const FIND_SCRIPT = (input: { what: string; limit: number; labelChars: number; covered: string[] }): FindPayload => {
+  /** Filled by the vault: neither the value nor a label made of it leaves the page. */
+  const covered = new Set(input.covered.flatMap((selector) => Array.from(document.querySelectorAll(selector))));
   const visible = (el: Element): boolean => {
     const box = el.getBoundingClientRect();
     const style = window.getComputedStyle(el);
@@ -121,11 +123,12 @@ export const FIND_SCRIPT = (input: { what: string; limit: number }): FindPayload
       el instanceof HTMLTextAreaElement ||
       el instanceof HTMLSelectElement
     ) {
-      return el.value.trim();
+      return covered.has(el) ? "" : el.value.trim();
     }
     return "";
   };
   const valueFor = (el: Element): string | undefined => {
+    if (covered.has(el)) return "••••";
     if (el instanceof HTMLInputElement)
       return el.type === "checkbox" || el.type === "radio" ? undefined : el.value;
     if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return el.value;
@@ -145,7 +148,7 @@ export const FIND_SCRIPT = (input: { what: string; limit: number }): FindPayload
       const shown = visible(el);
       if (seen.has(el) || (!shown && !isFile)) continue;
       seen.add(el);
-      const label = labelOf(el).replace(/\s+/g, " ").slice(0, 90);
+      const label = labelOf(el).replace(/\s+/g, " ").slice(0, input.labelChars);
       const role = roleOf(el);
       const value = valueFor(el);
       if (
@@ -161,6 +164,7 @@ export const FIND_SCRIPT = (input: { what: string; limit: number }): FindPayload
         role,
         label,
         selector: selectorFor(el),
+        ...(covered.has(el) ? { protected: true } : {}),
         ...(shown ? {} : { hidden: true }),
         ...(value !== undefined ? { value } : {}),
         ...(el.hasAttribute("disabled") ? { disabled: true } : {}),

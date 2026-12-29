@@ -3,7 +3,7 @@
 // clean context and without values; the heuristics stand in when it is unavailable or answers
 // something unusable. Conservative on purpose: a missed field costs a manual fill, a wrong one
 // fills the wrong box.
-import type { Page } from "patchright";
+import type { Frame } from "patchright";
 
 export type FieldType = "identifier" | "password" | "card-number" | "card-expiry" | "card-cvv";
 
@@ -13,11 +13,12 @@ export interface DetectedField {
   inputType: string;
   /** Select options: values and labels. */
   options?: Array<{ value: string; label: string }>;
-  /** For the visual overlay. */
-  box: { x: number; y: number; width: number; height: number };
   /** Accepted format hints, used to choose "MM/YY" vs "MM/YYYY" vs "MMYY". */
   placeholder?: string;
   pattern?: string;
+  /** An expiry split in two boxes: which half this one takes, and how long it may be. */
+  part?: "month" | "year";
+  maxLength?: number;
 }
 
 /** Raw facts about one input/select, read inside the page. */
@@ -31,7 +32,8 @@ export interface RawField {
   placeholder: string;
   pattern: string;
   options: Array<{ value: string; label: string }>;
-  box: { x: number; y: number; width: number; height: number };
+  /** -1 when the page sets no limit. */
+  maxLength: number;
   /** Index of the nearest ancestor <form> (-1 when none). */
   form: number;
 }
@@ -114,7 +116,6 @@ export function collectRawFields(): RawField[] {
         label: (o.textContent ?? "").trim(),
       }));
     }
-    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
     return {
       selector: buildSelector(el),
       tag,
@@ -125,7 +126,7 @@ export function collectRawFields(): RawField[] {
       placeholder: el.getAttribute("placeholder") || "",
       pattern: el.getAttribute("pattern") || "",
       options,
-      box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      maxLength: (el as HTMLInputElement).maxLength ?? -1,
       form: formIndex(el),
     };
   });
@@ -224,19 +225,31 @@ function looksLikeExpiry(raw: RawField): boolean {
     ["mm", "yy", "month", "year", "mes", "ano", "expmonth", "expyear"].includes(id);
 }
 
-function toDetected(raw: RawField, fieldType: FieldType): DetectedField {
+function expiryPart(raw: RawField): "month" | "year" | undefined {
+  if (raw.autocomplete.includes("cc-exp-month")) return "month";
+  if (raw.autocomplete.includes("cc-exp-year")) return "year";
+  const keys = [compact(raw.name), compact(raw.id)];
+  const month = keys.some((key) => /month|^mm$|^mes|mes$/.test(key));
+  const year = keys.some((key) => /year|^yy(yy)?$|^ano|ano$/.test(key));
+  return month === year ? undefined : month ? "month" : "year";
+}
+
+export function toDetected(raw: RawField, fieldType: FieldType): DetectedField {
+  const part = fieldType === "card-expiry" ? expiryPart(raw) : undefined;
   return {
     selector: raw.selector,
     fieldType,
     inputType: raw.tag,
     ...(raw.options.length > 0 ? { options: raw.options } : {}),
-    box: raw.box,
+    ...(part !== undefined ? { part } : {}),
+    ...(raw.maxLength > 0 ? { maxLength: raw.maxLength } : {}),
     ...(raw.placeholder !== "" ? { placeholder: raw.placeholder } : {}),
     ...(raw.pattern !== "" ? { pattern: raw.pattern } : {}),
   };
 }
 
-export function classifyFields(raw: RawField[], modelTypes?: ReadonlyArray<FieldType | null>): DetectedField[] {
+/** One type per field, in order; null means not sensitive. */
+function classifyFields(raw: RawField[], modelTypes?: ReadonlyArray<FieldType | null>): Array<FieldType | null> {
   const classified = raw.map((f, i) => modelTypes?.[i] ?? classifyField(f));
   const cardForms = new Set<number>();
   let cardAnywhere = false;
@@ -247,14 +260,8 @@ export function classifyFields(raw: RawField[], modelTypes?: ReadonlyArray<Field
   });
   const cardContext = (f: RawField): boolean => (f.form >= 0 ? cardForms.has(f.form) : cardAnywhere);
 
-  const out: DetectedField[] = [];
-  raw.forEach((f, i) => {
-    let type = classified[i];
-    // Expiry without a name that says so: only next to a card number, which keeps birthdays out.
-    if (type === null && cardContext(f) && looksLikeExpiry(f)) type = "card-expiry";
-    if (type !== null) out.push(toDetected(f, type));
-  });
-  return out;
+  // Expiry without a name that says so: only next to a card number, which keeps birthdays out.
+  return raw.map((f, i) => classified[i] ?? (cardContext(f) && looksLikeExpiry(f) ? "card-expiry" : null));
 }
 
 /** What the classifier sees: what the page declares, never a value. */
@@ -290,16 +297,22 @@ export type FieldClassifier = (
   kind?: "login" | "card",
 ) => Promise<Array<FieldType | null> | null>;
 
+/** A frame from another site runs in its own process, which the page's init script does not reach. */
+export async function prepareFrame(frame: Frame): Promise<void> {
+  await frame.evaluate("globalThis.__name ??= (fn) => fn;", undefined, { isolatedContext: false });
+}
+
 export async function detectFields(
-  page: Page,
+  frame: Frame,
   classify?: FieldClassifier,
   kind?: "login" | "card",
-): Promise<DetectedField[]> {
-  const raw = (await page.evaluate(collectRawFields, undefined, { isolatedContext: false })) as RawField[];
+): Promise<{ raw: RawField[]; types: Array<FieldType | null> }> {
+  await prepareFrame(frame);
+  const raw = (await frame.evaluate(collectRawFields, undefined, { isolatedContext: false })) as RawField[];
   if (classify !== undefined && raw.length > 0) {
     const answer = await classify(fieldFacts(raw), kind).catch(() => null);
     // A short or long answer means it answered about something else: heuristics decide instead.
-    if (answer !== null && answer.length === raw.length) return classifyFields(raw, answer);
+    if (answer !== null && answer.length === raw.length) return { raw, types: classifyFields(raw, answer) };
   }
-  return classifyFields(raw);
+  return { raw, types: classifyFields(raw) };
 }

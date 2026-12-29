@@ -99,7 +99,7 @@ export type PushEvent = {
       /** Server nonce the phone signs; only present when the approval requires it. */
       challenge?: string;
       requiresSignature?: boolean;
-      /** A vault fill waiting for the owner to unlock the vault before approving. */
+      /** A vault fill: the owner enters the PIN to approve it. */
       requiresVaultUnlock?: boolean;
       tool?: string;
       args?: unknown;

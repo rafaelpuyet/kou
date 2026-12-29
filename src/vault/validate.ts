@@ -55,6 +55,6 @@ export function normalizeCardInput(body: Record<string, unknown>): Extract<NewCr
   if (expiry === null) throw invalid("invalid expiry: use MM/YY or MM/YYYY");
   const cvv = stringField(body["cvv"], "cvv").trim();
   if (!/^\d{3,4}$/.test(cvv)) throw invalid("invalid CVV");
-  const domain = domainField(body["domain"]);
-  return { type: "card", title, number, month: expiry.month, year: expiry.year, cvv, domain };
+  // Older clients still send a domain; a card belongs to no site.
+  return { type: "card", title, number, month: expiry.month, year: expiry.year, cvv };
 }

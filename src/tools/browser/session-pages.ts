@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BrowserContext, Page } from "patchright";
-import { PROTECTION_STATE_KEY } from "../../vault/protection.js";
 import {
   browserLaunchArgs,
   browserUserAgent,
@@ -13,7 +12,7 @@ import {
   waitForCdp,
 } from "./launch.js";
 import { loadSavedTabs, persist } from "./session-persist.js";
-import { clearProtectionForPage, trackFilledTab } from "./session-protection.js";
+import { clean, clearProtectionForPage, trackFilledTab } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import {
   DEFAULT_TIMEOUT_MS,
@@ -78,23 +77,14 @@ export async function setupPage(ctx: SessionContext, page: Page, context: Browse
 }
 
 export function attachPage(ctx: SessionContext, page: Page): void {
-  // Protection belongs to the document it was installed on: once a real navigation drops
-  // the page-side state, the old fields must stop covering and closing the new page.
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
     trackFilledTab(ctx, page);
     persist(ctx);
-    void page
-      .evaluate((key) => {
-        const g = globalThis as unknown as Record<symbol, { doc?: unknown } | undefined>;
-        const state = g[Symbol.for(key)];
-        return state !== undefined && state.doc === document;
-      }, PROTECTION_STATE_KEY, { isolatedContext: false })
-      .then((alive) => {
-        if (alive !== true) clearProtectionForPage(ctx, page);
-      })
-      .catch(() => clearProtectionForPage(ctx, page));
   });
+  // Protection belongs to the filled document. A same-document navigation fires no such event, and
+  // the vault waits for it before filling, so it always announces another document.
+  page.on("domcontentloaded", () => clearProtectionForPage(ctx, page));
   page.on("close", () => {
     for (const [key, entry] of ctx.pages) {
       if (entry.page === page) {
@@ -237,7 +227,7 @@ export async function sweep(ctx: SessionContext): Promise<number> {
     ctx.pages.delete(key);
     clearProtectionForPage(ctx, entry.page);
     if (WEB_URL_RE.test(url)) {
-      ctx.dormant.set(key, { url, usedAt: entry.usedAt, seq: entry.seq });
+      ctx.dormant.set(key, { url: clean(ctx, entry.page, url), usedAt: entry.usedAt, seq: entry.seq });
     }
     await entry.page.close().catch(() => undefined);
     closed += 1;

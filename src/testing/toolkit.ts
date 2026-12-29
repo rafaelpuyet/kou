@@ -19,7 +19,7 @@ import type { Policy as PolicyType } from "../tools/policy.js";
 import type { PreApprover, ToolContext } from "../tools/context/context.js";
 import { collectRawFields } from "../vault/detector.js";
 import type { RawField } from "../vault/detector.js";
-import { injectValuesInPage } from "../vault/inject.js";
+import { inspectField } from "../vault/locate.js";
 import { addCredential } from "../vault/store.js";
 import { createRoutineJobTool } from "../routine/tool.js";
 import { defineRoutineJob } from "../routine/jobs.js";
@@ -175,7 +175,7 @@ export function rawField(overrides: Partial<RawField> = {}): RawField {
     placeholder: "",
     pattern: "",
     options: [],
-    box: { x: 0, y: 0, width: 10, height: 10 },
+    maxLength: -1,
     form: 0,
     ...overrides,
   };
@@ -192,26 +192,31 @@ export const CARD_FIELDS: RawField[] = [
   rawField({ selector: "#cvv", name: "cvv" }),
 ];
 
-export function fakePage(raw: RawField[]): Page {
-  return {
-    addStyleTag: async () => ({ evaluate: async () => {} }),
-    evaluate: async (fn: ((arg?: unknown) => unknown) | string, arg?: unknown) => {
-      if (typeof fn === "string") return undefined;
-      if (fn === collectRawFields) return raw;
-      if (fn === injectValuesInPage) {
-        return Array.isArray(arg) ? arg.length : ((arg as { items?: unknown[] })?.items?.length ?? 0);
-      }
-      return undefined;
+export function fakePage(raw: RawField[], url = "https://google.com"): Page {
+  const page = {
+    url: () => url,
+    frames: () => [page],
+    parentFrame: () => null,
+    waitForLoadState: async () => undefined,
+    evaluate: async (fn: unknown) => (fn === collectRawFields ? raw : undefined),
+    $: async () => {
+      let value = "";
+      const set = async (next: string) => { value = next; };
+      return {
+        evaluate: async (fn: unknown) => (fn === inspectField ? { shown: true, sends: [] } : true),
+        fill: set, type: set, selectOption: set, inputValue: async () => value,
+      };
     },
-  } as unknown as Page;
+  };
+  return page as unknown as Page;
 }
 
 export function fakeSession(url: string, raw: RawField[] = LOGIN_FIELDS): BrowserSession {
   return {
-    currentUrl: async () => url,
+    openUrl: () => url,
     registerProtection: () => undefined,
     extract: async () => ({ url, title: "page", text: "" }),
-    getPage: async () => fakePage(raw),
+    getPage: async () => fakePage(raw, url),
   } as unknown as BrowserSession;
 }
 
@@ -238,7 +243,7 @@ export async function seedLogin(dir: string, domain = "google.com", password = "
   return created.id;
 }
 
-export async function seedCard(dir: string, domain = "google.com"): Promise<string> {
+export async function seedCard(dir: string): Promise<string> {
   const created = await addCredential(dir, {
     type: "card",
     title: "Visa",
@@ -246,7 +251,6 @@ export async function seedCard(dir: string, domain = "google.com"): Promise<stri
     month: 6,
     year: 2027,
     cvv: "123",
-    domain,
   });
   return created.id;
 }

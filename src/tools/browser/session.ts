@@ -1,5 +1,4 @@
 import type { Browser, Page } from "patchright";
-import type { DetectedField } from "../../vault/detector.js";
 import type { SearchOptions, SearchOutcome } from "./browser-search.js";
 import { currentRunScope } from "../run-scope.js";
 import type { BrowserLaunchOptions } from "./launch.js";
@@ -44,12 +43,22 @@ export class BrowserSession {
     return lifecycle.currentUrl(this.context, key);
   }
 
-  /** Called by the vault after injection: from here on these values never cross the tool. */
-  registerProtection(fields: DetectedField[], values: protection.FilledValue[], page: Page, site: string): void {
+  /** The open page's URL without starting a browser: empty when this run has none. */
+  openUrl(key = MAIN_RUN): string {
+    return lifecycle.openUrl(this.context, key);
+  }
+
+  /** Masks the filled values in a text about this run's page, such as an error. */
+  clean(text: string, key = MAIN_RUN): string {
+    return protection.clean(this.context, this.context.pages.get(this.context.active.get(key) ?? key)?.page, text);
+  }
+
+  /** Called by the vault right before it types: from here on these values never cross the tool. */
+  registerProtection(fields: protection.ProtectedField[], values: protection.FilledValue[], page: Page, site: string): void {
     protection.registerProtection(this.context, fields, values, page, site);
   }
 
-  /** True while a credential is protected on a live page: code and vision are closed, not filtered. */
+  /** True while a filled document is still open: code and vision questions are closed, not filtered. */
   hasProtection(): boolean {
     return protection.hasProtection(this.context);
   }

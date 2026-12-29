@@ -25,7 +25,7 @@ export interface VaultStatus {
   lockoutUntil: number | null;
   retryAfterSeconds: number;
 }
-const unlockedKeys = new Map<string, Buffer>();
+const unlockedKeys = new Map<string, { key: Buffer; at: number }>();
 
 function dirKey(dataDir: string): string {
   const resolved = resolve(dataDir);
@@ -34,11 +34,16 @@ function dirKey(dataDir: string): string {
     : resolved;
 }
 export function unlockedKey(dataDir: string): Buffer | undefined {
-  return unlockedKeys.get(dirKey(dataDir));
+  return unlockedKeys.get(dirKey(dataDir))?.key;
+}
+
+/** Whether the person has entered the PIN since that moment. */
+export function pinEnteredSince(dataDir: string, since: number): boolean {
+  return (unlockedKeys.get(dirKey(dataDir))?.at ?? 0) > since;
 }
 
 export function setUnlockedKey(dataDir: string, key: Buffer): void {
-  unlockedKeys.set(dirKey(dataDir), key);
+  unlockedKeys.set(dirKey(dataDir), { key, at: Date.now() });
 }
 
 /** Clears the in-memory PIN key: the next vault operation requires unlocking again. */

@@ -81,6 +81,8 @@ export function formatValue(stored: StoredValue, field: DetectedField): string {
   const monthText = month === undefined ? "" : pad2(month);
   const twoDigit = year === undefined ? "" : pad2(year % 100);
   const fourDigit = year === undefined ? "" : String(year);
+  if (field.part === "month") return monthText;
+  if (field.part === "year") return field.maxLength === 2 || /^(yy|aa)$/.test(placeholder) ? twoDigit : fourDigit;
   // Split month/year inputs announce themselves with a bare placeholder.
   if (placeholder === "mm" || placeholder === "mes") return monthText;
   if (/^(yy|aa)$/.test(placeholder)) return twoDigit;

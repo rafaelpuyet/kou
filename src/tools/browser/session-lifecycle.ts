@@ -120,6 +120,12 @@ export async function currentUrl(ctx: SessionContext, key = MAIN_RUN): Promise<s
   return (await ensurePage(ctx, key)).url();
 }
 
+/** The open page's URL without starting a browser: empty when this run has none. */
+export function openUrl(ctx: SessionContext, key = MAIN_RUN): string {
+  const page = ctx.pages.get(ctx.active.get(key) ?? key)?.page;
+  return page === undefined || page.isClosed() ? "" : page.url();
+}
+
 export async function close(ctx: SessionContext): Promise<void> {
   // Keep the snapshot on disk: the next start reopens these tabs. A session that
   // never touched the browser leaves the previous snapshot untouched.
@@ -147,8 +153,7 @@ export async function close(ctx: SessionContext): Promise<void> {
   ctx.dormant.clear();
   ctx.active.clear();
   ctx.refs.clear();
-  ctx.protectedFields = [];
-  ctx.protectedPage = undefined;
+  ctx.protectedPages.clear();
   ctx.protectedSecrets.clear();
   ctx.filledSites.clear();
   ctx.restorePromise = undefined;

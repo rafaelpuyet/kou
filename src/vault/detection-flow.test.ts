@@ -3,7 +3,7 @@
 // in: a fill never depends on the model being up.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Page } from "patchright";
+import type { Frame } from "patchright";
 import { parseFieldVerdicts } from "./classifier.js";
 import { detectFields } from "./detector.js";
 import type { RawField } from "./detector.js";
@@ -11,7 +11,7 @@ import type { RawField } from "./detector.js";
 function field(over: Partial<RawField>): RawField {
   return {
     selector: "input", tag: "input", type: "text", autocomplete: "", name: "", id: "",
-    placeholder: "", pattern: "", options: [], box: { x: 0, y: 0, width: 10, height: 10 }, form: 0, ...over,
+    placeholder: "", pattern: "", options: [], maxLength: -1, form: 0, ...over,
   };
 }
 
@@ -23,8 +23,8 @@ const PAGE: RawField[] = [
 ];
 
 /** A page that is only its facts: no browser, no navigation. */
-function pageOf(raw: RawField[]): Page {
-  return { evaluate: async (payload: unknown) => (typeof payload === "string" ? undefined : raw) } as unknown as Page;
+function pageOf(raw: RawField[]): Frame {
+  return { evaluate: async () => raw } as unknown as Frame;
 }
 
 describe("credential field detection", () => {
@@ -34,17 +34,15 @@ describe("credential field detection", () => {
       seen.push(facts);
       return ["identifier", "password", "card-cvv"];
     });
-    assert.deepEqual(found.map((f) => [f.selector, f.fieldType]), [
-      ["#user", "identifier"], ["#pw", "password"], ["#code", "card-cvv"],
-    ]);
+    assert.deepEqual(found.types, ["identifier", "password", "card-cvv"]);
     assert.equal(Object.keys((seen[0] as Array<Record<string, unknown>>)[0]!).includes("value"), false, "the model sees declarations only");
   });
 
   it("falls back to heuristics when the model fails or answers about another page", async () => {
     const down = await detectFields(pageOf(PAGE), async () => { throw new Error("provider down"); });
-    assert.deepEqual(down.map((f) => f.selector), ["#user", "#pw"]);
+    assert.deepEqual(down.types, ["identifier", "password", null]);
     const wrong = await detectFields(pageOf(PAGE), async () => ["password"]);
-    assert.deepEqual(wrong.map((f) => f.selector), ["#user", "#pw"]);
+    assert.deepEqual(wrong.types, ["identifier", "password", null]);
   });
 });
 

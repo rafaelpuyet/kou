@@ -153,7 +153,7 @@ export function sealCredential(credential: Credential, key: Buffer): StoredCrede
     cvv: sealField(key, id, "cvv", cvv),
     month: sealField(key, id, "month", String(month)),
     year: sealField(key, id, "year", String(year)),
-    domain: sealField(key, id, "domain", domain),
+    ...(domain !== undefined ? { domain: sealField(key, id, "domain", domain) } : {}),
   };
 }
 
@@ -174,7 +174,7 @@ export function openCredential(stored: StoredCredential, key: Buffer, allowLegac
     cvv: openField(key, stored.id, "cvv", cvv, allowLegacy),
     month: Number(openField(key, stored.id, "month", month, allowLegacy)),
     year: Number(openField(key, stored.id, "year", year, allowLegacy)),
-    domain: domain !== undefined ? openField(key, stored.id, "domain", domain, allowLegacy) : "",
+    ...(domain !== undefined ? { domain: openField(key, stored.id, "domain", domain, allowLegacy) } : {}),
   };
 }
 export function derivePinKey(pin: string, salt: Buffer, pepper: Buffer): Promise<Buffer> {

@@ -17,7 +17,8 @@ export interface CardCredential {
   month: number;
   year: number;
   cvv: string;
-  domain: string;
+  /** Older versions tied a card to a site. No longer read; kept as it was stored. */
+  domain?: string;
 }
 
 export type Credential = LoginCredential | CardCredential;
@@ -37,7 +38,7 @@ export interface StoredLoginCredential extends Omit<LoginCredential, "password" 
   password: EncryptedField;
 }
 
-/** Card with number, CVV, expiry and domain encrypted. Domain is optional for backward compat. */
+/** Card with number, CVV and expiry encrypted. */
 export interface StoredCardCredential extends Omit<CardCredential, "number" | "cvv" | "month" | "year" | "domain"> {
   number: EncryptedField;
   cvv: EncryptedField;

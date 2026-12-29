@@ -19,6 +19,19 @@ import {
 } from "./tool-schema.js";
 import { MAX_ACT_STEPS, MAX_EXTRACT_CHARS, MAX_REFS, type ActStep } from "./types.js";
 
+/** The browser's own errors quote the page, filled values included. */
+function cleanErrors<T>(session: BrowserSession, ctx: ToolContext, run: () => Promise<T>): () => Promise<T> {
+  return async () => {
+    try {
+      return await run();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const shown = session.clean(message, browserRunKey(ctx.agentId));
+      throw shown === message ? error : new Error(shown);
+    }
+  };
+}
+
 export function createBrowserTool(ctx: ToolContext, session: BrowserSession): Tool {
   return tool({
     description:
@@ -92,9 +105,11 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
         "browser",
         ctx,
         input,
-        async () => {
+        cleanErrors(session, ctx, async () => {
           // Same profile (cookies, logins), own tab: two runs never share a page.
           const runKey = browserRunKey(ctx.agentId);
+          const closed = (what: string) =>
+            new Error(`${what} is disabled while credentials are protected; it returns once the page changes`);
 
           const answer = async (
             question: string,
@@ -265,7 +280,7 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
             }
             case "shot": {
               if (input.question !== undefined && input.question.trim() !== "" && session.hasProtection()) {
-                throw new Error("shot with a question is disabled while credentials are protected");
+                throw closed("shot with a question");
               }
               const shot = await session.screenshot(input.fullPage ?? false, runKey);
               const path = await saveShot(ctx, shot.buffer);
@@ -283,7 +298,7 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
             }
             case "eval": {
               if (session.hasProtection()) {
-                throw new Error("eval is disabled while credentials are protected");
+                throw closed("eval");
               }
               if (input.js === undefined || input.js.trim() === "")
                 throw new Error("browser 'eval' requires js");
@@ -348,7 +363,7 @@ export function createBrowserTool(ctx: ToolContext, session: BrowserSession): To
               };
             }
           }
-        },
+        }),
       ),
   });
 }

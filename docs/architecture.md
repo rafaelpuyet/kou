@@ -1137,7 +1137,7 @@ and tool activity are stored in call history and kept out of the spoken response
 
 `BrowserSession` keeps one page per run key (the run's session id, else the agent id) over the default
 context, so cookies and logins are shared and tabs are not. Launch mode drives a real browser through Patchright (a stealth Playwright fork that avoids the `Runtime.enable` leak): kou resolves installed Chrome, then Edge, then Patchright's bundled Chromium, spawns it itself with a dedicated persistent profile (`<dataDir>/browser-profile`, override `KOU_BROWSER_PROFILE_DIR`) and a loopback `--remote-debugging-port`, and attaches with `connectOverCDP` instead of Playwright's `--remote-debugging-pipe` (Google treats that pipe as automation and rejects sign-in). The launched browser is always headless (`--headless=new`) and muted
-(`--mute-audio`, also passed by the container entrypoint's CDP Chromium); `KOU_BROWSER_CHANNEL` (`chrome`, `msedge`, `chromium`) or `KOU_BROWSER_EXECUTABLE` picks the binary, and `KOU_BROWSER_CDP` attaches to an externally managed browser. Each new page gets a raw CDP init script for esbuild's `__name` helper, an `Emulation.setDeviceMetricsOverride` that keeps the real viewport while reporting a 1920×1080 desktop screen (headless otherwise reports 800×600 even for a larger window), and a CDP `Emulation.setUserAgentOverride` carrying the browser's real version and `Edg/` token while leaving brand lists and full versions to the browser's native client hints; page callbacks run in the main world (`isolatedContext: false`) so vault hooks and protection state see the page. Tabs are bounded: ten live at once, the least recently used live tab closes when an eleventh opens. A tab untouched for 30 minutes closes to sleep: its URL, order and active-tab slot stay in `browser-tabs.json` (up to 24 hours and the same ten-tab cap), and the next use of that run launches the managed browser on demand and reopens the tab at that URL. When no live tab remains the managed browser process closes and relaunches on the next use; a sweep runs on access and on a ten-minute unref'd timer, and `close()` closes every tab (CDP mode) or the browser (launch mode). For the managed browser only, every tab change, navigation and close writes `browser-tabs.json` atomically; the first page access after connecting restores live tabs once (closing Chromium's own pages first and dropping tabs idle for more than 30 minutes or beyond the cap) and keeps dormant ones for demand. Forms and page JS state are not restored; `close()` keeps the snapshot for the next start, and an external `KOU_BROWSER_CDP` browser is never saved, restored or closed. The tool has ten actions: `search`, `open`, `read`, `ask`, `find`, `act`, `tabs`, `shot`, `eval` and `handoff`. `find` returns what a person can touch as refs (`e1…`) with role, label, value and the frame it came from, across open shadow roots; `act` clicks, fills, selects, uploads, presses, scrolls, goes back or hovers using a ref, a selector or coordinates, and returns what changed. An upload path resolves like any file path: absolute anywhere or relative to the data directory, and is rejected when `readableRoots` is set and the target falls outside them. `ask` answers from one page or 2–6 with literal quotes; `shot` captures and optionally describes in one call; `eval` is the page-JS escape and runs JS in the page, except while credentials are protected. Vault protection is bound to the page it was installed on: a real navigation (checked against the page-side document state) or closing the tab clears the protected fields, while the filled values keep being redacted. Until the browser session closes, all of them are secret on any tab showing the filled site (or a frame of it) and in a tab that was on it, through its redirects and links, until the agent opens another site there; going back covers it again. On every other page only passwords, card numbers and mostly numeric identifiers of eight or more digits stay secret. `search` asks the engines for the person's own country and language (`src/tools/browser/market.ts`): `KOU_SEARCH_MARKET` (country first, like `CA` or `ca-fr`), else the country of the time zone, else the one of the system locale, else nothing and the engine decides.
+(`--mute-audio`, also passed by the container entrypoint's CDP Chromium); `KOU_BROWSER_CHANNEL` (`chrome`, `msedge`, `chromium`) or `KOU_BROWSER_EXECUTABLE` picks the binary, and `KOU_BROWSER_CDP` attaches to an externally managed browser. Each new page gets a raw CDP init script for esbuild's `__name` helper, an `Emulation.setDeviceMetricsOverride` that keeps the real viewport while reporting a 1920×1080 desktop screen (headless otherwise reports 800×600 even for a larger window), and a CDP `Emulation.setUserAgentOverride` carrying the browser's real version and `Edg/` token while leaving brand lists and full versions to the browser's native client hints; page callbacks run in the main world (`isolatedContext: false`), except the vault's visibility and form checks, which run isolated so the page cannot alter them. Tabs are bounded: ten live at once, the least recently used live tab closes when an eleventh opens. A tab untouched for 30 minutes closes to sleep: its URL, order and active-tab slot stay in `browser-tabs.json` (up to 24 hours and the same ten-tab cap), and the next use of that run launches the managed browser on demand and reopens the tab at that URL. When no live tab remains the managed browser process closes and relaunches on the next use; a sweep runs on access and on a ten-minute unref'd timer, and `close()` closes every tab (CDP mode) or the browser (launch mode). For the managed browser only, every tab change, navigation and close writes `browser-tabs.json` atomically; the first page access after connecting restores live tabs once (closing Chromium's own pages first and dropping tabs idle for more than 30 minutes or beyond the cap) and keeps dormant ones for demand. Forms and page JS state are not restored; `close()` keeps the snapshot for the next start, and an external `KOU_BROWSER_CDP` browser is never saved, restored or closed. The tool has ten actions: `search`, `open`, `read`, `ask`, `find`, `act`, `tabs`, `shot`, `eval` and `handoff`. `find` returns what a person can touch as refs (`e1…`) with role, label, value and the frame it came from, across open shadow roots; `act` clicks, fills, selects, uploads, presses, scrolls, goes back or hovers using a ref, a selector or coordinates, and returns what changed. An upload path resolves like any file path: absolute anywhere or relative to the data directory, and is rejected when `readableRoots` is set and the target falls outside them. `ask` answers from one page or 2–6 with literal quotes; `shot` captures and optionally describes in one call; `eval` is the page-JS escape and runs JS in the page, except while credentials are protected. Vault protection is bound to the page it was installed on: a real navigation (checked against the page-side document state) or closing the tab clears the protected fields, while the filled values keep being redacted. Until the browser session closes, all of them are secret on any tab showing the filled site (or a frame of it) and in a tab that was on it, through its redirects and links, until the agent opens another site there; going back covers it again. On every other page only passwords, card numbers and mostly numeric identifiers of eight or more digits stay secret. `search` asks the engines for the person's own country and language (`src/tools/browser/market.ts`): `KOU_SEARCH_MARKET` (country first, like `CA` or `ca-fr`), else the country of the time zone, else the one of the system locale, else nothing and the engine decides.
 
 ### Browser handoff
 
@@ -1200,29 +1200,59 @@ or the service supervisor, never from chat.
   /vault/credentials` and `POST /vault/credentials/remove`, all with the device token. Status
   returns `hasPin`, `unlocked`, `locked`, `legacy`, `lockoutUntil` and `retryAfterSeconds`.
   Credential responses carry only identity metadata (`id`, `title`, `type`), never secret fields.
-- The `vault` tool has two actions: `list` (id, title, type only) and `fill`. Both fail with a
-  clear locked/unset message until the vault is unlocked. A fill acts on the calling run's
-  page (the same tab the `browser` tool drives for that run), detects the fields there, checks
-  that the credential's base domain matches the page, protects the page
-  (masking, overlays, trapped getters) and injects through the setter recorded before the traps,
-  so `.value`, `getAttribute("value")`, `FormData` and input events only ever observe a mask.
-  Field classification uses the owning run's model profile with a clean prompt that returns
-  verdicts, never values; if that call fails, the heuristics stand alone.
+- The `vault` tool has two actions. `list` returns id, title and type, plus the open page's base
+  domain (`page`) and `usableHere` per credential: true for a login saved for that domain and for a
+  card on any open site; matching logins come first. While the vault is locked it
+  still lists, with `locked: true` and without `usableHere`, because titles are stored in the clear
+  and domains are not. It never starts a browser and never reveals a saved domain. `fill` acts on
+  the calling run's page (the same tab the `browser` tool drives for that run). It checks a login's
+  domain when the vault is open and finds the fields before asking, so nobody approves a fill that
+  cannot happen. After the approval it checks the domain, the page and the fields again. The
+  approval request shows `{"title", "site", "receiver"}` in its `preview`: the credential's title, the
+  page's base domain and, only for a card that goes to somebody else, the base domain that gets it.
+- The values are typed as a person would, so the site receives them whether it posts a form or reads
+  its fields with code. Each field is read back inside the server: the result lists `filled` and
+  `missing` parts, with `status: "partial"` when something is missing, and a value that the page cut
+  or rejected is erased. The tool never submits.
+- Only visible fields are filled. A login goes only into the page or a frame of the same base domain,
+  and only when the form and its buttons post to that domain. Anything else is refused with its reason. A login
+  fills one password box and the user name of the same form; when no field declares itself as the
+  user name, it is the visible text box right before the password.
+- A card belongs to no site, so the approval is what protects it and it names who gets the card. The
+  fields may be in a frame of a payment provider or in a form that posts to one, but each fill has
+  one receiver: the page's own fields when they include the card number, otherwise the single
+  provider that holds them. Fields of several providers are refused, and so is any address without
+  HTTPS on the way (loopback excepted). If the site or the receiver changes while the person
+  decides, nothing is filled. The filled values stay covered on the receiver's site too. What the
+  page's own scripts do with a card typed into it cannot be known.
+- Field classification uses the owning run's model profile with a clean prompt that returns
+  verdicts, never values; if that call fails, the heuristics stand alone. Frames of another site are
+  read with the heuristics only.
+- The boundary is the tool, not the page: the site holds the real values and the model cannot get
+  them back (`session-protection.ts`). Page text, element values, titles, URLs, dialogs and
+  browser errors are masked, also when the page groups, encodes or changes the case of a value; what
+  cannot be masked in place is withheld whole. On a page with filled values `find` filters over the
+  masked text, so searching does not confirm a guess. Screenshots cover the filled fields, any box
+  holding a value and any text that repeats it, in every frame. Until the document changes, `eval`,
+  questions about a screenshot, copy and cut keys, and writing into a filled field are closed. A page
+  that draws a value as an image or transforms it is outside these filters, and so is a local program
+  attached to the browser's debugging port.
 - The base domain comes from `tldts` with the Public Suffix List and `allowPrivateDomains: true`
   (`github.io`, `appspot.com`, … are shared suffixes), so `victim.github.io` and `evil.github.io`
   never match. Inputs without a registrable domain (a bare public suffix, garbage) return `""`.
-  Credential entries added from Settings in desktop or Android carry a base domain that is
-  validated and stored normalized; card entries require the domain check too. Passwords are stored
+  A login added from Settings in desktop or Android carries a base domain that is validated and
+  stored normalized. A card has none: `POST /vault/credentials` ignores the `domain` that older
+  clients send, and the one stored with older cards is kept but not used. Passwords are stored
   exactly as typed (not trimmed). A domain mismatch names only the page domain, never the stored
-  one, and a legacy card with an empty domain fails closed with a re-add instruction.
+  one.
 - The real values never enter the conversation and never cross the tool boundary in a result.
   Every fill, login or card, always requires manual approval (once or no); listing never asks.
   Routines (including system routines, falling back to the default chat session when unbound) and
   worker subagents route the fill approval to their bound/default or parent chat session; a
   context with no person (the goal reviewer) gets an unavailable denial for every approval.
-  When a fill raises its approval while the vault is locked, the approval carries
-  `requiresVaultUnlock` and `POST /answer` refuses a non-`no` response (`423`) until the app asks
-  for the PIN and unlocks the vault; denying skips the unlock.
+  Every fill approval carries `requiresVaultUnlock`, also while the vault is open, and
+  `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
+  `POST /vault/unlock` after the request was made; denying never asks for it.
 - Card approval is device-bound. The phone app enrolls an Ed25519 public key at pairing
   (`/pair` with `publicKey`, or `/devices/key` later); the approval event carries a one-use
   challenge and `/answer` also only accepts it with a signature from an active device. The desktop and Android apps sign
@@ -1462,9 +1492,8 @@ Every call goes through `gated()`:
   listed in the same Settings tab through the existing MCP inventory and access API, and a
   configured global `mcp` rule appears as one more tool.
 - **Vault approval.** Filling a saved credential always asks, for both login and card, even with
-  no configured rules; if the vault is locked, approving the fill requires unlocking it with the
-  PIN first (denying skips the unlock) and a card fill also requires the enrolled-device
-  signature. Listing credentials never asks but requires the vault unlocked.
+  no configured rules; approving takes the PIN every time (denying does not) and a card fill also requires the enrolled-device
+  signature. Listing credentials never asks and also works while the vault is locked.
   `permissions.tools.vault` may ask or deny all vault actions. Any routine (including a system
   routine, which falls back to the default chat session when unbound) or worker subagent routes
   the approval to its bound/default or parent chat session, like the browser `handoff` card; a

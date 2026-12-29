@@ -2,8 +2,9 @@ import { processEnv } from "../../env.js";
 import { truncate } from "../context/context.js";
 import { searchInPage } from "./browser-search.js";
 import type { SearchOptions, SearchOutcome } from "./browser-search.js";
+import { MASKED } from "./redaction.js";
 import { ensurePage } from "./session-lifecycle.js";
-import { leaks, meta, reinforce, releasePage } from "./session-protection.js";
+import { clean, leaks, meta, releasePage, screenshotMasks } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { MAIN_RUN, MAX_EXTRACT_CHARS } from "./types.js";
 
@@ -21,9 +22,8 @@ export async function read(
       ? await page.innerText("body").catch(() => "")
       : await main.innerText().catch(() => "")) ?? ""
   ).trim();
-  const leaked = leaks(ctx, page, text);
-  await reinforce(ctx, page);
-  if (leaked) {
+  const shown = clean(ctx, page, text);
+  if (shown === MASKED) {
     return {
       ...(await meta(ctx, page)),
       text: "",
@@ -33,7 +33,7 @@ export async function read(
   }
   return {
     ...(await meta(ctx, page)),
-    text: truncate(text, maxChars),
+    text: truncate(shown, maxChars),
     ...(text === "" ? { blocked: "empty" as const } : {}),
   };
 }
@@ -62,8 +62,8 @@ export async function screenshot(
   key = MAIN_RUN,
 ): Promise<{ buffer: Buffer; bytes: number }> {
   const page = await ensurePage(ctx, key);
-  await reinforce(ctx, page);
-  const buf = await page.screenshot({ fullPage });
+  const mask = await screenshotMasks(ctx, page);
+  const buf = await page.screenshot({ fullPage, ...(mask.length > 0 ? { mask, maskColor: "#888888" } : {}) });
   return { buffer: buf, bytes: buf.byteLength };
 }
 
@@ -78,7 +78,6 @@ export async function evaluate(
   const value = await page.evaluate((source) => globalThis.eval(source), js, { isolatedContext: false });
   const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
   const leaked = leaks(ctx, page, text);
-  await reinforce(ctx, page);
   if (leaked) {
     return {
       ...(await meta(ctx, page)),

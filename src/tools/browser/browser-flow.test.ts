@@ -11,7 +11,7 @@ import { BrowserSession, IDLE_PAGE_MS, browserLaunchOptions, browserUserAgent, b
 import { browserLaunchArgs } from "./launch.js";
 import { setupPage } from "./session-pages.js";
 import { Policy } from "../policy.js";
-import type { DetectedField } from "../../vault/detector.js";
+import type { ProtectedField } from "./session-protection.js";
 import { withNonInteractiveScope, withRunScope } from "../run-scope.js";
 import { allowTools, auditLog, runExecute, untrustedPayload } from "../../testing/toolkit.js";
 import { tmpDir } from "../../testing/tmp.js";
@@ -293,7 +293,9 @@ describe("the browser", () => {
 
   it("blocks credential access from eval, read and shot, and masks fill readback", async () => {
     const browser = session(fakeBrowser());
-    const fields: DetectedField[] = [{ selector: "#cc", fieldType: "card-number", inputType: "text", box: { x: 10, y: 10, width: 200, height: 30 } }];
+    const onPage = (selector: string, frame: unknown): ProtectedField =>
+      ({ selector, frame, handle: { evaluate: async (_fn: unknown, css?: string) => css === undefined || css === selector } }) as unknown as ProtectedField;
+    const fields = [onPage("#cc", await browser.getPage())];
     browser.registerProtection(fields, ["Ingresar", "usuario y clave visible"].map((value) => ({ value, fieldType: "card-number" as const })), await browser.getPage(), "example.test");
     const tools = allowTools(dirForTest(), { browser });
     const tool = async (args: Record<string, unknown>) => untrustedPayload(await runExecute(tools["browser"], args)) as Record<string, unknown>;
@@ -309,9 +311,11 @@ describe("the browser", () => {
     assert.deepEqual([replaced.steps[0]?.ok, /protected field/.test(replaced.steps[0]?.error ?? "")], [false, true], "the agent cannot replace a credential");
 
     const page = await browser.getPage("run-a");
-    browser.registerProtection([{ selector: "#pw", fieldType: "password", inputType: "input", box: { x: 0, y: 0, width: 1, height: 1 } }], [{ value: "s3cret", fieldType: "password" }], page, "example.test");
+    browser.registerProtection([onPage("#pw", page)], [{ value: "s3cret", fieldType: "password" }], page, "example.test");
     assert.equal(browser.hasProtection(), true);
     await browser.navigate("https://example.test/next", "run-a");
+    assert.equal(browser.hasProtection(), true, "the other filled tab is not forgotten");
+    await browser.navigate("https://example.test/next");
     assert.equal(browser.hasProtection(), false, "a new document is no longer protected");
   });
 

@@ -1,13 +1,19 @@
-import type { Page } from "patchright";
-import { installProtectionInPage, OVERLAY_CSS, PROTECTION_STATE_KEY } from "../../vault/protection.js";
+import type { ElementHandle, Frame, Locator, Page } from "patchright";
 import type { DetectedField } from "../../vault/detector.js";
 import { extractBaseDomain } from "../../vault/store.js";
-import { containsSecret, redactSecrets, secretVariants } from "./redaction.js";
+import { containsSecret, MASKED, redactSecrets, secretVariants } from "./redaction.js";
 import type { SessionContext } from "./session-state.js";
 
 export interface FilledValue {
   value: string;
   fieldType: DetectedField["fieldType"];
+}
+
+/** A field the vault fills, tied to its element: another one that later matches the selector is not it. */
+export interface ProtectedField {
+  frame: Frame;
+  selector: string;
+  handle: ElementHandle;
 }
 
 /** Passwords, card numbers and long, mostly numeric identifiers are secret on any page. A CVV, an
@@ -18,20 +24,25 @@ function secretEverywhere({ value, fieldType }: FilledValue): boolean {
   return digits >= 8 && digits * 2 >= value.replace(/[^\p{L}\p{N}]/gu, "").length;
 }
 
-/** Called by the vault after injection: from here on these values never cross the tool. */
+/** A month or a year on its own identifies nothing, and hiding it would hide half of any page. */
+function identifiesNothing({ value, fieldType }: FilledValue): boolean {
+  return fieldType === "card-expiry" && /^(\d{1,2}|\d{4})$/.test(value.trim()) && !/^(0[1-9]|1[0-2])\d{2}$/.test(value.trim());
+}
+
+/** Called by the vault right before it types: from here on these values never cross the tool. */
 export function registerProtection(
   ctx: SessionContext,
-  fields: DetectedField[],
+  fields: ProtectedField[],
   values: FilledValue[],
   page: Page,
   site: string,
 ): void {
-  ctx.protectedFields = fields;
-  ctx.protectedPage = page;
+  ctx.protectedPages.set(page, [...(ctx.protectedPages.get(page) ?? []), ...fields]);
   const filled = ctx.filledSites.get(site) ?? { secrets: new Set<string>(), tabs: new WeakMap<Page, boolean>() };
   ctx.filledSites.set(site, filled);
   filled.tabs.set(page, true);
   for (const item of values) {
+    if (identifiesNothing(item)) continue;
     for (const variant of secretVariants(item.value)) {
       filled.secrets.add(variant);
       if (secretEverywhere(item)) ctx.protectedSecrets.add(variant);
@@ -70,44 +81,59 @@ function secretsFor(ctx: SessionContext, page: Page | undefined): ReadonlySet<st
   return secrets;
 }
 
-/** True while a credential is protected on a live page: code and vision are closed, not filtered. */
-export function hasProtection(ctx: SessionContext): boolean {
-  return (
-    ctx.protectedFields.length > 0 &&
-    (ctx.protectedPage === undefined || !ctx.protectedPage.isClosed())
-  );
+export function hasSecrets(ctx: SessionContext, page: Page): boolean {
+  return secretsFor(ctx, page).size > 0;
 }
 
-export function fieldsFor(ctx: SessionContext, page: Page): DetectedField[] {
-  if (ctx.protectedPage !== undefined && ctx.protectedPage !== page) return [];
-  return ctx.protectedFields;
+/** True while a filled document is still open: code and vision questions are closed, not filtered. */
+export function hasProtection(ctx: SessionContext): boolean {
+  return [...ctx.protectedPages.keys()].some((page) => !page.isClosed());
+}
+
+/** The filled fields that are still on the page. */
+export async function fieldsFor(ctx: SessionContext, page: Page): Promise<ProtectedField[]> {
+  const fields = ctx.protectedPages.get(page) ?? [];
+  const live = await Promise.all(fields.map((field) => field.handle.evaluate((el) => el.isConnected).catch(() => false)));
+  return fields.filter((_, index) => live[index]);
 }
 
 export function clearProtectionForPage(ctx: SessionContext, page: Page): void {
-  if (ctx.protectedPage !== undefined && ctx.protectedPage !== page) return;
-  ctx.protectedFields = [];
-  ctx.protectedPage = undefined;
+  ctx.protectedPages.delete(page);
 }
 
 export function leaks(ctx: SessionContext, page: Page, value: string): boolean {
   return containsSecret(value, secretsFor(ctx, page));
 }
 
-/** Any page-controlled string that crosses the tool boundary, including the title and URL. */
+/** Any page-controlled string that crosses the tool boundary, including titles, URLs and errors.
+ * What cannot be masked in place is masked whole. */
 export function clean(ctx: SessionContext, page: Page | undefined, value: string): string {
-  return redactSecrets(value, secretsFor(ctx, page));
+  const secrets = secretsFor(ctx, page);
+  const text = redactSecrets(value, secrets);
+  return containsSecret(text, secrets) ? MASKED : text;
 }
 
 export async function meta(ctx: SessionContext, page: Page): Promise<{ url: string; title: string }> {
   return { url: clean(ctx, page, page.url()), title: clean(ctx, page, await page.title()) };
 }
 
-/** The page can lose traps or overlays; reapply before the agent looks at it again. */
-export async function reinforce(ctx: SessionContext, page: Page): Promise<void> {
-  const fields = fieldsFor(ctx, page);
-  if (fields.length === 0) return;
-  await page.addStyleTag({ content: OVERLAY_CSS }).catch(() => undefined);
-  await page
-    .evaluate(installProtectionInPage, { fields, key: PROTECTION_STATE_KEY }, { isolatedContext: false })
-    .catch(() => undefined);
+/** What a screenshot must cover: the filled fields, any box holding a value and any text repeating it. */
+export async function screenshotMasks(ctx: SessionContext, page: Page): Promise<Locator[]> {
+  const masks = (await fieldsFor(ctx, page)).map((field) => field.frame.locator(field.selector));
+  const secrets = secretsFor(ctx, page);
+  if (secrets.size === 0) return masks;
+  for (const frame of page.frames()) {
+    const boxes = frame.locator("input, textarea, select");
+    const values = await boxes.evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value)).catch(() => []);
+    values.forEach((value, index) => {
+      if (containsSecret(value, secrets)) masks.push(boxes.nth(index));
+    });
+    const text = await frame.locator("body").innerText().catch(() => "");
+    if (!containsSecret(text, secrets)) continue;
+    if (containsSecret(redactSecrets(text, secrets), secrets)) {
+      throw new Error("the page shows a protected credential; no screenshot was taken");
+    }
+    for (const secret of secrets) if (text.includes(secret)) masks.push(frame.getByText(secret));
+  }
+  return masks;
 }
