@@ -31,6 +31,8 @@ const SETTINGS = {
   CLAUDE_CODE_DISABLE_TERMINAL_TITLE: "1",
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+  // A path written with @ would be read by the client itself, past the permissions of the harness.
+  CLAUDE_CODE_DISABLE_ATTACHMENTS: "1",
   // Every tool is shown whole and waits for as long as its approval takes.
   ENABLE_TOOL_SEARCH: "false",
   CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH: "1000000",

@@ -146,13 +146,14 @@ describe("a turn with the installed Claude Code", () => {
     assert.match(seen.now[2].text, /note\.wav/);
   }));
 
-  it("never passes a key of this machine, so the plan of the person answers", async () => withDir("kou-claude-test-", async (dir) => {
+  it("never passes a key of this machine nor lets the client open files by itself", async () => withDir("kou-claude-test-", async (dir) => {
     const before = process.env["KOU_EXEC_ENV"];
     process.env["ANTHROPIC_API_KEY"] = "synthetic";
     process.env["KOU_EXEC_ENV"] = "ANTHROPIC_API_KEY";
     try {
       const { seen } = await run(dir, { calls: [{ text: "ok" }] });
       assert.equal(seen.env.includes("ANTHROPIC_API_KEY"), false);
+      assert.ok(seen.env.includes("CLAUDE_CODE_DISABLE_ATTACHMENTS"), "a path written with @ is never read by the client itself");
       assert.equal(seen.tools, undefined);
     } finally {
       delete process.env["ANTHROPIC_API_KEY"];
