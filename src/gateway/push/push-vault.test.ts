@@ -230,6 +230,7 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       );
       assert.equal(stillLocked.status, 423, "a locked vault refuses the approval");
       assert.match(((await stillLocked.json()) as { error?: string }).error ?? "", /vault is locked/);
+      const denied = issue("a second one at the same time");
       assert.equal((await post(r.base, "/vault/unlock", { pin: "123456" }, r.token)).status, 200);
       const approved = await post(
         r.base,
@@ -240,14 +241,13 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       assert.equal(approved.status, 200);
       assert.equal(await answer, "once");
 
-      const denied = issue("again, with the vault still open");
       const page2 = await pendingApprovals();
       const secondApproval = page2.events.filter((e) => e.kind === "approval").at(-1);
       assert.ok(secondApproval !== undefined && secondApproval.requestId !== approval.requestId);
       assert.equal(secondApproval.requiresVaultUnlock, true);
       const again = sign(null, Buffer.from(secondApproval.challenge ?? "", "utf8"), key.privateKey).toString("base64");
       const withoutPin = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "once", signature: again }, r.token);
-      assert.equal(withoutPin.status, 423, "the PIN of an earlier approval does not serve for this one");
+      assert.equal(withoutPin.status, 423, "one PIN serves for one approval");
       assert.equal(((await withoutPin.json()) as { code?: string }).code, "vault_locked");
       const deny = await post(r.base, "/answer", { requestId: secondApproval.requestId, side: "no" }, r.token);
       assert.equal(deny.status, 200, "denying never needs the PIN");

@@ -2,12 +2,12 @@ import { basename } from "node:path";
 import type { Dialog, Frame, Page } from "patchright";
 import { MASKED } from "./redaction.js";
 import { ensurePage } from "./session-lifecycle.js";
-import { clean, fieldsFor, holdPage, leaks, meta } from "./session-protection.js";
+import { clean, fieldsFor, holdPage, holdsValues, leaks, meta } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
 import { MAIN_RUN, MAX_ACT_STEPS, type ActStep, type ActStepResult } from "./types.js";
 
 /** Part of a filled value pasted elsewhere would no longer be recognised as the value. */
-const CLIPBOARD_KEYS = /^(control|controlormeta|meta)\+(.*\+)?(c|x|keyc|keyx|insert)$|^shift\+delete$/i;
+const CLIPBOARD_KEYS = /control|meta|shift.*(delete|insert)/i;
 
 /** Runs one or more interactions in order; each step reports what changed. */
 export async function act(
@@ -114,8 +114,8 @@ async function runStep(
     return { do: step.do, ok: true };
   }
   if (step.do === "press") {
-    if (ctx.protectedPages.has(page) && CLIPBOARD_KEYS.test(step.value ?? "")) {
-      throw new Error("copying is closed while a credential is filled on this page");
+    if (CLIPBOARD_KEYS.test(step.value ?? "") && (await holdsValues(ctx, page))) {
+      throw new Error("key shortcuts are closed while a credential is filled on this page");
     }
     await page.keyboard.press(step.value ?? "Enter");
     return { do: step.do, ok: true };

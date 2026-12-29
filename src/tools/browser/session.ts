@@ -58,6 +58,11 @@ export class BrowserSession {
     protection.registerProtection(this.context, fields, values, page, site);
   }
 
+  /** True when the agent ran code in this document, which could be listening to what is typed. */
+  ranCode(page: Page): boolean {
+    return this.context.scriptedPages.has(page);
+  }
+
   /** True while a filled document is still open: code and vision questions are closed, not filtered. */
   hasProtection(): boolean {
     return protection.hasProtection(this.context);

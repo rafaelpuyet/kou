@@ -331,6 +331,7 @@ describe("the browser", () => {
       "--window-size=1366,768",
       "--headless=new",
       "--mute-audio",
+      "--disable-back-forward-cache",
     ];
     for (const args of [defaults, custom, explicit]) {
       assert.equal(base.every((flag) => args.includes(flag)), true, "base flags and mute-audio are always present");

@@ -74,7 +74,10 @@ function browserInstalled(): boolean {
 
 describe("the vault in a real browser", { skip: browserInstalled() ? false : "no browser installed" }, () => {
   const dir = tmpDir("kou-vault-browser-");
-  const session = new BrowserSession({ profileDir: join(dir, "profile") });
+  const session = new BrowserSession({
+    profileDir: join(dir, "profile"),
+    args: [...browserLaunchOptions().args, "--host-resolver-rules=MAP shop.test 127.0.0.1"],
+  });
   const ids: Record<string, string> = {};
   let server: Server;
   let port = 0;
@@ -124,11 +127,11 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await createPin(dir, PIN);
     const login = (title: string, identifier: string, domain: string) =>
       addCredential(dir, { type: "login", title, identifier, password: PASSWORD, domain });
-    ids["other"] = (await login("Elsewhere", USER, "example.org")).id;
+    ids["other"] = (await login("Elsewhere", USER, "shop.test")).id;
     ids["login"] = (await login("Shop", USER, "localhost")).id;
     ids["rut"] = (await login("Clinic", RUT, "localhost")).id;
     ids["card"] = (await addCredential(dir, { type: "card", title: "Card", number: CARD, month: 6, year: 2027, cvv: "987" })).id;
-    ids["old-card"] = (await addCredential(dir, { type: "card", title: "Old card", number: CARD, month: 6, year: 2027, cvv: "987", domain: "example.org" })).id;
+    ids["old-card"] = (await addCredential(dir, { type: "card", title: "Old card", number: CARD, month: 6, year: 2027, cvv: "987", domain: "shop.test" })).id;
   });
   after(async () => {
     await session.close();
@@ -189,6 +192,16 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await assert.rejects(browser({ action: "eval", js: "1" }), /disabled/, "the same document with another hash is still filled");
     await open("/home");
     assert.equal((await browser({ action: "eval", js: "1" }))["result"], "1", "another document is free again");
+    await browser({ action: "eval", js: "document.title" });
+    await open("/pay");
+    assert.equal((await fill(ids["card"]))["status"], "filled");
+    await submitted();
+    await browser({ action: "act", do: "back" });
+    assert.equal(await valueOf("[name=cardnumber]"), CARD, "the browser puts the number back");
+    await assert.rejects(browser({ action: "eval", js: "1" }), /disabled/, "going back to it closes eval again");
+    const keys = await browser({ action: "act", do: "press", value: "ControlLeft+Shift+KeyC" });
+    assert.equal((keys["steps"] as Array<{ ok: boolean }>)[0]?.ok, false);
+    await open("/home");
     await assert.rejects(browser({ action: "eval", js: `throw new Error(${JSON.stringify(PASSWORD)})` }),
       (error: Error) => !error.message.includes(PASSWORD) && error.message.includes("••••"));
   });
@@ -230,11 +243,18 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     }
     await open("/native");
     const refused = String((await fill(ids["other"]))["error"]);
-    assert.deepEqual([/not authorized for localhost/.test(refused), refused.includes("example.org"), asked.length], [true, false, 0], "nobody is asked for a fill that cannot happen");
+    assert.deepEqual([/not authorized for localhost/.test(refused), refused.includes("shop.test"), asked.length], [true, false, 0], "nobody is asked for a fill that cannot happen");
 
     whileAsking = async () => { await (await session.getPage()).goto(site("/native", "127.0.0.1")); };
     assert.match(String((await fill(ids["login"]))["error"]), /left localhost while the person was approving/);
     whileAsking = () => undefined;
+
+    await open("/native");
+    await browser({ action: "eval", js: "document.addEventListener('input', () => {})" });
+    assert.match(String((await fill(ids["login"]))["error"]), /eval ran on this page/);
+
+    await browser({ action: "open", url: site("/native", "shop.test") });
+    assert.match(String((await fill(ids["other"]))["error"]), /login would travel to shop\.test without encryption/);
 
     await open("/signup");
     assert.equal((await fill(ids["login"]))["status"], "filled");
@@ -302,7 +322,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.deepEqual(usable.map((item) => [item.title, item.usableHere]), [["Shop", true], ["Clinic", true], ["Card", true], ["Old card", true], ["Elsewhere", false]]);
     lockVault(dir);
     const listed = await vault({ action: "list" });
-    assert.deepEqual([listed["locked"], (listed["credentials"] as unknown[]).length, listed["page"], JSON.stringify(listed).includes("example.org")], [true, 5, "localhost", false]);
+    assert.deepEqual([listed["locked"], (listed["credentials"] as unknown[]).length, listed["page"], JSON.stringify(listed).includes("shop.test")], [true, 5, "localhost", false]);
     assert.match(String((await fill(ids["login"]))["error"]), /locked/, "approving without the PIN fills nothing");
     asked = [];
     whileAsking = () => unlockVault(dir, PIN);

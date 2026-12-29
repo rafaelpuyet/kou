@@ -5,7 +5,7 @@ import { extractBaseDomain, openCredential, sealCredential, vaultKey, vaultKeyCo
 import { loadVault, saveVault } from "./file.js";
 import { loadPin } from "./lockout.js";
 import { pinFile, vaultFile } from "./paths.js";
-import { pinEnteredSince, VaultError, unlockedKey } from "./state.js";
+import { takePinEntry, VaultError, unlockedKey } from "./state.js";
 import type { Credential, NewCredential } from "./types.js";
 
 export type { Credential, EncryptedField, NewCredential, StoredCredential } from "./types.js";
@@ -39,10 +39,10 @@ export function fillAsksPin(dataDir: string): boolean {
   return existsSync(pinFile(dataDir)) || !vaultKeyConfigured();
 }
 
-/** Throws unless the person entered the PIN after that moment. */
+/** Throws unless the person entered the PIN after that moment, and uses that entry up. */
 export async function requirePinSince(dataDir: string, since: number): Promise<void> {
   await requireVaultUnlocked(dataDir);
-  if (existsSync(pinFile(dataDir)) && !pinEnteredSince(dataDir, since)) {
+  if (existsSync(pinFile(dataDir)) && !takePinEntry(dataDir, since)) {
     throw new VaultError(423, "vault_locked", "enter the PIN to approve");
   }
 }

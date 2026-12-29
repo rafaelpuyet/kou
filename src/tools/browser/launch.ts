@@ -51,6 +51,8 @@ export function browserLaunchArgs(port: number, profileDir: string, extraArgs: s
     "--window-size=1366,768",
     "--headless=new",
     "--mute-audio",
+    // Going back would bring a filled document back to life, with its values and past scripts.
+    "--disable-back-forward-cache",
     ...extraArgs,
   ];
   if (!args.some((arg) => arg.includes("--disable-blink-features"))) {

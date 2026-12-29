@@ -68,6 +68,11 @@ function isEncrypted(address: string): boolean {
   return protocol === "https:" || /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(hostname);
 }
 
+/** A router or a server at home rarely has a certificate, and its traffic stays there. */
+function isHome(address: string): boolean {
+  return URL.canParse(address) && /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(new URL(address).hostname);
+}
+
 async function frameShown(frame: Frame): Promise<boolean> {
   for (let node = frame; node.parentFrame() !== null; node = node.parentFrame() as Frame) {
     const element = await node.frameElement().catch(() => null);
@@ -156,6 +161,11 @@ export async function locateFields(
         if (!text) foreignForm = extractBaseDomain(outside) || "another address";
         continue;
       }
+      const open = [address, ...sends].find((step) => !isEncrypted(step) && !isHome(step));
+      if (open !== undefined) {
+        if (!text) exposed = extractBaseDomain(open) || "another address";
+        continue;
+      }
       (text ? spare : fields).push({ ...found, field: toDetected(item, type ?? "identifier") });
     }
   }
@@ -170,7 +180,7 @@ export async function locateFields(
   if (picked === null || several) {
     return { error: "not filled: the card fields on this page belong to several sites. Use browser handoff so the person decides" };
   }
-  if (exposed !== "") return { error: `not filled: the card would travel to ${exposed} without encryption (no https)` };
+  if (exposed !== "") return { error: `not filled: the ${kind} would travel to ${exposed} without encryption (no https)` };
   if (foreignForm !== "") {
     return { error: `not filled: this form sends its data to ${foreignForm}, not to ${site}. Use browser handoff so the person decides` };
   }

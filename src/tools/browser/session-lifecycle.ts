@@ -154,6 +154,7 @@ export async function close(ctx: SessionContext): Promise<void> {
   ctx.active.clear();
   ctx.refs.clear();
   ctx.protectedPages.clear();
+  ctx.scriptedPages.clear();
   ctx.protectedSecrets.clear();
   ctx.filledSites.clear();
   ctx.restorePromise = undefined;

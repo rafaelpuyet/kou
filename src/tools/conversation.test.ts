@@ -117,6 +117,7 @@ describe("browser and vault", () => {
       const id = await seedLogin(dir, "example.test");
       const calls: string[] = [];
       const session = {
+        ranCode: () => false,
         openUrl: (key?: string) => (key === "chat-1" ? "https://example.test/login" : "about:blank"),
         getPage: async (key?: string) => {
           calls.push(`page:${key ?? ""}`);

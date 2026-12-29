@@ -99,6 +99,7 @@ export async function fieldsFor(ctx: SessionContext, page: Page): Promise<Protec
 
 export function clearProtectionForPage(ctx: SessionContext, page: Page): void {
   ctx.protectedPages.delete(page);
+  ctx.scriptedPages.delete(page);
 }
 
 export function leaks(ctx: SessionContext, page: Page, value: string): boolean {
@@ -117,17 +118,28 @@ export async function meta(ctx: SessionContext, page: Page): Promise<{ url: stri
   return { url: clean(ctx, page, page.url()), title: clean(ctx, page, await page.title()) };
 }
 
+async function boxesHolding(frame: Frame, secrets: ReadonlySet<string>): Promise<Locator[]> {
+  const boxes = frame.locator("input, textarea, select");
+  const values = await boxes.evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value)).catch(() => []);
+  return values.flatMap((value, index) => (containsSecret(value, secrets) ? [boxes.nth(index)] : []));
+}
+
+/** True on a filled document and on one where the browser put the values back, as when going back. */
+export async function holdsValues(ctx: SessionContext, page: Page): Promise<boolean> {
+  if (ctx.protectedPages.has(page)) return true;
+  const secrets = secretsFor(ctx, page);
+  if (secrets.size === 0) return false;
+  const held = await Promise.all(page.frames().map((frame) => boxesHolding(frame, secrets)));
+  return held.some((boxes) => boxes.length > 0);
+}
+
 /** What a screenshot must cover: the filled fields, any box holding a value and any text repeating it. */
 export async function screenshotMasks(ctx: SessionContext, page: Page): Promise<Locator[]> {
   const masks = (await fieldsFor(ctx, page)).map((field) => field.frame.locator(field.selector));
   const secrets = secretsFor(ctx, page);
   if (secrets.size === 0) return masks;
   for (const frame of page.frames()) {
-    const boxes = frame.locator("input, textarea, select");
-    const values = await boxes.evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value)).catch(() => []);
-    values.forEach((value, index) => {
-      if (containsSecret(value, secrets)) masks.push(boxes.nth(index));
-    });
+    masks.push(...(await boxesHolding(frame, secrets)));
     const text = await frame.locator("body").innerText().catch(() => "");
     if (!containsSecret(text, secrets)) continue;
     if (containsSecret(redactSecrets(text, secrets), secrets)) {

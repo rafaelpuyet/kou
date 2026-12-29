@@ -214,6 +214,7 @@ export function fakePage(raw: RawField[], url = "https://google.com"): Page {
 export function fakeSession(url: string, raw: RawField[] = LOGIN_FIELDS): BrowserSession {
   return {
     openUrl: () => url,
+    ranCode: () => false,
     registerProtection: () => undefined,
     extract: async () => ({ url, title: "page", text: "" }),
     getPage: async () => fakePage(raw, url),

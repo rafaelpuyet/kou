@@ -111,7 +111,9 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     const loaded = await page.waitForLoadState("domcontentloaded", { timeout: LOAD_TIMEOUT_MS }).then(() => true, () => false);
     // Frames load after their page does; a page that never finishes is read as it is.
     if (loaded) await page.waitForLoadState("load", { timeout: FRAMES_TIMEOUT_MS }).catch(() => undefined);
-    return loaded ? locateFields(page, stored.type, site, classify) : { error: "the page is still loading; try again" };
+    if (!loaded) return { error: "the page is still loading; try again" };
+    if (session.ranCode(page)) return { error: "not filled: eval ran on this page. Open it again with browser and call fill before using eval there" };
+    return locateFields(page, stored.type, site, classify);
   };
   const found = await locate();
   if ("error" in found) return found;

@@ -1252,7 +1252,12 @@ or the service supervisor, never from chat.
   context with no person (the goal reviewer) gets an unavailable denial for every approval.
   Every fill approval carries `requiresVaultUnlock`, also while the vault is open, and
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
-  `POST /vault/unlock` after the request was made; denying never asks for it.
+  `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
+  asks for it.
+- A page where `eval` ran is not filled until it is opened again, because that code could be
+  listening. The managed browser runs without the back/forward cache, and `eval` and key shortcuts
+  also stay closed while any field holds a filled value, as after going back. A login needs https,
+  except on this machine and on private network addresses.
 - Card approval is device-bound. The phone app enrolls an Ed25519 public key at pairing
   (`/pair` with `publicKey`, or `/devices/key` later); the approval event carries a one-use
   challenge and `/answer` also only accepts it with a signature from an active device. The desktop and Android apps sign

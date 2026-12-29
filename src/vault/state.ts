@@ -37,9 +37,12 @@ export function unlockedKey(dataDir: string): Buffer | undefined {
   return unlockedKeys.get(dirKey(dataDir))?.key;
 }
 
-/** Whether the person has entered the PIN since that moment. */
-export function pinEnteredSince(dataDir: string, since: number): boolean {
-  return (unlockedKeys.get(dirKey(dataDir))?.at ?? 0) > since;
+/** Whether the person has entered the PIN since that moment. Each entry serves once. */
+export function takePinEntry(dataDir: string, since: number): boolean {
+  const entry = unlockedKeys.get(dirKey(dataDir));
+  if (entry === undefined || entry.at <= since) return false;
+  entry.at = 0;
+  return true;
 }
 
 export function setUnlockedKey(dataDir: string, key: Buffer): void {
