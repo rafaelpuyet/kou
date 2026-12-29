@@ -232,6 +232,7 @@ test.describe("real harness", () => {
       await capturePage.locator("#capture-target").selectOption(targetValue);
 
       // Draw a stroke on the fixture and add a caption.
+      await capturePage.getByRole("button", { name: "Draw" }).click();
       const box = await capturePage.locator(".capture-canvas-layer").boundingBox();
       expect(box).not.toBeNull();
       if (box) {

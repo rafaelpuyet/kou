@@ -32,6 +32,9 @@ import {
 } from "../shapes";
 
 const TOOLBAR_MAX_WIDTH = 1120;
+const DOCK_WIDTH = 580;
+const DOCK_HEIGHT = 124;
+const DOCK_GAP = 12;
 const TOOLBAR_OFFSET = 72;
 
 export function useCaptureEditor() {
@@ -49,6 +52,8 @@ export function useCaptureEditor() {
     getComputedStyle(document.documentElement).getPropertyValue("--capture-ink").trim(),
   );
   const [hidden, setHidden] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [reselecting, setReselecting] = useState(false);
   const [delivered, setDelivered] = useState(false);
   const [thickness, setThickness] = useState(4);
   const [opacity, setOpacity] = useState(1);
@@ -133,12 +138,15 @@ export function useCaptureEditor() {
     setRegion(next);
     setDragRegion(null);
     setPhase("edit");
+    setDrawing(false);
+    setHidden(false);
     setHistory(emptyHistory());
     setSendError(null);
   }, []);
 
   const reselect = useCallback(() => {
     if (busy) return;
+    setReselecting(true);
     setPhase("select");
     setRegion(null);
     setDragRegion(null);
@@ -334,7 +342,14 @@ export function useCaptureEditor() {
   );
 
   let toolbarStyle: CSSProperties | null = null;
+  let dockStyle: CSSProperties | undefined;
   if (regionCss) {
+    const dock = Math.min(DOCK_WIDTH, viewport.width - DOCK_GAP * 2);
+    dockStyle = {
+      width: dock,
+      left: Math.max(DOCK_GAP, Math.min(regionCss.left + regionCss.width / 2 - dock / 2, viewport.width - dock - DOCK_GAP)),
+      bottom: Math.max(DOCK_GAP, viewport.height - regionCss.top - regionCss.height - DOCK_GAP - DOCK_HEIGHT),
+    };
     const width = Math.max(240, Math.min(TOOLBAR_MAX_WIDTH, viewport.width - 24));
     const center = regionCss.left + regionCss.width / 2;
     const left = Math.max(12, Math.min(center - width / 2, viewport.width - width - 12));
@@ -344,7 +359,6 @@ export function useCaptureEditor() {
   }
 
   const editing = phase === "edit" && region !== null && regionCss !== null;
-
 
   return {
     t,
@@ -356,8 +370,10 @@ export function useCaptureEditor() {
     color,
     commitShape,
     delivered,
+    dockStyle,
     dragCss,
     dragRegion,
+    drawing,
     editing,
     finishSelectDrag,
     handleSelectPointerDown,
@@ -370,6 +386,7 @@ export function useCaptureEditor() {
     region,
     regionCss,
     reselect,
+    reselecting,
     retake,
     retaking,
     selectFullScreen,
@@ -378,6 +395,7 @@ export function useCaptureEditor() {
     sending,
     setAudio,
     setColor,
+    setDrawing,
     setHidden,
     setHistory,
     setMessage,

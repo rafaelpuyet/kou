@@ -140,7 +140,7 @@ export function TargetSelector({ value, disabled = false, onChange }: TargetSele
       {selected && (
         <span className="capture-instance" title={selected.instanceName}>
           <KouAvatar identity={selected.instanceName} size={26} />
-          <span>{selected.instanceName}</span>
+          {groups.length > 1 && <span>{selected.instanceName}</span>}
         </span>
       )}
       <label className="field-label" htmlFor="capture-target">

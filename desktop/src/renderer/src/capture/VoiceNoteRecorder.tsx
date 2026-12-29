@@ -152,12 +152,13 @@ export function VoiceNoteRecorder({
         <div className="capture-voice-idle">
           <button
             type="button"
-            className="btn btn-soft btn-sm"
+            className="icon-btn"
             disabled={disabled}
+            title={t("capture.voice")}
+            aria-label={t("capture.voice")}
             onClick={() => void start()}
           >
-            <Icon name="mic" size={14} />
-            <span>{t("capture.voiceRecord")}</span>
+            <Icon name="mic" size={19} />
           </button>
         </div>
       )}
