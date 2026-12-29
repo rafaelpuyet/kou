@@ -79,15 +79,21 @@ async function call(name) {
   const answer = await fetch(mcp.serverUrl, { method: "POST", headers: mcp.headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: name.slice(8), arguments: { q: name } } }) });
   note({ result: JSON.parse((await answer.text()).split("data: ")[1]).result });
 }
+let answering;
 async function prompt(id) {
   let used = 0;
+  if (answering !== undefined) send({ id: answering, result: { stopReason: "end_turn" } });
+  const going = answering !== undefined;
+  answering = id;
+  if (going) return;
   for (const { text, calls = [] } of plan.steps) {
     used += 1;
     if (text) say(text, "m" + used);
     update("usage_update", { _meta: { antigravity: { turnUsage: { inputTokens: used * 50, outputTokens: used * 5, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: used } } } });
     for (const name of calls) await call(name);
   }
-  send({ id, result: { stopReason: "end_turn" } });
+  send({ id: answering, result: { stopReason: "end_turn" } });
+  answering = undefined;
 }
 createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
@@ -149,6 +155,17 @@ describe("Antigravity", () => {
     session.close();
     const results = received().flatMap((entry) => entry["result"]?.content ? [entry["result"]] : []);
     assert.deepEqual(results.map(({ content, isError }) => [content.map((part: { type: string }) => part.type), isError]), [[["text", "image"], undefined], [["text"], true]]);
+  }));
+
+  it("takes a later message into the same conversation, before the result it waited for", () => withDir("kou-agy-", async (dir) => {
+    const { received, start } = setup(dir, { steps: [{ calls: ["mcp_kou_send_message"] }, { text: "second" }] });
+    const session = start();
+    const [sent] = await step(session);
+    assert.equal(session.resume?.(hello, [{ id: sent?.type === "tool-call" ? sent.id : "", output: { type: "text", value: "sent" } }]), true);
+    assert.deepEqual((await step(session)).map((event) => event.type === "text" ? event.delta : event.type), ["second", "finish"]);
+    session.close();
+    assert.equal(session.resume?.(hello, []), false);
+    assert.deepEqual(received().flatMap((entry) => entry["method"] === "session/prompt" ? [entry["params"].sessionId] : entry["result"]?.content ? ["result"] : []), ["s1", "s1", "result"]);
   }));
 
   it("goes on from the turns of another provider as its own, or reads them as text when it does not tell them back whole", () => withDir("kou-agy-", async (dir) => {

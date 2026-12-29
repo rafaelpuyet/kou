@@ -33,6 +33,8 @@ export interface NativeSession {
   read(): AsyncIterable<NativeEvent>;
   /** Hands over every result of the last `tool-calls`; the client goes on to its next model call. */
   answer(results: NativeToolResult[]): void;
+  /** Goes on with the same conversation in a later turn, handing over first what the last calls still waited for. False when it cannot. */
+  resume?(messages: LanguageModelV4Prompt, results: NativeToolResult[]): boolean;
   /** Ends the client now, waiting or not, and removes what it left on disk. Safe to repeat. */
   close(): void;
 }

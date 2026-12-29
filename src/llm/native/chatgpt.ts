@@ -1,6 +1,6 @@
 // ChatGPT's plan through the official client the person installed and signed in to.
-import type { LanguageModelV4Usage } from "@ai-sdk/provider";
-import { historyItems, splitTurn, toolAnswer } from "./chatgpt-history.js";
+import type { LanguageModelV4Prompt, LanguageModelV4Usage } from "@ai-sdk/provider";
+import { historyItems, splitTurn, toolAnswer, type TurnInput } from "./chatgpt-history.js";
 import { ChatgptRpc, failure } from "./chatgpt-rpc.js";
 import type { NativeClient, NativeEvent, NativeFailure, NativeLimits, NativeModel, NativeRequest, NativeSession, NativeStatus, NativeToolResult } from "./client.js";
 import { MODEL_REASONING_LEVELS } from "../model-profiles.js";
@@ -57,21 +57,24 @@ class ChatgptSession implements NativeSession {
   /** Requests of the client that wait for the harness, and answers that came before their request. */
   private readonly asked = new Map<string, number | string>();
   private readonly answers = new Map<string, NativeToolResult["output"]>();
+  private thread = "";
+  private effort: string | undefined;
   private turn: string | undefined;
   private calls = 0;
   private counts: Counts | undefined;
   private rpc: ChatgptRpc | undefined;
   private closed = false;
+  private failed = false;
 
   constructor(request: NativeRequest, options: ChatgptOptions) {
     this.names = new Set(request.tools.map((tool) => tool.name));
-    void this.run(request, options).catch((error: unknown) => this.events.push(error instanceof Error ? error : new Error(String(error))));
+    void this.run(request, options).catch((error: unknown) => this.fail(error));
   }
 
   private async run(request: NativeRequest, options: ChatgptOptions): Promise<void> {
     const program = options.program ?? findProgram("codex");
     if (program === undefined) throw failure("missing", "ChatGPT's client is not installed.");
-    const rpc = new ChatgptRpc(program, options, (message) => this.receive(message), (error) => this.events.push(error));
+    const rpc = new ChatgptRpc(program, options, (message) => this.receive(message), (error) => this.fail(error));
     this.rpc = rpc;
     if (!supported(await rpc.open())) throw failure("missing", "ChatGPT's client needs an update.");
     const started = await rpc.call("thread/start", {
@@ -87,11 +90,31 @@ class ChatgptSession implements NativeSession {
       dynamicTools: request.tools.map(({ name, description, inputSchema }) => ({ type: "function", name, description: description ?? "", inputSchema })),
       experimentalRawEvents: true,
     });
-    const threadId = (started["thread"] as { id: string }).id;
+    this.thread = (started["thread"] as { id: string }).id;
     const { history, input } = splitTurn(historyItems(request.messages));
-    if (history.length > 0) await rpc.call("thread/inject_items", { threadId, items: history });
-    const effort = request.reasoning === "provider-default" ? undefined : request.reasoning;
-    await rpc.call("turn/start", { threadId, input, summary: "auto", ...(effort === undefined ? {} : { effort }) });
+    if (history.length > 0) await rpc.call("thread/inject_items", { threadId: this.thread, items: history });
+    this.effort = request.reasoning === "provider-default" ? undefined : request.reasoning;
+    await this.begin(input);
+  }
+
+  private async begin(input: TurnInput[]): Promise<void> {
+    await this.rpc?.call("turn/start", { threadId: this.thread, input, summary: "auto", ...(this.effort === undefined ? {} : { effort: this.effort }) });
+  }
+
+  private fail(error: unknown): void {
+    this.failed = true;
+    this.events.push(error instanceof Error ? error : new Error(String(error)));
+  }
+
+  /** The same thread keeps its cache. What is added to an open turn goes right after the results it waits for. */
+  resume(messages: LanguageModelV4Prompt, results: NativeToolResult[]): boolean {
+    if (this.closed || this.failed) return false;
+    const input = historyItems(messages).flatMap((item) => splitTurn([item]).input);
+    const added = results.length === 0
+      ? this.begin(input)
+      : this.rpc?.call("turn/steer", { threadId: this.thread, expectedTurnId: this.turn, input }).then(() => this.answer(results));
+    added?.catch((error: unknown) => this.fail(error));
+    return true;
   }
 
   private receive({ id, method, params = {} }: RpcMessage): void {
@@ -113,7 +136,7 @@ class ChatgptSession implements NativeSession {
     else if (method === "turn/completed") {
       const turn = params["turn"] as { status: string; error: { codexErrorInfo?: unknown } | null };
       if (turn.status === "completed") this.finish("stop");
-      else this.events.push(turnFailure(turn.error));
+      else this.fail(turnFailure(turn.error));
     }
   }
 

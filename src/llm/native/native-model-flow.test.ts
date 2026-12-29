@@ -2,17 +2,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { stepCountIs, tool, zodSchema } from "ai";
-import type { LanguageModel } from "ai";
+import type { LanguageModel, ModelMessage } from "ai";
 import { z } from "zod";
 import { withFallback } from "../fallback.js";
 import { runOnce } from "../loop.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeRequest, type NativeToolResult } from "./client.js";
+import { withProviderSessionKey } from "../../tools/run-scope.js";
 import { nativeModel } from "./model.js";
 
 type Call = NativeEvent[] | Error;
 
-function fakeClient(calls: Call[]) {
-  const seen = { started: [] as NativeRequest[], answered: [] as NativeToolResult[][], closed: 0, asked: 0 };
+function fakeClient(calls: Call[], resumes = false) {
+  const seen = { started: [] as NativeRequest[], answered: [] as NativeToolResult[][], resumed: [] as unknown[], closed: 0, asked: 0 };
   const client: NativeClient = {
     id: "claude",
     label: "Example client",
@@ -29,6 +30,7 @@ function fakeClient(calls: Call[]) {
           yield* call;
         },
         answer: (results) => { seen.answered.push(results); },
+        ...(resumes ? { resume: (added, results) => { seen.resumed.push([added.map((m) => m.role), results.map((r) => r.id)]); return !closed; } } : {}),
         close: () => { if (!closed) { closed = true; seen.closed += 1; } },
       };
     },
@@ -61,6 +63,24 @@ describe("an official client as a model", () => {
     const send = tool({ inputSchema: zodSchema(z.object({ q: z.string() })), execute: async () => { delivered = true; return "sent"; } });
     await runOnce({ model, messages, tools: { look_up: send }, stopWhen: () => delivered });
     assert.deepEqual([seen.asked, seen.answered.length, seen.closed], [1, 0, 1]);
+  });
+
+  it("goes on with the open client while a chat only grows, and starts again when its history changes", async () => {
+    const call: NativeEvent[] = [{ type: "text", delta: "I look" }, askTool("a", "one"), { type: "finish", reason: "tool-calls" }];
+    const { seen, model } = fakeClient([call, [{ type: "text", delta: "done" }, { type: "finish", reason: "stop" }], call, call, call], true);
+    const turn = (history: ModelMessage[], key = "chat:example") => withProviderSessionKey(key, async () => {
+      const { steps } = await runOnce({ model, messages: history, tools: { look_up: lookUp }, stopWhen: stepCountIs(1) });
+      return [...history, ...steps.at(-1)!.response.messages];
+    });
+    const more = { role: "user" as const, content: "and now?" };
+    const first = await turn(messages);
+    const second = await turn([...first, more]);
+    await turn([...second, more]);
+    assert.deepEqual([seen.started.length, seen.closed, seen.resumed], [1, 0, [[["user"], ["a"]], [["user"], []]]]);
+    await turn([{ role: "user", content: "a summary" }, more]);
+    assert.deepEqual([seen.started.length, seen.closed], [2, 1], "a conversation that was summarized is another one");
+    await turn(messages, "worker:example");
+    assert.deepEqual([seen.started.length, seen.closed], [3, 2], "work that nobody continues leaves nothing open");
   });
 
   it("closes the client when the person stops the turn while a tool runs", async () => {

@@ -1,12 +1,12 @@
 // Google's plan through the Antigravity the person installed and signed in to. It runs its own loop, unmodified.
 import { randomUUID } from "node:crypto";
-import type { LanguageModelV4Usage } from "@ai-sdk/provider";
+import type { LanguageModelV4Prompt, LanguageModelV4Usage } from "@ai-sdk/provider";
 import { processEnv } from "../../env.js";
 import { join } from "node:path";
 import { childEnv } from "../../tools/context/context-env.js";
 import { earlierConversation, writeEarlier, type Turns } from "./antigravity-history.js";
 import { AGENT, createHome } from "./antigravity-home.js";
-import { conversationOf, promptOf } from "./antigravity-prompt.js";
+import { conversationOf, promptOf, type PromptBlock } from "./antigravity-prompt.js";
 import { nativeError, type NativeClient, type NativeEvent, type NativeFailure, type NativeLimits, type NativeModel, type NativeRequest, type NativeSession, type NativeStatus, type NativeToolResult } from "./client.js";
 import { EventQueue } from "./event-queue.js";
 import { findProgram, privateFolder, startProgram, stopProgram } from "./process.js";
@@ -118,6 +118,11 @@ class AntigravitySession implements NativeSession {
   /** What the client tells back of the earlier conversation while it opens it. */
   private replay: { said: string; calls: string[] } | undefined;
   private closed = false;
+  private sessionId = "";
+  /** The message being answered. The client lets go of it as soon as it receives another. */
+  private asking: Promise<void> = Promise.resolve();
+  private asked = 0;
+  private stopped = false;
 
   constructor(request: NativeRequest, options: AntigravityOptions) {
     this.run(request, options).catch((error: unknown) => this.fail((error as { statusCode?: number }).statusCode !== undefined
@@ -146,8 +151,26 @@ class AntigravitySession implements NativeSession {
       await this.restricted();
     }
     await rpc.call("session/set_model", { sessionId, modelId: modelFor(models, request) });
-    const { stopReason } = await rpc.call("session/prompt", { sessionId, prompt: promptOf(now, recalled ? [] : past) });
-    this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
+    this.sessionId = sessionId;
+    this.asking = this.ask(promptOf(now, recalled ? [] : past));
+    await this.asking;
+  }
+
+  private async ask(prompt: PromptBlock[]): Promise<void> {
+    const asked = ++this.asked;
+    this.seen = this.reported = {};
+    const { stopReason } = await this.program!.rpc.call("session/prompt", { sessionId: this.sessionId, prompt });
+    if (asked === this.asked) this.finish(stopReason === "max_tokens" ? "length" : stopReason === "refusal" ? "content-filter" : "stop");
+  }
+
+  /** The same conversation keeps its cache. With a call waiting, the message has to be there before its result. */
+  resume(messages: LanguageModelV4Prompt, results: NativeToolResult[]): boolean {
+    if (this.closed || this.stopped) return false;
+    const before = this.asking;
+    this.asking = this.ask(promptOf(conversationOf(messages).now));
+    this.asking.catch((error: unknown) => this.fail(error as Error));
+    if (results.length > 0) void before.then(() => this.answer(results), () => undefined);
+    return true;
   }
 
   private nextCommands(): Promise<string[]> {
@@ -235,6 +258,7 @@ class AntigravitySession implements NativeSession {
   }
 
   private stop(): void {
+    this.stopped = true;
     this.program?.rpc.close();
     this.server?.close();
   }

@@ -10,6 +10,8 @@ import { Gateway } from "../../gateway/index.js";
 import { readConversation } from "../../session/conversation.js";
 import { Session } from "../../session/index.js";
 import { createHandleTurn } from "./turn.js";
+import type { NativeEvent, NativeRequest } from "../../llm/native/client.js";
+import { nativeModel } from "../../llm/native/model.js";
 import { USAGE, depsFor, errorStream, parts, textStream, toolCallStream } from "./turn-test-helpers.js";
 
 const thinkingCall = (id: string) => parts([
@@ -52,3 +54,36 @@ it("extends the same request across turns, a cut attempt, an empty answer and a 
     const shown = readConversation(dir, "kou", 50).filter((entry) => entry.kind === "user").map((entry) => entry.text);
     assert.deepEqual(shown, ["one", "two", "three", "four"], "tags and internal notes never reach the visible chat");
   })));
+
+it("keeps one conversation open in an official client from one message to the next", () => withDir("kou-turn-client-", async (dir) => {
+  const started: NativeRequest[] = [];
+  const added: string[] = [];
+  let calls = 0;
+  const model = nativeModel({
+    id: "chatgpt", label: "Example client",
+    status: async () => ({ installed: true, signedIn: true }), models: async () => [], limits: async () => ({ windows: [] }),
+    start(request) {
+      started.push(request);
+      return {
+        async *read(): AsyncGenerator<NativeEvent> {
+          yield { type: "reasoning", delta: "thinking" };
+          yield { type: "tool-call", id: `c${++calls}`, name: "send_message", input: JSON.stringify({ kind: "message", text: `answer ${calls}` }) };
+          yield { type: "finish", reason: "tool-calls" };
+        },
+        answer: () => undefined,
+        resume: (messages, results) => { added.push(JSON.stringify([messages, results])); return true; },
+        close: () => undefined,
+      };
+    },
+  }, "example-model");
+  const channel = new TestChannel();
+  const gateway = new Gateway({ channels: [channel], handle: createHandleTurn(depsFor(dir, model as never)), session: new Session({ dataDir: dir, agentId: "kou" }) });
+  try {
+    for (const [index, text] of ["one", "two", "three"].entries()) await gateway.incoming({ user: "owner", channel: channel.name, id: `m${index}`, text, messageId: 40 + index });
+  } finally {
+    gateway.close();
+  }
+  assert.deepEqual([started.length, calls, added.length], [1, 3, 2]);
+  assert.match(added[1]!, /three.*"id":"c2"/);
+  assert.doesNotMatch(added[1]!, /one|\btwo\b/, "nothing the client already has is sent again");
+}));

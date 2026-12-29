@@ -98,6 +98,24 @@ describe("ChatGPT's client", () => {
     assert.ok(replies.find((reply) => reply["id"] === 72)?.["error"]);
   }));
 
+  it("takes a later message into the same thread, right after the result it waited for", () => withDir("kou-chatgpt-", async (dir) => {
+    const { received, start } = setup(dir, { steps: [
+      { events: [call("a", "send_message"), end], asks: [asks(71, "a")] },
+      { events: [say("second", "m1"), end] },
+      { events: [say("third", "m2"), end] },
+    ] });
+    const session = start();
+    await step(session);
+    assert.equal(session.resume?.(hello, [{ id: "a", output: { type: "text", value: "sent" } }]), true);
+    assert.deepEqual((await step(session)).map((event) => event.type), ["text", "finish"]);
+    assert.equal(session.resume?.(hello, []), true);
+    assert.deepEqual((await step(session)).map((event) => event.type), ["text", "finish"]);
+    session.close();
+    assert.equal(session.resume?.(hello, []), false);
+    assert.deepEqual(received().flatMap((message) => /^(thread|turn)\//.test(message["method"]) ? [message["method"]] : message["id"] === 71 ? ["result"] : []),
+      ["thread/start", "turn/start", "turn/steer", "result", "turn/start"]);
+  }));
+
   it("receives only the harness's text and tools, and a history where every call has its result", () => withDir("kou-chatgpt-", async (dir) => {
     process.env["OPENAI_API_KEY"] = "synthetic";
     const { received, start } = setup(dir, { steps: [{ events: [say("ok"), end] }] });

@@ -74,7 +74,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
 | `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
-| `official-clients.json` | per official client (`claude`, `chatgpt`, `antigravity`, `grok`): `enabled` and `routines`; absent until the person turns one on |
+| `official-clients.json` | per official client (`claude`, `chatgpt`, `antigravity`, `grok`): `enabled`; absent until the person turns one on |
 | `antigravity-installation-id` | random id that Antigravity's private configuration keeps between runs; absent until its first use |
 | `custom-models.json` | model ids the person added by hand, by provider |
 | `scratch/codemode/` | spilled codemode outputs larger than the inline bound |
@@ -1370,13 +1370,16 @@ or the service supervisor, never from chat.
   unmodified program with its own prompt and tools, never opens its credential files, and uses the one account
   signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
   answers, and closes the client when the turn ends, is cut, or Kou stops. History and compaction stay in Kou.
+  Codex and Antigravity only reuse their prompt cache inside a conversation that stays open, so after a chat turn Kou keeps
+  theirs (`src/llm/native/parked.ts`: the two latest, for 30 minutes) and the next message sends only what is new. When the
+  prompt, tools, model, reasoning or earlier history differ, Kou closes it and starts another with the whole history.
   `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`) and
   `PUT /clients/:id` changes `enabled`; turning one on fails with `not_installed`,
   `signed_out` or `name_taken`. All are off by default, and a provider of the installation with the same name
   wins. While a client is off, the profile's
   backup model answers. `GET /clients/limits` asks each client in use, without calling a model, how much of the plan is spent: its
   `windows` carry `usedPercent`, the length in `minutes` and `resetsAt`, and are absent when the client could not say. Antigravity runs through its ACP interface with a private configuration folder that is
-  deleted after each turn and asks for one tool at a time. Kou writes the earlier turns in the conversation
+  deleted when it closes and asks for one tool at a time. Kou writes the earlier turns in the conversation
   Antigravity has just opened there and opens it again, so it goes on from its own turns; if it does not tell
   back exactly the same ones, it receives them as text (`src/llm/native/antigravity-history.ts`). Kou
   refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. Grok Build also runs through ACP, with a
