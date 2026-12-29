@@ -136,6 +136,7 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
         "/total": `<p>Shipping $3.990</p><p>Total $74.970</p>${pages["/pay"]}`,
         "/total-first": `<p>Total $74.970 CLP</p><input autocomplete="cc-number"><input autocomplete="cc-exp">`,
         "/total-refused": `<p>Total $74.970 CLP</p><input autocomplete="cc-number" oninput="this.value = ''">`,
+        "/more-last": `<p>Total $99.990 CLP, now $74.970</p><input autocomplete="cc-csc">`,
         "/total-last": `<p>Total $74.970 CLP</p><input autocomplete="cc-csc">`,
         "/total-gateway": `<p>Total $74.970</p>${pages["/pay"]?.replace('action="/got"', `action="${other}/got"`)}`,
         "/to-total": `<a id="go" href="${other}/total">Pay</a>`,
@@ -467,10 +468,23 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     assert.deepEqual(await pay("/total-first"), [true, "partial"]);
     assert.deepEqual(await pay("/total-last"), [true, "partial"]);
     assert.equal(await counted(), before + 1, "two steps of one payment");
+    const month = async (perMonth: number) => {
+      await setAuto(dir, card, null);
+      await setAuto(dir, card, { ...rule, perPurchase: null, perMonth }, PIN);
+    };
+    await month(80_000);
     assert.deepEqual(await pay("/total-first"), [true, "partial"]);
-    assert.equal(await counted(), before + 2, "the number asked for again is another payment");
+    assert.deepEqual(await pay("/more-last"), [false, "partial"], "the second step shows more than the month allows");
+    await month(170_000);
+    assert.deepEqual(await pay("/total-first"), [true, "partial"]);
+    assert.deepEqual(await pay("/more-last"), [true, "partial"]);
+    assert.deepEqual(await pay("/total"), [false, "filled"], "the larger step is what counts");
+    await setAuto(dir, card, { ...rule, perMonth: null }, PIN);
+    const again = await counted();
+    assert.deepEqual(await pay("/total-first"), [true, "partial"]);
+    assert.equal(await counted(), again + 1, "the number asked for again is another payment");
     assert.deepEqual(await pay("/total-refused"), [true, undefined]);
-    assert.equal(await counted(), before + 3, "the page saw the number, whatever it kept");
+    assert.equal(await counted(), again + 2, "the page saw the number, whatever it kept");
     await setAuto(dir, card, { ...rule, shops: ["example.com"], perMonth: null }, PIN);
     assert.deepEqual(await pay("/total"), [false, "filled"], "another shop");
     await setAuto(dir, card, { ...rule, perPurchase: null, perMonth: null }, PIN);

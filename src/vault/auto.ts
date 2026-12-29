@@ -22,6 +22,9 @@ const monthOf = (at: number): string => {
 
 type Spent = NonNullable<AutoUse["spent"]>[number];
 
+/** What a payment takes from the limits. */
+const heldOf = (item: Spent): number => item.shown ?? item.amount;
+
 function thisMonth(auto: AutoUse, amountOf: (item: Spent) => number, now = Date.now()): number {
   return (auto.spent ?? []).filter((item) => monthOf(item.at) === monthOf(now)).reduce((sum, item) => sum + amountOf(item), 0);
 }
@@ -93,7 +96,10 @@ function fits(auto: AutoUse, payment: Payment, now: number, shown = payment.purc
   if (currency === undefined || purchase.currency !== currency || purchase.recurring !== undefined) return false;
   if (shops !== null && !shops.includes(shop)) return false;
   if (typeof perPurchase === "number" && shown > perPurchase) return false;
-  return typeof perMonth !== "number" || earlier(auto, payment, now) !== undefined || thisMonth(auto, (item) => item.shown ?? item.amount, now) + shown <= perMonth;
+  if (typeof perMonth !== "number") return true;
+  // The step before is this same payment: only the larger of the two counts.
+  const step = earlier(auto, payment, now);
+  return thisMonth(auto, (item) => item === step ? 0 : heldOf(item), now) + Math.max(shown, step ? heldOf(step) : 0) <= perMonth;
 }
 
 /** The earlier step of this same payment, when the page only asks for what was missing there. */
@@ -127,10 +133,11 @@ export async function reservePayment(dataDir: string, id: string, payment: Payme
     const step = earlier(auto, payment, now);
     const way = wayOf(payment);
     const { amount } = payment.purchase;
+    const held = Math.max(shown, step ? heldOf(step) : 0);
     counted = { at: step?.at ?? now, way, ...(step?.left !== undefined ? { before: step.left } : {}) };
     // Older months no longer count towards anything.
     const spent = (auto.spent ?? []).filter((item) => item !== step && (monthOf(item.at) === monthOf(now) || item.left !== undefined));
-    return { ...auto, spent: [...spent, { at: counted.at, way, amount, ...(shown !== amount ? { shown } : {}) }] };
+    return { ...auto, spent: [...spent, { at: counted.at, way, amount, ...(held !== amount ? { shown: held } : {}) }] };
   });
   return counted;
 }
