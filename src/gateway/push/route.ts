@@ -13,7 +13,7 @@ import { handleMediaRoutes } from "./media-routes.js";
 import { handleMemoryRoutes } from "./memory-routes.js";
 import { handlePair } from "./pair-routes.js";
 import { handlePending } from "./pending-routes.js";
-import { handleProviderRoutes } from "./provider-routes.js";
+import { handleKeyedProviders, handleProviderRoutes } from "./provider-routes.js";
 import { handleQuestionRoutes } from "./question-routes.js";
 import { handleRoutineRoutes } from "./routine-routes.js";
 import { handleSessionRoutes } from "./session-routes.js";
@@ -45,6 +45,7 @@ export async function route(
   if (await handlePending(ctx, req, res, url, method)) return;
   if (await handleViewMedia(ctx, req, res, url, method)) return;
   if (await handleHostCommand(ctx, req, res, url, method)) return;
+  if (await handleKeyedProviders(ctx, req, res, url, method)) return;
   if (!authorize(ctx, req)) {
     json(res, 401, { error: "unauthorized" });
     return;

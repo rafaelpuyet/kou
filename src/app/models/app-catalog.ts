@@ -8,15 +8,19 @@ import {
   extractCredential,
   persistProviderEntry,
   persistProviderSource,
+  providerDismissed,
   removeProviderEntry,
   removeProviderSource,
 } from "../../llm/connectors/index.js";
 import { testCredential, testModel } from "../../llm/connectors/probe.js";
-import { forgetProvider, registerCredential } from "../../llm/credentials.js";
-import { fetchCatalog, fetchDecisionModels, installedProviders, loadProvidersCatalog, splitModelId } from "../../llm/provider.js";
+import { forgetProvider, hasCredentialSource, registerCredential } from "../../llm/credentials.js";
+import { forgetKeyedProvider, keyedProvider, setKeyedProvider } from "../../llm/keyed-providers.js";
+import { processEnv } from "../../env.js";
+import { fetchCatalog, fetchDecisionModels, installedProviders, isKeyedProvider, loadProvidersCatalog } from "../../llm/provider.js";
 import type { AppBase } from "../app-bootstrap.js";
 import type { ModelsSubsystem } from "./app-models.js";
 import { linkCompanion } from "./accounts.js";
+import { addCustomModel, customModels, forgetCustomModels, removeCustomModel } from "./custom-models.js";
 
 export type CatalogHandlers = Required<Pick<PushOptions, "catalog" | "connectors" | "providers">>;
 
@@ -25,13 +29,41 @@ interface CatalogDeps {
   models: ModelsSubsystem;
 }
 
+/** The endpoint declared as PROVIDER/BASE_URL/API_KEY, under the name profiles use for it. */
+function environmentEndpoint(): { name: string; baseURL: string } | undefined {
+  const env = processEnv();
+  const baseURL = (env["BASE_URL"] ?? "").trim();
+  if (baseURL === "" && (env["API_KEY"] ?? "").trim() === "") return undefined;
+  const name = (env["PROVIDER"] ?? "").trim() || (baseURL === "" ? "openai" : "openai-compatible");
+  return { name, baseURL };
+}
+
+/** Drops the endpoint of a removed provider for this run, with the copy of its key made for OpenCode. */
+function forgetEnvironmentEndpoint(provider: string): void {
+  const env = processEnv();
+  const keys = [keyedProvider(provider)?.apiKey];
+  if (environmentEndpoint()?.name === provider) {
+    keys.push(env["API_KEY"]?.trim());
+    for (const name of ["PROVIDER", "BASE_URL", "API_KEY"]) delete env[name];
+  }
+  const copy = env["OPENCODE_GO_API_KEY"]?.trim();
+  if ((provider === "oc-go" || provider === "opencode") && copy && keys.includes(copy)) delete env["OPENCODE_GO_API_KEY"];
+}
+
 export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHandlers {
   const { dataDir, state } = base;
+  let revision = 0;
+  // A list being fetched when something changes is already old: it is answered but not kept.
+  const invalidate = (): void => {
+    state.catalogCache = null;
+    revision += 1;
+  };
   const catalog = async () => {
     // All catalog providers, in parallel: the phone chooses provider and
     // then model. It is cached for a while because opening the picker should not cost three
     // provider calls on every tap.
     const now = Date.now();
+    const asked = revision;
     if (state.catalogCache !== null && now - state.catalogCache.at < 60_000)
       return state.catalogCache.data;
     // Fresh: a connector just wrote its provider to the installation and requesting the list
@@ -41,26 +73,37 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
     // Those this installation has as data (imported or configured). Built-in ones
     // resolve names, but are not an option to choose: without a key they do not answer.
     const own = installedProviders().filter((n) => actual[n] !== undefined);
-    const names = [...own];
-    const withPrefix = (provider: string, id: string): string => {
-      const { prefix } = splitModelId(id);
-      if (prefix !== undefined && original[prefix] !== undefined) return id;
-      const entry = original[provider];
-      if (entry !== undefined && entry.baseURL.trim() === "") return id;
-      return `${provider}/${id}`;
-    };
+    const declared = environmentEndpoint();
+    const endpoint = declared && !isKeyedProvider(declared.name) && !hasCredentialSource(declared.name) ? declared : undefined;
+    if (endpoint !== undefined) {
+      const entry = original[endpoint.name];
+      const baseURL = endpoint.baseURL || (entry?.baseURL ?? "");
+      const apiKeyEnv = (processEnv()["API_KEY"] ?? "").trim() !== "" ? "API_KEY" : (entry?.apiKeyEnv ?? "");
+      if (baseURL !== "") actual[endpoint.name] = { ...entry, api: entry?.api ?? "openai-completions", baseURL, apiKeyEnv };
+    }
+    const names = [...new Set([...own, ...(endpoint !== undefined && actual[endpoint.name] !== undefined ? [endpoint.name] : [])])];
+    const withPrefix = (provider: string, id: string): string =>
+      actual[provider]?.baseURL.trim() === "" || id.startsWith(`${provider}/`) ? id : `${provider}/${id}`;
     const parts = await Promise.all(
       names.map(async (name) => {
         const context = { catalog: actual, catalogCwd: process.cwd() };
         const [fetched, decisionModels] = await Promise.all([
           fetchCatalog(name, context),
-          fetchDecisionModels(name, context),
+          fetchDecisionModels(name, { ...context, catalog: original }),
         ]);
+        const published = fetched.map((m) => ({ ...m, id: withPrefix(name, m.id) }));
+        const known = new Set(published.map((m) => m.id));
+        const added = customModels(dataDir, name)
+          .map((id) => ({ id: `${name}/${id}`, custom: true }))
+          .filter((m) => !known.has(m.id));
+        const label = isKeyedProvider(name) ? keyedProvider(name)?.label : undefined;
         return {
           name,
           baseURL: actual[name]?.baseURL ?? "",
-          models: fetched.map((m) => ({ ...m, id: withPrefix(name, m.id) })),
+          models: [...published, ...added],
           decisionModels,
+          origin: hasCredentialSource(name) ? "account" as const : isKeyedProvider(name) ? "key" as const : "config" as const,
+          ...(label ? { label } : {}),
         };
       }),
     );
@@ -71,7 +114,7 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       providers: parts,
       levels: ["low", "medium", "high", "xhigh"],
     };
-    state.catalogCache = { at: now, data: result };
+    if (asked === revision) state.catalogCache = { at: now, data: result };
     return result;
   };
   // The machine's credential sources. The server reads and delivers; the client decides
@@ -79,7 +122,7 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
   const connectors: CatalogHandlers["connectors"] = {
     declare: () => declareConnectors(),
     detect: () => {
-      state.catalogCache = null;
+      invalidate();
       return detectConnectors();
     },
     test: (credential: ConnectorCredential) => testCredential(credential),
@@ -99,27 +142,58 @@ export function createCatalogHandlers({ base, models }: CatalogDeps): CatalogHan
       // the server to restart.
       registerCredential(credential);
       const companion = ref === undefined ? undefined : linkCompanion(ref, dataDir);
-      state.catalogCache = null;
+      invalidate();
       models.forgetProviderCapabilities(credential.provider);
       if (companion !== undefined) models.forgetProviderCapabilities(companion);
       void models.refreshCapabilities();
       return credential;
     },
   };
+  const requireListed = (provider: string): void => {
+    if (!installedProviders().includes(provider) && environmentEndpoint()?.name !== provider) throw new Error("unknown provider");
+  };
   const providers: CatalogHandlers["providers"] = {
+    addModel: (provider, model) => {
+      requireListed(provider);
+      addCustomModel(dataDir, provider, model);
+      invalidate();
+    },
+    removeModel: (provider, model) => {
+      requireListed(provider);
+      removeCustomModel(dataDir, provider, model);
+      invalidate();
+    },
+    setKeyed: (input) => {
+      if (hasCredentialSource(input.provider)) throw new Error("a linked account already uses this name");
+      setKeyedProvider(input);
+      invalidate();
+      models.forgetProviderCapabilities(input.provider);
+      void models.refreshCapabilities();
+    },
+    removeKeyed: (provider) => {
+      forgetEnvironmentEndpoint(provider);
+      forgetKeyedProvider(provider);
+      if (!hasCredentialSource(provider)) forgetCustomModels(dataDir, provider);
+      invalidate();
+      models.forgetProviderCapabilities(provider);
+      void models.refreshCapabilities();
+    },
     test: (model) => testModel(model, () => models.createProviderFor(model).model),
     remove: (name: string) => {
       const provider = name.trim();
       if (provider === "") throw new Error("provider name is required");
+      if (isKeyedProvider(provider)) throw new Error("this provider is managed on the server's computer");
       const companion = COMPANIONS[provider];
       for (const id of companion === undefined ? [provider] : [provider, companion]) {
         removeProviderEntry(id, process.cwd());
-        removeProviderSource(id, dataDir);
+        if (hasCredentialSource(id) || providerDismissed(id, dataDir)) dismissProvider(id, dataDir);
+        else removeProviderSource(id, dataDir);
         forgetProvider(id);
+        forgetCustomModels(dataDir, id);
         models.forgetProviderCapabilities(id);
       }
       if (Object.values(COMPANIONS).includes(provider)) dismissProvider(provider, dataDir);
-      state.catalogCache = null;
+      invalidate();
       void models.refreshCapabilities();
     },
   };

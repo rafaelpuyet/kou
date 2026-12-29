@@ -141,6 +141,9 @@ it("asks once on ask rules, refuses on no, and never wraps safe tool results", (
       process.env["KOU_EXEC_ENV"] = "KOU_TEST_SECRET";
       assert.equal(childEnv()["KOU_TEST_SECRET"], "supersecret");
     });
+    await withEnv({ KOU_PROVIDERS: "[]", KOU_EXEC_ENV: "KOU_PROVIDERS" }, async () => {
+      assert.equal(childEnv()["KOU_PROVIDERS"], undefined, "typed provider keys never reach a child, not even by opt-in");
+    });
   }));
 
 it("audits real invocations with tool, mode, reason and cwd, and blocks configured rules before asking", () =>

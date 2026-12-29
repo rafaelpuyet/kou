@@ -22,6 +22,7 @@ export {
   fetchCatalogModels,
   fetchDecisionModels,
   installedProviders,
+  isKeyedProvider,
   loadProvidersCatalog,
   splitModelId,
 } from "./provider-catalog.js";

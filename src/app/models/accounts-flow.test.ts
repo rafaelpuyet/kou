@@ -102,5 +102,22 @@ it("gives Zen to an account linked by an older version, and does not bring it ba
     assert.equal(hasCredentialSource("opencode-zen"), true, "linking the account again offers both");
     await handlers.providers.remove("opencode");
     await restart();
-    assert.deepEqual([json("providers.json"), json("connector-sources.json")], [{}, {}], "removing the account removes both");
+    assert.deepEqual([json("providers.json"), hasCredentialSource("opencode"), hasCredentialSource("opencode-zen")], [{}, false, false], "removing the account removes both");
+  }));
+
+it("keeps an unlinked account out while a client still declares it, until the person links it again", () =>
+  installation(async ({ handlers, restart, json }) => {
+    await handlers.connectors.extract("opencode", "opencode:opencode-go");
+    await withEnv({ KOU_CONNECTOR_SOURCES: "opencode:opencode-go,opencode-zen:opencode-go" }, async () => {
+      const linked = () => [hasCredentialSource("opencode"), hasCredentialSource("opencode-zen")];
+      await restart();
+      assert.deepEqual(linked(), [true, true]);
+      await handlers.providers.remove("opencode");
+      await handlers.providers.remove("opencode");
+      await restart();
+      assert.deepEqual([linked(), json("providers.json")], [[false, false], {}]);
+      await handlers.connectors.extract("opencode", "opencode:opencode-go");
+      await restart();
+      assert.deepEqual(linked(), [true, true]);
+    });
   }));

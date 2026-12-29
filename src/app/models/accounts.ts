@@ -27,9 +27,14 @@ export function linkCompanion(ref: ProviderSourceRef, dataDir: string): string |
  *  request re-reads it, so the owning client can rotate it and no copy stays here. If the source is
  *  gone, the turn says so with a readable reason; nothing is blocked and no older key is used instead. */
 export async function restoreAccounts(dataDir: string): Promise<void> {
-  const originSources = await readOriginSources({
+  const declared = await readOriginSources({
     dataDir,
     onError: (source, reason) => log.warn(`[connectors] could not re-read ${source}: ${reason}`),
+  });
+  // A client may still declare an account the person unlinked: it stays out until it is linked again.
+  const originSources = declared.filter((origin) => {
+    const provider = origin.credential?.provider ?? providerOfConnector(origin.connector);
+    return provider === undefined || !providerDismissed(provider, dataDir);
   });
   const originProviders: string[] = [];
   for (const origin of originSources) {

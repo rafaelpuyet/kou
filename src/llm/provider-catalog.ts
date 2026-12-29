@@ -7,12 +7,13 @@ import { processEnv } from "../env.js";
 import {
   hasCredential,
   hasCredentialSource,
+  KEYED_API_KEY,
   resolveCredential,
   type ResolvedCredential,
 } from "./credentials.js";
+import { keyedProviders } from "./keyed-providers.js";
+import type { ProviderKind } from "./provider-kind.js";
 import { decisionRows, opencodeService, servedModels, ZEN_USER_AGENT } from "./opencode-zen.js";
-
-export type ProviderKind = "openai" | "openai-compatible" | "openai-responses";
 
 /** A header can take its value from the environment (`$NAME`): a session's account identifier
  *  changes per person and cannot live fixed in the catalog. */
@@ -64,9 +65,23 @@ const BUILTIN_CATALOG: ProviderCatalog = {
   },
 };
 
-/** The providers this installation has written as data: those ever imported.
+/** Hand-entered providers in use. An account linked under the same name keeps it: its credential must
+ *  never travel to an address typed by hand. */
+function activeKeyedProviders() {
+  return keyedProviders().filter(({ provider }) => !hasCredentialSource(provider));
+}
+
+export function isKeyedProvider(name: string): boolean {
+  return activeKeyedProviders().some(({ provider }) => provider === name);
+}
+
+/** The providers this installation has as data: those imported or configured, and the hand-entered ones.
  *  It differs from the full catalog, which also brings built-in ones to resolve, not to choose. */
 export function installedProviders(cwd = process.cwd()): string[] {
+  return [...new Set([...writtenProviders(cwd), ...activeKeyedProviders().map(({ provider }) => provider)])];
+}
+
+function writtenProviders(cwd: string): string[] {
   try {
     const raw = JSON.parse(readFileSync(resolve(cwd, "providers.json"), "utf-8")) as unknown;
     if (typeof raw !== "object" || raw === null) return [];
@@ -144,17 +159,6 @@ export async function credentialsFor(
   return { env: baseEnv };
 }
 
-export function pickKind(name: string, baseURL: string): ProviderKind {
-  const n = name.trim().toLowerCase();
-  if (n === "openai") return "openai";
-  const b = baseURL.trim();
-  // No endpoint: do NOT silently fall back to api.openai.com — a custom/bare
-  // provider without BASE_URL is a misconfiguration, not OpenAI.
-  if (b === "") return "openai-compatible";
-  if (b.includes("api.openai.com")) return "openai";
-  return "openai-compatible";
-}
-
 export function splitModelId(model: string): { prefix?: string; id: string } {
   const trimmed = model.trim();
   const slash = trimmed.indexOf("/");
@@ -166,6 +170,14 @@ export function splitModelId(model: string): { prefix?: string; id: string } {
 }
 
 export function loadProvidersCatalog(cwd = process.cwd()): ProviderCatalog {
+  const out = writtenCatalog(cwd);
+  for (const { provider, baseURL, apiKey, api = "openai-completions" } of activeKeyedProviders()) {
+    out[provider] = { api, baseURL, apiKeyEnv: apiKey === "" ? "" : KEYED_API_KEY };
+  }
+  return out;
+}
+
+function writtenCatalog(cwd: string): ProviderCatalog {
   const out: ProviderCatalog = { ...BUILTIN_CATALOG };
   const path = resolve(cwd, "providers.json");
   if (!existsSync(path)) return out;

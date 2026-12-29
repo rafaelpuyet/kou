@@ -3,14 +3,13 @@ import { credentialEnv, hasCredential, hasCredentialSource } from "./credentials
 import {
   loadProvidersCatalog,
   normalizeBaseURL,
-  pickKind,
   splitModelId,
   withEnvHeaders,
   type ProviderBinding,
   type ProviderContext,
-  type ProviderKind,
   type ProviderOptions,
 } from "./provider-catalog.js";
+import { pickKind, type ProviderKind } from "./provider-kind.js";
 
 export interface ResolvedPlan {
   kind: ProviderKind;

@@ -76,6 +76,27 @@ export const ProviderRemoveRequestSchema = z.strictObject({
 });
 export type ProviderRemoveRequest = z.infer<typeof ProviderRemoveRequestSchema>;
 
+/** Adds (POST) or removes (DELETE) a model id on `/providers/custom-models`. The id may contain `/`. */
+export const CustomModelRequestSchema = z.strictObject({
+  provider: z.string().trim().min(1).max(64),
+  model: z.string().trim().min(1).max(200),
+});
+export type CustomModelRequest = z.infer<typeof CustomModelRequestSchema>;
+
+/** A provider with its own key. Only the server's computer sends it, on `PUT /providers/keyed` or as the
+ *  `KOU_PROVIDERS` array at startup. `/` separates provider and model, so the id has none. */
+export const KeyedProviderSchema = z.strictObject({
+  provider: z.string().trim().regex(/^[A-Za-z0-9][^/\p{Cc}]{0,63}$/u),
+  label: z.string().trim().max(100).optional(),
+  baseURL: z.string().trim(),
+  apiKey: z.string().trim(),
+  api: z.enum(["openai-completions", "openai-responses"]).optional(),
+});
+export type KeyedProvider = z.infer<typeof KeyedProviderSchema>;
+
+export const KeyedProviderRemoveRequestSchema = KeyedProviderSchema.pick({ provider: true });
+export type KeyedProviderRemoveRequest = z.infer<typeof KeyedProviderRemoveRequestSchema>;
+
 export const SettingsPatchSchema = z.strictObject({
   voice: z.unknown().optional(),
   stt: z.unknown().optional(),
@@ -93,6 +114,8 @@ export const CatalogModelSchema = z.looseObject({
   /** Published by the provider, from less to more; absent when it does not say. */
   reasoningLevels: z.array(z.string()).optional(),
   free: z.boolean().optional(),
+  /** Added by hand because the provider does not publish it. */
+  custom: z.boolean().optional(),
 });
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
 
@@ -102,6 +125,10 @@ export const CatalogProviderSchema = z.looseObject({
   models: z.array(CatalogModelSchema),
   /** Decision models published beside the chat list; absent when the provider has none. */
   decisionModels: z.array(z.string()).optional(),
+  /** A linked account, a key typed on the server's computer, or the owner's own configuration. Absent on older servers. */
+  origin: z.enum(["account", "key", "config"]).optional(),
+  /** Name the person gave to a provider with its own key. */
+  label: z.string().optional(),
 });
 export type CatalogProvider = z.infer<typeof CatalogProviderSchema>;
 

@@ -73,7 +73,8 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `vault/` | encrypted credentials (`credentials.json`), PIN metadata and verifier (`pin.json`), local key pepper (`pepper.txt`) and failed-attempt lockout state (`lockout.json`), all mode `0600` |
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
-| `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references |
+| `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
+| `custom-models.json` | model ids the person added by hand, by provider |
 | `scratch/codemode/` | spilled codemode outputs larger than the inline bound |
 | `chrome-profile/` | container Chromium profile (CDP on 127.0.0.1:9222) |
 | `browser-tabs.json` | managed browser tabs (URL, order, active tab per run) reopened after a restart; ignored for an external CDP browser |
@@ -1236,6 +1237,23 @@ or the service supervisor, never from chat.
   it to `providers.json.invalid.bak`; the settings files in `DATA_DIR` do the same. Model profiles pair a provider name with a model id:
   the provider entry (or a manual endpoint via `PROVIDER`/`BASE_URL`/`API_KEY`) supplies the
   endpoint and credential.
+- **Provider list**: `GET /models` lists every provider this installation can reach, each with its
+  `origin`: `account` (a linked account), `key` (typed on the server's computer, with an optional
+  `label`) or `config` (`providers.json` or `PROVIDER`/`BASE_URL`/`API_KEY`). No provider is "active":
+  model profiles choose which one answers.
+- **Providers with their own key** (`src/llm/keyed-providers.ts`): any number work at once, each with its
+  own address and key. The computer that runs the server keeps the keys and hands them over at startup in
+  `KOU_PROVIDERS`, a JSON array of `{ provider, label?, baseURL, apiKey, api? }` that is removed from the
+  environment before any child process starts; an invalid item is skipped with a warning. Later changes use
+  `PUT /providers/keyed` with one item and `DELETE /providers/keyed` with `{ provider }`, authorized only
+  by `x-kou-host-token`; a paired device gets `403`. They apply without a restart, keys stay in memory and
+  no response or log carries them. An empty `apiKey` sends no authorization. The address may be HTTP or
+  HTTPS on any host, without credentials in it. A linked account keeps its name against a typed key, and a
+  typed key wins over the environment endpoint. Removing one also drops the environment endpoint of that
+  name for this run, its added models and its stored capabilities.
+- **Added models**: `POST` and `DELETE /providers/custom-models` with `{ provider, model }` add or remove a
+  model id the provider does not publish, from any paired device. It appears in `GET /models` with
+  `custom: true` after the published ones; the id may contain `/`.
 - **Model test**: `POST /providers/probe` asks one model for a real, minimal answer and returns
   `{ ok, model, ms, error? }`, with the provider's own short reason when it fails.
   `{ provider, model }` tests a linked provider with the credential the server already has;
@@ -1303,16 +1321,20 @@ or the service supervisor, never from chat.
   registered fixed keys keep `$VAR` headers.
 - **Removing a provider**: `DELETE /providers` (`{name}` or `?name=`) deletes only kou's entry from
   `providers.json`, removes its reference from `DATA_DIR/connector-sources.json` and forgets its
-  credential key and synchronized source in memory; the files of
-  the owner client are never touched, so it can be synced again later. No other provider is picked
+  credential key, synchronized source in memory and added models; the files of
+  the owner client are never touched, so it can be synced again later. An unlinked account is kept as
+  `dismissed`, so a client that still declares it does not bring it back at startup; linking it again
+  clears the mark. A provider with a typed key is removed on its own computer. No other provider is picked
   automatically: a model profile that still names the removed provider fails its configuration
   check until another provider or profile is chosen, and capabilities are refreshed.
   `GET /connectors?detect=1`, import and removal drop the model catalog cache.
 - **Precedence and credentials**: environment overrides apply to the remaining config keys
   (`DATA_DIR`, `MEMORY_DIR`, embeddings/reranker). Model profiles name their provider and model:
-  `provider` is an entry in `providers.json` or the built-in catalog, or a manual endpoint whose
+  `provider` is an entry in `providers.json` or the built-in catalog, a provider with its own key, or a manual endpoint whose
   address and key come from `PROVIDER`/`BASE_URL`/`API_KEY`; a catalog entry reads its own
-  `apiKeyEnv` variable. Those variables no longer choose a global provider or model, and `MODEL`,
+  `apiKeyEnv` variable. An endpoint named by `PROVIDER` answers only for that name, `openai-compatible` or
+  none answers for any name without an entry, and `API_KEY` alone belongs to `openai`; the key is never sent
+  to another provider's address. Those variables no longer choose a global provider or model, and `MODEL`,
   `FALLBACK_MODEL` and `PROFILE` are gone. A missing model, provider or endpoint leaves
   configuration and history available; chat turns fail with the profile's configuration error and
   model-dependent routines record a `skipReason` (a skipped run) before running any script.

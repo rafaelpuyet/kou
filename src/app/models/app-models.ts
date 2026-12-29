@@ -1,5 +1,6 @@
 import {
   createProvider,
+  isKeyedProvider,
   loadProvidersCatalog,
   modelCapabilities,
   resolveModelMetadata,
@@ -63,6 +64,7 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
   const providerOptionsFor = (modelRef: string) => {
     const trimmed = modelRef.trim();
     const { prefix } = splitModelId(trimmed);
+    if (prefix !== undefined && isKeyedProvider(prefix)) return { model: trimmed };
     const catalog = loadProvidersCatalog();
     const env = processEnv();
     const envProvider = (env["PROVIDER"] ?? "").trim();
@@ -80,9 +82,12 @@ export function createModelsSubsystem({ config, dataDir }: Pick<AppBase, "config
     if (prefix !== undefined && entry !== undefined && entry.baseURL.trim() !== "") {
       const entryKey = entry.apiKeyEnv ? (env[entry.apiKeyEnv] ?? "").trim() : "";
       const liveKey = hasCredential(prefix);
-      const manualKey = envKey !== "" && (envProvider === "" || envProvider === prefix);
+      // A lone API_KEY is OpenAI's: any other entry has its own address and must not receive it.
+      const manualKey = envKey !== "" && envProvider === "" && (envBase !== "" || prefix === "openai");
       if (entryKey !== "" || liveKey || !manualKey) return { model: trimmed };
     }
+    // An endpoint named for one provider does not answer for another that is no longer configured.
+    if (prefix !== undefined && entry === undefined && !["", "openai-compatible"].includes(envProvider)) return { model: trimmed };
     if (prefix !== undefined) {
       return {
         name: prefix,

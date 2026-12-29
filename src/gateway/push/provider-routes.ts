@@ -1,14 +1,44 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
+  CustomModelRequestSchema,
+  KeyedProviderRemoveRequestSchema,
+  KeyedProviderSchema,
   ProviderModelsRequestSchema,
   ProviderProbeRequestSchema,
   ProviderRemoveRequestSchema,
 } from "@kou/protocol";
 import { testAddress } from "../../llm/connectors/probe.js";
+import { parseProviderAddress } from "../../llm/keyed-providers.js";
 import { modelRefFor } from "../../llm/model-profiles.js";
 import { fetchCatalogModels } from "../../llm/provider.js";
 import type { PushChannelContext } from "./context.js";
-import { json, readBody, readRequest, unavailable } from "./http.js";
+import { isHostAdminToken } from "./auth.js";
+import { attempt, json, readBody, readRequest, unavailable } from "./http.js";
+
+/** Providers with a key typed by the person. Only the server's computer, which keeps the keys, may change them. */
+export async function handleKeyedProviders(
+  ctx: PushChannelContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  method: string,
+): Promise<boolean> {
+  if (url.pathname !== "/providers/keyed" || (method !== "PUT" && method !== "DELETE")) return false;
+  if (!isHostAdminToken(ctx, req.headers["x-kou-host-token"])) {
+    json(res, 403, { error: "only the server host can change providers with their own key" });
+    return true;
+  }
+  const { setKeyed, removeKeyed } = ctx.opts.providers ?? {};
+  if (setKeyed === undefined || removeKeyed === undefined) return unavailable(res);
+  if (method === "PUT") {
+    const body = await readRequest(req, res, KeyedProviderSchema);
+    if (!body) return true;
+    return attempt(res, 400, () => { setKeyed(body); json(res, 200, { ok: true }); });
+  }
+  const body = await readRequest(req, res, KeyedProviderRemoveRequestSchema);
+  if (!body) return true;
+  return attempt(res, 400, () => { removeKeyed(body.provider); json(res, 200, { ok: true }); });
+}
 
 export async function handleProviderRoutes(
   ctx: PushChannelContext,
@@ -47,6 +77,13 @@ export async function handleProviderRoutes(
       json(res, 400, { error: err instanceof Error ? err.message : String(err) });
     }
     return true;
+  }
+  if (url.pathname === "/providers/custom-models" && (method === "POST" || method === "DELETE")) {
+    const change = method === "POST" ? ctx.opts.providers?.addModel : ctx.opts.providers?.removeModel;
+    if (change === undefined) return unavailable(res);
+    const body = await readRequest(req, res, CustomModelRequestSchema);
+    if (!body) return true;
+    return attempt(res, 400, () => { change(body.provider, body.model); json(res, 200, { ok: true }); });
   }
   // The catalog of a custom address, before saving anything: with a compatible API one chooses
   // the model from the list that API publishes, instead of typing it from memory and finding
@@ -113,21 +150,4 @@ export async function handleProviderRoutes(
     return true;
   }
   return false;
-}
-
-/** A custom provider address, already normalized. HTTPS, or HTTP only for the local machine:
- *  sending a key in plain text to another part of the network is not a choice made alone. */
-function parseProviderAddress(raw: string): string | null {
-  if (raw === "") return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.username !== "" || url.password !== "") return null;
-  const loopback =
-    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) return null;
-  return raw.trim().replace(/\/+$/, "");
 }

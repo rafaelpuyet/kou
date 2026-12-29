@@ -1,4 +1,4 @@
-import type { RoutineTitleCode, SetupSession, SetupState, UpdateStatus } from "@kou/protocol";
+import type { KeyedProvider, RoutineTitleCode, SetupSession, SetupState, UpdateStatus } from "@kou/protocol";
 import type { SessionInfo } from "../../session/sessions.js";
 import type { ConnectorCredential, ConnectorReport } from "../../llm/connectors/index.js";
 import type { CredentialTest } from "../../llm/connectors/probe.js";
@@ -27,8 +27,10 @@ export interface Catalog {
   providers: Array<{
     name: string;
     baseURL: string;
-    models: Array<{ id: string; context?: number; images?: boolean; reasoning?: boolean; reasoningLevels?: string[] }>;
+    models: Array<{ id: string; context?: number; images?: boolean; reasoning?: boolean; reasoningLevels?: string[]; custom?: boolean }>;
     decisionModels?: string[];
+    origin?: "account" | "key" | "config";
+    label?: string;
   }>;
   levels: string[];
 }
@@ -163,6 +165,12 @@ export interface PushOptions {
   providers?: {
     test?: (model: string) => Promise<CredentialTest>;
     remove: (name: string) => void | Promise<void>;
+    /** Models added by hand to a provider (`/providers/custom-models`). */
+    addModel?: (provider: string, model: string) => void;
+    removeModel?: (provider: string, model: string) => void;
+    /** Hand-entered providers, only for the server's own computer (`/providers/keyed`). */
+    setKeyed?: (provider: KeyedProvider) => void;
+    removeKeyed?: (provider: string) => void;
   };
   /** Update feed status and trigger; absent when updates are not wired on this instance. */
   update?: {

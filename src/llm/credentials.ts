@@ -6,6 +6,7 @@
 
 import { extractCredential } from "./connectors/index.js";
 import type { ConnectorCredential, CredentialSource } from "./connectors/types.js";
+import { clearKeyedProviders, keyedProvider } from "./keyed-providers.js";
 
 export interface ResolvedCredential {
   provider: string;
@@ -25,6 +26,16 @@ interface FixedCredential {
 
 const fixedByProvider = new Map<string, FixedCredential>();
 const sourceByProvider = new Map<string, CredentialSource>();
+
+/** Variable a hand-entered provider's key travels under, only inside its own requests. */
+export const KEYED_API_KEY = "KOU_KEYED_API_KEY";
+
+function fixedCredential(provider: string): FixedCredential | undefined {
+  const keyed = keyedProvider(provider);
+  if (keyed === undefined) return fixedByProvider.get(provider);
+  if (keyed.apiKey === "") return undefined;
+  return { apiKey: keyed.apiKey, apiKeyEnv: KEYED_API_KEY, baseURL: keyed.baseURL, env: { [KEYED_API_KEY]: keyed.apiKey } };
+}
 
 /** Stores a provider credential for this run. A synchronized credential keeps only its source. */
 export function registerCredential(
@@ -64,14 +75,14 @@ export function hasCredentialSource(provider: string): boolean {
 }
 
 export function hasCredential(provider: string): boolean {
-  return sourceByProvider.has(provider) || fixedByProvider.has(provider);
+  return sourceByProvider.has(provider) || fixedCredential(provider) !== undefined;
 }
 
 /** The variables of a manually entered credential, or of the environment when none is registered.
  *  A synchronized source never falls back to a copy here. */
 export function credentialEnv(provider: string): Record<string, string> {
   if (sourceByProvider.has(provider)) return {};
-  return fixedByProvider.get(provider)?.env ?? {};
+  return fixedCredential(provider)?.env ?? {};
 }
 
 export async function resolveCredential(provider: string): Promise<ResolvedCredential | undefined> {
@@ -91,7 +102,7 @@ export async function resolveCredential(provider: string): Promise<ResolvedCrede
       synchronized: true,
     };
   }
-  const fixed = fixedByProvider.get(provider);
+  const fixed = fixedCredential(provider);
   if (fixed === undefined) return undefined;
   return {
     provider,
@@ -109,6 +120,7 @@ export function registeredProviders(): string[] {
 
 /** Tests only: the registry is module-level and must not leak between cases. */
 export function clearCredentials(): void {
+  clearKeyedProviders();
   fixedByProvider.clear();
   sourceByProvider.clear();
 }

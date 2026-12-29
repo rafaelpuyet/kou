@@ -12,6 +12,7 @@ import { seedDefaultRoutineJobs } from "../routine/store.js";
 import { Policy, policyOptionsFromConfig } from "../tools/policy.js";
 import { GoogleService } from "../integrations/google.js";
 import { pruneRemovedConnectorEntries } from "../llm/connectors/index.js";
+import { takeKeyedProvidersFromEnv } from "../llm/keyed-providers.js";
 import { restoreAccounts } from "./models/accounts.js";
 import { createAppState } from "./app-state.js";
 import type { AppState } from "./app-state.js";
@@ -32,6 +33,7 @@ export interface AppBase {
 }
 
 export async function bootstrapApp(): Promise<AppBase> {
+  takeKeyedProvidersFromEnv(process.env);
   const config = loadConfig();
   // Apply the user's timezone BEFORE anything reads local time: cron schedules
   // (`setHours`), `date`, and the runtime block all follow this single standard.
