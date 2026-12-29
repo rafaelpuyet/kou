@@ -47,7 +47,6 @@ export function MessageBubble(props: MessageBubbleProps) {
   const visuals = item.attachments.filter((attachment) => !files.includes(attachment));
   const transcript =
     item.kind === "user" &&
-    !visuals.length &&
     (upload?.voiceDuration !== undefined ||
       (upload && mediaKind(upload.mime, upload.name) === "audio") ||
       files.some((file) => mediaKind(file.mime, file.name) === "audio"));
@@ -58,6 +57,7 @@ export function MessageBubble(props: MessageBubbleProps) {
     parts.push({
       ...item,
       attachments: visuals,
+      text: transcript ? "" : item.text,
       ...(item.kind === "user" && standaloneUpload ? { localUpload: null } : {}),
     });
   }
