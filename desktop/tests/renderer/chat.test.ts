@@ -56,6 +56,23 @@ describe("chat timeline rows", () => {
     expect(byKey.get("e-5")).toMatchObject({ joinedTop: true, joinedBottom: false });
   });
 
+  it("says the time once per run, until the other side answers, a pause or a call", () => {
+    const at = new Date(2026, 0, 10, 10, 0).getTime();
+    const minute = 60_000;
+    const items: TimelineItem[] = [
+      user("e-1", "one", at),
+      user("e-2", "two", at + minute),
+      assistant("e-3", "looking", at + 2 * minute),
+      { kind: "tool", key: "e-4", id: 4, tool: "browser", detail: "", at: at + 2 * minute },
+      assistant("e-5", "found it", at + 3 * minute),
+      assistant("e-6", "one more thing", at + 30 * minute),
+      { kind: "call", key: "e-7", id: 7, at: at + 31 * minute } as TimelineItem,
+      assistant("e-8", "after the call", at + 32 * minute),
+    ];
+    const ends = buildTimelineRows(items).flatMap((row) => (row.type === "item" && row.endsRun ? [row.key] : []));
+    expect(ends.filter((key) => key !== "e-4" && key !== "e-7")).toEqual(["e-2", "e-5", "e-6", "e-8"]);
+  });
+
   it("breaks grouping across different senders and non-message items", () => {
     const at = new Date(2026, 0, 10, 10, 0).getTime();
     const items: TimelineItem[] = [

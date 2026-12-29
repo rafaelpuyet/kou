@@ -23,6 +23,8 @@ interface MessageBubbleProps {
   activeId: string;
   sessionId: string;
   side: "own" | "other";
+  /** False inside a run of messages, whose last one says the time. */
+  showTime?: boolean;
   searchQuery: string;
   onOpenImage: OpenImageHandler;
   quoted?: { key: string; author: "user" | "other"; preview: string } | null;
@@ -98,6 +100,7 @@ function MessagePart({
   activeId,
   sessionId,
   side,
+  showTime = true,
   searchQuery,
   onOpenImage,
   quoted = null,
@@ -146,6 +149,7 @@ function MessagePart({
 
   const reaction = reactionOf(item);
   const clock = formatClock(item.at, locale);
+  const clockShown = clock !== "" && last && showTime;
   const taskDue = (due: string): string => formatDueDate(due, locale);
   const rich = Boolean(assistant && isRichText(normalizeMarkdown(assistant.text)));
   const highlightPlain =
@@ -297,15 +301,10 @@ function MessagePart({
         </div>
       )}
 
-      {last && (clock || statusLabel) && (
+      {(clockShown || (last && statusLabel)) && (
         <div className="bubble-meta">
           {statusLabel && <span className="bubble-status">{statusLabel}</span>}
-          {clock && <span className="bubble-clock">{clock}</span>}
-          {isUser && !pending && !failed && (
-            <span className="bubble-tick" aria-hidden="true">
-              <Icon name="checkDouble" size={13} />
-            </span>
-          )}
+          {clockShown && <span className="bubble-clock">{clock}</span>}
         </div>
       )}
 
@@ -315,8 +314,9 @@ function MessagePart({
         </span>
       )}
 
-      {(copyValue || onReply) && (
+      {(copyValue || onReply || (clock && !clockShown)) && (
         <div className={`bubble-actions${showActions ? " is-visible" : ""}`}>
+          {clock && !clockShown && <span className="bubble-actions-clock">{clock}</span>}
           {onReply && (
             <button
               type="button"

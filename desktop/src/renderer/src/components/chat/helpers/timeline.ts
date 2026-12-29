@@ -17,6 +17,8 @@ export interface TimelineItemRow {
   item: TimelineItem;
   joinedTop: boolean;
   joinedBottom: boolean;
+  /** The last message of a run by the same author: the one that says the time for all of them. */
+  endsRun: boolean;
 }
 
 export type TimelineRow = TimelineDayRow | TimelineItemRow;
@@ -92,6 +94,19 @@ export function currentItems(items: TimelineItem[]): TimelineItem[] {
   return items.filter((item) => item === last || (item.kind !== "error" && !isOutage(item)));
 }
 
+/** A pause this long starts another run, with its own time. */
+const RUN_GAP_MS = 5 * 60_000;
+
+/** The steps and cards between two messages do not end the run; a call or another day does. */
+function continuesRun(item: TimelineItem, rows: TimelineRow[], from: number): boolean {
+  for (const row of rows.slice(from)) {
+    if (row.type !== "item" || row.item.kind === "call") return false;
+    const side = bubbleSide(row.item);
+    if (side) return side === bubbleSide(item) && row.item.at > 0 && row.item.at - item.at < RUN_GAP_MS;
+  }
+  return false;
+}
+
 export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
   const rows: TimelineRow[] = [];
   let lastDay: string | null = null;
@@ -103,7 +118,7 @@ export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
         rows.push({ type: "day", key: `day-${key}`, at: item.at });
       }
     }
-    rows.push({ type: "item", key: item.key, item, joinedTop: false, joinedBottom: false });
+    rows.push({ type: "item", key: item.key, item, joinedTop: false, joinedBottom: false, endsRun: true });
   }
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
@@ -112,18 +127,20 @@ export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
     if (!side) continue;
     const prev = rows[index - 1];
     const next = rows[index + 1];
-    const sameDay = (other: TimelineRow | undefined) =>
+    const isNear = (other: TimelineRow | undefined) =>
       Boolean(
         other &&
           other.type === "item" &&
           other.item.at > 0 &&
           row.item.at > 0 &&
+          Math.abs(other.item.at - row.item.at) < RUN_GAP_MS &&
           dayKey(other.item.at) === dayKey(row.item.at),
       );
     row.joinedTop =
-      Boolean(prev && prev.type === "item" && bubbleSide(prev.item) === side) && sameDay(prev);
+      Boolean(prev && prev.type === "item" && bubbleSide(prev.item) === side) && isNear(prev);
     row.joinedBottom =
-      Boolean(next && next.type === "item" && bubbleSide(next.item) === side) && sameDay(next);
+      Boolean(next && next.type === "item" && bubbleSide(next.item) === side) && isNear(next);
+    row.endsRun = !continuesRun(row.item, rows, index + 1);
   }
   return rows;
 }

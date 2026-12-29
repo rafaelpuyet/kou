@@ -120,6 +120,7 @@ interface TimelineItemViewProps {
   activeId: string;
   sessionId: string;
   side: "own" | "other" | null;
+  showTime?: boolean;
   searchQuery: string;
   onOpenImage: OpenImageHandler;
   quoted?: { key: string; author: "user" | "other"; preview: string } | null;
@@ -133,6 +134,7 @@ export function TimelineItemView({
   activeId,
   sessionId,
   side,
+  showTime,
   searchQuery,
   onOpenImage,
   quoted = null,
@@ -154,6 +156,7 @@ export function TimelineItemView({
           activeId={activeId}
           sessionId={sessionId}
           side="own"
+          showTime={showTime}
           searchQuery={searchQuery}
           onOpenImage={onOpenImage}
           quoted={quoted}
@@ -170,6 +173,7 @@ export function TimelineItemView({
           activeId={activeId}
           sessionId={sessionId}
           side={side ?? "other"}
+          showTime={showTime}
           searchQuery={searchQuery}
           onOpenImage={onOpenImage}
           quoted={quoted}

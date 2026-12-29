@@ -168,7 +168,7 @@ it("ignores a stale task list failure after reconnecting and finishing a newer l
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("groups tasks by session, opens one to read it and attaches it only on request", async () => {
+it("shows every task by session or only those of a chat, reads one apart and attaches it only on request", async () => {
   todos.mockResolvedValue([
     { id: "t-1", title: "Plan", due: null, description: "Review the **budget**", sessionId: "s-2" },
     { id: "t-2", title: "Legacy", due: null, description: null, sessionId: null },
@@ -190,6 +190,11 @@ it("groups tasks by session, opens one to read it and attaches it only on reques
   });
   const onPick = vi.fn();
   const onClose = vi.fn();
+  const picker = render(<TaskPicker activeId="inst" sessionId="s-1" onClose={onClose} onPick={onPick} />);
+  await screen.findByText("Legacy");
+  expect(screen.getByRole("heading", { name: "Tasks in this chat" })).toBeTruthy();
+  expect(screen.queryByText("Plan")).toBeNull();
+  picker.unmount();
   render(<TaskPicker activeId="inst" onClose={onClose} onPick={onPick} />);
   await screen.findByText("Plan");
   const sections = Array.from(document.querySelectorAll(".routine-group"));
@@ -202,6 +207,11 @@ it("groups tasks by session, opens one to read it and attaches it only on reques
   fireEvent.click(screen.getByText("Plan"));
   expect(onPick).not.toHaveBeenCalled();
   expect(document.querySelector(".task-detail strong")?.textContent).toBe("budget");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(document.activeElement?.textContent).toContain("Plan");
+  fireEvent.click(screen.getByText("Plan"));
   fireEvent.click(screen.getByRole("button", { name: "Use in the chat" }));
   expect(onPick).toHaveBeenCalledWith({
     id: "t-1",

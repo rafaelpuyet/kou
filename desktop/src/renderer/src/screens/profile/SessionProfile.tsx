@@ -130,7 +130,7 @@ function SessionDetails({ instanceId, session, only, offline }: { instanceId: st
             <strong>{t("chat.menuRoutines")}</strong>
             <span>{routineSummary()}</span>
           </button>
-          <button type="button" className="session-shortcut" onClick={() => setView("tasks")}>
+          <button type="button" className="session-shortcut" onClick={() => setView("chat-tasks")}>
             <Icon name="task" size={18} />
             <strong>{t("chat.menuTasks")}</strong>
             <span>{taskSummary()}</span>

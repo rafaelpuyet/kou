@@ -14,11 +14,21 @@ import { ErrorState } from "../ErrorState";
 
 interface TaskPickerProps {
   activeId: string;
+  /** The chat whose tasks are shown; without it, those of every session. */
+  sessionId?: string | null;
   onClose: () => void;
   onPick: (todo: TodoSummary) => void;
 }
 
 const EMPTY_SESSIONS: Session[] = [];
+
+const focusNow = (element: HTMLElement | null) => element?.focus();
+
+/** The first line with words, without its Markdown marks. */
+function firstLine(text: string): string {
+  const lines = text.split("\n").map((line) => line.replace(/^\s*(#+|[-*+>]|\d+[.)])\s+/, "").replace(/\*\*|__|`/g, "").trim());
+  return lines.find((line) => /[\p{L}\p{N}]/u.test(line)) ?? "";
+}
 
 function dueTime(due: string | null): number {
   return parseDueDate(due) ?? Number.POSITIVE_INFINITY;
@@ -32,7 +42,7 @@ function sessionLabel(id: string | null, sessions: Session[], fallback: string):
   return (id ? sessions.find((session) => session.id === id)?.name : undefined) ?? fallback;
 }
 
-export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
+export function TaskPicker({ activeId, sessionId = null, onClose, onPick }: TaskPickerProps) {
   const { t, locale } = useI18n();
   const status = useSessionsStore((state) => state.byInstance[activeId]?.status);
   const sessions = useSessionsStore((state) =>
@@ -45,6 +55,7 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
   const error = offline || Boolean(failed);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const lastOpened = useRef<string | null>(null);
   const startOfToday = new Date().setHours(0, 0, 0, 0);
   const requestRef = useRef(0);
   const emblemFor = useEmblems();
@@ -73,14 +84,22 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (openId) setOpenId(null);
+      else onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onClose, openId]);
+
+  const shown = useMemo(
+    () => (sessionId ? todos.filter((todo) => sessionOf(todo, defaultSessionId) === sessionId) : todos),
+    [todos, sessionId, defaultSessionId],
+  );
+  const opened = shown.find((todo) => todo.id === openId);
 
   const filtered = useMemo(() => {
-    const sorted = [...todos].sort((a, b) => {
+    const sorted = [...shown].sort((a, b) => {
       const da = dueTime(a.due);
       const db = dueTime(b.due);
       if (da !== db) {
@@ -93,10 +112,10 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
     const needle = normalizeSearch(query.trim());
     if (!needle) return sorted;
     return sorted.filter((todo) => {
-      const label = sessionLabel(sessionOf(todo, defaultSessionId), sessions, "");
+      const label = sessionId ? "" : sessionLabel(sessionOf(todo, defaultSessionId), sessions, "");
       return normalizeSearch(`${todo.title} ${todo.description ?? ""} ${label}`).includes(needle);
     });
-  }, [todos, query, defaultSessionId, sessions]);
+  }, [shown, query, sessionId, defaultSessionId, sessions]);
 
   const groups = useMemo(() => {
     const order = new Map(sessions.map((session, index) => [session.id, index]));
@@ -139,11 +158,49 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
     return at === null ? undefined : formatRelative(at, locale);
   };
 
+  if (opened) {
+    const due = parseDueDate(opened.due);
+    const when = dueLabel(opened.due);
+    const near = due === null ? "" : due === startOfToday ? t("chat.today") : formatRelative(due, locale, startOfToday);
+    return (
+      <div className="screen tasks-screen">
+        <div className="profile-bar">
+          <button type="button" className="btn btn-ghost" aria-keyshortcuts="Escape" onClick={() => setOpenId(null)}>
+            <Icon name="arrowLeft" size={20} />
+            {t("common.back")}
+          </button>
+        </div>
+        <article className="task-detail">
+          <h1 ref={focusNow} tabIndex={-1}>{opened.title}</h1>
+          <p className={due !== null && due < startOfToday ? "task-detail-due late" : "task-detail-due"}>
+            {when ? t("chat.taskDue", { date: near && near !== when ? `${when} · ${near}` : when }) : t("chat.taskNoDate")}
+          </p>
+          {opened.description ? (
+            <Markdown text={opened.description} />
+          ) : (
+            <p className="task-detail-empty">{t("chat.taskNoDetail")}</p>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              onPick(opened);
+              onClose();
+            }}
+          >
+            <Icon name="chat" size={18} />
+            {t("chat.taskUse")}
+          </button>
+        </article>
+      </div>
+    );
+  }
+
   return (
     <div className="screen tasks-screen">
       <div className="routines-body tasks-body">
         <div className="agenda-toolbar">
-          <h1 className="screen-title">{t("chat.tasks")}</h1>
+          <h1 className="screen-title">{t(sessionId ? "chat.sessionTasks" : "chat.tasks")}</h1>
           <div className="routines-search">
             <Icon name="search" size={16} className="routines-search-icon" />
             <input
@@ -179,10 +236,10 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
             onRetry={() => void load()}
           />
         )}
-        {!loading && !error && todos.length === 0 && (
+        {!loading && !error && shown.length === 0 && (
           <div className="routines-state">
             <Icon name="task" size={40} />
-            <h2>{t("chat.noTasks")}</h2>
+            <h2>{t(sessionId ? "chat.noSessionTasks" : "chat.noTasks")}</h2>
             <p>{t("chat.taskHint")}</p>
             <button type="button" className="btn btn-primary" onClick={onClose}>
               <Icon name="chat" size={16} />
@@ -190,7 +247,7 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
             </button>
           </div>
         )}
-        {!loading && !error && todos.length > 0 && groups.length === 0 && (
+        {!loading && !error && shown.length > 0 && groups.length === 0 && (
           <div className="routines-state">
             <Icon name="search" size={28} />
             <p>{t("chat.searchNoResults")}</p>
@@ -203,26 +260,28 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
           !error &&
           groups.map((group) => (
             <section className="routine-group" key={group.key}>
-              <h2>
+              {!sessionId && <h2>
                 {group.sessionId && activeId ? (
                   <SessionEmblem mark={emblemFor(chatKey(activeId, group.sessionId))} size={22} />
                 ) : (
                   <Icon name="task" size={20} />
                 )}
                 {group.label}
-              </h2>
+              </h2>}
               <ul className="routines-list tasks-list">
                 {group.items.map((todo) => {
                   const due = dueLabel(todo.due);
-                  const open = openId === todo.id;
                   const late = dueTime(todo.due) < startOfToday;
                   return (
                     <li key={todo.id}>
                       <button
                         type="button"
                         className="task-row"
-                        aria-expanded={open}
-                        onClick={() => setOpenId(open ? null : todo.id)}
+                        ref={lastOpened.current === todo.id ? focusNow : undefined}
+                        onClick={() => {
+                          lastOpened.current = todo.id;
+                          setOpenId(todo.id);
+                        }}
                       >
                         <span className="task-row-title">
                           <HighlightedText text={todo.title} query={query} />
@@ -231,39 +290,19 @@ export function TaskPicker({ activeId, onClose, onPick }: TaskPickerProps) {
                           {due || t("chat.taskNoDate")}
                         </span>
                         <Icon name="chevronRight" size={16} className="task-row-chevron" />
-                        {!open && todo.description && (
+                        {todo.description && (
                           <span className="task-row-desc">
-                            <HighlightedText text={todo.description} query={query} />
+                            <HighlightedText text={firstLine(todo.description)} query={query} />
                           </span>
                         )}
                       </button>
-                      {open && (
-                        <div className="task-detail">
-                          {todo.description ? (
-                            <Markdown text={todo.description} />
-                          ) : (
-                            <p className="task-detail-empty">{t("chat.taskNoDetail")}</p>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-soft"
-                            onClick={() => {
-                              onPick(todo);
-                              onClose();
-                            }}
-                          >
-                            <Icon name="chat" size={18} />
-                            {t("chat.taskUse")}
-                          </button>
-                        </div>
-                      )}
                     </li>
                   );
                 })}
               </ul>
             </section>
           ))}
-        {!loading && !error && todos.length > 0 && <p className="section-hint tasks-hint">{t("chat.taskHint")}</p>}
+        {!loading && !error && shown.length > 0 && <p className="section-hint tasks-hint">{t("chat.taskHint")}</p>}
       </div>
     </div>
   );

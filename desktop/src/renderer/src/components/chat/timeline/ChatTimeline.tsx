@@ -222,6 +222,7 @@ export const ChatTimeline = forwardRef<ChatTimelineHandle, ChatTimelineProps>(fu
                         activeId={activeId}
                         sessionId={sessionId}
                         side={side}
+                        showTime={row.endsRun}
                         searchQuery={hasQuery ? searchQuery : ""}
                         onOpenImage={onOpenImage}
                         quoted={quoted}
