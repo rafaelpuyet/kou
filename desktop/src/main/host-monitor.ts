@@ -5,6 +5,7 @@ import {
   HEALTH_STEP_MS,
   STABLE_AFTER_MS,
 } from "./host-config";
+import { syncKeyedProviders } from "./host-providers";
 import type { HostRuntime } from "./host-runtime";
 
 export function hostReleaseOwnership(host: HostRuntime): void {
@@ -101,6 +102,7 @@ export function hostScheduleRestart(host: HostRuntime, code: string): void {
 
 export function hostBeginMonitor(host: HostRuntime, token: number): void {
   host.stopMonitor();
+  void syncKeyedProviders(host);
   host.healthTimer = setInterval(() => {
     if (token !== host.run) {
       host.stopMonitor();
@@ -125,6 +127,7 @@ export async function hostCheckHealth(host: HostRuntime, token: number): Promise
     if (token !== host.run || (host.ownsProcess && !host.child)) return;
     if (alive) {
       host.supervisor.failures = 0;
+      await syncKeyedProviders(host);
       if (host.startedAt && Date.now() - host.startedAt >= STABLE_AFTER_MS) {
         host.supervisor.attempt = 0;
       }

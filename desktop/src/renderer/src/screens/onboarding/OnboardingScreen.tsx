@@ -13,16 +13,14 @@ import { OnboardingManualStep } from "./OnboardingManualStep";
 import { OnboardingFinishSteps } from "./OnboardingFinishSteps";
 import { OnboardingComposer, OnboardingTalkSteps } from "./OnboardingTalkSteps";
 import { OnboardingDownloads, OnboardingStars } from "./OnboardingProgress";
-import type { ProviderSetup } from "./types";
 
-export function OnboardingScreen({ setup, onClose }: { setup?: ProviderSetup; onClose?: () => void } = {}) {
-  const state = useOnboardingState({ setup });
+export function OnboardingScreen({ onClose: close }: { onClose?: () => void } = {}) {
+  const state = useOnboardingState();
   const talk = useOnboardingTalk(state);
   const a = useOnboardingActionsA({ ...state, ...talk });
   const b = useOnboardingActionsB({ ...state, ...talk, ...a });
   const c = useOnboardingActionsC({ ...state, ...a, ...b });
   const view = useOnboardingView({ ...state, ...talk, ...a });
-  const close = setup ? () => setup.finish(false) : onClose;
   const { firstRun, sent } = talk;
   const { busy, step, t } = state;
   const api = state.pendingRef.current?.api ?? state.localRef.current?.api;

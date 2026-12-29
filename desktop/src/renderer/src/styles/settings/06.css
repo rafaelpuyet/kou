@@ -1,0 +1,209 @@
+/* Providers and profiles */
+
+.models-tabs {
+  gap: 24px;
+}
+
+:is(#settings-providers, #settings-model-profiles) {
+  min-width: 0;
+  outline: none;
+}
+
+.providers {
+  display: grid;
+  gap: var(--air-lg);
+  justify-items: start;
+}
+
+.providers > :is(ul, form, .provider-search, .provider-section, .error-state, .provider-confirm) {
+  width: 100%;
+}
+
+.provider-list,
+.provider-models {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(.provider-list, .provider-models) > li + li {
+  border-top: 1px solid var(--hair);
+}
+
+.provider-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  text-align: left;
+}
+
+.provider-line > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.provider-back {
+  margin-left: calc(-1 * var(--air-md));
+}
+
+.provider-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+:is(.provider-head h3, .provider-title) {
+  margin: 0;
+  outline: none;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.provider-search {
+  position: relative;
+  color: var(--text-3);
+}
+
+.provider-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+}
+
+.provider-search > .input {
+  padding-left: 38px;
+}
+
+.provider-models {
+  max-height: 402px;
+  overflow-y: auto;
+}
+
+.provider-models > li {
+  display: flex;
+  align-items: center;
+  gap: var(--air-sm);
+  min-height: 42px;
+  padding-right: var(--air-sm);
+  font-size: var(--text-ui);
+}
+
+.provider-models small {
+  flex: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.provider-model-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.provider-model-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--air-sm);
+}
+
+:is(.provider-unlink, .provider-confirm) {
+  margin-top: var(--air-md);
+}
+
+.provider-unlink {
+  color: var(--text-2);
+}
+
+.provider-unlink:hover {
+  color: var(--risk);
+}
+
+.provider-section {
+  display: grid;
+  gap: var(--air-sm);
+  justify-items: start;
+  margin-top: var(--air-md);
+}
+
+.provider-section > :is(.option-list, .advanced, .provider-form),
+.provider-form > .field {
+  width: 100%;
+}
+
+.provider-section h4 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-ui);
+  font-weight: 400;
+}
+
+.provider-form {
+  display: grid;
+  gap: var(--air-md);
+  justify-items: start;
+  padding-top: var(--air-sm);
+}
+
+.profiles-no-provider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--air-md);
+  margin: 0;
+}
+
+.target-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--air-md);
+}
+
+/* Every field of a profile sits on the same kind of line, at the same height. */
+.target-pair :is(select, .picker-trigger) {
+  height: 44px;
+}
+
+.target-pair .picker-value {
+  font-weight: 400;
+}
+
+.model-profile-body > .field > .input {
+  padding-inline: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.target-provider {
+  position: relative;
+}
+
+.target-provider > .provider-logo {
+  position: absolute;
+  top: 10px;
+  pointer-events: none;
+}
+
+.target-provider > .provider-logo + .input {
+  padding-left: 34px;
+}
+
+.provider-model-row > .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.target-reasoning {
+  max-width: 260px;
+}
+
+@container (max-width: 560px) {
+  .target-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

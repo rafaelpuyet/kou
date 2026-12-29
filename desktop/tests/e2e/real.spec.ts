@@ -87,32 +87,29 @@ test.describe("real harness", () => {
       await expect(page.locator(".server-state")).toHaveText("Running", { timeout: 30_000 });
 
       await page.locator(".settings-nav-item", { hasText: "Models" }).click();
-      const manage = page.getByRole("button", { name: "Change or add" });
-      await manage.click();
-      const providers = page.getByRole("dialog", { name: "Providers" });
-      await expect(providers.locator('[aria-current="true"]')).toHaveCount(1);
-      await expect(providers.locator(".provider-saved .provider-logo").first()).toHaveCSS("width", "24px");
+      await page.getByRole("tab", { name: "Providers" }).click();
+      const providers = page.locator("#settings-providers");
+      await expect(providers.getByRole("button", { name: /OpenCode Go/ })).toBeVisible();
       await settle(page);
-      await capture(page, "saved-providers");
-      await providers.getByText("Set up a provider manually").click();
+      await capture(page, "providers");
+      await providers.getByRole("button", { name: "Add provider" }).click();
       await providers.getByText("Another provider", { exact: true }).click();
-      await providers.locator("#onboarding-provider-name").fill("Local test");
-      await providers.locator("#onboarding-base-url").fill("http://127.0.0.1:12345/v1");
-      await expect(providers.locator("#onboarding-model")).toBeHidden();
-      await capture(page, "provider-manual");
-      await providers.getByText("Save and use").click();
-      await expect(providers).toBeHidden({ timeout: 60000 });
-      await manage.click();
-      await expect(providers.locator('[aria-current="true"]')).toContainText("Local test");
-      await expect(providers.locator('[aria-current="true"]')).toContainText("127.0.0.1:12345");
+      await providers.locator("#provider-name").fill("Local test");
+      await providers.locator("#provider-address").fill("http://127.0.0.1:12345/v1");
+      await capture(page, "provider-add");
+      await providers.getByRole("button", { name: "Add", exact: true }).click();
+      await providers.getByRole("button", { name: "Save anyway" }).click({ timeout: 60000 });
+      // Applied live: the server keeps running and already lists it.
+      await expect(providers.getByRole("heading", { name: "Local test" })).toBeVisible({ timeout: 60000 });
+      await providers.getByRole("button", { name: "Add a model" }).click();
+      await providers.getByLabel("Add a model").fill("local-model");
+      await providers.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(providers.getByText("Added by you")).toBeVisible({ timeout: 60000 });
       await settle(page);
-      await capture(page, "switch-provider");
-      await providers.getByRole("button", { name: /OpenCode Go.*Use/ }).click();
-      await expect(providers).toBeHidden({ timeout: 60000 });
-      await manage.click();
-      await expect(providers.locator('[aria-current="true"]')).toContainText("OpenCode Go");
-      await page.keyboard.press("Escape");
-      await expect(providers).toBeHidden();
+      await capture(page, "provider-detail");
+      await providers.getByRole("button", { name: "Remove", exact: true }).click();
+      await providers.getByRole("group").getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(providers.getByText("Local test")).toHaveCount(0, { timeout: 60000 });
 
       // Selecting OpenAI-compatible focuses the API key field without scrolling the document and blanking the app.
       await page.locator(".settings-nav-item", { hasText: "Voice" }).click();

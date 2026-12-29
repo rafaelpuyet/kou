@@ -8,6 +8,8 @@ export interface CatalogModel {
   /** Published by the provider, from less to more; absent when it does not say. */
   reasoningLevels?: string[];
   free?: boolean;
+  /** Added by hand because the provider does not publish it. */
+  custom?: boolean;
 }
 
 export interface ModelProvider {
@@ -15,6 +17,10 @@ export interface ModelProvider {
   baseURL: string;
   models: CatalogModel[];
   decisionModels?: string[];
+  /** Absent on older servers. */
+  origin?: "account" | "key" | "config";
+  /** The name the person gave it. */
+  label?: string;
 }
 
 export interface ModelCatalog {
@@ -112,6 +118,7 @@ export function parseCatalogModel(raw: unknown): CatalogModel {
     images: json.images === true,
     reasoning: typeof json.reasoning === "boolean" ? json.reasoning : null,
     free: json.free === true,
+    ...(json.custom === true ? { custom: true } : {}),
     ...(levels.length > 0 ? { reasoningLevels: levels } : {}),
   };
 }
@@ -120,7 +127,7 @@ export function parseModelCatalog(raw: unknown): ModelCatalog {
   const json = asObject(raw);
   const providers = list(json.providers)
     .map((item) => asObject(item))
-    .map((item) => ({
+    .map((item): ModelProvider => ({
       name: str(item.name),
       baseURL: str(item.baseURL),
       models: list(item.models)
@@ -129,8 +136,10 @@ export function parseModelCatalog(raw: unknown): ModelCatalog {
       decisionModels: list(item.decisionModels).filter(
         (id): id is string => typeof id === "string" && id.trim() !== "",
       ),
+      ...(item.origin === "account" || item.origin === "key" || item.origin === "config" ? { origin: item.origin } : {}),
+      ...(str(item.label) ? { label: str(item.label) } : {}),
     }))
-    .filter((provider) => provider.name.length > 0 && (provider.models.length > 0 || provider.decisionModels.length > 0));
+    .filter((provider) => provider.name.length > 0);
   const current = asObject(json.current);
   return {
     providers,

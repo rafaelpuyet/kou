@@ -15,6 +15,16 @@ export class KouApiIntegrations extends KouApiDictation {
     if (!response.ok) await this.fail(response);
   }
 
+  async addCustomModel(provider: string, model: string): Promise<void> {
+    const response = await this.request("POST", "/providers/custom-models", { json: { provider, model } });
+    if (!response.ok) await this.fail(response);
+  }
+
+  async removeCustomModel(provider: string, model: string): Promise<void> {
+    const response = await this.request("DELETE", "/providers/custom-models", { json: { provider, model } });
+    if (!response.ok) await this.fail(response);
+  }
+
   async connectors(detect = false): Promise<ConnectorReport[]> {
     const response = await this.request("GET", "/connectors", { query: detect ? { detect: "1" } : undefined });
     if (response.status === 404) return [];

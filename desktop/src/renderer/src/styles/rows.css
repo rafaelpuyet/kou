@@ -3,13 +3,13 @@
   width: 100%;
 }
 
-:is(.routine-head, .task-row, .session-link, .permission-card-toggle, .model-profile-toggle, .mcp-details > .mcp-summary):hover :is(.routine-title, .task-row-title, strong, .model-profile-name, .mcp-name, .routine-chevron, .mcp-chevron),
-:is(.task-row, .session-link, .model-profile-toggle):hover > svg:last-child,
+:is(.routine-head, .task-row, .session-link, .permission-card-toggle, :is(.model-profile-toggle, .provider-line), .mcp-details > .mcp-summary):hover :is(.routine-title, .task-row-title, strong, .model-profile-name, .mcp-name, .routine-chevron, .mcp-chevron),
+:is(.task-row, .session-link, :is(.model-profile-toggle, .provider-line)):hover > svg:last-child,
 #settings-permissions .permission-card-toggle:hover :is(.settings-switch-label, svg) {
   color: var(--accent);
 }
 
-:is(.routine-head, .task-row, .session-link, .permission-card-toggle, .model-profile-toggle, .mcp-details > .mcp-summary):focus-visible {
+:is(.routine-head, .task-row, .session-link, .permission-card-toggle, :is(.model-profile-toggle, .provider-line), .mcp-details > .mcp-summary):focus-visible {
   border-radius: var(--radius-sm);
   outline: 2px solid var(--accent);
   outline-offset: 2px;

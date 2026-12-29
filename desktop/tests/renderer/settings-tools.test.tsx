@@ -100,6 +100,11 @@ function baseMocks() {
         baseURL: "https://example.test/v1",
         models: [{ id: "main/model", context: 128000, images: false, reasoning: true, reasoningLevels: ["low", "max"] }],
       },
+      {
+        name: "openai",
+        baseURL: "https://example.test/v1",
+        models: ["gpt-5", "gpt-5-mini"].map((id) => ({ id: `openai/${id}`, context: null, images: false, reasoning: true, reasoningLevels: ["low", "high"] })),
+      },
     ],
     levels: ["low", "medium", "high"],
     currentModel: "main/model",
@@ -301,21 +306,20 @@ it("adds, saves and removes model profiles from the unified models section", asy
   fireEvent.click(within(section).getByRole("button", { name: "Create profile" }));
   const added = section.querySelectorAll(".model-profile-row")[1] as HTMLElement;
   fireEvent.change(within(added).getByLabelText("Name"), { target: { value: "deep" } });
-  fireEvent.click(within(added).getByRole("button", { name: "Primary" }));
-  fireEvent.change(within(added).getByLabelText("Search or type a model"), {
-    target: { value: "openai/gpt-5" },
-  });
-  fireEvent.click(within(added).getByRole("option", { name: 'Use "openai/gpt-5"' }));
-  fireEvent.change(within(added).getByLabelText("Reasoning"), { target: { value: "high" } });
+  const primary = within(added).getByRole("group", { name: "Main model" });
+  fireEvent.change(within(primary).getByLabelText("Provider"), { target: { value: "openai" } });
+  fireEvent.click(within(primary).getByRole("button", { name: /Choose a model/ }));
+  fireEvent.click(within(primary).getByRole("option", { name: "gpt-5" }));
+  fireEvent.change(within(primary).getByLabelText("Reasoning"), { target: { value: "high" } });
   fireEvent.click(within(added).getByRole("button", { name: "Add fallback" }));
-  fireEvent.click(within(added).getByRole("button", { name: "Fallback" }));
-  fireEvent.change(within(added).getByLabelText("Search or type a model"), {
-    target: { value: "openai/gpt-5-mini" },
-  });
-  fireEvent.click(within(added).getByRole("option", { name: 'Use "openai/gpt-5-mini"' }));
+  const fallback = within(added).getByRole("group", { name: "Fallback model" });
+  fireEvent.change(within(fallback).getByLabelText("Provider"), { target: { value: "openai" } });
+  fireEvent.click(within(fallback).getByRole("button", { name: /Choose a model/ }));
+  expect(within(fallback).queryByRole("option", { name: "gpt-5" })).toBeNull();
+  fireEvent.click(within(fallback).getByRole("option", { name: "gpt-5-mini" }));
   expect(within(section).getByText("Unsaved changes")).toBeTruthy();
   expect(document.querySelector(".settings-nav-item.is-active .settings-pending")).toBeTruthy();
-  fireEvent.click(within(section).getByRole("button", { name: "Save profiles" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(api.setModelProfiles).toHaveBeenCalledWith([
       {
@@ -338,11 +342,11 @@ it("adds, saves and removes model profiles from the unified models section", asy
   );
   await waitFor(() =>
     expect(
-      (within(section).getByRole("button", { name: "Save profiles" }) as HTMLButtonElement).disabled,
+      (within(section).getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
     ).toBe(true),
   );
   fireEvent.click(await within(section).findByRole("button", { name: "Remove deep" }));
-  fireEvent.click(within(section).getByRole("button", { name: "Save profiles" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(api.setModelProfiles).toHaveBeenLastCalledWith([
       {
@@ -383,7 +387,7 @@ it("shows the server error when a model profile is in use", async () => {
     return node as HTMLElement;
   })) as HTMLElement;
   fireEvent.click(await within(section).findByRole("button", { name: "Remove deep" }));
-  fireEvent.click(within(section).getByRole("button", { name: "Save profiles" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Save changes" }));
   expect(
     await within(section).findByText('model profile "deep" is in use by a session or routine'),
   ).toBeTruthy();

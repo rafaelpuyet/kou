@@ -1,12 +1,7 @@
 // biome-ignore-all lint/correctness/noUnusedPrivateClassMembers: host helpers operate on controller state through HostRuntime.
 import type { ChildProcess } from "node:child_process";
 import { join } from "node:path";
-import type {
-  HostConfig,
-  HostState,
-  HostStatus,
-  ProviderSummary,
-} from "../shared/types";
+import type { HostConfig, HostState, HostStatus } from "../shared/types";
 import { loadHostConfig, type HostConfigRuntime } from "./host-config";
 import {
   childEnvironment as buildChildEnvironment,
@@ -36,24 +31,21 @@ import {
   hostStart,
   hostStop,
 } from "./host-process";
+import { hostAddProvider, hostForgetProvider } from "./host-providers";
 import type { HostRuntime, Launch, Supervisor } from "./host-runtime";
 import {
-  hostClearActiveProvider,
   hostDataPath,
   hostGetConfig,
   hostHealthy,
   hostMcpDataDir,
   hostNotify,
   hostOnOutput,
-  hostProviders,
   hostReadFiles,
   hostRemember,
-  hostRemoveProvider,
   hostSaveConfig,
   hostSetEnabled,
   hostSetState,
   hostStatus,
-  hostSwitchProvider,
   hostWaitForPairCode,
 } from "./host-state";
 
@@ -91,6 +83,8 @@ export class HostController {
   private supervisor: Supervisor = { failures: 0, attempt: 0, restarts: 0 };
   private savedProviders: HostConfig[] = [];
   private config: HostConfig | null = null;
+  private readonly forgottenKeys = new Set<string>();
+  private syncedRun = "";
   private quitting = false;
 
   constructor(options: {
@@ -173,29 +167,17 @@ export class HostController {
     return hostSetEnabled(rt(this), enabled);
   }
 
-  providers(): ProviderSummary[] {
-    return hostProviders(rt(this));
-  }
-
-  async switchProvider(
-    next: HostConfig | number,
-    current: Pick<HostConfig, "model" | "fallback">,
-  ): Promise<ProviderSummary> {
-    return hostSwitchProvider(rt(this), next, current);
-  }
-
   async saveConfig(config: HostConfig): Promise<void> {
     return hostSaveConfig(rt(this), config);
   }
 
-  /** Removes a saved provider from kou: its connector files are not touched. */
-  async removeProvider(slot: number): Promise<void> {
-    return hostRemoveProvider(rt(this), slot);
+  /** Adds a provider with its own key, live, and returns the id profiles use for it. */
+  async addProvider(input: unknown): Promise<string> {
+    return hostAddProvider(rt(this), input);
   }
 
-  /** Leaves the local server with no provider configured; another one is not picked automatically. */
-  async clearActiveProvider(): Promise<void> {
-    return hostClearActiveProvider(rt(this));
+  async forgetProvider(provider: unknown): Promise<void> {
+    return hostForgetProvider(rt(this), provider);
   }
 
   async start(): Promise<HostStatus> {

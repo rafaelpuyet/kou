@@ -1,12 +1,10 @@
 import { useInstanceProfile } from "./useInstanceProfile";
-import { ProviderManager } from "../OnboardingScreen";
 import { Icon } from "../../components/Icon";
 import { KouAvatar } from "../../components/KouAvatar";
-import { ProviderLogo } from "../../components/ProviderLogo";
-import { providerLabel } from "../../components/screens/helpers";
 import { ProfileBar } from "./ProfileBar";
 import { ProfileDevices } from "./ProfileDevices";
 import { ProfileInventory } from "./ProfileInventory";
+import { ProfileProviders } from "./ProfileProviders";
 
 export function InstanceProfile() {
   const {
@@ -15,20 +13,15 @@ export function InstanceProfile() {
     cancelButton,
     cancelRename,
     confirmUnlink,
-    defaultProfile,
     editing,
-    loadError,
-    loading,
     nameDraft,
     nameInput,
     offline,
-    providerName,
     renameError,
     renaming,
     saveName,
     setEditing,
     setNameDraft,
-    setReloadKey,
     setRenameError,
     setUnlinkId,
     status,
@@ -132,66 +125,24 @@ export function InstanceProfile() {
               </section>
             )}
 
-            {loadError ? (
-              <div className="error-text" role="alert">
-                <span>{t("profile.loadFailed")}</span>
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => setReloadKey((key) => key + 1)}
-                >
-                  {t("common.retry")}
-                </button>
-              </div>
-            ) : null}
-
-            {loading ? (
-              <div className="profile-loading" role="status" aria-live="polite">
-                <span className="spinner" aria-hidden="true" />
-                <span>{t("common.loading")}</span>
-              </div>
-            ) : (
-              <>
-                <>
-                  {defaultProfile && (defaultProfile.primary.provider || activeInstance.mode === "local") ? (
-                    <section className="profile-section identity-agent">
-                      <h2 className="section-title">{t("profile.provider")}</h2>
-                        <div className="identity-provider">
-                          <ProviderLogo
-                            provider={defaultProfile.primary.provider}
-                            label={defaultProfile.primary.provider}
-                            size={40}
-                          />
-                          <div>
-                            <strong>{providerLabel({ provider: defaultProfile.primary.provider, name: providerName ?? "" })}</strong>
-                          </div>
-                          {activeInstance.mode === "local" && (
-                            <ProviderManager id={activeInstance.id} refresh={() => setReloadKey((key) => key + 1)} />
-                          )}
-                        </div>
-                    </section>
-                  ) : null}
-
-                  <ProfileInventory activeId={activeInstance.id} />
-                </>
-                <ProfileDevices
-                  activeId={activeInstance.id}
-                  local={activeInstance.mode === "local"}
-                  offline={offline}
-                />
-                {activeInstance.mode === "remote" && <section className="profile-danger-row">
-                  <button
-                    type="button"
-                    ref={unlinkButton}
-                    className="btn btn-ghost"
-                    onClick={() => setUnlinkId(activeId)}
-                  >
-                    <Icon name="trash" size={16} />
-                    {t("profile.unlink")}
-                  </button>
-                </section>}
-              </>
-            )}
+            <ProfileProviders activeId={activeInstance.id} />
+            <ProfileInventory activeId={activeInstance.id} />
+            <ProfileDevices
+              activeId={activeInstance.id}
+              local={activeInstance.mode === "local"}
+              offline={offline}
+            />
+            {activeInstance.mode === "remote" && <section className="profile-danger-row">
+              <button
+                type="button"
+                ref={unlinkButton}
+                className="btn btn-ghost"
+                onClick={() => setUnlinkId(activeId)}
+              >
+                <Icon name="trash" size={16} />
+                {t("profile.unlink")}
+              </button>
+            </section>}
           </>
         )}
       </div>

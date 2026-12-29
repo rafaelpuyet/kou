@@ -8,7 +8,7 @@ import { updateDefaultModelProfile } from "../../lib/modelProfiles";
 import { waitForHostRunning } from "./types";
 
 export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA & OnboardingActionsB) {
-  const { activate, busy, catalog, fallback, fallbackReasoning, fetchManualModels, keyOptional, localRef, manualApiKey, manualFound, manualBaseUrl, manualModel, manualName, manualProvider, openLocalSession, primary, reasoning, setBusy, setError, setup, sources, t } = ctx;
+  const { busy, catalog, fallback, fallbackReasoning, fetchManualModels, keyOptional, localRef, manualApiKey, manualFound, manualBaseUrl, manualModel, manualName, manualProvider, openLocalSession, primary, reasoning, setBusy, setError, sources, t } = ctx;
   async function applyHostConfig(
     config: HostConfig,
     from: "models" | "manual",
@@ -20,7 +20,6 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
       setError(t("onboarding.localFailed"));
       return false;
     }
-    if (setup) return activate(config);
     try {
       await kou.host.saveConfig(config);
       let status = await kou.host.status();
@@ -69,7 +68,7 @@ export function useOnboardingActionsC(ctx: OnboardingState & OnboardingActionsA 
     setBusy(true);
     setError(null);
     // A provider set up by hand before a restart keeps its address and key.
-    const saved = !setup && sources.length === 0 ? await getBridge()?.host.config() : null;
+    const saved = sources.length === 0 ? await getBridge()?.host.config() : null;
     const provider = modelValue ? providerOfModel(modelValue, saved?.provider || "oc-go") : connectorOf(sources[0]!, "");
     const primarySource = sources.find((source) => connectorOf(source, "") === provider) ?? sources[0] ?? "";
     const config: HostConfig = {

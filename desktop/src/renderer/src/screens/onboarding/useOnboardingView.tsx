@@ -1,15 +1,11 @@
-import type { ConnectorReport } from "../../api/models";
 import { Icon } from "../../components/Icon";
-import { ProviderLogo } from "../../components/ProviderLogo";
-import { OptionRow } from "../../components/screens/OptionRow";
-import { connectorStateText } from "../../components/screens/helpers";
 import { useEffect } from "react";
 import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
 
 export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { page, busy, catalog, error, finishOnboarding, firstRun, manualFrom, manualProvider, onboardingTarget, pendingRef, reports, selected, sessionFrom, setError, setStep, setup, startLocal, step, t, testError, toggleReport } = ctx;
+  const { page, busy, catalog, error, finishOnboarding, firstRun, manualFrom, manualProvider, onboardingTarget, pendingRef, sessionFrom, setError, setStep, startLocal, step, t, testError } = ctx;
   function goBack() {
     if (busy) return;
     setError(null);
@@ -74,42 +70,19 @@ export function useOnboardingView(ctx: OnboardingState & OnboardingTalk & Onboar
       page.current?.querySelector("[role=alert]")?.scrollIntoView?.({ block: "nearest" });
   }, [error]);
 
-  const ready: ConnectorReport[] = [];
-  const unavailable: ConnectorReport[] = [];
-  for (const report of reports ?? []) {
-    (report.sources.some((source) => source.status === "ready") ? ready : unavailable).push(report);
-  }
-
-  function providerRow(report: ConnectorReport) {
-    const available = ready.includes(report);
-    const stateText = connectorStateText(report, t);
-    return (
-      <OptionRow
-        key={report.id}
-        type={available ? "checkbox" : undefined}
-        checked={selected.has(report.id)}
-        disabled={busy}
-        logo={<ProviderLogo provider={report.id} label={report.label} />}
-        title={report.label}
-        hint={available && report.id === "opencode" ? `${stateText} · ${t("onboarding.opencodeAccount")}` : stateText}
-        onChange={() => toggleReport(report.id)}
-      />
-    );
-  }
-
   const providers = catalog?.providers ?? [];
   const isCustomProvider = manualProvider === "openai-compatible";
 
   function notice(message: string) {
     return (
-      <p className={setup ? "error-text" : "welcome-say is-error"} role="alert">
-        {!setup && <Icon name="alert" size={18} />}
+      <p className="welcome-say is-error" role="alert">
+        <Icon name="alert" size={18} />
         <span>{message}</span>
       </p>
     );
   }
 
-  return { goBack, isCustomProvider, notice, page, providerRow, providers, ready, remote, stage, stages, stepLabel, unavailable };
+  return { goBack, isCustomProvider, notice, page, providers, remote, stage, stages, stepLabel };
 }
 
 export type OnboardingView = ReturnType<typeof useOnboardingView>;

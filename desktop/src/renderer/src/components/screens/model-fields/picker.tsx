@@ -17,6 +17,7 @@ export function ModelPicker({
   disabled = false,
   allowEmpty = false,
   exclude,
+  customText,
   onChange,
 }: {
   id: string;
@@ -28,6 +29,8 @@ export function ModelPicker({
   disabled?: boolean;
   allowEmpty?: boolean;
   exclude?: string;
+  /** All options are of one provider, already named beside: this offers what was typed when none is it. */
+  customText?: (model: string) => string;
   onChange: (value: string) => void;
 }) {
   const { t } = useI18n();
@@ -41,40 +44,46 @@ export function ModelPicker({
     () => givenOptions ?? (catalog ? buildOptions(catalog) : []),
     [catalog, givenOptions],
   );
-  const selected = allOptions.find((option) => option.id === value) ?? null;
+  const single = customText !== undefined;
+  const selected: ModelOption | null =
+    allOptions.find((option) => option.id === value) ?? (single && value !== "" ? { id: value, label: value, provider: "" } : null);
   const prefix = value.includes("/") ? value.split("/")[0] ?? "" : "";
   const triggerProvider = selected?.provider || prefix;
   const showTriggerLogo =
-    triggerProvider !== "" && providerLogoKind(triggerProvider, selected?.label) !== "generic";
+    !single && triggerProvider !== "" && providerLogoKind(triggerProvider, selected?.label) !== "generic";
   const options = useMemo(() => {
     const list = [...(exclude === undefined ? allOptions : allOptions.filter((option) => option.id !== exclude))];
     if (value !== "" && !list.some((option) => option.id === value)) {
-      list.push({ id: value, label: modelName(value), provider: "" });
+      list.push({ id: value, label: single ? value : modelName(value), provider: "" });
     }
     return list;
-  }, [allOptions, exclude, value]);
+  }, [allOptions, exclude, single, value]);
   const showSearch = options.length > 7;
 
   const needle = query.trim().toLowerCase();
   const customValue = query.trim();
   const canUseCustom =
-    customValue !== "" && !allOptions.some((option) => option.id === customValue);
+    customValue !== "" && ![...allOptions, ...options].some((option) => option.id === customValue);
   const filtered = needle
     ? options.filter((option) => {
         const text = `${option.id} ${option.label} ${option.provider} ${providerName(option.provider)} ${option.free ? "gratis free" : ""}`.toLowerCase();
         return needle.split(/\s+/).every((word) => text.includes(word));
       })
     : options;
+  const mark = (option: ModelOption) =>
+    single
+      ? [option.free && t("settings.freeModel"), option.custom && t("settings.modelCustom")].filter(Boolean).join(" · ")
+      : providerService(option.provider) && withFree(providerService(option.provider), option.free);
   const groups = useMemo(() => {
     const map = new Map<string, ModelOption[]>();
     for (const option of filtered) {
-      const group = providerGroup(option.provider);
+      const group = single ? "" : providerGroup(option.provider);
       const list = map.get(group) ?? [];
       list.push(option);
       map.set(group, list);
     }
     return [...map.entries()];
-  }, [filtered]);
+  }, [filtered, single]);
   const emptyVisible = allowEmpty && (needle === "" || placeholder.toLowerCase().includes(needle));
   const noMatches = !emptyVisible && !canUseCustom && filtered.length === 0;
 
@@ -100,6 +109,21 @@ export function ModelPicker({
     triggerRef.current?.focus();
   }
 
+  const customOption = canUseCustom ? (
+    <button
+      type="button"
+      role="option"
+      aria-selected={value === customValue}
+      className={`picker-option${value === customValue ? " is-selected" : ""}`}
+      onClick={() => choose(customValue)}
+    >
+      <Icon name={single ? "plus" : "edit"} size={14} className="picker-option-icon" />
+      <span className="picker-option-label">
+        {customText?.(customValue) ?? t("settings.modelUseCustom", { model: customValue })}
+      </span>
+    </button>
+  ) : null;
+
   return (
     <div className="picker" ref={rootRef}>
       <button
@@ -109,7 +133,7 @@ export function ModelPicker({
         className={`picker-trigger${open ? " is-open" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-labelledby={labelledBy}
+        aria-labelledby={`${labelledBy} ${id}`}
         disabled={disabled}
         onClick={() => {
           setOpen((current) => !current);
@@ -130,7 +154,7 @@ export function ModelPicker({
           <span className={`picker-value${selected ? "" : " is-placeholder"}`}>
             {selected ? selected.label : placeholder}
           </span>
-          {selected?.provider ? <span className="picker-sub">{withFree(providerName(selected.provider), selected.free)}</span> : null}
+          {selected?.provider && !single ? <span className="picker-sub">{withFree(providerName(selected.provider), selected.free)}</span> : null}
         </span>
         <Icon name="chevronDown" size={16} className="picker-chevron" />
       </button>
@@ -159,10 +183,12 @@ export function ModelPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && canUseCustom) {
-                  event.preventDefault();
-                  choose(customValue);
-                }
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                // With a single provider, writing part of a name looks for it: only what matches nothing is new.
+                const only = single && filtered.length === 1 ? filtered[0]?.id : undefined;
+                if (only !== undefined) choose(only);
+                else if (canUseCustom && (!single || filtered.length === 0)) choose(customValue);
               }}
               // biome-ignore lint/a11y/noAutofocus: the search field is the first control in the open list
               autoFocus={showSearch || options.length === 0}
@@ -182,20 +208,7 @@ export function ModelPicker({
                 {value === "" ? <Icon name="check" size={14} className="picker-option-check" /> : null}
               </button>
             ) : null}
-            {canUseCustom ? (
-              <button
-                type="button"
-                role="option"
-                aria-selected={value === customValue}
-                className={`picker-option${value === customValue ? " is-selected" : ""}`}
-                onClick={() => choose(customValue)}
-              >
-                <Icon name="edit" size={14} className="picker-option-icon" />
-                <span className="picker-option-label">
-                  {t("settings.modelUseCustom", { model: customValue })}
-                </span>
-              </button>
-            ) : null}
+            {!single && customOption}
             {groups.map(([provider, entries]) => (
               <div className="picker-group" key={provider || "custom"}>
                 {provider ? (
@@ -219,15 +232,14 @@ export function ModelPicker({
                       onClick={() => choose(option.id)}
                     >
                       <span className="picker-option-label">{option.label}</span>
-                      {providerService(option.provider) ? (
-                        <span className="picker-option-service">{withFree(providerService(option.provider), option.free)}</span>
-                      ) : null}
+                      {mark(option) ? <span className="picker-option-service">{mark(option)}</span> : null}
                       {active ? <Icon name="check" size={14} className="picker-option-check" /> : null}
                     </button>
                   );
                 })}
               </div>
             ))}
+            {single && customOption}
             {noMatches ? <span className="picker-empty">{t("settings.modelNoMatches")}</span> : null}
           </div>
         </div>

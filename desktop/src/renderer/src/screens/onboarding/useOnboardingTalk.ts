@@ -30,7 +30,7 @@ async function lateReply(api: KouApi, sent: SentMessage): Promise<SetupState | n
 
 /** The part of the first run that the server keeps: the model test and the conversation about sessions. */
 export function useOnboardingTalk(ctx: OnboardingState) {
-  const { addInstance, busy, error, localRef, pendingRef, setBusy, setError, setSessionName, setStep, setup, step, t } = ctx;
+  const { addInstance, busy, error, localRef, pendingRef, setBusy, setError, setSessionName, setStep, step, t } = ctx;
   const [firstRun, setFirstRun] = useState<SetupState | null>(null);
   const [resumed, setResumed] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
@@ -56,10 +56,9 @@ export function useOnboardingTalk(ctx: OnboardingState) {
   }
 
   useEffect(() => {
-    if (setup) return;
     const timer = setInterval(() => void refreshSetup(), POLL_MS);
     return () => clearInterval(timer);
-  }, [setup]);
+  }, []);
 
   /** Decides what comes after the model or the pairing; a model chosen just now is always tested. */
   async function enterSessions(goesOn = false) {

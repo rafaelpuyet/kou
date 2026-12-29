@@ -34,9 +34,6 @@ interface MainMessages {
   mcpChangeAccess: (name: string) => string;
   mcpChangeAccessDetail: (access: string) => string;
   errorProviderUnavailable: string;
-  errorHostDisabled: string;
-  errorHostManagedOutside: string;
-  errorStartupFailed: string;
   errorLocalDataUnavailable: string;
   errorLocalAdminToken: string;
   errorLocalUnreachable: string;
@@ -80,9 +77,6 @@ const messages: Record<MainLanguage, MainMessages> = {
     mcpChangeAccessDetail: (access) =>
       `${access}\n\nKou will apply these rules without restarting the server.`,
     errorProviderUnavailable: "The selected provider is not available.",
-    errorHostDisabled: "The local server is turned off.",
-    errorHostManagedOutside: "The local server is managed outside Kou.",
-    errorStartupFailed: "The local server could not be started.",
     errorLocalDataUnavailable: "The local server data folder is not available.",
     errorLocalAdminToken: "The local server admin token is not available.",
     errorLocalUnreachable: "Could not reach the local server.",
@@ -125,9 +119,6 @@ const messages: Record<MainLanguage, MainMessages> = {
     mcpChangeAccessDetail: (access) =>
       `${access}\n\nKou aplicará estas reglas sin reiniciar el servidor.`,
     errorProviderUnavailable: "El proveedor seleccionado no está disponible.",
-    errorHostDisabled: "El servidor local está desactivado.",
-    errorHostManagedOutside: "El servidor local se gestiona fuera de Kou.",
-    errorStartupFailed: "No se pudo iniciar el servidor local.",
     errorLocalDataUnavailable: "La carpeta de datos del servidor local no está disponible.",
     errorLocalAdminToken: "No está disponible el token de administración del servidor local.",
     errorLocalUnreachable: "No se pudo conectar con el servidor local.",
@@ -146,9 +137,6 @@ export function localizeMainError(language: MainLanguage, error: unknown): Error
   const raw = error instanceof Error ? error.message : String(error);
   const m = mainMessages(language);
   if (raw === "Local provider unavailable") return new Error(m.errorProviderUnavailable);
-  if (raw === "Local server is disabled") return new Error(m.errorHostDisabled);
-  if (raw === "Local server is managed outside Kou") return new Error(m.errorHostManagedOutside);
-  if (raw === "Provider startup failed") return new Error(m.errorStartupFailed);
   if (raw === "Local server data folder is not available.") return new Error(m.errorLocalDataUnavailable);
   if (raw === "Local server admin token is not available.") return new Error(m.errorLocalAdminToken);
   if (raw === "Could not reach the local server.") return new Error(m.errorLocalUnreachable);

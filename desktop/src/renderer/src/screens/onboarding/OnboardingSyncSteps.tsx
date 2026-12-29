@@ -6,7 +6,7 @@ import { providerName, providerService } from "../../components/screens/helpers"
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingSyncSteps({ state }: { state: OnboardingController }) {
-  const { busy, catalog, catalogError, error, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, setup, sources, step, t } = state;
+  const { busy, catalog, catalogError, error, fallback, firstRun, fallbackReasoning, goBack, loadCatalog, notice, openManual, primary, providers, reasoning, results, runSync, saveModels, setFallback, setFallbackReasoning, setPrimary, setReasoning, sources, step, t } = state;
   return (
     <>
           {step === "sync" ? (
@@ -165,7 +165,7 @@ export function OnboardingSyncSteps({ state }: { state: OnboardingController }) 
                       disabled={busy}
                     >
                       {busy ? <span className="spinner" aria-hidden="true" /> : null}
-                      {busy ? t("onboarding.providerSaving") : t(setup ? "settings.activateProvider" : firstRun ? "welcome.testModel" : "onboarding.providerSave")}
+                      {busy ? t("onboarding.providerSaving") : t(firstRun ? "welcome.testModel" : "onboarding.providerSave")}
                     </button>
                     <button
                         type="button"

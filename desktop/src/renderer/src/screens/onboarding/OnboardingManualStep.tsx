@@ -1,16 +1,14 @@
 import { useEffect } from "react";
 import { Icon } from "../../components/Icon";
 import { Advanced } from "../../components/screens/Advanced";
+import { KeyProviderList } from "../../components/screens/KeyProviderList";
 import { KeyInput } from "../../components/screens/KeyInput";
 import { ModelPicker } from "../../components/screens/model-fields/picker";
-import { OptionRow } from "../../components/screens/OptionRow";
-import { ProviderLogo } from "../../components/ProviderLogo";
-import { PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
-import { HOSTED_BASE_URLS } from "./types";
+import { HOSTED_BASE_URLS } from "../../../../shared/providers";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingManualStep({ state }: { state: OnboardingController }) {
-  const { busy, changeManualProvider, error, fetchManualModels, goBack, isCustomProvider, keyOptional, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualModel, manualModelsError, manualName, manualProvider, manualTest, notice, pasteApiKey, probeManualModel, probing, saveManual, setError, setManualApiKey, setManualBaseUrl, setManualModel, setManualModelsError, setManualName, setManualTest, setup, step, t } = state;
+  const { busy, changeManualProvider, error, fetchManualModels, goBack, isCustomProvider, keyOptional, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualModel, manualModelsError, manualName, manualProvider, manualTest, notice, pasteApiKey, probeManualModel, probing, saveManual, setError, setManualApiKey, setManualBaseUrl, setManualModel, setManualModelsError, setManualName, setManualTest, step, t } = state;
 
   useEffect(() => {
     if (step === "manual" && manualFound.length > 0) document.getElementById("onboarding-model")?.focus();
@@ -23,12 +21,6 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
     hosted && t("onboarding.providerKeyWhere", { host: new URL(hosted).host }),
     keyOptional && t("onboarding.providerSkipHint"),
   ].filter(Boolean).join(" ");
-  const providers = [
-    { value: "oc-go", label: t("onboarding.providerOcGo"), hint: t("onboarding.providerOcGoHint") },
-    { value: PAY_PER_USE_PROVIDER, label: t("onboarding.providerZen"), hint: t("onboarding.providerZenHint") },
-    { value: "openai-compatible", label: t("onboarding.providerOther"), hint: t("onboarding.providerCustomHint") },
-  ];
-
   const connection = (
     <>
       <div className="field">
@@ -83,32 +75,12 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
       </button>
       <div>
         <h1 className="onboarding-title" id="onboarding-manual-title" tabIndex={-1}>
-          {t(setup ? "settings.addProvider" : "onboarding.providerManualTitle")}
+          {t("onboarding.providerManualTitle")}
         </h1>
         <p className="onboarding-subtitle">{t("onboarding.providerKeyMeaning")}</p>
       </div>
       <div className="onboarding-panel">
-        <div
-          id="onboarding-provider"
-          className="option-list"
-          role="radiogroup"
-          aria-label={t("onboarding.providerProvider")}
-        >
-          {providers.map(({ value, label, hint }) => (
-            <OptionRow
-              key={value}
-              type="radio"
-              name="onboarding-provider"
-              value={value}
-              checked={manualProvider === value}
-              disabled={busy}
-              logo={<ProviderLogo provider={value} label={label} />}
-              title={label}
-              hint={hint}
-              onChange={() => changeManualProvider(value)}
-            />
-          ))}
-        </div>
+        <KeyProviderList id="onboarding-provider" value={manualProvider} disabled={busy} onChange={changeManualProvider} />
         {isCustomProvider && connection}
         <div className="field">
           <label className="field-label" htmlFor="onboarding-api-key">
@@ -213,7 +185,7 @@ export function OnboardingManualStep({ state }: { state: OnboardingController })
           disabled={busy || lookingModels}
         >
           {busy || lookingModels ? <span className="spinner" aria-hidden="true" /> : null}
-          {busy ? t("onboarding.providerSaving") : t(setup ? "settings.activateProvider" : "onboarding.providerSave")}
+          {busy ? t("onboarding.providerSaving") : t("onboarding.providerSave")}
         </button>
       </div>
     </>

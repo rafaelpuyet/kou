@@ -1,26 +1,23 @@
 import type { ConnectorReport, ModelCatalog } from "../../api/models";
+import type { SyncResult } from "../../lib/accounts";
 import { useI18n } from "../../i18n";
 import { useAppStore } from "../../store/app";
 import { useRef, useState } from "react";
-import { DEFAULT_HOST_CONFIG, type PendingSession, type LocalContext, type SyncResult, type Step, type LocalPhase, type ManualFrom } from "./types";
-import type { ProviderSetup } from "./types";
+import { DEFAULT_HOST_CONFIG, type PendingSession, type LocalContext, type Step, type LocalPhase, type ManualFrom } from "./types";
 
-export function useOnboardingState({ setup }: { setup?: ProviderSetup } = {}) {
+export function useOnboardingState() {
   const { t } = useI18n();
   const setPrefs = useAppStore((state) => state.setPrefs);
   const addInstance = useAppStore((state) => state.addInstance);
   const onboardingTarget = useAppStore((state) => state.onboardingTarget);
   const finishOnboarding = useAppStore((state) => state.finishOnboarding);
-  const localRef = useRef<LocalContext | Pick<LocalContext, "api"> | null>(setup ?? null);
+  const localRef = useRef<LocalContext | null>(null);
   const pendingRef = useRef<PendingSession | null>(null);
   const startedRef = useRef(false);
 
-  const [step, setStep] = useState<Step>(() =>
-    setup ? "providers" : onboardingTarget === "remote" ? "remote" : "local",
-  );
+  const [step, setStep] = useState<Step>(() => (onboardingTarget === "remote" ? "remote" : "local"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
   const [localPhase, setLocalPhase] = useState<LocalPhase>("starting");
   const [address, setAddress] = useState(() => useAppStore.getState().linkAddress);
@@ -57,7 +54,7 @@ export function useOnboardingState({ setup }: { setup?: ProviderSetup } = {}) {
   const [sessionName, setSessionName] = useState("Kou");
   const page = useRef<HTMLDivElement>(null);
 
-  return { addInstance, address, busy, catalog, catalogError, codeInput, confirmRemove, error, fallback, fallbackReasoning, finishOnboarding, keyOptional, localPhase, localRef, page, looking, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualFrom, manualModel, manualModelsError, manualName, manualProvider, manualTest, onboardingTarget, pendingRef, primary, probing, profileName, reasoning, reports, results, selected, sessionFrom, sessionName, setAddress, setBusy, setCatalog, setCatalogError, setCodeInput, setConfirmRemove, setError, setFallback, setFallbackReasoning, setKeyOptional, setLocalPhase, setLooking, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrefs, setPrimary, setProbing, setProfileName, setReasoning, setReports, setResults, setSelected, setSessionFrom, setSessionName, setSources, setStep, setup, sources, startedRef, step, t };
+  return { addInstance, address, busy, catalog, catalogError, codeInput, error, fallback, fallbackReasoning, finishOnboarding, keyOptional, localPhase, localRef, page, looking, lookingModels, manualApiKey, manualBaseUrl, manualFound, manualFrom, manualModel, manualModelsError, manualName, manualProvider, manualTest, onboardingTarget, pendingRef, primary, probing, profileName, reasoning, reports, results, selected, sessionFrom, sessionName, setAddress, setBusy, setCatalog, setCatalogError, setCodeInput, setError, setFallback, setFallbackReasoning, setKeyOptional, setLocalPhase, setLooking, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrefs, setPrimary, setProbing, setProfileName, setReasoning, setReports, setResults, setSelected, setSessionFrom, setSessionName, setSources, setStep, sources, startedRef, step, t };
 }
 
 export type OnboardingState = ReturnType<typeof useOnboardingState>;

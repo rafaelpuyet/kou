@@ -1,21 +1,13 @@
-import { useEffect, useState } from "react";
-import type { ModelCatalog } from "../../../api/models";
+import { useState } from "react";
+import type { ModelCatalog, ModelProvider } from "../../../api/models";
 import type { MessageKey } from "../../../i18n";
 import { useI18n } from "../../../i18n";
 import { Icon } from "../../Icon";
 import { ProviderLogo } from "../../ProviderLogo";
-import { Advanced } from "../Advanced";
-import { ModelPicker } from "../model-fields/picker";
-import {
-  catalogModelValue,
-  emptyTarget,
-  reasoningLabel,
-  splitCatalogChoice,
-  targetLevels,
-  targetSummary,
-  type ProfileRow,
-  type TargetRow,
-} from "./rows";
+import { goneProviderText } from "../helpers";
+import { TargetPicker } from "../model-fields/TargetPicker";
+import { bareModel, providerOptions } from "../model-fields/types";
+import { emptyTarget, reasoningLabel, targetLevels, targetSummary, type ProfileRow, type TargetRow } from "./rows";
 
 const DEFAULT_ID = "default";
 
@@ -24,123 +16,57 @@ function targetPresent(target: TargetRow): boolean {
 }
 
 function TargetFields({
-  side,
+  idPrefix,
   target,
-  rowKey,
   catalog,
-  hasCatalog,
+  providers,
+  loaded,
   saving,
-  fallback,
   exclude,
-  otherPrimaryProvider,
-  onTargetChange,
+  onChange,
+  onAddModel,
 }: {
-  side: "primary" | "fallback";
+  idPrefix: string;
   target: TargetRow;
-  rowKey: number;
   catalog: ModelCatalog | null;
-  hasCatalog: boolean;
+  providers: ModelProvider[];
+  loaded: boolean;
   saving: boolean;
-  fallback: boolean;
   exclude?: string;
-  otherPrimaryProvider: string;
-  onTargetChange: (side: "primary" | "fallback", patch: Partial<TargetRow>) => void;
+  onChange: (patch: Partial<TargetRow>) => void;
+  onAddModel: (target: { provider: string; model: string }) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const prefix = `model-profile-${side}-${rowKey}`;
-  const labels = fallback
-    ? {
-        provider: t("settings.modelProfileFallbackProvider"),
-        model: t("settings.modelProfileFallbackModel"),
-        reasoning: t("settings.modelProfileFallbackReasoning"),
-      }
-    : {
-        provider: t("settings.modelProfileProvider"),
-        model: t("settings.modelProfileModel"),
-        reasoning: t("settings.modelProfileReasoning"),
-      };
-  const usePicker = hasCatalog && catalog !== null;
-
-  function changeFromPicker(value: string) {
-    if (value === "" && fallback) {
-      onTargetChange(side, emptyTarget());
-      return;
-    }
-    onTargetChange(
-      side,
-      splitCatalogChoice(value, catalog, fallback ? otherPrimaryProvider : ""),
-    );
-  }
-
   return (
     <>
-      {usePicker ? (
-        <ModelPicker
-          id={`${prefix}-picker`}
-          labelledBy={`${prefix}-legend`}
-          value={catalogModelValue(target, catalog)}
-          catalog={catalog}
-          placeholder={
-            fallback
-              ? t("settings.fallbackPlaceholder")
-              : t("settings.modelProfileSelectModel")
-          }
-          disabled={saving}
-          allowEmpty={fallback}
-          exclude={fallback ? exclude : undefined}
-          onChange={changeFromPicker}
-        />
-      ) : null}
-      <div className="field">
-        <label className="field-label" htmlFor={`${prefix}-reasoning`}>
-          {labels.reasoning}
-        </label>
-        <select
-          id={`${prefix}-reasoning`}
-          className="input"
-          value={target.reasoning}
-          disabled={saving}
-          onChange={(event) => onTargetChange(side, { reasoning: event.target.value })}
-        >
-          {targetLevels(target, catalog).map((level) => (
-            <option key={level} value={level}>
-              {reasoningLabel(level, t)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Advanced label={t("settings.modelProfileIds")} open={!usePicker}>
-        <div className="model-profile-grid-2">
-          <div className="field">
-            <label className="field-label" htmlFor={`${prefix}-provider`}>
-              {labels.provider}
-            </label>
-            <input
-              id={`${prefix}-provider`}
-              className="input"
-              autoComplete="off"
-              spellCheck={false}
-              value={target.provider}
-              disabled={saving}
-              onChange={(event) => onTargetChange(side, { provider: event.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label className="field-label" htmlFor={`${prefix}-model`}>
-              {labels.model}
-            </label>
-            <input
-              id={`${prefix}-model`}
-              className="input"
-              autoComplete="off"
-              spellCheck={false}
-              value={target.model}
-              disabled={saving}
-              onChange={(event) => onTargetChange(side, { model: event.target.value })}
-            />
-          </div>
+      <TargetPicker
+        idPrefix={idPrefix}
+        providers={providers}
+        target={target}
+        optionsOf={providerOptions}
+        exclude={exclude}
+        loaded={loaded}
+        disabled={saving}
+        // The levels belong to the model: another one starts with its own.
+        onChange={(next) => onChange({ ...next, reasoning: "provider-default" })}
+        onAdd={onAddModel}
+      />
+      {target.model && (
+        <div className="field target-reasoning">
+          <label className="field-label" htmlFor={`${idPrefix}-reasoning`}>{t("settings.reasoning")}</label>
+          <select
+            id={`${idPrefix}-reasoning`}
+            className="input"
+            value={target.reasoning}
+            disabled={saving}
+            onChange={(event) => onChange({ reasoning: event.target.value })}
+          >
+            {targetLevels(target, catalog).map((level) => (
+              <option key={level} value={level}>{reasoningLabel(level, t)}</option>
+            ))}
+          </select>
         </div>
-      </Advanced>
+      )}
     </>
   );
 }
@@ -148,40 +74,48 @@ function TargetFields({
 export function ModelProfileRow({
   row,
   catalog,
+  providers,
+  loaded,
   expanded,
   errorKey,
   saving,
   onToggle,
   onChange,
   onTargetChange,
+  onAddModel,
   onRemove,
 }: {
   row: ProfileRow;
   catalog: ModelCatalog | null;
+  providers: ModelProvider[];
+  loaded: boolean;
   expanded: boolean;
   errorKey: MessageKey | null;
   saving: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<Omit<ProfileRow, "key">>) => void;
   onTargetChange: (side: "primary" | "fallback", patch: Partial<TargetRow>) => void;
+  onAddModel: (target: { provider: string; model: string }) => Promise<void>;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
-  const hasCatalog = Boolean(catalog && catalog.providers.length > 0);
-  const [fallbackOpen, setFallbackOpen] = useState(() => targetPresent(row.fallback));
+  const [adding, setAdding] = useState(false);
+  const fallbackOpen = adding || targetPresent(row.fallback);
+  const only = providers.length === 1 ? providers[0]?.name : undefined;
+  const incomplete = errorKey !== null && errorKey !== "settings.modelProfileDuplicate";
+  const fields = { catalog, providers, loaded, saving, onAddModel };
 
-  useEffect(() => {
-    if (targetPresent(row.fallback)) setFallbackOpen(true);
-  }, [row.fallback]);
-
-  function removeFallback() {
-    onTargetChange("fallback", emptyTarget());
-    setFallbackOpen(false);
+  function setFallback(open: boolean) {
+    setAdding(open);
+    onTargetChange("fallback", { ...emptyTarget(), ...(open && only ? { provider: only } : {}) });
   }
 
-  const summary = targetSummary(row.primary);
-  const fallbackSummary = targetSummary(row.fallback);
-  const meta = [
+  const summary = targetSummary(row.primary, providers);
+  const fallbackSummary = targetSummary(row.fallback, providers);
+  const missing = (target: TargetRow) =>
+    loaded && target.provider !== "" && !providers.some((item) => item.name === target.provider);
+  const gone = expanded ? undefined : [row.primary, row.fallback].find(missing);
+  const meta = gone ? goneProviderText(gone.provider, t) : [
     summary || t("settings.modelProfileNotConfigured"),
     row.primary.reasoning !== "provider-default"
       ? reasoningLabel(row.primary.reasoning, t)
@@ -195,7 +129,7 @@ export function ModelProfileRow({
 
   return (
     <div
-      className={`model-profile-row${expanded ? " is-expanded" : ""}${errorKey ? " is-invalid" : ""}`}
+      className={`model-profile-row${expanded ? " is-expanded" : ""}${errorKey && !incomplete ? " is-invalid" : ""}`}
     >
       <div className="model-profile-summary">
         <button
@@ -206,12 +140,12 @@ export function ModelProfileRow({
           onClick={onToggle}
         >
           {row.primary.provider.trim() !== "" ? (
-            <ProviderLogo provider={row.primary.provider.trim()} size={20} />
+            <ProviderLogo provider={row.primary.provider.trim()} size={32} />
           ) : null}
           <span className="model-profile-summary-main">
             <span className="model-profile-summary-title">
               <span className="model-profile-name">
-                {row.name.trim() || t("settings.modelProfileName")}
+                {row.name.trim() || t("settings.modelProfileNew")}
               </span>
             </span>
             <span className="model-profile-summary-meta">{meta}</span>
@@ -229,7 +163,7 @@ export function ModelProfileRow({
               type="button"
               className="btn btn-ghost btn-sm model-profile-remove"
               aria-label={t("settings.modelProfileRemove", {
-                name: row.name.trim() || t("settings.modelProfileName"),
+                name: row.name.trim() || t("settings.modelProfileNew"),
               })}
               disabled={saving}
               onClick={onRemove}
@@ -246,6 +180,7 @@ export function ModelProfileRow({
               {t("settings.modelProfileName")}
             </label>
             <input
+              maxLength={64}
               id={`model-profile-name-${row.key}`}
               className="input"
               autoComplete="off"
@@ -256,63 +191,49 @@ export function ModelProfileRow({
             />
           </div>
           <fieldset className="model-profile-target">
-            <legend className="field-label" id={`model-profile-primary-${row.key}-legend`}>
+            <legend className="field-label">
               {t("settings.modelProfilePrimary")}
             </legend>
             <TargetFields
-              side="primary"
+              {...fields}
+              idPrefix={`model-profile-primary-${row.key}`}
               target={row.primary}
-              rowKey={row.key}
-              catalog={catalog}
-              hasCatalog={hasCatalog}
-              saving={saving}
-              fallback={false}
-              otherPrimaryProvider={row.primary.provider.trim()}
-              onTargetChange={onTargetChange}
+              onChange={(patch) => onTargetChange("primary", patch)}
             />
           </fieldset>
-          <fieldset className="model-profile-target model-profile-fallback">
+          <fieldset
+            className="model-profile-target model-profile-fallback"
+            aria-labelledby={`model-profile-fallback-${row.key}-title`}
+          >
             <div className="model-profile-target-head">
-              <legend className="field-label" id={`model-profile-fallback-${row.key}-legend`}>
+              <span className="field-label" id={`model-profile-fallback-${row.key}-title`}>
                 {t("settings.modelProfileFallback")}
-              </legend>
-              {fallbackOpen ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={saving}
-                  onClick={removeFallback}
-                >
-                  {t("settings.modelProfileFallbackRemove")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={saving}
-                  onClick={() => setFallbackOpen(true)}
-                >
-                  {t("settings.modelProfileFallbackAdd")}
-                </button>
-              )}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={saving}
+                onClick={() => setFallback(!fallbackOpen)}
+              >
+                {t(fallbackOpen ? "settings.modelProfileFallbackRemove" : "settings.modelProfileFallbackAdd")}
+              </button>
             </div>
             {fallbackOpen ? (
               <TargetFields
-                side="fallback"
+                {...fields}
+                idPrefix={`model-profile-fallback-${row.key}`}
                 target={row.fallback}
-                rowKey={row.key}
-                catalog={catalog}
-                hasCatalog={hasCatalog}
-                saving={saving}
-                fallback
-                exclude={catalogModelValue(row.primary, catalog)}
-                otherPrimaryProvider={row.primary.provider.trim()}
-                onTargetChange={onTargetChange}
+                exclude={
+                  row.fallback.provider === row.primary.provider
+                    ? bareModel(row.primary.provider, row.primary.model)
+                    : undefined
+                }
+                onChange={(patch) => onTargetChange("fallback", patch)}
               />
             ) : null}
           </fieldset>
           {errorKey !== null ? (
-            <p className="model-profile-error" role="alert">
+            <p className={incomplete ? "field-hint" : "model-profile-error"} role={incomplete ? "status" : "alert"}>
               {t(errorKey)}
             </p>
           ) : null}

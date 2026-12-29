@@ -10,6 +10,7 @@ import {
   sourceRef,
   type HostConfigRuntime,
 } from "./host-config";
+import { keyedProviders } from "./host-providers";
 import type { Launch } from "./host-runtime";
 
 export interface HostEnvSource extends HostConfigRuntime {
@@ -178,6 +179,8 @@ export function childEnvironment(host: HostEnvSource): NodeJS.ProcessEnv {
   }
   const sources = connectorSources(host.config, host.savedProviders);
   if (sources.length > 0) extra.KOU_CONNECTOR_SOURCES = sources.join(",");
+  const keyed = keyedProviders(host.config, host.savedProviders);
+  if (keyed.length > 0) extra.KOU_PROVIDERS = JSON.stringify(keyed);
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
   if (process.env.KOU_DESKTOP_DATA_DIR?.trim()) {
     env.DATA_DIR = resolve(process.env.KOU_DESKTOP_DATA_DIR.trim());

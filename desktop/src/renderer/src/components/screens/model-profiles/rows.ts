@@ -2,11 +2,13 @@ import type {
   ModelCatalog,
   ModelProfile,
   ModelProfilePatch,
+  ModelProvider,
   ModelTarget,
 } from "../../../api/models";
 import type { MessageKey } from "../../../i18n";
 import { modelRef } from "../../../lib/modelProfiles";
-import { levelLabel, modelLevels, providerName, type Translate } from "../helpers";
+import { levelLabel, modelLevels, providerLabel, type Translate } from "../helpers";
+import { bareModel } from "../model-fields/types";
 
 export const REASONING_LEVELS = [
   "provider-default",
@@ -89,36 +91,12 @@ export function validationKey(rows: ProfileRow[]): MessageKey | null {
   return null;
 }
 
-export function splitCatalogChoice(
-  value: string,
-  catalog: ModelCatalog | null,
-  fallbackProvider: string,
-): { provider: string; model: string } {
-  const trimmed = value.trim();
-  if (catalog) {
-    for (const provider of catalog.providers) {
-      const entry = provider.models.find((item) => item.id === trimmed);
-      if (entry) {
-        const prefix = `${provider.name}/`;
-        return {
-          provider: provider.name,
-          model: entry.id.startsWith(prefix) ? entry.id.slice(prefix.length) : entry.id,
-        };
-      }
-    }
-  }
-  const slash = trimmed.indexOf("/");
-  if (slash >= 0) {
-    return { provider: trimmed.slice(0, slash).trim(), model: trimmed.slice(slash + 1).trim() };
-  }
-  return { provider: fallbackProvider, model: trimmed };
-}
-
-export function targetSummary(target: Pick<TargetRow, "provider" | "model">): string {
+export function targetSummary(target: Pick<TargetRow, "provider" | "model">, providers: ModelProvider[] = []): string {
   const model = target.model.trim();
   if (model === "") return "";
   const provider = target.provider.trim();
-  return provider === "" ? model : `${providerName(provider)} / ${model}`;
+  if (provider === "") return model;
+  return `${providerLabel(providers.find((item) => item.name === provider) ?? { name: provider })} / ${bareModel(provider, model)}`;
 }
 
 export function catalogModelValue(target: TargetRow, catalog: ModelCatalog | null): string {
