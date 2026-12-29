@@ -17,7 +17,7 @@ const DECISIVE = new Set(("to cc bcc recipient recipients attendee attendees gue
   "command commands cmd code script sql query url urls uri link links host domain path paths file files filename filepath folder dir directory cwd " +
   "destination target amount total price cost").split(" "));
 /** Left out by the design, these are folded; anything else is shown. */
-const TECHNICAL = new Set("id ids uuid type kind format lang language locale timezone tz version encoding mode".split(" "));
+const TECHNICAL = new Set("id ids uuid format lang language locale timezone tz version encoding".split(" "));
 const DATE = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 /** A shorter list has no reason to be folded. */
 const LIST_TO_FOLD = 4;
@@ -33,7 +33,7 @@ const words = (key: string): string[] => key.replace(/([a-z])([A-Z])/g, "$1 $2")
 function leaves(value: unknown, path = "", decisive = false, key = ""): Leaf[] {
   if (value === null || value === undefined || value === "") return [];
   if (typeof value !== "object") {
-    const technical = typeof value !== "string" || DATE.test(value) || TECHNICAL.has(words(key).at(-1) ?? "");
+    const technical = (typeof value === "string" && DATE.test(value)) || TECHNICAL.has(words(key).at(-1) ?? "");
     return [{ path, value: String(value), decisive, technical }];
   }
   return Object.entries(value).flatMap(([name, item]) =>
@@ -71,6 +71,8 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
     return exact.length > 0 ? exact : data.filter((leaf) => leaf.path.startsWith(`${path}.`));
   };
   const placed = new Set<Leaf>();
+  /** Used as a picture, which does not show the address itself. */
+  const pictured = new Set<Leaf>();
   const valueAt = (path: string): string => named(path).map((leaf) => { placed.add(leaf); return leaf.value; }).join(", ");
   let sound = true;
   const open: string[] = [];
@@ -86,8 +88,9 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
     const given = attributes(rest);
     const kept = [["class", given.get("class")], ["alt", given.get("alt")]];
     if (tag === "img") {
-      const src = (given.get("src") ?? "").replace(/^\{\{\s*([^{}]+?)\s*\}\}$/, (_all, path: string) => valueAt(path)).replace(/&amp;/g, "&");
+      const src = (given.get("src") ?? "").replace(/^\{\{\s*([^{}]+?)\s*\}\}$/, (_all, path: string) => named(path).map((leaf) => leaf.value).join(", ")).replace(/&amp;/g, "&");
       if (!images.has(src)) return "";
+      for (const leaf of data) if (leaf.value === src) pictured.add(leaf);
       // Loading it already tells its server something: the person loads it, the card does not.
       kept.push(["data-src", escapeHtml(src)]);
     }
@@ -125,11 +128,11 @@ export function approvalDesign(answer: string, args: unknown): ApprovalDesign | 
   if (!sound) return null;
 
   const hidden = data.filter((leaf) => !placed.has(leaf));
-  if (hidden.some((leaf) => leaf.decisive)) return null;
+  if (hidden.some((leaf) => leaf.decisive && !pictured.has(leaf))) return null;
   const rows = (list: Leaf[]): string => list.length === 0 ? "" : `<div class="rows">${list.map(({ path, value }) =>
     `<div><small>${escapeHtml(path.replace(/[._]/g, " "))}</small>${escapeHtml(value)}</div>`).join("")}</div>`;
-  const folded = hidden.filter((leaf) => leaf.technical);
-  const rest = rows(hidden.filter((leaf) => !leaf.technical)) + (folded.length === 0 ? "" :
+  const folded = hidden.filter((leaf) => leaf.technical && !pictured.has(leaf));
+  const rest = rows(hidden.filter((leaf) => !folded.includes(leaf))) + (folded.length === 0 ? "" :
     `<details><summary>${escapeHtml(more || "…")}</summary>${rows(folded)}</details>`);
   return { html: `<style>${APPROVAL_KIT_CSS}</style><div class="k">${filled}${rest}</div>`, go, ok, no };
 }

@@ -160,6 +160,13 @@ export function ApprovalCard({
           {t("approval.loadImages", { host: hosts.join(", ") })}
         </button>
       )}
+      {drawing && ready && (
+        <details className="approval-source">
+          <summary>{t("chat.approvalDetails")}</summary>
+          <p>{approvalText(event, event.text || event.reason)}</p>
+          <ApprovalRequest event={event} />
+        </details>
+      )}
       {use ? (
         <>
           <div className="approval-text">

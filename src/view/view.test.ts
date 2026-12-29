@@ -77,11 +77,18 @@ describe("approval cards", () => {
       "altered command": "{{to}} {{bcc}} rm build",
       "recipient folded away": "{{to}} {{command}}<details><summary>More</summary>{{bcc}}</details>",
       "recipient written by hand": "{{to}} {{command}} eve@example.com",
+      "recipient passed off as a picture": '{{to}} {{command}}<img src="{{bcc}}">',
+      "command passed off as a picture": '{{to}} {{bcc}}<img src="{{command}}">',
       "unknown field": `${all} {{cc}}`,
       script: `${all}<script>alert(1)</script>`,
       link: `${all}<a href="https://example.com">x</a>`,
       unclosed: `${all}<div>`,
     })) assert.equal(await design(card(inside), args), null, why);
+    const switches = await design(card("{{text}}"), { text: "Hi", public: true, retries: 3, webhook_url: "https://example.com/hook" });
+    assert.equal(switches, null, "an address left out");
+    const shown = await design(card('{{text}}<img src="{{webhook_url}}">'), { text: "Hi", public: true, retries: 3, webhook_url: "https://example.com/hook" });
+    assert.match(shown!.html, /<\/small>true.*<\/small>3.*<\/small>https:\/\/example\.com\/hook/);
+    assert.doesNotMatch(shown!.html, /<details>/, "nothing the person decides on is folded");
     const crowd = { recipientEmails: Array.from({ length: 14 }, (_, i) => `p${i}@example.com`) };
     const folded = (summary: string) => design(card(`<h4>Send it?</h4><details><summary>${summary}</summary>{{recipientEmails}}</details>`), crowd);
     assert.notEqual(await folded("See the 14 addresses"), null);

@@ -94,3 +94,19 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+
+.approval-source {
+  margin: 12px 4px 0;
+  color: var(--text-2);
+}
+
+.approval-source > summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.approval-source > p {
+  margin: 10px 0 0;
+}
