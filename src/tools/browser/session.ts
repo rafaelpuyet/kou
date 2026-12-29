@@ -48,6 +48,12 @@ export class BrowserSession {
     return lifecycle.openUrl(this.context, key);
   }
 
+  /** Sites this run's page went through on its own, the open one included. */
+  visited(key = MAIN_RUN): readonly string[] {
+    const page = this.context.pages.get(this.context.active.get(key) ?? key)?.page;
+    return (page && this.context.visited.get(page)) ?? [];
+  }
+
   /** Masks the filled values in a text about this run's page, such as an error. */
   clean(text: string, key = MAIN_RUN): string {
     return protection.clean(this.context, this.context.pages.get(this.context.active.get(key) ?? key)?.page, text);

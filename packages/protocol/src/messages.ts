@@ -197,6 +197,8 @@ export const ApprovalAnswerRequestSchema = z.strictObject({
   requestId: z.string(),
   side: ApprovalSideSchema,
   signature: z.string().optional(),
+  /** The account or card the person picked among those offered. */
+  credentialId: z.string().optional(),
 });
 export type ApprovalAnswerRequest = z.infer<typeof ApprovalAnswerRequestSchema>;
 

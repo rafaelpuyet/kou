@@ -1,5 +1,6 @@
-import type { AgentError, PushEvent } from "../api/models";
-import { type MessageKey, translateNow } from "../i18n";
+import type { AgentError, PushEvent, VaultUse } from "../api/models";
+import { currentLocale, type MessageKey, translateNow } from "../i18n";
+import { formatMoney } from "./format";
 import { toolDisplayName } from "./tools";
 
 type Params = Record<string, string | number>;
@@ -85,11 +86,28 @@ export function vaultUse(event: PushEvent): { card: boolean; title: string; site
   }
 }
 
+/** Who is paid, by its name when the agent gave one. */
+export function purchaseShop(use: VaultUse): string {
+  return use.purchase?.shop || use.purchase?.site || use.site;
+}
+
+function sayUse(use: VaultUse, login: MessageKey, card: MessageKey): string {
+  const { purchase, site } = use;
+  return purchase
+    ? translateNow(card, { amount: formatMoney(purchase.amount, purchase.currency, currentLocale()), shop: purchaseShop(use) })
+    : translateNow(login, { site });
+}
+
+export function vaultOutcome(use: VaultUse, allowed: boolean): string {
+  return allowed ? sayUse(use, "approval.entered", "approval.paid") : sayUse(use, "approval.notEntered", "approval.notPaid");
+}
+
 /** The request in one sentence. The arguments of a saved password or card are never part of it. */
 export function approvalText(event: PushEvent, fallback: string): string {
   if (!isVaultApproval(event)) {
     return event.reasonCode ? approvalReasonText(event.reasonCode, event.reasonParams, fallback) : fallback;
   }
+  if (event.vault) return sayUse(event.vault, "approval.enterSite", "approval.payShop");
   const use = vaultUse(event);
   if (use) return translateNow(use.card ? "approval.vaultCard" : "approval.vaultLogin", { title: use.title, site: use.site });
   return approvalReasonText(event.reasonCode, {}, translateNow("approval.reason.vaultAsk"));

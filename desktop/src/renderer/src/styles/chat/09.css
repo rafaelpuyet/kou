@@ -42,13 +42,6 @@
   font-weight: 600;
 }
 
-.approval-pin {
-  flex: 1 1 130px;
-  width: 130px;
-  min-height: 38px;
-  height: 38px;
-}
-
 .is-vault .approval-footer {
   display: flex;
   align-items: center;
@@ -109,4 +102,13 @@
 
 .approval-source > p {
   margin: 10px 0 0;
+}
+
+form.approval-options > .use-pin {
+  flex: 1 1 100%;
+  margin: 2px 0 10px;
+}
+
+form.approval-options > .is-deny {
+  flex: 1;
 }

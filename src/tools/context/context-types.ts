@@ -81,6 +81,7 @@ export interface ToolContext {
   requireFreshReadForEdit?: boolean;
 }
 
+import type { VaultUse } from "../../vault/use.js";
 export interface PreApprovalRequest {
   tool: string;
   args: unknown;
@@ -88,6 +89,8 @@ export interface PreApprovalRequest {
   shown?: unknown;
   /** The external tool behind `mcp`, in its own words. */
   about?: { name: string; description?: string };
+  /** A saved account or card, and how the person picks another of those offered; false when it was not. */
+  vault?: { use: VaultUse; choose: (credentialId: string) => boolean };
   reason: string;
   reasonCode?: ApprovalReasonCode;
   reasonParams?: TextParams;

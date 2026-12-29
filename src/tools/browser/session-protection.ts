@@ -61,7 +61,9 @@ export function trackFilledTab(ctx: SessionContext, page: Page): void {
 
 /** The agent itself opened another site in this tab: what it shows no longer comes from the fill. */
 export function releasePage(ctx: SessionContext, page: Page, from: string): void {
-  if (extractBaseDomain(from) === extractBaseDomain(page.url())) return;
+  const site = extractBaseDomain(page.url());
+  if (extractBaseDomain(from) === site) return;
+  ctx.visited.set(page, [site]);
   for (const [site, filled] of ctx.filledSites) {
     if (filled.tabs.has(page) && !isOnSite(page, site)) filled.tabs.set(page, false);
   }

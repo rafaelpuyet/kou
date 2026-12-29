@@ -30,10 +30,10 @@ function jsonArgs(args: unknown): unknown {
   return JSON.parse(JSON.stringify(args) ?? "null");
 }
 
-type Shown = Pick<PreApprovalRequest, "shown" | "about">;
+type Shown = Pick<PreApprovalRequest, "shown" | "about" | "vault">;
 type BlockApproval = (status: ToolBlockedError["status"], reason: string) => Promise<never>;
 
-async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval, { shown, about }: Shown): Promise<ApprovalAnswer> {
+async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, verdict: PolicyVerdict, block: BlockApproval, { shown, about, vault }: Shown): Promise<ApprovalAnswer> {
   const scope = currentRunScope();
   const resumed = scope?.resumedApproval;
   const approver = scope?.approver ?? ctx.approver;
@@ -63,6 +63,7 @@ async function approvalAnswer(name: string, ctx: ToolContext, args: unknown, ver
       args,
       ...(shown !== undefined ? { shown } : {}),
       ...(about !== undefined ? { about } : {}),
+      ...(vault !== undefined ? { vault } : {}),
       reason: verdict.reason,
       ...(verdict.reasonCode !== undefined ? { reasonCode: verdict.reasonCode } : {}),
       ...(verdict.reasonParams !== undefined ? { reasonParams: verdict.reasonParams } : {}),

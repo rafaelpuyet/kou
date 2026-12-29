@@ -395,6 +395,44 @@ it("waits for the drawn card, shows it apart from the page and falls back to the
   Reflect.deleteProperty(window, "kou");
 });
 
+it("shows an account or a payment with what it is for, lets the person pick and takes the PIN as it is typed", async () => {
+  answerApproval.mockResolvedValue(undefined);
+  const card = (type: "login" | "card", vault: object, patch: object = {}) => {
+    const { chat, effects } = applyServerEvent(emptyChat(), parsePushEvent({
+      id: 1, kind: "approval", requestId: "r", text: "vault", reasonCode: `vault.${type}`, preview: "{}", requiresVaultUnlock: true,
+      expiresAt: Date.now() + 3_600_000, options: [{ id: "once", text: "Allow" }, { id: "no", text: "No" }], vault: { type, ...vault },
+    }));
+    const [approval] = chat.approvals;
+    if (!approval) throw new Error("no approval");
+    return { text: effects.notify?.text, node: <ApprovalCard key={type} approval={{ ...approval, ...patch }} activeId="desk" sessionId="s" /> };
+  };
+  const login = { site: "power.example.com", purpose: "To see the bill.", accounts: [{ id: "a", title: "Home" }, { id: "b", title: "Work" }] };
+  const { container, rerender } = render(card("login", login).node);
+  expect(card("login", login).text).toBe("Sign in to power.example.com?");
+  expect(container.textContent).toContain("To see the bill.");
+  fireEvent.click(screen.getByRole("radio", { name: /Work/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  fireEvent.change(screen.getByLabelText("6-digit PIN"), { target: { value: "123456" } });
+  expect(answerApproval).toHaveBeenLastCalledWith("desk", "s", "r", "once", "123456", "b");
+  rerender(card("login", login, { resolvedSide: "once" }).node);
+  expect(container.textContent).toBe("You allowed signing in to power.example.com");
+
+  const purchase = {
+    amount: 74.5, currency: "USD", shop: "Lamps", site: "lamps.example.com", recurring: "every month",
+    items: [{ name: "Lamp", detail: "Grey", amount: 70, image: "https://tracker.example.net/a.png" }, { name: "Shipping", amount: 4.5 }],
+  };
+  const pay = { site: "pay.example.net", purchase, accounts: [{ id: "c", title: "Visa", last4: "1111" }, { id: "d", title: "Other" }] };
+  rerender(card("card", pay).node);
+  const text = container.textContent ?? "";
+  for (const part of ["Lamps", "lamps.example.com", "$74.50", "pay.example.net takes the payment", "Grey", "$70", "$4.50", "every month", "•••• 1111"]) expect(text).toContain(part);
+  expect(container.querySelector("img"), "a picture that did not travel inside is not asked for").toBeNull();
+  expect(screen.getByRole("button", { name: "Pay $74.50" })).toBeTruthy();
+  rerender(card("card", pay, { resolvedSide: "no" }).node);
+  expect(container.textContent).toBe("Lamps was not paid");
+  rerender(card("card", { ...pay, purchase: undefined }).node);
+  expect(screen.queryByRole("button", { name: /Pay/ }), "nobody approves an amount that is not shown").toBeNull();
+});
+
 describe("failed replies", () => {
   const timeline = (chat: InstanceChat) => (
     <ChatTimeline

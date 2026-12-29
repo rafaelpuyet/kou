@@ -12,7 +12,7 @@ import {
   TurnErrorActionSchema,
   TurnErrorCodeSchema,
 } from "../common.js";
-import { ApprovalCardSchema, ProgressOutcomeSchema, QuestionEventSchema, TurnStatusEventSchema } from "./push.js";
+import { ApprovalCardSchema, ProgressOutcomeSchema, QuestionEventSchema, TurnStatusEventSchema, VaultUseSchema } from "./push.js";
 
 export const HistoryApprovalSchema = z.looseObject({
   requestId: z.string(),
@@ -33,6 +33,7 @@ export const HistoryApprovalSchema = z.looseObject({
   recipientsShortened: z.boolean().optional(),
   designing: z.boolean().optional(),
   card: ApprovalCardSchema.optional(),
+  vault: VaultUseSchema.optional(),
 });
 export type HistoryApproval = z.infer<typeof HistoryApprovalSchema>;
 

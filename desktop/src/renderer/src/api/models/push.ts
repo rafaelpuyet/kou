@@ -1,5 +1,6 @@
 import { asObject, bool, cleanFileName, instantString, list, num, numOrNull, parseParams, str, toEpoch } from "./parse";
 import type { Json, TextParams } from "./parse";
+import { parseVaultUse, type VaultUse } from "./vault";
 import { parseCallReference, parseCallTurn } from "./call";
 import type { CallReference, CallTurn } from "./call";
 
@@ -141,6 +142,7 @@ export interface PushEvent {
   /** Its card is being drawn. */
   designing: boolean;
   card: ApprovalDesign | null;
+  vault: VaultUse | null;
   attachment: PushAttachment | null;
   attachments: PushAttachment[];
   at: number;
@@ -321,6 +323,7 @@ export function parsePushEvent(raw: unknown): PushEvent {
     requiresVaultUnlock: json.requiresVaultUnlock === true,
     designing: json.designing === true,
     card: parseApprovalDesign(json.card),
+    vault: parseVaultUse(json.vault),
     attachment: parseAttachment(json.attachment),
     attachments: parseAttachments(json.attachments),
     at: toEpoch(json.at),

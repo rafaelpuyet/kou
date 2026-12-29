@@ -1,9 +1,9 @@
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toEpoch } from "../../api/models";
 import { useI18n } from "../../i18n";
-import { formatCountdown } from "../../lib/format";
-import { approvalErrorText, approvalText, isVaultApproval, vaultUse } from "../../lib/serverText";
+import { formatCountdown, formatMoney } from "../../lib/format";
+import { approvalErrorText, approvalText, isVaultApproval, vaultOutcome, vaultUse } from "../../lib/serverText";
 import { answerApproval } from "../../session/manager";
 import type { ApprovalItem } from "../../store/chat";
 import { toolDisplayName } from "../../lib/tools";
@@ -11,6 +11,7 @@ import { Icon } from "../Icon";
 import { ApprovalRequest } from "./ApprovalRequest";
 import { approvalOptionKey } from "./helpers";
 import { useNow } from "./useNow";
+import { VaultApproval } from "./VaultApproval";
 import { WidgetFrame } from "./WidgetFrame";
 
 /** Past this the person decides on the call as it came. */
@@ -37,13 +38,14 @@ export function ApprovalCard({
   activeId: string;
   sessionId: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [chosenSide, setChosenSide] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
   const [pin, setPin] = useState("");
   const [pinShort, setPinShort] = useState(false);
   const [since] = useState(() => Date.now());
   const [frame, setFrame] = useState<"waiting" | "shown" | "broken">("waiting");
+  const [picked, setPicked] = useState(approval.event.vault?.accounts[0]?.id ?? "");
   const [images, setImages] = useState(false);
   const event = approval.event;
   const deadline = toEpoch(event.expiresAt);
@@ -80,17 +82,14 @@ export function ApprovalCard({
     void answerApproval(activeId, sessionId, approval.requestId, optionId);
   }
 
-  function submitPin(submitted: FormEvent<HTMLFormElement>) {
-    submitted.preventDefault();
+  function submitPin(value: string) {
     if (!allowOption || disabled || lockedOut) return;
-    // The button is about to be disabled; the field keeps the focus for another try.
-    submitted.currentTarget.querySelector("input")?.focus();
-    if (!/^\d{6}$/.test(pin)) {
+    if (!/^\d{6}$/.test(value)) {
       setPinShort(true);
       return;
     }
     setChosenSide(allowOption.id);
-    void answerApproval(activeId, sessionId, approval.requestId, allowOption.id, pin).then(() => setPin(""));
+    void answerApproval(activeId, sessionId, approval.requestId, allowOption.id, value, ...(event.vault ? [picked] : [])).then(() => setPin(""));
   }
 
   let error: string | null = null;
@@ -118,12 +117,16 @@ export function ApprovalCard({
   }
 
   const vault = isVaultApproval(event);
-  const use = vault ? vaultUse(event) : null;
+  const details = vault ? event.vault : null;
+  const use = vault && !details ? vaultUse(event) : null;
   const card = vault ? null : event.card;
   if (resolved || expired) {
     const allowed = resolvedSide !== null && !isDeny(resolvedSide);
     let text: string;
-    if (vault) {
+    if (details) {
+      text = vaultOutcome(details, allowed);
+      if (expired) text = t("approval.expired", { outcome: text });
+    } else if (vault) {
       const item = use ? t("approval.vaultItem", { title: use.title, site: use.site }) : t("tool.name.vault");
       text = t(expired ? "approval.vaultClosed" : allowed ? "approval.vaultAllowed" : "approval.vaultDenied", { item });
     } else {
@@ -141,10 +144,13 @@ export function ApprovalCard({
   const drawing = !vault && frame !== "broken" && (event.designing || card !== null) && (frame === "shown" || now - since < DRAWING_MS);
   const ready = !drawing || (card !== null && frame === "shown");
   const hosts = card && ready && !images ? [...new Set([...card.html.matchAll(IMAGE)].map((match) => new URL(match[2] ?? "").host))] : [];
+  const useAction = details?.purchase
+    ? t("approval.pay", { amount: formatMoney(details.purchase.amount, details.purchase.currency, locale) })
+    : t("approval.enter");
   const pinId = `approval-pin-${approval.requestId}`;
 
   return (
-    <div className={`chat-card approval-card bubble-arrival${vault ? " is-vault" : ""}`}>
+    <div className={`chat-card approval-card bubble-arrival${details ? " is-use" : vault ? " is-vault" : ""}`}>
       {drawing && card && (
         <WidgetFrame
           code={images ? card.html.replace(IMAGE, '$1 src="$2"') : card.html}
@@ -167,7 +173,9 @@ export function ApprovalCard({
           <ApprovalRequest event={event} />
         </details>
       )}
-      {use ? (
+      {details ? (
+        <VaultApproval use={details} picked={picked} onPick={enteringPin || disabled ? undefined : setPicked} />
+      ) : use ? (
         <>
           <div className="approval-text">
             <Emphasised text={t(use.card ? "approval.vaultCard" : "approval.vaultLogin")} names={{ title: use.title, site: use.site }} />
@@ -188,29 +196,37 @@ export function ApprovalCard({
         </>
       )}
       {enteringPin ? (
-        <form className="approval-options" onSubmit={submitPin}>
-          <input
-            ref={focusNow}
-            className="input approval-pin"
-            type="password"
-            inputMode="numeric"
-            maxLength={6}
-            autoComplete="off"
-            spellCheck={false}
-            aria-label={t("settings.vaultPin")}
-            aria-describedby={pinId}
-            aria-invalid={error !== null}
-            placeholder={t("settings.vaultPin")}
-            value={pin}
-            readOnly={disabled || lockedOut}
-            onChange={(change) => {
-              setPinShort(false);
-              setPin(change.target.value.replace(/\D/g, "").slice(0, 6));
-            }}
-          />
-          <button type="submit" className="approval-option is-primary" disabled={disabled || lockedOut}>
-            {labelFor(allowOption.id, allowOption.text)}
-          </button>
+        <form className="approval-options" onSubmit={(submitted) => {
+          submitted.preventDefault();
+          // The button is about to be disabled; the field keeps the focus for another try.
+          submitted.currentTarget.querySelector("input")?.focus();
+          submitPin(pin);
+        }}>
+          <div className="use-pin">
+            <div aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5].map((digit) => <i key={digit} className={digit < pin.length ? "is-on" : ""} />)}
+            </div>
+            <p>{t("approval.typePin")}</p>
+            <input
+              ref={focusNow}
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t("settings.vaultPin")}
+              aria-describedby={pinId}
+              aria-invalid={error !== null}
+              value={pin}
+              readOnly={disabled || lockedOut}
+              onChange={(change) => {
+                const next = change.target.value.replace(/\D/g, "").slice(0, 6);
+                setPinShort(false);
+                setPin(next);
+                if (next.length === 6) submitPin(next);
+              }}
+            />
+          </div>
           {options
             .filter((option) => isDeny(option.id))
             .map((option) => (
@@ -224,7 +240,7 @@ export function ApprovalCard({
         <div className="approval-options">
           {[...options].sort((a, b) => Number(isDeny(b.id)) - Number(isDeny(a.id))).map((option) => {
             const sending = Boolean(approval.resolving) && chosenSide === option.id;
-            const label = drawing && card && option.id === allowOption?.id ? card.go : labelFor(option.id, option.text);
+            const label = drawing && card && option.id === allowOption?.id ? card.go : details && !isDeny(option.id) ? useAction : labelFor(option.id, option.text);
             return (
               <button
                 key={option.id}

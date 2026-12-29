@@ -162,6 +162,25 @@ export const TurnStatusEventSchema = z.looseObject({
 });
 export type TurnStatusEvent = z.infer<typeof TurnStatusEventSchema>;
 
+/** What a saved account or card is about to be used for. Only `site` and `receiver` are facts of the page. */
+export const VaultUseSchema = z.looseObject({
+  type: z.enum(["login", "card"]),
+  site: z.string(),
+  receiver: z.string().optional(),
+  logo: z.string().optional(),
+  purpose: z.string().optional(),
+  purchase: z.looseObject({
+    amount: z.number(),
+    currency: z.string(),
+    shop: z.string().optional(),
+    site: z.string().optional(),
+    recurring: z.string().optional(),
+    items: z.array(z.looseObject({ name: z.string(), detail: z.string().optional(), amount: z.number().optional(), image: z.string().optional() })).optional(),
+  }).optional(),
+  accounts: z.array(z.looseObject({ id: z.string(), title: z.string(), last4: z.string().optional() })),
+});
+export type VaultUse = z.infer<typeof VaultUseSchema>;
+
 export const ApprovalEventSchema = z.looseObject({
   id: z.number(),
   kind: z.literal("approval"),
@@ -185,6 +204,7 @@ export const ApprovalEventSchema = z.looseObject({
   detailsShortened: z.boolean().optional(),
   recipientsShortened: z.boolean().optional(),
   designing: z.boolean().optional(),
+  vault: VaultUseSchema.optional(),
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
 

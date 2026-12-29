@@ -188,8 +188,14 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
         200,
       );
       assert.equal((await post(r.base, "/vault/lock", {}, r.token)).status, 200);
+      const picked: string[] = [];
+      const vault = {
+        use: { type: "card" as const, site: "example.com", accounts: [{ id: "a", title: "Visa" }, { id: "b", title: "Other" }] },
+        choose: (id: string) => id !== "x" && picked.push(id) > 0,
+      };
       const issue = (reason: string) =>
         r.channel.requestApproval("owner", {
+          vault,
           tool: "vault",
           args: { action: "fill", type: "card", requiresDeviceSignature: true },
           reason,
@@ -230,15 +236,18 @@ it("asks for the PIN on every vault fill approval while keeping the card signatu
       );
       assert.equal(stillLocked.status, 423, "a locked vault refuses the approval");
       assert.match(((await stillLocked.json()) as { error?: string }).error ?? "", /vault is locked/);
+      const other = await post(r.base, "/answer", { requestId: approval.requestId, side: "once", signature, credentialId: "x" }, r.token);
+      assert.equal(other.status, 409, "only one of those offered");
       const denied = issue("a second one at the same time");
       assert.equal((await post(r.base, "/vault/unlock", { pin: "123456" }, r.token)).status, 200);
       const approved = await post(
         r.base,
         "/answer",
-        { requestId: approval.requestId, side: "once", signature },
+        { requestId: approval.requestId, side: "once", signature, credentialId: "b" },
         r.token,
       );
       assert.equal(approved.status, 200);
+      assert.equal(picked.at(-1), "b", "the card the person picked");
       assert.equal(await answer, "once");
 
       const page2 = await pendingApprovals();

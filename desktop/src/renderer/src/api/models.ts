@@ -92,10 +92,12 @@ export type {
 } from "./models/settings";
 export {
   parseVaultStatus,
-  parseVaultCredential
+  parseVaultCredential,
+  parseVaultUse
 } from "./models/vault";
 export type {
   VaultStatus,
+  VaultUse,
   VaultCredentialSummary,
   VaultLoginInput,
   VaultCardInput,

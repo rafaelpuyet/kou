@@ -4,6 +4,7 @@ import { EventStore, insertEvent, query, related, sessionScope } from "./event-s
 import { isRetiredDraftApproval } from "./events.js";
 import type { ApprovalRecovery } from "../../tools/context/context.js";
 import type { ApprovalDesign } from "../../view/designer/designer.js";
+import type { VaultUse } from "../../vault/use.js";
 import type { ApprovalAnswer } from "../../tools/policy.js";
 import type { TurnStatus } from "../channel.js";
 import type { CallOrigin } from "../call/invites.js";
@@ -116,6 +117,7 @@ export type PushEvent = {
       recipientsShortened?: boolean;
       /** A card is being drawn; `approval-design` says when it is over. */
       designing?: true;
+      vault?: VaultUse;
     }
   | { id: number; kind: "approval-design"; at: number; sessionId?: string; requestId: string; card?: ApprovalDesign }
   | { id: number; kind: "approval-done"; at: number; sessionId?: string; requestId: string; side: ApprovalAnswer; reason?: string }

@@ -1223,6 +1223,15 @@ or the service supervisor, never from chat.
   cannot happen. After the approval it checks the domain, the page and the fields again. The
   approval request shows `{"title", "site", "receiver"}` in its `preview`: the credential's title, the
   page's base domain and, only for a card that goes to somebody else, the base domain that gets it.
+  The event also carries `vault`, from which the clients draw a fixed card: the same `site` and `receiver`,
+  the site's icon, what the account is for (`purpose`, the agent's words) or what is paid (`purchase`:
+  total, currency, shop, products, when it charges again), and `accounts`, the one the agent proposed first and
+  then the others that serve there. A card cannot be filled without `purchase`. The words and the amount come from the
+  agent; the server adds the shop's own domain only when the tab really went through it on its way to the
+  payment page. Pictures of up to 60 kB are read by the server through the browser and travel inside the event, so showing
+  them asks nothing to any site. The last four digits of a card and the other accounts of a site appear only
+  while the vault is open. `POST /answer` takes an optional `credentialId` among those offered; after
+  a restart only the proposed one is accepted (`409 credential_unavailable`).
 - The values are typed as a person would, so the site receives them whether it posts a form or reads
   its fields with code. Each field is read back inside the server: the result lists `filled` and
   `missing` parts, with `status: "partial"` when something is missing, and a value that the page cut
@@ -1266,7 +1275,7 @@ or the service supervisor, never from chat.
   Every fill approval carries `requiresVaultUnlock`, also while the vault is open, and
   `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
   `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
-  asks for it.
+  asks for it. The apps reject the request themselves when wrong PINs lock the vault.
 - A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
   could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
   The managed browser and the

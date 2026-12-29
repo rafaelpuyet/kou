@@ -4,9 +4,9 @@ import { parseRoutine, parseTunnelStatus, parseUpdateStatus } from "../models";
 import type { Routine, TunnelStatus, UpdateStatus } from "../models";
 
 export class KouApiRemote extends KouApiMedia {
-  async answer(requestId: string, side: string, signature?: string): Promise<void> {
+  async answer(requestId: string, side: string, signature?: string, credentialId?: string): Promise<void> {
     const response = await this.request("POST", "/answer", {
-      json: { requestId, side, ...(signature ? { signature } : {}) },
+      json: { requestId, side, ...(signature ? { signature } : {}), ...(credentialId ? { credentialId } : {}) },
     });
     if (response.status !== 200) await this.fail(response);
   }

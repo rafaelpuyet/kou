@@ -18,6 +18,7 @@ export interface ApprovalEntry {
   event: PushApproval;
   designing?: boolean;
   card?: ApprovalDesign;
+  choose?: (credentialId: string) => boolean;
   finish: (side: ApprovalAnswer, preserve?: boolean) => ReturnType<SettleApproval>;
 }
 

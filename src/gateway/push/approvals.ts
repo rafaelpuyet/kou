@@ -104,6 +104,7 @@ export function requestApproval(
     ...(requiresSignature ? { challenge, requiresSignature: true } : {}),
     ...(requiresVaultUnlock ? { requiresVaultUnlock: true } : {}),
     ...(designing ? { designing } : {}),
+    ...(req.vault !== undefined ? { vault: req.vault.use } : {}),
   });
   const notificationBody =
     req.reason.trim() !== "" ? `${req.tool}: ${req.reason}`.trim() : req.tool.trim() || "Approval required";
@@ -119,6 +120,8 @@ export function requestApproval(
 
   return new Promise((resolve) => {
     trackApproval(ctx, event, resolve, signal);
+    const entry = ctx.approvals.get(requestId);
+    if (entry !== undefined && req.vault !== undefined) entry.choose = req.vault.choose;
     if (designing) void drawApproval(ctx, event, req.about);
   });
 }
@@ -260,6 +263,7 @@ export function waiting(
   callId?: string;
   designing?: true;
   card?: ApprovalDesign;
+  vault?: PushApproval["vault"];
 }> {
   const now = Date.now();
   const defaultId = sessionOf(ctx, undefined);
@@ -285,6 +289,7 @@ export function waiting(
             ...(e.callId !== undefined ? { callId: e.callId } : {}),
             ...(designing === true ? { designing } : {}),
             ...(card !== undefined ? { card } : {}),
+            ...(e.vault !== undefined ? { vault: e.vault } : {}),
           },
         ]
       : [],
@@ -334,6 +339,13 @@ export async function answer(ctx: PushChannelContext, req: IncomingMessage, res:
       json(res, 403, { error: "invalid or missing device signature", code: "invalid_signature" });
       return;
     }
+  }
+  const proposed = event.vault?.accounts[0]?.id;
+  const picked = body.credentialId ?? proposed;
+  // After a restart nobody holds the choice, and the request only stands for the account it proposed.
+  if (side !== "no" && picked !== undefined && !(entry.choose?.(picked) ?? picked === proposed)) {
+    json(res, 409, { error: "that account is no longer available for this request", code: "credential_unavailable" });
+    return;
   }
   if (event.requiresVaultUnlock === true && side !== "no") {
     const dir = vaultDir(ctx, );

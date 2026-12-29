@@ -118,6 +118,7 @@ describe("browser and vault", () => {
       const calls: string[] = [];
       const session = {
         ranCode: () => false,
+        visited: () => [],
         openUrl: (key?: string) => (key === "chat-1" ? "https://example.test/login" : "about:blank"),
         getPage: async (key?: string) => {
           calls.push(`page:${key ?? ""}`);
@@ -147,15 +148,15 @@ describe("browser and vault", () => {
       const login = await seedLogin(dir);
       const requests: Array<{ args: unknown; reason: string; shown?: unknown }> = [];
       const approve = async (req: { args: unknown; reason: string; shown?: unknown }) => { requests.push({ args: req.args, reason: req.reason, shown: req.shown }); return "once" as const; };
-      const out = await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card });
+      const out = await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card, purchase: { amount: 20, currency: "USD" } });
       assert.deepEqual([out["status"], out["filled"], JSON.stringify(out).includes("4111111111111111")], ["filled", ["card-number", "card-expiry", "card-cvv"], false]);
       const loginOut = await runVault(vaultCtx(dir, approve), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login });
       assert.equal(loginOut["status"], "filled");
       assert.deepEqual(requests, [
-        { args: { action: "fill", type: "card", credentialId: card, requiresDeviceSignature: true, site: "google.com" }, reason: "card payment requires manual approval", shown: { title: "Visa", site: "google.com" } },
+        { args: { action: "fill", type: "card", credentialId: card, requiresDeviceSignature: true, site: "google.com", amount: 20, currency: "USD" }, reason: "card payment requires manual approval", shown: { title: "Visa", site: "google.com" } },
         { args: { action: "fill", type: "login", credentialId: login }, reason: "filling a saved credential requires manual approval", shown: { title: "Personal", site: "google.com" } },
       ], "every fill asks approval, says which credential and where, and the card asks for the device signature");
-      await assert.rejects(runVault(vaultCtx(dir, async () => "no"), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card }), /approval denied/);
+      await assert.rejects(runVault(vaultCtx(dir, async () => "no"), fakeSession("https://google.com", CARD_FIELDS), { action: "fill", credentialId: card, purchase: { amount: 20, currency: "USD" } }), /approval denied/);
       await assert.rejects(runVault(vaultCtx(dir, async () => "no"), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login }), /approval denied/);
       await assert.rejects(runVault(vaultCtx(dir), fakeSession("https://google.com", LOGIN_FIELDS), { action: "fill", credentialId: login }), /No approver was available/);
     })));

@@ -11,6 +11,7 @@ import {
   stopProcessTree,
   waitForCdp,
 } from "./launch.js";
+import { extractBaseDomain } from "../../vault/store.js";
 import { loadSavedTabs, persist } from "./session-persist.js";
 import { clean, clearProtectionForPage, trackFilledTab } from "./session-protection.js";
 import type { SessionContext } from "./session-state.js";
@@ -80,6 +81,7 @@ export function attachPage(ctx: SessionContext, page: Page): void {
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
     trackFilledTab(ctx, page);
+    ctx.visited.set(page, [...new Set([...(ctx.visited.get(page) ?? []), extractBaseDomain(page.url())])]);
     persist(ctx);
   });
   // Protection belongs to the filled document. A same-document navigation fires no such event, and

@@ -55,7 +55,7 @@ const pages: Record<string, string> = {
   "/rut": `<form id="search"><input name="q"></form><form method="post" action="/got"><input name="rut"><input name="password" type="password"><button id="go">Enter</button></form>`,
   "/hidden": `<div style="opacity:0">${LOGIN}</div><div style="position:absolute;left:-9999px">${LOGIN.replaceAll("name=\"", "name=\"b-")}</div>`,
   "/signup": `<form>${LOGIN}</form><form><input name="user-email" id="news"><input id="new" type="password" autocomplete="new-password"></form>`,
-  "/pay": `<form method="post" action="/got"><input name="cardnumber"><select name="expmonth"><option value="">--</option>
+  "/pay": `<link rel="icon" href="/favicon.png"><form method="post" action="/got"><input name="cardnumber"><select name="expmonth"><option value="">--</option>
     <option value="5">May</option><option value="6">June</option></select><select name="expyear"><option value="">--</option>
     <option>2026</option><option>2027</option><option>2028</option></select><input name="cvv" maxlength="4"><button id="go">Pay</button></form>`,
   "/card-number": `<input name="cardnumber">`,
@@ -89,7 +89,8 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
   const site = (path: string, host = "localhost") => `http://${host}:${port}${path}`;
   const approver = async (request: PreApprovalRequest) => { asked.push(request); await whileAsking(); return "once" as const; };
   const vault = (input: Result): Promise<Result> => runVault(vaultCtx(dir, approver), session, input);
-  const fill = (id: string | undefined): Promise<Result> => vault({ action: "fill", credentialId: id });
+  const PURCHASE = { amount: 74970, currency: "CLP", shop: "Lamps", items: [{ name: "Lamp", amount: 74970 }] };
+  const fill = (id: string | undefined, extra: Result = { purchase: PURCHASE }): Promise<Result> => vault({ action: "fill", credentialId: id, ...extra });
   const browser = async (input: Result): Promise<Result> =>
     untrustedPayload(await runExecute(allowTools(dir, { browser: session })["browser"], input)) as Result;
   const open = (path: string) => browser({ action: "open", url: site(path) });
@@ -112,8 +113,14 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
       }
       const other = `http://127.0.0.1:${port}`;
       const third = `http://pay.localhost:${port}`;
+      if (path === "/favicon.png") {
+        res.setHeader("content-type", "image/png");
+        res.end("synthetic");
+        return;
+      }
       res.setHeader("content-type", "text/html");
       res.end(pages[path] ?? {
+        "/to-gateway": `<a id="go" href="${other}/pay">Pay</a>`,
         "/frame-same": `<h1>Shop</h1><iframe src="/native"></iframe>`,
         "/frame-foreign": `<h1>Shop</h1><iframe src="${other}/native"></iframe>`,
         "/shop": `<style>iframe { border: 0 }</style><h1>Shop</h1><iframe src="${other}/card-number"></iframe><iframe src="${other}/card-rest"></iframe>`,
@@ -351,6 +358,45 @@ describe("the vault in a real browser", { skip: browserInstalled() ? false : "no
     await open("/rut");
     assert.equal((await fill(ids["rut"]))["status"], "filled");
     assert.deepEqual([...new URLSearchParams(await submitted()).values()], [RUT, PASSWORD]);
+  });
+
+  it("shows what is paid, where and with which card, and uses the one the person picks", async () => {
+    asked = [];
+    const cards = ["card", "old-card"].map((name) => ids[name] ?? "");
+    await open("/pay");
+    assert.match(String((await fill(cards[0], {}))["error"]), /needs `purchase`/);
+    assert.equal(asked.length, 0);
+
+    let refused: boolean | undefined;
+    whileAsking = () => {
+      const { choose } = asked.at(-1)?.vault ?? {};
+      refused = choose?.(ids["login"] ?? "");
+      choose?.(cards[1] ?? "");
+    };
+    const paid = await fill(cards[0], { purchase: { ...PURCHASE, site: "elsewhere.example", items: [{ name: "Lamp", image: "https://127.0.0.1/a.png" }] } });
+    whileAsking = () => undefined;
+    assert.deepEqual([refused, paid["status"], paid["used"]], [false, "filled", "Old card"]);
+    const use = asked.at(-1)?.vault?.use;
+    assert.deepEqual(use?.accounts, [{ id: cards[0], title: "Card", last4: "1111" }, { id: cards[1], title: "Old card", last4: "1111" }]);
+    assert.deepEqual(use?.purchase, { amount: 74970, currency: "CLP", shop: "Lamps", items: [{ name: "Lamp" }] }, "neither a site it never went through nor a local picture");
+    assert.match(use?.logo ?? "", /^data:image\/png;base64,/);
+
+    await browser({ action: "open", url: site("/to-gateway") });
+    await browser({ action: "act", do: "click", selector: "#go" });
+    await (await session.getPage()).waitForURL(/127\.0\.0\.1/);
+    await fill(cards[0], { purchase: { ...PURCHASE, site: "localhost" } });
+    const away = asked.at(-1)?.vault?.use;
+    assert.deepEqual([away?.site, away?.purchase?.site, away?.logo], ["127.0.0.1", "localhost", undefined], "the shop the page came from");
+
+    await open("/native");
+    await fill(ids["login"], { purpose: "To see the bill." });
+    const signIn = asked.at(-1)?.vault?.use;
+    assert.deepEqual([signIn?.purpose, signIn?.accounts.map((account) => account.title)], ["To see the bill.", ["Shop", "Clinic"]]);
+    lockVault(dir);
+    whileAsking = () => unlockVault(dir, PIN);
+    await fill(ids["login"]);
+    whileAsking = () => undefined;
+    assert.equal(asked.at(-1)?.vault?.use.accounts.length, 1, "a locked vault does not know the others");
   });
 
   it("lists by title while locked and lets the fill ask for the PIN", async () => {

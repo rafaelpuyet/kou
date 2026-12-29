@@ -8,6 +8,8 @@ const catalogs: Record<Locale, Catalog> = { en, es };
 
 let activeLocale: Locale = "en";
 
+export const currentLocale = (): Locale => activeLocale;
+
 /** Translates with the language currently shown, for code outside React components. */
 export function translateNow(key: MessageKey, params?: Record<string, string | number>): string {
   return translate(activeLocale, key, params);

@@ -50,6 +50,8 @@ export interface SessionContext {
   readonly refs: Map<string, Map<string, RefTarget>>;
   /** Pages whose current document the vault filled, with the fields it used. */
   readonly protectedPages: Map<Page, ProtectedField[]>;
+  /** Sites each tab went through on its own since the agent last opened an address in it. */
+  readonly visited: WeakMap<Page, string[]>;
   /** Tabs where code of the agent ran. It, or a window it opened, can reach every later document there. */
   readonly scriptedPages: Set<Page>;
   /** Values that must never cross, on any page. */
@@ -87,6 +89,7 @@ export function createSessionContext(
     opening: new Map(),
     refs: new Map(),
     protectedPages: new Map(),
+    visited: new WeakMap(),
     scriptedPages: new Set(),
     protectedSecrets: new Set(),
     filledSites: new Map(),

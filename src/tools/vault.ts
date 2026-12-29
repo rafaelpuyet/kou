@@ -8,6 +8,7 @@ import { typeIntoField, valueForField } from "../vault/inject.js";
 import { locateFields } from "../vault/locate.js";
 import { extractBaseDomain, getCredential, loadVault, loginsForSite, vaultAccess, vaultLockedMessage } from "../vault/store.js";
 import type { Credential } from "../vault/types.js";
+import { describeUse, type Purchase } from "../vault/use.js";
 import { browserRunKey } from "./browser/browser.js";
 import { gated } from "./context/context.js";
 import type { ToolContext } from "./context/context.js";
@@ -17,6 +18,22 @@ const NO_PIN = "the vault has no PIN yet; the person has to create one in Settin
 const LOAD_TIMEOUT_MS = 15_000;
 const FRAMES_TIMEOUT_MS = 5_000;
 
+const PURCHASE = z.object({
+  amount: z.number().positive().finite().describe("Total to pay now"),
+  currency: z.string().regex(/^[A-Z]{3}$/).describe("ISO code, such as CLP"),
+  shop: z.string().max(80).optional().describe("Name of the shop"),
+  site: z.string().max(120).optional().describe("The shop's domain, when the open page belongs to a payment service"),
+  recurring: z.string().max(100).optional().describe("Only if it charges again: when, in the person's language"),
+  items: z.array(z.object({
+    name: z.string().max(120),
+    detail: z.string().max(120).optional().describe("Size, colour, date, quantity"),
+    amount: z.number().finite().optional(),
+    image: z.string().max(2_000).optional().describe("Address of its picture, as seen in the shop"),
+  })).max(20).optional().describe("Each product and extra charge, such as shipping"),
+});
+
+type Fill = { credentialId?: string; purpose?: string; purchase?: Purchase };
+
 export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool {
   return tool({
     description:
@@ -24,18 +41,21 @@ export function createVaultTool(ctx: ToolContext, session: BrowserSession): Tool
       "values. First open the site's sign-in or payment page with `browser`. `list` returns id, title and type of " +
       "each credential, and `usableHere` for the current page. `fill` (credentialId) asks the person to approve, " +
       "every time, and types it into the page's fields. An account works only on the site it was saved for; a card " +
-      "works on any payment page. The person enters their PIN in every approval, so a locked vault is normal: call `fill` anyway. The result says which fields " +
+      "works on any payment page and needs `purchase`, because the person approves that amount. The person may pick another " +
+      "saved account or card, and the result says which with `used`. The person enters their PIN in every approval, so a locked vault is normal: call `fill` anyway. The result says which fields " +
       "were `filled` and which are `missing`. It never submits: press the button yourself and check the result.",
     inputSchema: zodSchema(
       z.object({
         action: z.enum(["list", "fill"]),
         credentialId: z.string().optional().describe("Credential id from `list` (required for 'fill')"),
+        purpose: z.string().max(120).optional().describe("For an account: what you will do there, as a short sentence in the person's language, such as 'To see how much you owe this month.'"),
+        purchase: PURCHASE.optional().describe("Required to fill a card: what is being paid, exactly as the page shows it"),
       }),
     ),
-    execute: async (input: { action: "list" | "fill"; credentialId?: string }) =>
+    execute: async (input: Fill & { action: "list" | "fill" }) =>
       input.action === "list"
         ? gated("vault", ctx, { action: "list" }, () => list(ctx, session))
-        : await fill(ctx, session, input.credentialId),
+        : await fill(ctx, session, input),
   });
 }
 
@@ -72,21 +92,23 @@ function domainMismatch(site: string, credential: Credential): string | null {
   return site === allowed ? null : `domain mismatch: credential is not authorized for ${site}`;
 }
 
-async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | undefined): Promise<unknown> {
-  const id = (rawId ?? "").trim();
+async function fill(ctx: ToolContext, session: BrowserSession, { credentialId, purpose, purchase }: Fill): Promise<unknown> {
+  const id = (credentialId ?? "").trim();
   if (id === "") throw new Error("vault 'fill' requires credentialId");
   const missing = { error: `credential not found: ${id}` };
   const { state } = await vaultAccess(ctx.dataDir);
   if (state === "unconfigured") return { error: NO_PIN };
   const stored = (await loadVault(ctx.dataDir)).find((c) => c.id === id);
   if (stored === undefined) return missing;
+  if (stored.type === "card" && purchase === undefined) return { error: "a card needs `purchase`: the person approves that amount" };
+  let chosen = id;
 
   const key = browserRunKey(ctx.agentId);
   const siteNow = (): string => extractBaseDomain(session.openUrl(key));
   const site = siteNow();
   if (site === "") return { error: "no site is open: open the sign-in or payment page with browser, then call fill" };
   const check = async (): Promise<{ credential: Credential } | { error: string }> => {
-    const credential = await getCredential(ctx.dataDir, id);
+    const credential = await getCredential(ctx.dataDir, chosen);
     if (credential === null || credential.type !== stored.type) return missing;
     const mismatch = domainMismatch(site, credential);
     return mismatch === null ? { credential } : { error: mismatch };
@@ -127,7 +149,17 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
     type: stored.type,
     credentialId: id,
     // An approval answered after a restart only serves for these same arguments.
-    ...(stored.type === "card" ? { requiresDeviceSignature: true, site, ...receiver } : {}),
+    ...(stored.type === "card" ? { requiresDeviceSignature: true, site, ...receiver, amount: purchase?.amount, currency: purchase?.currency } : {}),
+  };
+  const use = await describeUse({
+    dataDir: ctx.dataDir, page, credential: stored, site, ...receiver,
+    visited: session.visited(key), open: state !== "locked",
+    ...(stored.type === "card" ? { purchase } : { purpose }),
+  });
+  const choose = (picked: string): boolean => {
+    if (!use.accounts.some((account) => account.id === picked)) return false;
+    chosen = picked;
+    return true;
   };
   return gated("vault", ctx, args, async () => {
     const locked = await vaultLockedMessage(ctx.dataDir);
@@ -160,11 +192,11 @@ async function fill(ctx: ToolContext, session: BrowserSession, rawId: string | u
       if (done) parts.set(field.fieldType, true);
       else refused.add(field.fieldType);
     }
-    return outcome(parts, refused);
-  }, { shown: { title: stored.title, site, ...receiver } });
+    return { ...outcome(parts, refused), ...(chosen === id ? {} : { used: credential.title }) };
+  }, { shown: { title: stored.title, site, ...receiver }, vault: { use, choose } });
 }
 
-function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): unknown {
+function outcome(parts: ReadonlyMap<string, boolean>, refused: ReadonlySet<string>): Record<string, unknown> {
   const filled = [...parts.keys()].filter((part) => parts.get(part) === true && !refused.has(part));
   const missing = [...parts.keys()].filter((part) => !filled.includes(part));
   if (filled.length === 0) return { error: "the page did not accept the values; use browser handoff", missing };
