@@ -1,9 +1,7 @@
 // Writes kou-update.json for a release: version, optional notes, the minimum Android
 // versionCode accepted by the server, and the hashes/sizes of the desktop update payload and
-// the server self-update package (plus the dependency lock hash and Node floor it needs).
-import { verifyManifestSignature } from "../src/update/signature.ts";
-import { verifySignature } from "../desktop/src/main/updater-manifest.ts";
-import { lockHash } from "../src/update/lock-hash.ts";
+// the server self-update package.
+import { UPDATE_PUBLIC_KEY, verifySignature } from "../desktop/src/main/updater-manifest.ts";
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -14,13 +12,12 @@ const kouRoot = resolve(scriptDir, "..");
 const productPkg = JSON.parse(readFileSync(join(kouRoot, "package.json"), "utf8"));
 
 function parseArgs(argv) {
-  const options = { version: productPkg.version, desktop: null, server: null, runtime: null, out: null, notes: null, minAndroid: null };
+  const options = { version: productPkg.version, desktop: null, server: null, out: null, notes: null, minAndroid: null };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--version") options.version = argv[++index];
     else if (arg === "--desktop") options.desktop = argv[++index];
     else if (arg === "--server") options.server = argv[++index];
-    else if (arg === "--runtime") options.runtime = argv[++index];
     else if (arg === "--out") options.out = argv[++index];
     else if (arg === "--notes") options.notes = argv[++index];
     else if (arg === "--min-android") options.minAndroid = Number.parseInt(argv[++index], 10);
@@ -46,19 +43,11 @@ function asset(path) {
   return { file: basename(resolved), sha256: sha256File(resolved), size: statSync(resolved).size };
 }
 
-function nodeFloor() {
-  const range = productPkg.engines?.node;
-  if (typeof range !== "string") fail("package.json is missing engines.node");
-  const match = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(range);
-  if (match === null) fail(`cannot read the Node version from engines.node: ${range}`);
-  return `${match[1]}.${match[2]}.${match[3] ?? "0"}`;
-}
-
 function minAndroidVersionCode() {
   if (Number.isInteger(options.minAndroid)) return options.minAndroid;
-  const source = readFileSync(join(kouRoot, "src", "update", "compat.ts"), "utf8");
-  const match = /MIN_ANDROID_VERSION_CODE\s*=\s*(\d+)/.exec(source);
-  if (match === null) fail("cannot read MIN_ANDROID_VERSION_CODE from src/update/compat.ts");
+  const source = readFileSync(join(kouRoot, "src", "update", "mod.rs"), "utf8");
+  const match = /MIN_ANDROID_VERSION_CODE: i64 = (\d+)/.exec(source);
+  if (match === null) fail("cannot read MIN_ANDROID_VERSION_CODE from src/update/mod.rs");
   return Number.parseInt(match[1], 10);
 }
 
@@ -66,19 +55,15 @@ if (!/^\d+\.\d+\.\d+$/.test(options.version)) fail(`invalid version: ${options.v
 if (options.desktop === null) fail("--desktop <update payload zip> is required");
 if (options.server === null) fail("--server <server tarball> is required");
 
-const server = asset(options.server);
-const lockPath = join(kouRoot, "package-lock.json");
-if (!existsSync(lockPath)) fail("package-lock.json is missing");
-server.depsHash = lockHash(readFileSync(lockPath, "utf8"));
-server.node = nodeFloor();
+const signatureSource = readFileSync(join(kouRoot, "src", "update", "signature.rs"), "utf8");
+if (!signatureSource.includes(`"${UPDATE_PUBLIC_KEY}"`)) fail("server and desktop embed different update keys");
 
 const manifest = {
   version: options.version,
   ...(options.notes !== null && options.notes.trim() !== "" ? { notes: options.notes.trim() } : {}),
   minAndroidVersionCode: minAndroidVersionCode(),
   desktop: asset(options.desktop),
-  server,
-  ...(options.runtime !== null ? { localRuntime: asset(options.runtime) } : {}),
+  server: asset(options.server),
 };
 
 const signingKey = (process.env["KOU_UPDATE_SIGNING_KEY"] ?? "").trim();
@@ -89,8 +74,8 @@ try {
 } catch {
   fail("invalid KOU_UPDATE_SIGNING_KEY");
 }
-if (!verifyManifestSignature(manifest) || !verifySignature(manifest)) {
-  fail("the manifest signature must be accepted by both server and desktop");
+if (!verifySignature(manifest)) {
+  fail("the manifest signature must match the embedded update key");
 }
 
 const outFile = resolve(options.out ?? join(kouRoot, "..", `kou-update-${options.version}.json`));

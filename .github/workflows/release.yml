@@ -24,6 +24,10 @@ jobs:
             echo "Tag v$TAG does not match package.json version $PKG" >&2
             exit 1
           fi
+          if ! grep -qx "version = \"$PKG\"" Cargo.toml; then
+            echo "Cargo.toml does not have version $PKG" >&2
+            exit 1
+          fi
           echo "version=$PKG" >> "$GITHUB_OUTPUT"
 
   verify:
@@ -34,7 +38,6 @@ jobs:
         with:
           node-version: 22.x
       - run: npm ci
-      - run: npm run build -w @kou/protocol
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -58,18 +61,35 @@ jobs:
         run: |
           node scripts/package-desktop.mjs \
             --out "$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe" \
-            --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip" \
-            --runtime-out "$RUNNER_TEMP/release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
+            --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
             ${{ runner.temp }}/release/*.exe
             ${{ runner.temp }}/release/*.zip
-            ${{ runner.temp }}/release/*.tar.gz
+
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    # The Docker image and older distributions run this C library or a newer one.
+    container: rust:1-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - run: mv target/release/kou kou-linux-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: kou-linux-${{ matrix.arch }}
 
   server:
-    needs: version
+    needs: [version, linux]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -79,8 +99,15 @@ jobs:
         with:
           node-version: 22.x
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: bin
       - name: Package server self-update tarball
-        run: node scripts/package-server.mjs --out "$RUNNER_TEMP/release/kou-server-${VERSION}.tar.gz"
+        run: |
+          chmod +x bin/*
+          node scripts/package-server.mjs --bin bin --out "$RUNNER_TEMP/release/kou-server-${VERSION}.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: server
@@ -117,7 +144,6 @@ jobs:
             --version "$VERSION"
             --desktop "release/Kou-${VERSION}-windows-x64-update.zip"
             --server "release/kou-server-${VERSION}.tar.gz"
-            --runtime "release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
             --out release/kou-update.json
           )
           if [ -n "$NOTES" ]; then ARGS+=(--notes "$NOTES"); fi

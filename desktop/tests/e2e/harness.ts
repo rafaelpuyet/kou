@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import type { Page } from "@playwright/test";
 import { desktopRoot } from "./helpers";
@@ -12,13 +11,15 @@ export function freshDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-// Temp server folder with its own config; reuses the repo node_modules through a junction.
+// Temp server folder with its own config and the newest server built in the repo.
 export function createHarnessDir(): string {
   const dir = freshDir("kou-e2e-harness-");
-  mkdirSync(join(dir, "src"), { recursive: true });
-  const entry = pathToFileURL(join(kouRoot, "src", "index.ts")).href;
-  writeFileSync(join(dir, "src", "index.ts"), `import ${JSON.stringify(entry)};\n`);
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
+  const builds = ["release", "debug"].map((profile) => join(kouRoot, "target", profile)).filter((build) => existsSync(join(build, "kou.exe")));
+  const newest = builds.sort((a, b) => statSync(join(b, "kou.exe")).mtimeMs - statSync(join(a, "kou.exe")).mtimeMs)[0];
+  if (!newest) throw new Error("build the server first: npm run build:server");
+  copyFileSync(join(newest, "kou.exe"), join(dir, "KouServer.exe"));
+  copyFileSync(join(newest, "DirectML.dll"), join(dir, "DirectML.dll"));
+  cpSync(join(kouRoot, "skills"), join(dir, "skills"), { recursive: true });
   writeFileSync(
     join(dir, "kou.config.json"),
     JSON.stringify(
@@ -29,22 +30,11 @@ export function createHarnessDir(): string {
       2,
     ),
   );
-  symlinkSync(join(kouRoot, "node_modules"), join(dir, "node_modules"), "junction");
   return dir;
 }
 
 export function removeHarnessDir(dir: string): void {
   if (!dir) return;
-  const link = join(dir, "node_modules");
-  try {
-    unlinkSync(link);
-  } catch {
-    try {
-      rmdirSync(link);
-    } catch {
-      // Junction already gone.
-    }
-  }
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   } catch {
@@ -56,7 +46,6 @@ export function harnessEnv(harnessDir: string, dataDir: string): Record<string, 
   return {
     KOU_SERVER_DIR: harnessDir,
     KOU_DESKTOP_DATA_DIR: dataDir,
-    KOU_NODE: process.execPath,
   };
 }
 

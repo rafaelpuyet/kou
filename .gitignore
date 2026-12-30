@@ -39,3 +39,6 @@ coverage/
 # Transpiled JS
 src/**/*.js
 src/**/*.js.map
+# Native builds
+target/
+src/bin/

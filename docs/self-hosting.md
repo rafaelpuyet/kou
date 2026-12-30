@@ -14,12 +14,13 @@ docker compose exec kou kou pair
 
 The container runs as user 1000. If your user has a different id, run `sudo chown -R 1000:1000 data skills kou.config.json` first. Keep the configuration file writable. Pair a client with the code, then configure a model in the app.
 
-## Node.js and server administration
+## From source, and server administration
 
-From the repository root with Node.js 22.16 or newer, run:
+From the repository root, with a recent stable Rust toolchain, a C and C++ compiler and Node.js 22.16 or newer (it supervises the server and its updates), run:
 
 ```sh
 npm ci
+npm run build:server
 npm run start
 ```
 

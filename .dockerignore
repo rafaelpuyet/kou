@@ -10,6 +10,5 @@ kou.config.json
 *.log
 coverage
 *.tsbuildinfo
-src/**/*.test.ts
-src/**/*.test.js
-src/testing
+target
+tests

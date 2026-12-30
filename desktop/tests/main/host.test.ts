@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostController } from "../../src/main/host";
+import { resolveLaunch } from "../../src/main/host-env";
 import type { HostConfig } from "../../src/shared/types";
 
 const secure = vi.hoisted(() => ({ available: false }));
@@ -63,6 +64,20 @@ function storedConfig(config: unknown) {
     new HostController({ userDataDir: dir, appRoot: dir, packaged: false, enabled: false, onStatus: () => {} });
   return { dir, file, open };
 }
+
+describe("desktop host server program", () => {
+  it("starts the native server of an update and still starts the previous one after a rollback", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kou-host-"));
+    dirs.push(dir);
+    const executable = join(dir, "KouServer.exe");
+    writeFileSync(executable, "");
+    const host = { packaged: true, appRoot: dir } as Parameters<typeof resolveLaunch>[0];
+    expect(resolveLaunch(host, dir)).toMatchObject({ executable, args: [] });
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "dist", "index.js"), "");
+    expect(resolveLaunch(host, dir)).toMatchObject({ executable, args: [join(dir, "dist", "index.js")] });
+  });
+});
 
 describe("desktop host server environment", () => {
   it("forwards connector sources from saved providers for a cross-provider fallback", () => {

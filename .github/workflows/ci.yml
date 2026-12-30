@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "crates/**"
+      - "tests/**"
+      - "native/**"
+      - "Cargo.*"
       - "packages/**"
       - "package.json"
       - "package-lock.json"
@@ -21,6 +25,10 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "crates/**"
+      - "tests/**"
+      - "native/**"
+      - "Cargo.*"
       - "packages/**"
       - "package.json"
       - "package-lock.json"
@@ -37,20 +45,16 @@ on:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
     strategy:
       matrix:
-        # The floor is what `engines` declares (>=22.16). It is not decoration: 22.13 and
-        # 22.15 answer every FTS5 statement with "no such module: fts5", which breaks
-        # memory search and session search at once.
-        node-version: [22.16, 22.x]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 22.x
       - run: npm ci
-      - run: npm run build -w @kou/protocol
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -64,6 +68,8 @@ jobs:
           node-version: 22.x
       - run: npm ci
       - run: npm run build -w @kou/protocol
+      # The end-to-end tests start the real server.
+      - run: npm run build:server
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm ci

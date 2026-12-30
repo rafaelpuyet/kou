@@ -267,8 +267,8 @@ test.describe("real harness", () => {
     const dataDir = freshDir("kou-e2e-remote-data-");
     const baseUrl = "http://127.0.0.1:8788";
     const child: ChildProcess = spawn(
-      process.execPath,
-      ["--import", "tsx", "src/index.ts"],
+      join(harnessDir, "KouServer.exe"),
+      [],
       {
         cwd: harnessDir,
         env: { ...process.env, DATA_DIR: dataDir, KOU_BROWSER_CHANNEL: "msedge" },

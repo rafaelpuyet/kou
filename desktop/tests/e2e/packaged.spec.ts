@@ -94,10 +94,8 @@ test.describe("packaged Windows build", () => {
       expect(existsSync(kouExe)).toBe(true);
       expect(existsSync(join(installDir, "resources", "app", "out", "main", "index.js"))).toBe(true);
       expect(existsSync(join(installDir, "resources", "server", "KouServer.exe"))).toBe(true);
-      expect(existsSync(join(installDir, "resources", "server", "dist", "index.js"))).toBe(true);
-      expect(
-        existsSync(join(installDir, "resources", "server", "node_modules", "@kou", "protocol", "dist", "index.js")),
-      ).toBe(true);
+      expect(existsSync(join(installDir, "resources", "server", "DirectML.dll"))).toBe(true);
+      expect(existsSync(join(installDir, "resources", "server", "skills"))).toBe(true);
       expect(existsSync(join(installDir, "Uninstall Kou.exe"))).toBe(true);
       // Kou updates itself, so electron-builder's cached copy of the installer is removed.
       expect(existsSync(join(realLocalAppData, "kou-desktop-updater", "installer.exe"))).toBe(false);

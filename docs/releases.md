@@ -5,18 +5,18 @@ Docker image. Android updates through its own repository and Play Store release.
 
 ## Publishing a release
 
-1. Choose the version and bump it in `package.json` and `desktop/package.json` (they must match
-   the release tag). The root `package.json` is the product version. Versioning is semantic and
+1. Choose the version and bump it in `package.json`, `desktop/package.json` and `Cargo.toml` (they
+   must match the release tag). The root `package.json` is the product version. Versioning is semantic and
    follows the type of change: fixes bump patch, features bump minor, and large or breaking
    changes bump major. The first public release is `0.1.0`; confirm the exact version before
    pushing.
 2. If the change touches persisted data (SQLite schema, JSON files, folder layout, stored paths
    or config keys), include its automatic, idempotent migration with backup and rollback in the
    same change. Never edit a published migration. When the schema changed, add
-   `src/testing/fixtures/release-<version>.sql` with the new shape and synthetic rows, so later
+   `tests/fixtures/release-<version>.sql` with the new shape and synthetic rows, so later
    releases prove they can upgrade it.
 3. If the change breaks the client protocol, raise `MIN_ANDROID_VERSION_CODE` in
-   `src/update/compat.ts`.
+   `src/update/mod.rs`.
 4. Commit and push `main` with all checks green.
 5. Create an annotated tag matching the version and push it:
    ```bash
@@ -27,8 +27,6 @@ Docker image. Android updates through its own repository and Play Store release.
    - `Kou-Setup-<version>.exe` (Perseus-branded one-click Windows installer) and
      `Kou-<version>-windows-x64-update.zip` (in-app desktop payload);
    - `kou-server-<version>.tar.gz` (Linux and Docker self-update package);
-   - `kou-local-runtime-<version>-windows-x64.tar.gz` (on-demand runtime for local ONNX models
-     and local voice/VAD on Windows);
    - the Docker image `ghcr.io/<owner>/kou:<version>` and `:latest`;
    - `kou-update.json`, the signed update manifest read by the apps.
 
@@ -38,7 +36,7 @@ latest GitHub release. Self-hosted installations can point elsewhere with `KOU_U
 
 ## Client compatibility
 
-A breaking protocol change raises `MIN_ANDROID_VERSION_CODE` in `src/update/compat.ts` and the
+A breaking protocol change raises `MIN_ANDROID_VERSION_CODE` in `src/update/mod.rs` and the
 matching Android `versionCode` in the app repository. Older Android builds read
 `minAndroidVersionCode` in `/health` and block themselves with an update prompt.
 
@@ -53,7 +51,7 @@ requires a signed manifest accepted by both the server and desktop verifiers.
 - The private key lives only in the GitHub secret (keep an offline backup; GitHub never shows a
   secret again after it is saved). Never commit it, print it or put it in a config file.
 - The matching raw Ed25519 public key is embedded in two files and both must stay equal:
-  - `src/update/signature.ts` (`UPDATE_PUBLIC_KEY`)
+  - `src/update/signature.rs` (`UPDATE_PUBLIC_KEY`)
   - `desktop/src/main/updater-manifest.ts` (`UPDATE_PUBLIC_KEY`)
 - To rotate the key, generate a new Ed25519 pair, replace the public key in both files, save the
   private key as `KOU_UPDATE_SIGNING_KEY` in the repository secrets and ship the new public key
@@ -64,25 +62,18 @@ requires a signed manifest accepted by both the server and desktop verifiers.
   gh secret list -R rafaelpuyet/kou
   ```
 
-## On-demand local model runtime
+## What the server package carries
 
-The Windows installer ships only Electron, the desktop bundle and the core server. Local model
-packages (ONNX Runtime, `@huggingface/transformers`, sharp and VAD) are not inside
-`Kou-Setup-<version>.exe`. The first time a local embedding, reranker or local voice model is
-prepared, the server fetches the signed `kou-update.json`, verifies its signature, downloads and
-verifies `kou-local-runtime-<version>-windows-x64.tar.gz` (SHA-256 and size) and extracts it
-under `<DATA_DIR>/runtime/`. The packaged server also carries `runtime-packages.json` (each
-runtime package's npm URL and integrity from the lockfile); when the release feed is unavailable
-or has no runtime asset, the server installs the same packages from the public npm registry,
-verifying every tarball's integrity, under `<DATA_DIR>/runtime/`. Models themselves are then
-downloaded to `<DATA_DIR>/models`, and the local Phonon voice downloads its pinned native `ptts`
-runtime, language model and voices to `<DATA_DIR>/voice/phonon`. Local runtime downloads are
-reused across releases by content hash (the asset SHA-256 or the package manifest hash), so an
-app update does not fetch them again unless the runtime changes.
-Linux bare-metal and Docker keep the
-runtime in their installed dependencies and need no extra download; if a downloaded runtime is
-missing or fails verification, the local model lane reports the error and external providers keep
-working.
+The server is one native program with its local model runtime and voice detector inside. On Windows
+`resources/server` holds `KouServer.exe`, `DirectML.dll`, the Visual C++ runtime libraries (not
+part of Windows), the voice program `kou-phonon.exe` and the bundled skills. Models are downloaded
+on first use to `<DATA_DIR>/models`, and the local Phonon voice to `<DATA_DIR>/voice/phonon`.
+
+The Linux package carries the server for x64 and arm64 under `src/bin/`. `src/index.ts` starts the
+one that matches the machine: the supervisor of an installation is not replaced by an update, and
+that file is what every supervisor since 0.1.0 runs. The package therefore keeps `package.json`,
+`package-lock.json` and `packages/protocol`, which those releases require before accepting it, and
+the manifest asks for no dependency or Node version.
 
 ## How installed apps update
 
@@ -100,12 +91,11 @@ working.
   it directly (onboarding appears only when no instance exists).
 - **Linux (bare metal)**: the supervisor (`scripts/serve.mjs`, also used by `npm run start` and
   the systemd unit) swaps the server folder with `.update-backup` and restarts it; failures roll
-  back. Changes to dependencies (`package-lock.json`) or the Node floor are refused for manual
-  update.
+  back.
 - **Docker**: with the `kou-code` volume mounted at `/app/code`, the server installs the release
   in the volume and the supervisor restarts on it without rebuilding the image. A newer image takes
-  over from an older release left in the volume. Dependency or
-  runtime changes require a new image (`docker compose pull` or `docker compose up -d --build`).
+  over from an older release left in the volume. System packages and the browser only change with a
+  new image (`docker compose pull` or `docker compose up -d --build`).
   Persistent `./data`, `./skills` and `kou.config.json` are kept.
 - **Android**: the app updates through Play Store. Its update button asks the connected server
   to apply the server update; incompatible protocol changes raise `minAndroidVersionCode` so an

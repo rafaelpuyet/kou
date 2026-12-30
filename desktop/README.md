@@ -39,11 +39,10 @@ in the repo root after changing the contract.
 
 The main process looks for the server in this order: `KOU_SERVER_DIR`, `<exe dir>/server`,
 `<resources>/server` (packaged), `desktop/server`, then the repo root (`..`). In development it
-spawns the repo harness with `node --import tsx src/index.ts` from `cwd = kou/`. Point it
-elsewhere with:
+starts the newest `target/release` or `target/debug` build of the repo (`cargo build`) from
+`cwd = kou/`. Point it elsewhere with:
 
-- `KOU_SERVER_DIR`: directory containing `dist/index.js` or `src/index.ts`.
-- `KOU_NODE`: runtime executable (`node.exe` / `KouServer.exe`).
+- `KOU_SERVER_DIR`: directory containing `KouServer.exe` or a `target/` build.
 - `KOU_DESKTOP_DATA_DIR`: overrides the harness data directory (`DATA_DIR`).
 - `KOU_USER_DATA`: overrides Electron `userData` (used by tests).
 - `KOU_PREVIEW`: URL hash for visual previews (e.g. `shell` renders the empty shell).
@@ -145,21 +144,18 @@ Example (PowerShell): `$env:KOU_PACKAGED_E2E="1"; npm run test:e2e -- tests/e2e/
 
 Windows packaging requires stable Rust with Cargo (edition 2024) and the MSVC C++ build tools.
 The build includes the local call synthesizer in both the installer and the in-app update.
-For local development, run `node scripts/build-phonon.mjs` from the repository root to enable
+For local development, run `cargo build --release` in `native/phonon` to enable
 the same resident voice process. Without the helper, calls use per-sentence synthesis.
 
 `npm run dist:win` (from `desktop/`) runs `../scripts/package-desktop.mjs`:
 
 1. Builds `@kou/protocol` and the desktop bundle (`out/`).
-2. Stages the harness in `desktop/build/server`: compiles it with `tsc` into `dist/` and
-   installs production dependencies (`npm ci --omit=dev --ignore-scripts`, offline first)
-   including the `@kou/protocol` workspace link, `providers.json` and `skills/`. Copies
-   `node.exe` as `KouServer.exe`.
+2. Builds the server and the voice program without local paths in them and stages them in
+   `desktop/build/server` with the libraries they need and `skills/`.
 3. Runs `electron-builder --win nsis --x64` with `desktop/electron-builder.yml`: a per-user
    one-click NSIS installer (default folder `%LOCALAPPDATA%\Programs\kou-desktop`,
    desktop and Start menu shortcuts, `runAfterFinish`). `scripts/after-pack.cjs` copies the
-   staged server into `resources/server` (dereferencing the workspace symlink, since
-   `extraResources` skips `node_modules`), and `scripts/installer.nsh` removes electron-builder's
+   staged server into `resources/server`, and `scripts/installer.nsh` removes electron-builder's
    cached copy of the installer in `%LOCALAPPDATA%\kou-desktop-updater` because Kou updates
    itself.
 4. Verifies the unpacked layout (`Kou.exe`, `resources/app`, `resources/server`, tray assets)
