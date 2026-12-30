@@ -68,6 +68,14 @@ jobs:
           node scripts/package-desktop.mjs \
             --out "$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe" \
             --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip"
+      - name: Install, open, reinstall and uninstall the packaged app
+        shell: bash
+        working-directory: desktop
+        env:
+          KOU_PACKAGED_E2E: "1"
+        run: |
+          export KOU_PACKAGED_INSTALLER="$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe"
+          npx playwright test tests/e2e/packaged.spec.ts
       - uses: actions/upload-artifact@v4
         with:
           name: windows
