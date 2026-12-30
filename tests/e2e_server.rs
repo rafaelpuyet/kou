@@ -152,7 +152,7 @@ async fn real_server_serves_the_client_flow_and_survives_restart() {
         "pair code must be eight characters: {pair_output}"
     );
     assert_eq!(health["ok"], true);
-    assert_eq!(health["version"], "0.21.0");
+    assert_eq!(health["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(health["minAndroidVersionCode"], 1055);
     let instance_id = health["instanceId"]
         .as_str()
@@ -496,7 +496,7 @@ async fn real_server_serves_the_client_flow_and_survives_restart() {
         Some(instance_id.as_str()),
         "instance changed"
     );
-    assert_eq!(health["version"], "0.21.0");
+    assert_eq!(health["version"], env!("CARGO_PKG_VERSION"));
     let restarted_api = Api {
         client: &client,
         base: restarted_base,

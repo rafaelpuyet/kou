@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  # A change to how releases are built rehearses the whole build, without publishing.
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/package-*.mjs"
+      - "scripts/onnxruntime.mjs"
 
 permissions:
   contents: write
@@ -20,7 +26,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           PKG="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$PKG" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$TAG" != "$PKG" ]; then
             echo "Tag v$TAG does not match package.json version $PKG" >&2
             exit 1
           fi
@@ -123,6 +129,7 @@ jobs:
           path: ${{ runner.temp }}/release/kou-server-*.tar.gz
 
   publish:
+    if: github.ref_type == 'tag'
     needs: [version, verify, desktop, server]
     runs-on: ubuntu-latest
     env:
