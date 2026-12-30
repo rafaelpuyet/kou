@@ -127,7 +127,7 @@ pub fn restore_accounts_with(
         }
     }
     if !origin_providers.is_empty() {
-        crate::log_warn!(
+        crate::log_info!(
             "[connectors] credentials synchronized: {}",
             origin_providers.join(", ")
         );

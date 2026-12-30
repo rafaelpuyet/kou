@@ -150,6 +150,7 @@ impl ServerInstall {
             .unwrap_or("package");
         let archive = downloads.join(format!("{}-{file_name}", manifest.version));
         let url = update_asset_url(&self.feed_url, &manifest.version, &asset.file);
+        crate::log_info!("[update] downloading {} from {url}", manifest.version);
         let outcome = async {
             download_verified(
                 self.transport.as_ref(),
@@ -181,6 +182,7 @@ impl ServerInstall {
         .await;
         let _ = fs::remove_file(&archive);
         outcome?;
+        crate::log_info!("[update] {} staged; restarting", manifest.version);
         if self.restart_delay_ms == 0 {
             (self.exit)(RESTART_CODE);
         } else {

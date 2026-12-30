@@ -206,6 +206,7 @@ async fn approval_answer(
                 context: approval_context(ctx),
             })
     });
+    crate::log_info!("[approval] pending: tool=\"{name}\" ({})", verdict.reason);
     let request = PreApprovalRequest {
         tool: name.to_owned(),
         args: args.clone(),

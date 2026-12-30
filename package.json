@@ -31,11 +31,12 @@
     "start": "node scripts/serve.mjs",
     "prestart": "node scripts/prepare.mjs",
     "kou": "node --import tsx src/cli.ts",
-    "build:server": "cargo build --release --locked",
+    "build:server": "cargo build --release --locked && node scripts/onnxruntime.mjs target/release",
     "pretypecheck": "npm run build -w @kou/protocol",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src packages && cargo clippy --locked --all-targets",
-    "test": "cargo test --locked"
+    "pretest": "node scripts/onnxruntime.mjs target/debug/deps",
+    "test": "cargo test --locked --workspace"
   },
   "dependencies": {
     "@kou/protocol": "*",

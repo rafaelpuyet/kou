@@ -141,6 +141,12 @@ impl<T: Transport + Clone + 'static> RoutineRuntime<T> {
         recovery::resume_manual(&self.agent, &scheduler, &records, &mut manual_runs);
         self.recover_notifications(&load_routine_jobs(&data_dir).unwrap_or_default());
         self.publish_statuses(&scheduler);
+        let names: Vec<_> = scheduler
+            .list_status()
+            .into_iter()
+            .map(|job| job.name)
+            .collect();
+        crate::log_info!("[routine] active jobs: {}", or_none(&names));
         let mut plan = tokio::time::interval(Duration::from_millis(500));
         plan.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
@@ -263,6 +269,14 @@ impl<T: Transport + Clone + 'static> RoutineRuntime<T> {
         if let Ok(mut slot) = self.agent.statuses.lock() {
             *slot = scheduler.list_status();
         }
+    }
+}
+
+fn or_none(names: &[String]) -> String {
+    if names.is_empty() {
+        "none".to_owned()
+    } else {
+        names.join(",")
     }
 }
 

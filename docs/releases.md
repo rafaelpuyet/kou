@@ -69,11 +69,13 @@ The server is one native program with its local model runtime and voice detector
 part of Windows), the voice program `kou-phonon.exe` and the bundled skills. Models are downloaded
 on first use to `<DATA_DIR>/models`, and the local Phonon voice to `<DATA_DIR>/voice/phonon`.
 
-The Linux package carries the server for x64 and arm64 under `src/bin/`. `src/index.ts` starts the
-one that matches the machine: the supervisor of an installation is not replaced by an update, and
-that file is what every supervisor since 0.1.0 runs. The package therefore keeps `package.json`,
-`package-lock.json` and `packages/protocol`, which those releases require before accepting it, and
-the manifest asks for no dependency or Node version.
+The Linux package carries, for x64 and arm64, the server and the official ONNX Runtime library
+(`src/bin/linux-<arch>/`). Both run on glibc 2.28 or newer, the same limit as Node 22; the release
+workflow stops if the server needs a newer one. `src/index.ts` starts the one that matches the
+machine: the supervisor of an installation is not replaced by an update, and that file is what
+every supervisor since 0.1.0 runs. The package therefore keeps `package.json`, `package-lock.json`
+and `packages/protocol`, which those releases require before accepting it, and the manifest asks
+for no dependency or Node version.
 
 ## How installed apps update
 

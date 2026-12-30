@@ -179,7 +179,8 @@ async fn run(
                         sent.push(Sentence { id, text: sentence.text, ends_at });
                         let _ = out.send(ReplyEvent::Audio { epoch, audio });
                     }
-                    Err(_) => {
+                    Err(error) => {
+                        crate::log_warn!("[call] synthesis failed: {error}");
                         if let Some(position) = waiting.iter().position(|sentence| sentence.id == id) {
                             waiting.remove(position);
                         }

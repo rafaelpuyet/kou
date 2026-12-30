@@ -188,11 +188,9 @@ fn timeout_error(
     stdout: &str,
     stderr: &str,
 ) -> String {
-    let mut args_display = args.join(" ");
+    let args_display = args.join(" ");
     #[cfg(windows)]
-    {
-        args_display = args_display.replace(POWERSHELL_UTF8, "");
-    }
+    let args_display = args_display.replace(POWERSHELL_UTF8, "");
     let partial = |label: &str, text: &str| {
         let body = text.trim();
         let content = if body.is_empty() {

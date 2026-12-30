@@ -169,10 +169,7 @@ pub fn start_program(
         .stderr(Stdio::piped())
         .kill_on_drop(true);
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
+    command.process_group(0);
     let mut child = command.spawn().map_err(|error| error.to_string())?;
     let pid = child.id();
     let stdin = child.stdin.take().ok_or_else(|| "no stdin".to_owned())?;

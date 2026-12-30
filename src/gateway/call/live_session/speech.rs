@@ -94,7 +94,10 @@ impl LiveCallSession {
             match event {
                 HearingEvent::Pending => out.push(CallLiveServerEvent::SpeechPending),
                 HearingEvent::Start => self.speech_started(out),
-                HearingEvent::End(pcm) => self.speech_ended(pcm, out),
+                HearingEvent::End(pcm) => {
+                    crate::log_info!("[call] speech end ({} bytes)", pcm.len());
+                    self.speech_ended(pcm, out)
+                }
                 HearingEvent::Discarded => out.push(CallLiveServerEvent::SpeechDiscarded),
             }
         }

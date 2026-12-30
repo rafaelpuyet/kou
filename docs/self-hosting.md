@@ -1,6 +1,6 @@
 # Self-hosting
 
-Use a machine that stays on if you want Kou to work while your laptop sleeps. Linux and Docker support are experimental.
+Use a machine that stays on if you want Kou to work while your laptop sleeps. Linux and Docker support are experimental: x64 or arm64, with glibc 2.28 or newer (Debian 10, Ubuntu 20.04 and later).
 
 ## Docker Compose
 

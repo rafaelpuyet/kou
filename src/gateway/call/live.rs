@@ -184,7 +184,9 @@ async fn call_socket(mut socket: WebSocket, state: Shared, device: String, mode:
             return;
         }
     }
+    crate::log_info!("[call] live client connected");
     let close_code = run_socket(&mut socket, &state, &call_id, generation, resumable).await;
+    crate::log_info!("[call] live client closed ({close_code})");
     finish_call(&state, &call_id, generation, close_code);
 }
 

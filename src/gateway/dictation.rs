@@ -2,6 +2,7 @@
 use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Instant;
 
 use axum::body::{Body, Bytes};
 use axum::extract::State;
@@ -136,7 +137,16 @@ pub async fn transcribe(
     };
     let dictation = services.dictation.clone();
     streamed_json(async move {
+        let started = Instant::now();
+        let bytes = audio.len();
+        let preview = options.preview;
         let result = dictation.transcribe(audio, &filename, options).await;
+        if !preview {
+            crate::log_info!(
+                "[dictation] transcribe {}ms ({bytes}B)",
+                started.elapsed().as_millis()
+            );
+        }
         cancel.disarm();
         result
     })
@@ -198,7 +208,13 @@ pub async fn type_text(
     let text = request.text;
     let dictation = services.dictation.clone();
     streamed_json(async move {
+        let started = Instant::now();
         let result = dictation.type_text(&text, options).await;
+        crate::log_info!(
+            "[dictation] insertion ended after {}ms ({} chars)",
+            started.elapsed().as_millis(),
+            text.chars().count()
+        );
         cancel.disarm();
         result
     })

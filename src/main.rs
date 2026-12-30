@@ -225,13 +225,17 @@ async fn serve(
 
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     let local = listener.local_addr()?;
-    println!("kou ready on http://{local} [data={}]", data_dir.display());
+    kou::log_info!(
+        "[kou] ready on http://{local} [data={}]",
+        data_dir.display()
+    );
 
     let serve_result = tokio::select! {
         result = axum::serve(listener, app) => result.map(|()| 0),
         code = exit_requested() => Ok(code),
     };
 
+    kou::log_info!("[kou] stopping");
     let base_stop = base.clone();
     let mut deps = StopDeps::new(Arc::new(move || base_stop.release_instance_lock()));
     let telemetry = base.telemetry.clone();

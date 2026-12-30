@@ -105,6 +105,7 @@ impl LiveCallSession {
                 let text = match result {
                     Ok(text) => text,
                     Err(error) => {
+                        crate::log_warn!("[call] transcription failed: {error}");
                         self.empty_transcript(error, out);
                         return;
                     }
@@ -115,6 +116,7 @@ impl LiveCallSession {
                     return;
                 }
                 self.transcribing = None;
+                crate::log_info!("[call] transcript {} chars", said.chars().count());
                 let at = now_ms();
                 out.push(CallLiveServerEvent::Transcript {
                     text: said.clone(),

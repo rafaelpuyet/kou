@@ -172,6 +172,7 @@ pub fn mark_update_healthy(data_dir: &Path, version: &str) {
     }
     // Commit the healthy boot before removing anything needed for rollback.
     let _ = fs::remove_file(&file);
+    crate::log_info!("[update] running {version}");
     let cleanup = || -> std::io::Result<()> {
         match &pending {
             PendingUpdate::CodeVolume { code_dir, .. } => {

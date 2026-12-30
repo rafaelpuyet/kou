@@ -157,7 +157,7 @@ async fn write_private_async(path: &Path, content: &str) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = tokio::fs::set_permissions(path, tokio::fs::Permissions::from_mode(0o600)).await;
+        let _ = tokio::fs::set_permissions(path, fs::Permissions::from_mode(0o600)).await;
     }
 }
 

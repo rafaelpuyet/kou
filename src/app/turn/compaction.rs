@@ -57,7 +57,12 @@ async fn summarize_and_save(
         .await
         {
             Ok(text) if !text.trim().is_empty() => text,
-            _ => return None,
+            _ => {
+                crate::log_warn!(
+                    "[compact] summary failed for {agent_id}; the history stays whole"
+                );
+                return None;
+            }
         },
     };
     let capped = cap_summary(&summary);
@@ -68,6 +73,10 @@ async fn summarize_and_save(
         format!("{capped}\n")
     };
     store.save_summary(agent_id, &body, to).ok()?;
+    crate::log_info!(
+        "[compact] covered {from}→{to}, summary {} chars",
+        body.chars().count()
+    );
     Some(to)
 }
 

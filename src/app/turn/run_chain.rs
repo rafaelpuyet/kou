@@ -55,12 +55,19 @@ impl<'a, T: crate::llm::stream::Transport> Run<'a, T> {
                 let is_retry = attempt > 1 || *is_fallback;
                 match self.run_attempt(model, *is_fallback, is_retry).await {
                     Ok(completed) => {
+                        if *is_fallback {
+                            crate::log_info!("[llm] fallback: responded \"{model}\"");
+                        }
                         outcome = Some(completed);
                         break 'models;
                     }
                     Err(AttemptFailure::Cancelled(failure))
                     | Err(AttemptFailure::Fatal(failure)) => return Err(failure),
                     Err(AttemptFailure::Provider(error)) => {
+                        crate::log_warn!(
+                            "[llm] \"{model}\" failed on attempt {attempt}: {}",
+                            error.message
+                        );
                         if *is_fallback {
                             fallback_error = Some(error.clone());
                         } else {
@@ -114,6 +121,11 @@ impl<'a, T: crate::llm::stream::Transport> Run<'a, T> {
             && !outcome.limit
         {
             return Err(failure);
+        }
+        if self.state.used_tools.is_empty() {
+            crate::log_info!("[tools] none");
+        } else {
+            crate::log_info!("[tools] used: {}", self.state.used_tools.join(", "));
         }
         let final_text = if !self.engine.options.subagent && outcome.text.trim().is_empty() {
             "(no text from model)".to_owned()

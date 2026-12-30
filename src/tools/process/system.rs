@@ -2,9 +2,11 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
+#[cfg(windows)]
 const POWERSHELL_UTF8: &str =
     "try{[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)}catch{};";
 
+#[cfg(windows)]
 fn powershell_keeps_script(command: &str) -> bool {
     let trimmed = command.trim_start();
     if trimmed.starts_with('#') {

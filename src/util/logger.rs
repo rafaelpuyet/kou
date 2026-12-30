@@ -171,6 +171,14 @@ pub fn level() -> Level {
         .level
 }
 
+/// A normal event for the redacted log and the console.
+#[macro_export]
+macro_rules! log_info {
+    ($($arg:tt)*) => {
+        $crate::util::logger::info(format!($($arg)*))
+    };
+}
+
 /// A warning for the redacted log and the console.
 #[macro_export]
 macro_rules! log_warn {

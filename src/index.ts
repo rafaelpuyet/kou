@@ -5,7 +5,7 @@ import { chmodSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-const released = local(`./bin/kou-${process.platform}-${process.arch}`);
+const released = local(`./bin/${process.platform}-${process.arch}/kou`);
 if (existsSync(released)) chmodSync(released, 0o755);
 const server = existsSync(released) ? released : local("../target/release/kou");
 const child = spawn(server, process.argv.slice(2), { stdio: "inherit" });

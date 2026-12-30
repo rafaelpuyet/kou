@@ -265,6 +265,12 @@ impl<T: Transport> TurnEngine<T> {
                     Some(_) => true,
                     None => failure.cancelled,
                 };
+                if !interrupted {
+                    crate::util::logger::error(format!(
+                        "[gateway] turn failed: {}",
+                        failure_reason(&cancel, &failure)
+                    ));
+                }
                 if records && !keep_for_resume {
                     let reason = if interrupted { "interrupted" } else { "failed" };
                     metrics::write_failure(

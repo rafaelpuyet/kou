@@ -8,7 +8,7 @@ impl<T: Transport + Clone + 'static> ComposedRuntime<T> {
     pub fn start_subagents(&self) {
         match self.subagents.sweep_expired() {
             Ok(expired) if !expired.is_empty() => {
-                crate::log_warn!("[subagent] swept {} expired session(s)", expired.len());
+                crate::log_info!("[subagent] swept {} expired session(s)", expired.len());
             }
             Ok(_) => {}
             Err(error) => crate::log_warn!("[subagent] sweep failed: {error}"),
@@ -30,7 +30,7 @@ impl<T: Transport + Clone + 'static> ComposedRuntime<T> {
         }
         match self.subagents.resume_runs(|_| true) {
             Ok(resumed) if resumed > 0 => {
-                crate::log_warn!("[subagent] resumed {resumed} run(s) in flight");
+                crate::log_info!("[subagent] resumed {resumed} run(s) in flight");
             }
             Ok(_) => {}
             Err(error) => crate::log_warn!("[subagent] resume failed: {error}"),

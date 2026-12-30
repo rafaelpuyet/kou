@@ -195,6 +195,7 @@ impl<'a, T: Transport> Run<'a, T> {
             Ok(provider) => provider,
             Err(error) => return Err(AttemptFailure::Provider(error)),
         };
+        crate::log_info!("[llm] {}/{}", provider.name, provider.model_id);
         self.state.retry_role =
             is_retry.then_some(if is_fallback { "fallback" } else { "primary" });
         if is_retry {

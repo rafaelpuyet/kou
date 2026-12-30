@@ -294,6 +294,7 @@ impl McpManager {
             endpoint
         };
         let tools = endpoint.connect().await?;
+        crate::log_info!("[mcp] {}: connected ({} tools)", config.name, tools.len());
         let catalog = tools
             .into_iter()
             .map(|tool| McpToolDescriptor {

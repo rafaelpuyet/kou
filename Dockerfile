@@ -17,6 +17,8 @@ RUN npm ci
 COPY packages/protocol/tsconfig.json ./packages/protocol/
 COPY packages/protocol/src ./packages/protocol/src
 RUN npm run build -w @kou/protocol
+COPY scripts/onnxruntime.mjs ./scripts/
+RUN node scripts/onnxruntime.mjs onnxruntime
 
 FROM node:22-bookworm-slim
 
@@ -43,6 +45,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 RUN npx --yes patchright@1.66.0 install --with-deps chromium && chmod -R 755 /ms-playwright
 
 COPY --from=server-build --chown=node:node /app/target/release/kou ./target/release/kou
+COPY --from=protocol-build --chown=node:node /app/onnxruntime ./target/release
 
 # Built shared protocol package (workspace link resolves node_modules/@kou/protocol here).
 COPY --from=protocol-build --chown=node:node /app/packages/protocol/dist ./packages/protocol/dist

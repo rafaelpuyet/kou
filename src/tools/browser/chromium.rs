@@ -127,10 +127,7 @@ pub async fn launch_managed(opts: &BrowserLaunchOptions) -> DriverResult<Arc<dyn
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
+    command.process_group(0);
     let mut child = command.spawn().map_err(|error| error.to_string())?;
     let endpoint = format!("http://127.0.0.1:{port}");
     if let Err(error) = wait_for_cdp(&endpoint, &mut child, 20_000).await {

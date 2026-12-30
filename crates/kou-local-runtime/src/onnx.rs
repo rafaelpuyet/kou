@@ -35,7 +35,7 @@ pub fn environment() -> Result<&'static Environment, String> {
     if let Some(env) = ENV.get() {
         return Ok(env);
     }
-    let env = ort::init()
+    let env = runtime_builder()?
         .with_name("kou-local-runtime")
         .with_telemetry(false)
         .build()
@@ -44,6 +44,32 @@ pub fn environment() -> Result<&'static Environment, String> {
     drop(guard);
     ENV.get()
         .ok_or_else(|| "ONNX Runtime environment was not initialized".to_string())
+}
+
+#[cfg(windows)]
+fn runtime_builder() -> Result<ort::environment::EnvironmentBuilder, String> {
+    Ok(ort::init())
+}
+
+/// Loads `libonnxruntime` from `ORT_DYLIB_PATH`, the server's own folder or the system.
+#[cfg(not(windows))]
+fn runtime_builder() -> Result<ort::environment::EnvironmentBuilder, String> {
+    let name = format!(
+        "{}onnxruntime{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    );
+    let beside_server = std::env::current_exe()
+        .ok()
+        .map(|exe| exe.with_file_name(&name))
+        .filter(|path| path.is_file());
+    let path = std::env::var_os("ORT_DYLIB_PATH")
+        .filter(|path| !path.is_empty())
+        .map(std::path::PathBuf::from)
+        .or(beside_server)
+        .unwrap_or_else(|| name.into());
+    ort::init_from(&path)
+        .map_err(|err| format!("cannot load ONNX Runtime from {}: {err}", path.display()))
 }
 
 /// Execution providers requested for `Auto`: DirectML on Windows (linked automatically with

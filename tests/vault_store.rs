@@ -289,7 +289,7 @@ fn pin_lifecycle_unlocks_changes_and_persists_across_reloads() {
             pepper_file(root),
             lockout_file(root),
         ] {
-            let mode = fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600, "{} is private", path.display());
         }
     }

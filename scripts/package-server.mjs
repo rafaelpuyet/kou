@@ -1,6 +1,6 @@
 // Builds the server self-update package: kou-server-<version>.tar.gz.
 // Layout inside the tarball (what src/update/server-install.ts verifies and swaps):
-//   src/{index.ts,cli.ts,bin/kou-linux-<arch>}, packages/protocol/{package.json,dist/**},
+//   src/{index.ts,cli.ts,bin/linux-<arch>/{kou,libonnxruntime.so}}, packages/protocol/{package.json,dist/**},
 //   package.json, package-lock.json.
 // Assets that stay in the installation (skills, providers.json) are not carried: the
 // server keeps running from the same base folder with the new code.
@@ -18,6 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fetchOnnxRuntime } from "./onnxruntime.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const kouRoot = resolve(scriptDir, "..");
@@ -39,11 +40,11 @@ const options = parseArgs(process.argv.slice(2));
 const outFile = resolve(options.out ?? join(kouRoot, "..", `kou-server-${version}.tar.gz`));
 // Folder with the native servers, named kou-linux-<arch> as Node names the architectures.
 if (options.bin === null) throw new Error("--bin <folder with kou-linux-x64 and kou-linux-arm64> is required");
-const SERVERS = ["kou-linux-x64", "kou-linux-arm64"];
+const ARCHS = ["x64", "arm64"];
 const REQUIRED = [
   "src/index.ts",
   "src/cli.ts",
-  ...SERVERS.map((name) => `src/bin/${name}`),
+  ...ARCHS.flatMap((arch) => ["kou", "libonnxruntime.so"].map((file) => `src/bin/linux-${arch}/${file}`)),
   "packages/protocol/package.json",
   "packages/protocol/dist/index.js",
   "package.json",
@@ -76,9 +77,13 @@ try {
   );
 
   console.log("[package-server] staging server package");
-  mkdirSync(join(stage, "src", "bin"), { recursive: true });
+  mkdirSync(join(stage, "src"), { recursive: true });
   for (const file of ["index.ts", "cli.ts"]) cpSync(join(kouRoot, "src", file), join(stage, "src", file));
-  for (const name of SERVERS) cpSync(resolve(options.bin, name), join(stage, "src", "bin", name));
+  for (const arch of ARCHS) {
+    const folder = join(stage, "src", "bin", `linux-${arch}`);
+    await fetchOnnxRuntime(folder, arch);
+    cpSync(resolve(options.bin, `kou-linux-${arch}`), join(folder, "kou"));
+  }
   mkdirSync(join(stage, "packages", "protocol"), { recursive: true });
   cpSync(
     join(kouRoot, "packages", "protocol", "package.json"),
