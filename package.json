@@ -36,7 +36,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src packages && cargo clippy --locked --all-targets",
     "pretest": "node scripts/onnxruntime.mjs target/debug",
-    "test": "cargo test --locked --workspace"
+    "test": "cargo test --locked --workspace --no-fail-fast"
   },
   "dependencies": {
     "@kou/protocol": "*",

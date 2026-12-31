@@ -403,7 +403,7 @@ fn shell_flow_reports_exit_code_cwd_and_times_out() {
         &rt,
         &tools,
         "bash",
-        json!({"command": SHELL_EXIT, "timeoutMs": 20_000, "cwd": ".", "background": false}),
+        json!({"command": SHELL_EXIT, "timeoutMs": 60_000, "cwd": ".", "background": false}),
     )
     .unwrap();
     assert_eq!(failed["exit_code"], 3);

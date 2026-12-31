@@ -14,7 +14,7 @@ use crate::agent::invalidate_frozen_system;
 use crate::memory::{MemoryLimits, validate_memory_write};
 use crate::skills::skill_write_target;
 use crate::tools::registry::{Tool, ToolError};
-use paths::{assert_within_roots, resolve_input};
+use paths::{assert_within_roots, resolve_input, resolve_real};
 use text::sha256_hex;
 
 #[derive(Debug, Clone)]
@@ -64,7 +64,11 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    fn new(config: BaseToolsConfig) -> Self {
+    /// Written paths arrive resolved, so the folders they are compared with are resolved too.
+    fn new(mut config: BaseToolsConfig) -> Self {
+        let real = |path: &PathBuf| resolve_real(path).unwrap_or_else(|_| path.clone());
+        config.profile_dir = real(&config.profile_dir);
+        config.skills_dirs = config.skills_dirs.iter().map(real).collect();
         Shared {
             config: Arc::new(config),
             read_hashes: Arc::new(Mutex::new(HashMap::new())),
