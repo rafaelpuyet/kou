@@ -1,4 +1,4 @@
-import type { ConnectorReport, ModelCatalog, Routine } from "../../api/models";
+import type { ConnectorReport, ModelCatalog, ModelProvider, Routine } from "../../api/models";
 import type { MessageKey } from "../../i18n/en";
 import type { HostState } from "../../../../shared/types";
 import { formatClock } from "../../lib/format";
@@ -36,8 +36,13 @@ const OPENCODE_SERVICES: Record<string, string> = { "oc-go": "Go", opencode: "Go
 
 const PROVIDER_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
+  chatgpt: "ChatGPT",
+  claude: "Claude",
+  antigravity: "Antigravity",
+  codex: "Codex",
   deepseek: "DeepSeek",
   google: "Google",
+  grok: "Grok",
   nvidia: "NVIDIA",
   openai: "OpenAI",
   openrouter: "OpenRouter",
@@ -51,7 +56,7 @@ export function providerService(provider: string): string {
 }
 
 export function providerGroup(provider: string): string {
-  return providerService(provider) ? "OpenCode" : (PROVIDER_NAMES[provider] ?? provider);
+  return providerService(provider) ? "OpenCode" : (PROVIDER_NAMES[provider] ?? provider.replace(/^custom-/, ""));
 }
 
 export function providerName(provider: string): string {
@@ -69,8 +74,8 @@ export function providerOfModel(model: string, fallback = "oc-go"): string {
   return model.includes("/") && prefix ? prefix : fallback;
 }
 
-export function providerLabel(provider: { provider: string; name?: string }): string {
-  return provider.name?.trim() || providerName(provider.provider);
+export function providerLabel(provider: Pick<ModelProvider, "name" | "label">): string {
+  return provider.label?.trim() || providerName(provider.name);
 }
 
 /** The levels the provider publishes for a model, if it does. */
@@ -312,4 +317,10 @@ export function sortRoutines<T extends Routine>(routines: T[], now = Date.now())
 
 export function featuredRoutine<T extends Routine>(routines: T[], now = Date.now()): T | null {
   return sortRoutines(routines, now).find((routine) => !routine.paused && routineNextMs(routine.next, now) !== null) ?? null;
+}
+
+/** A removed provider takes the name the person gave it: only the ones Kou knows can still be named. */
+export function goneProviderText(provider: string, t: Translate): string {
+  const name = providerName(provider);
+  return name === provider ? t("settings.providerGoneUnnamed") : t("settings.providerGone", { name });
 }

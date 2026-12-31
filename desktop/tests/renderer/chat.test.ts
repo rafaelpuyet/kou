@@ -6,6 +6,8 @@ import {
 import { formatDueDate, parseDueDate } from "../../src/renderer/src/lib/format";
 import {
   buildTimelineRows,
+  firstNewKey,
+  openApprovals,
   messageDisplayText,
   replyPreview,
   searchMatchKeys,
@@ -13,6 +15,7 @@ import {
 } from "../../src/renderer/src/components/chat/helpers";
 import {
   historyItem,
+  type ApprovalItem,
   type AssistantMessageItem,
   type TimelineItem,
   type UserMessageItem,
@@ -54,6 +57,26 @@ describe("chat timeline rows", () => {
     expect(byKey.get("e-3")).toMatchObject({ joinedTop: false, joinedBottom: false });
     expect(byKey.get("e-4")).toMatchObject({ joinedTop: false, joinedBottom: true });
     expect(byKey.get("e-5")).toMatchObject({ joinedTop: true, joinedBottom: false });
+  });
+
+  it("joins messages in a row however far apart, and splits them where the new ones begin", () => {
+    const at = new Date(2026, 0, 10, 10, 0).getTime();
+    const hour = 3_600_000;
+    const items: TimelineItem[] = [
+      user("e-1", "one", at),
+      assistant("e-2", "looking", at + 1),
+      assistant("e-3", "found it", at + hour),
+      { kind: "tool", key: "e-4", id: 4, tool: "browser", detail: "", at: at + hour },
+      assistant("e-5", "one more", at + 2 * hour),
+      assistant("e-6", "and another", at + 3 * hour),
+    ];
+    const shape = (newKey: string | null) => buildTimelineRows(items, newKey).flatMap((row) =>
+      row.type === "item" ? [`${row.key}${row.joinedTop ? "^" : ""}${row.joinedBottom ? "v" : ""}`] : [row.type]);
+    expect(shape(null)).toEqual(["day", "e-1", "e-2v", "e-3^", "e-4", "e-5v", "e-6^"]);
+    expect(shape(firstNewKey(items, 1))).toEqual(["day", "e-1", "e-2v", "e-3^", "e-4", "e-5", "new", "e-6"]);
+    expect(shape(firstNewKey(items, 9))).toEqual(["day", "e-1", "new", "e-2v", "e-3^", "e-4", "e-5v", "e-6^"]);
+    expect(firstNewKey(items.slice(0, 1), 1)).toBeNull();
+    expect(buildTimelineRows(items.slice(1), "e-2")[0]).toMatchObject({ type: "new" });
   });
 
   it("breaks grouping across different senders and non-message items", () => {
@@ -140,5 +163,18 @@ describe("chat search and display", () => {
     };
     expect(replyPreview(withTask)).toBe("Buscar algo sobre Goku");
     expect(searchMatchKeys([withTask], "goku")).toEqual(["e-1"]);
+  });
+});
+
+describe("answered requests", () => {
+  it("keeps each request at its moment and leaves one record once a saved account was used", () => {
+    const tool = (id: number): TimelineItem => ({ kind: "tool", key: `e-${id}`, id, tool: "browser", detail: "", at: id });
+    const approval = { key: "r", requestId: "r", event: { id: 3, vault: {} }, resolvedSide: null as string | null } as ApprovalItem;
+    const order = (approvals: ApprovalItem[], items: TimelineItem[]) =>
+      buildTimelineRows(items, null, openApprovals({ approvals, items })).flatMap((row) => (row.type === "day" ? [] : [row.key]));
+    expect(order([approval], [tool(2), tool(4), user("local-", "wait", 5)])).toEqual(["e-2", "approval-r", "e-4", "local-"]);
+    const used = { ...assistant("e-4", "Signed in", 5), notice: true, use: {} } as TimelineItem;
+    expect(order([{ ...approval, resolvedSide: "no" }], [tool(2), used])).toEqual(["e-2", "approval-r", "e-4"]);
+    expect(order([{ ...approval, resolvedSide: "once" }], [tool(2), used])).toEqual(["e-2", "e-4"]);
   });
 });

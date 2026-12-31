@@ -6,7 +6,7 @@ import { defaultPrefs, getBridge, subscribeMainEvents } from "../lib/bridge";
 import { clearVoiceDrafts } from "../session/voice-drafts";
 
 export type AppScreen = "boot" | "onboarding" | "app";
-export type AppView = "chat" | "tasks" | "routines" | "integrations" | "settings" | "profile" | "session";
+export type AppView = "chat" | "tasks" | "chat-tasks" | "routines" | "integrations" | "settings" | "profile" | "session";
 export type OnboardingTarget = "local" | "remote";
 export type ToastKind = "info" | "error" | "success";
 

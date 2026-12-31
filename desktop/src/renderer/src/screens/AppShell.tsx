@@ -39,7 +39,7 @@ export function AppShell() {
         <Icon name="menu" size={20} />
       </button>
       <main className="app-main">
-        {(view === "chat" || view === "tasks") && <ChatScreen />}
+        {(view === "chat" || view === "tasks" || view === "chat-tasks") && <ChatScreen />}
         {view === "routines" && <RoutinesScreen />}
         {view === "integrations" && <IntegrationsScreen />}
         {(view === "profile" || view === "session") && <ProfileScreen />}

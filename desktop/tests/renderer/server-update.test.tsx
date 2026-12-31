@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerSettings } from "../../src/renderer/src/api/models";
 import { ServerUpdate } from "../../src/renderer/src/components/screens/ServerUpdate";
 import { I18nProvider } from "../../src/renderer/src/i18n";
+import { VaultSettings } from "../../src/renderer/src/components/screens/VaultSettings";
 import { SettingsScreen } from "../../src/renderer/src/screens/SettingsScreen";
 import { useAppStore } from "../../src/renderer/src/store/app";
 import type { UpdateStatus } from "../../src/shared/update";
@@ -21,6 +22,12 @@ const api = vi.hoisted(() => ({
   applyServerUpdate: vi.fn(),
   vaultStatus: vi.fn(),
   vaultCredentials: vi.fn(),
+  addVaultCredential: vi.fn(async () => undefined),
+  updateVaultCredential: vi.fn(async () => undefined),
+  setVaultAuto: vi.fn(async () => undefined),
+  unlockVault: vi.fn(),
+  lockVault: vi.fn(async () => undefined),
+  vaultIcon: vi.fn(async () => ""),
 }));
 
 vi.mock("../../src/renderer/src/session/manager", () => ({ apiFor: async () => api }));
@@ -244,4 +251,52 @@ it("polls after applying until the server reports the new version", async () => 
   expect(screen.getByText("Up to date")).toBeTruthy();
   expect(screen.getAllByText("2.0.0")).toHaveLength(2);
   expect(api.serverUpdate).toHaveBeenCalledTimes(2);
+});
+
+async function openVault() {
+  const status = { hasPin: true, unlocked: true, locked: false, legacy: false, lockoutUntil: null, retryAfterSeconds: 0 };
+  api.vaultStatus.mockResolvedValue(status);
+  api.unlockVault.mockResolvedValue(status);
+  setInstance("remote");
+  const view = render(<VaultSettings />);
+  // An approval may have left it open: this screen asks all the same.
+  fireEvent.change(await screen.findByLabelText("6-digit PIN"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+  await screen.findByRole("button", { name: "Add login" });
+  return view;
+}
+
+it("edits what is saved with the PIN of the visit and locks the vault on leaving", async () => {
+  api.vaultCredentials.mockResolvedValue([{ id: "a", title: "Shop", type: "login", last4: "", expiry: "", identifier: "me", domain: "example.com", auto: null }]);
+  const { unmount } = await openVault();
+  await waitFor(() => expect(api.vaultIcon).toHaveBeenCalledWith("a"));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Username or email").value).toBe("me");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Store" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(api.updateVaultCredential).toHaveBeenCalledWith("a", { type: "login", title: "Store", identifier: "me", password: "", domain: "example.com" }, "123456"),
+  );
+  await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "When to ask" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Sign in without asking" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.setVaultAuto).toHaveBeenCalledWith("a", expect.anything(), "123456"));
+  expect(api.lockVault).not.toHaveBeenCalled();
+  unmount();
+  await waitFor(() => expect(api.lockVault).toHaveBeenCalledTimes(1));
+});
+
+it("saves a card without asking for a website, which only a login has", async () => {
+  await openVault();
+  fireEvent.click(await screen.findByRole("button", { name: "Add login" }));
+  expect(screen.getByLabelText("Domain")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+  expect(screen.queryByLabelText("Domain")).toBeNull();
+  const card = { Title: "Visa", "Card number": "4111 1111 1111 1111", "Expiry (MM/YY)": "12/30", CVV: "123" };
+  for (const [label, value] of Object.entries(card)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(api.addVaultCredential).toHaveBeenCalledWith({ type: "card", title: "Visa", number: "4111 1111 1111 1111", expiry: "12/30", cvv: "123" }),
+  );
 });

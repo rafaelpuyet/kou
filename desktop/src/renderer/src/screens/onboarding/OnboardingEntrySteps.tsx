@@ -1,11 +1,13 @@
 import { Icon } from "../../components/Icon";
-import { ProviderLogo } from "../../components/ProviderLogo";
-import { normalizeHttpUrl, providerLabel, providerName } from "../../components/screens/helpers";
+import { AccountList } from "../../components/screens/AccountList";
+import { planProblem } from "../../components/screens/providers/plans";
+import { accountReady } from "../../lib/accounts";
 import { useAppStore } from "../../store/app";
 import type { OnboardingController } from "./OnboardingScreen";
 
 export function OnboardingEntrySteps({ state }: { state: OnboardingController }) {
-  const { activate, address, busy, codeInput, confirmRemove, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, providerRow, ready, removeProvider, runSync, selected, setAddress, setCodeInput, setConfirmRemove, setError, setStep, setup, startLocal, step, t, unavailable } = state;
+  const { address, busy, codeInput, connectRemote, error, goBack, inDialog, localPhase, looking, notice, openManual, pasteCode, plans, reports, runSync, selected, selectedPlans, setAddress, setCodeInput, setError, setStep, startLocal, step, t, togglePlan, toggleReport } = state;
+  const ready = (reports ?? []).some(accountReady) || plans.some((plan) => planProblem(plan, t) === null);
   const linkAddress = useAppStore((app) => app.linkAddress);
   return (
     <>
@@ -146,62 +148,9 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
             <>
               <div>
                 <h1 className="onboarding-title" tabIndex={-1}>
-                  {t(setup ? "settings.manageProviders" : "onboarding.providerTitle")}
+                  {t("onboarding.providerTitle")}
                 </h1>
-                {setup && (
-                  <>
-                    <p className="onboarding-subtitle">{t("settings.providerHint")}</p>
-                    <div className="provider-saved">
-                      {[
-                        ...(setup.current.provider.trim() !== ""
-                          ? [{ ...setup.current, slot: -1 }]
-                          : []),
-                        ...setup.saved,
-                      ].map((item) => {
-                        const base = item.baseUrl ? normalizeHttpUrl(item.baseUrl) : null;
-                        const detail = [
-                          item.name?.trim() ? providerName(item.provider) : "",
-                          item.model.replace(`${item.provider}/`, "") || t("settings.providerNoModel"),
-                          base ? new URL(base).host : "",
-                        ].filter(Boolean);
-                        const key = String(item.slot);
-                        const confirming = confirmRemove === key;
-                        return (
-                          <div key={item.slot} className="provider-row">
-                            <button type="button" className="provider-activate" disabled={busy || item.slot < 0}
-                              aria-current={item.slot < 0 ? "true" : undefined}
-                              onClick={() => void activate(item.slot)}>
-                              <ProviderLogo provider={item.provider} size={24} />
-                              <span className="provider-summary">
-                                <strong>{providerLabel(item)}</strong>
-                                <small>{detail.join(" · ")}</small>
-                              </span>
-                              {item.slot >= 0 ? t("settings.useProvider") : <Icon name="check" size={17} />}
-                            </button>
-                            <button
-                              type="button"
-                              className={`provider-remove${confirming ? " is-confirming" : ""}`}
-                              disabled={busy}
-                              aria-label={
-                                confirming
-                                  ? t("settings.confirmRemove")
-                                  : t("settings.removeProvider")
-                              }
-                              onClick={() => {
-                                if (confirming) void removeProvider(item);
-                                else setConfirmRemove(key);
-                              }}
-                            >
-                              {confirming ? t("settings.confirmRemove") : <Icon name="trash" size={16} />}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <h2 className="section-title">{t("settings.addProvider")}</h2>
-                  </>
-                )}
-                {ready.length > 0 && <p className="onboarding-subtitle">{t("welcome.choose")}</p>}
+                {ready && <p className="onboarding-subtitle">{t("welcome.choose")}</p>}
               </div>
               {looking ? (
                 <div className="onboarding-progress" role="status" aria-live="polite">
@@ -210,46 +159,37 @@ export function OnboardingEntrySteps({ state }: { state: OnboardingController })
                 </div>
               ) : (
                 <>
-                  {error ? (
-                    notice(error)
-                  ) : (
-                    <>
-                      {ready.length > 0 ? (
-                        <div className="option-list">{ready.map(providerRow)}</div>
-                      ) : (
-                        <p className="section-hint">{t("onboarding.providerNoneDetected")}</p>
-                      )}
-                      {unavailable.length > 0 && (
-                        <details className="advanced welcome-unavailable">
-                          <summary>
-                            <Icon name="chevronRight" size={16} />
-                            {t("welcome.unavailable", { count: unavailable.length })}
-                          </summary>
-                          <div className="option-list">{unavailable.map(providerRow)}</div>
-                        </details>
-                      )}
-                    </>
+                  {error ? notice(error) : (
+                    <AccountList
+                      reports={reports ?? []}
+                      plans={plans}
+                      selected={selected}
+                      selectedPlans={selectedPlans}
+                      disabled={busy}
+                      onToggle={toggleReport}
+                      onTogglePlan={togglePlan}
+                    />
                   )}
                 </>
               )}
               <div className="onboarding-actions">
-                {ready.length > 0 && (
+                {ready && (
                   <button
                     type="button"
                     className="btn btn-primary btn-lg"
                     onClick={() => void runSync()}
-                    disabled={busy || looking || selected.size === 0}
+                    disabled={busy || looking || selected.size + selectedPlans.size === 0}
                   >
                     {t("onboarding.providerContinue")}
                   </button>
                 )}
                 <button
                   type="button"
-                  className={ready.length > 0 ? "btn btn-ghost" : "btn btn-primary btn-lg"}
+                  className={ready ? "btn btn-ghost" : "btn btn-primary btn-lg"}
                   onClick={() => openManual(true, "providers")}
                   disabled={busy}
                 >
-                  {t(setup ? "onboarding.providerManual" : "onboarding.providerSkip")}
+                  {t("onboarding.providerSkip")}
                 </button>
               </div>
             </>

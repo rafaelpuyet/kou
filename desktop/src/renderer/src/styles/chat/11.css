@@ -1,0 +1,330 @@
+/* A saved account or card about to be used */
+
+.approval-card.is-use {
+  padding-top: 24px;
+}
+
+.approval-card :where(h4, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.approval-card h4 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.use-site {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.use-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  object-fit: contain;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.approval-card .use-why {
+  margin-top: 14px;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.approval-card :is(.use-with, .use-receiver, .use-buy p) {
+  color: var(--text-2);
+}
+
+.approval-card :is(.use-with, .use-receiver) {
+  margin-top: 8px;
+  padding: 0 4px;
+}
+
+.use-accounts {
+  display: grid;
+  gap: 4px;
+  margin: 18px -8px 0;
+}
+
+.use-accounts label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 12px;
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.use-accounts label:has(:checked) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.use-accounts input {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 auto;
+  border: 1.5px solid var(--text-2);
+  border-radius: 50%;
+}
+
+.use-accounts input:checked {
+  border: 6px solid var(--text);
+}
+
+.use-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 600;
+}
+
+.use-buy {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 0 4px;
+}
+
+.use-buy > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.use-total {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.use-total,
+.use-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.approval-card .use-items {
+  display: grid;
+  gap: 14px;
+  max-height: 300px;
+  margin-top: 20px;
+  padding: 0 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.use-items li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.use-items :is(img, .use-thing) {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: cover;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.use-items small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.use-wallet {
+  display: flex;
+  gap: 14px;
+  margin: 18px -20px 0;
+  padding: 5px 24px;
+  overflow-x: auto;
+  scroll-padding: 24px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.use-wallet button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 212px;
+  aspect-ratio: 1.586;
+  padding: 16px 18px;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  scroll-snap-align: start;
+}
+
+.use-wallet button > span:first-child {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.use-wallet button > span:last-child {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.use-wallet i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+}
+
+.use-wallet [aria-checked="true"] i {
+  border-color: #fff;
+  color: #1e1e1d;
+  background: #fff;
+}
+
+.use-wallet button[aria-checked="true"]:not(:only-child) {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.use-pin {
+  position: relative;
+  margin-top: 22px;
+  text-align: center;
+}
+
+.use-pin > div {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  height: 30px;
+}
+
+.use-pin i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.use-pin i.is-on {
+  background: var(--text);
+}
+
+.use-pin input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+.use-pin:focus-within {
+  border-radius: 14px;
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 6px;
+}
+
+.use-pin p {
+  color: var(--text-2);
+}
+
+.use-always {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 0 4px;
+  color: var(--text-2);
+}
+
+.chat-card.use-record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  width: min(400px, 100%);
+  margin-inline: 0 auto;
+  padding: 11px 16px 11px 11px;
+  text-shadow: none;
+}
+
+.use-mark.is-answer {
+  background: var(--touch);
+  color: var(--text-2);
+}
+
+.use-state {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.use-state.is-rejected {
+  color: var(--risk);
+}
+
+.use-record > .use-end {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  justify-items: end;
+}
+
+.use-record > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.use-record b {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.use-record small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.use-record .use-price {
+  font-size: 15px;
+  font-weight: 600;
+}

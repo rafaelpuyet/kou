@@ -99,8 +99,9 @@ never write one into a file, and never repeat one you saw.
 
 ## Environment
 
-Core: `PROVIDER`, `BASE_URL`, `API_KEY` (manual provider endpoint credentials; they do not choose a model or a
-global provider), `DATA_DIR`, `MEMORY_DIR`, `MCP_SERVERS`, `LOG_LEVEL`, `TZ`, `KOU_TZ` (precedence `KOU_TZ` >
+Core: `PROVIDER`, `BASE_URL`, `API_KEY` (one manual provider endpoint; they do not choose a model or a
+global provider), `KOU_PROVIDERS` (providers with their own key, supplied by the desktop app at startup and
+removed from the environment at once), `DATA_DIR`, `MEMORY_DIR`, `MCP_SERVERS`, `LOG_LEVEL`, `TZ`, `KOU_TZ` (precedence `KOU_TZ` >
 config `timezone` > `TZ`).
 
 Voice and transcription: `STT_LANGUAGE`, `KOU_STT_PROVIDER`. Browser: `KOU_SEARCH_ORDER`,

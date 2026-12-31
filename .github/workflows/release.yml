@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  # A change to how releases are built rehearses the whole build, without publishing.
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/package-*.mjs"
+      - "scripts/onnxruntime.mjs"
 
 permissions:
   contents: write
@@ -20,8 +26,12 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           PKG="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$PKG" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$TAG" != "$PKG" ]; then
             echo "Tag v$TAG does not match package.json version $PKG" >&2
+            exit 1
+          fi
+          if ! grep -qx "version = \"$PKG\"" Cargo.toml; then
+            echo "Cargo.toml does not have version $PKG" >&2
             exit 1
           fi
           echo "version=$PKG" >> "$GITHUB_OUTPUT"
@@ -34,7 +44,6 @@ jobs:
         with:
           node-version: 22.x
       - run: npm ci
-      - run: npm run build -w @kou/protocol
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -58,18 +67,52 @@ jobs:
         run: |
           node scripts/package-desktop.mjs \
             --out "$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe" \
-            --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip" \
-            --runtime-out "$RUNNER_TEMP/release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
+            --payload-out "$RUNNER_TEMP/release/Kou-${VERSION}-windows-x64-update.zip"
+      - name: Install, open, reinstall and uninstall the packaged app
+        shell: bash
+        working-directory: desktop
+        env:
+          KOU_PACKAGED_E2E: "1"
+        run: |
+          export KOU_PACKAGED_INSTALLER="$RUNNER_TEMP/release/Kou-Setup-${VERSION}.exe"
+          npx playwright test tests/e2e/packaged.spec.ts
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
             ${{ runner.temp }}/release/*.exe
             ${{ runner.temp }}/release/*.zip
-            ${{ runner.temp }}/release/*.tar.gz
+
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-latest, image: manylinux_2_28_x86_64 }
+          - { arch: arm64, os: ubuntu-24.04-arm, image: manylinux_2_28_aarch64 }
+    runs-on: ${{ matrix.os }}
+    # Built against glibc 2.28, the oldest that Node 22 and ONNX Runtime accept.
+    container: quay.io/pypa/${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo build --release --locked
+      - name: Check the oldest system it runs on
+        run: |
+          newest="$(objdump -T target/release/kou | grep -oE 'GLIBC_2\.[0-9]+' | sort -Vu | tail -1)"
+          echo "needs $newest"
+          test "$(printf '%s\n' "$newest" GLIBC_2.28 | sort -V | tail -1)" = GLIBC_2.28
+      - run: mv target/release/kou kou-linux-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: kou-linux-${{ matrix.arch }}
 
   server:
-    needs: version
+    needs: [version, linux]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -79,14 +122,22 @@ jobs:
         with:
           node-version: 22.x
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: bin
       - name: Package server self-update tarball
-        run: node scripts/package-server.mjs --out "$RUNNER_TEMP/release/kou-server-${VERSION}.tar.gz"
+        run: |
+          chmod +x bin/*
+          node scripts/package-server.mjs --bin bin --out "$RUNNER_TEMP/release/kou-server-${VERSION}.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: server
           path: ${{ runner.temp }}/release/kou-server-*.tar.gz
 
   publish:
+    if: github.ref_type == 'tag'
     needs: [version, verify, desktop, server]
     runs-on: ubuntu-latest
     env:
@@ -117,7 +168,6 @@ jobs:
             --version "$VERSION"
             --desktop "release/Kou-${VERSION}-windows-x64-update.zip"
             --server "release/kou-server-${VERSION}.tar.gz"
-            --runtime "release/kou-local-runtime-${VERSION}-windows-x64.tar.gz"
             --out release/kou-update.json
           )
           if [ -n "$NOTES" ]; then ARGS+=(--notes "$NOTES"); fi

@@ -69,7 +69,7 @@ export function ChatScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<OpenImage | null>(null);
-  const taskPickerOpen = useAppStore((state) => state.view === "tasks");
+  const view = useAppStore((state) => state.view);
   const [pendingUpload, setPendingUpload] = useState<OutboxUpload | null>(null);
   const [pendingTask, setPendingTask] = useState<TodoSummary | null>(null);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
@@ -111,7 +111,7 @@ export function ChatScreen() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (viewer || taskPickerOpen || document.querySelector(".call-page, .record-page, dialog[open]") || document.querySelector('[aria-modal="true"]')) return;
+      if (viewer || view !== "chat" || document.querySelector(".call-page, .record-page, dialog[open]") || document.querySelector('[aria-modal="true"]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         setSearchOpen(true);
@@ -132,7 +132,7 @@ export function ChatScreen() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [viewer, taskPickerOpen, searchOpen, selectMode, replyTo]);
+  }, [viewer, view, searchOpen, selectMode, replyTo]);
 
   const applyFile = useCallback(
     (file: File) => {
@@ -238,10 +238,11 @@ export function ChatScreen() {
     if (file) applyFile(file);
   };
 
-  const picker = taskPickerOpen && activeId && instance && (
+  const picker = view !== "chat" && activeId && instance && (
     <TaskPicker
-      key={activeId}
+      key={`${activeKey} ${view}`}
       activeId={activeId}
+      sessionId={view === "chat-tasks" ? sessionId : null}
       onClose={() => setView("chat")}
       onPick={setPendingTask}
     />
@@ -333,7 +334,7 @@ export function ChatScreen() {
         replyTo={replyTo}
         inCall={chat.liveCall !== null}
         onAttachFile={applyFile}
-        onOpenTaskPicker={() => setView("tasks")}
+        onOpenTaskPicker={() => setView("chat-tasks")}
         onClearUpload={() => setPendingUpload(null)}
         onClearTask={() => setPendingTask(null)}
         onCancelReply={() => setReplyTo(null)}

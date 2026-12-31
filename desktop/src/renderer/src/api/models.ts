@@ -92,10 +92,13 @@ export type {
 } from "./models/settings";
 export {
   parseVaultStatus,
-  parseVaultCredential
+  parseVaultCredential,
+  parseVaultUse
 } from "./models/vault";
 export type {
   VaultStatus,
+  VaultUse,
+  VaultAutoRule,
   VaultCredentialSummary,
   VaultLoginInput,
   VaultCardInput,
@@ -114,7 +117,9 @@ export type {
 } from "./models/routines";
 export {
   parseConnectorReport,
-  parseConnectorImport
+  parseConnectorImport,
+  parseOfficialClient,
+  parsePlanLimits
 } from "./models/connectors";
 export type {
   ConnectorSourceStatus,
@@ -122,7 +127,10 @@ export type {
   ConnectorReport,
   ConnectorCredential,
   ConnectorTest,
-  ConnectorImport
+  ConnectorImport,
+  OfficialClient,
+  PlanLimits,
+  PlanWindow
 } from "./models/connectors";
 export {
   parseCallLiveEvent,

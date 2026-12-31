@@ -73,6 +73,13 @@ it("keeps voice text folded until the sender requests it", () => {
   expect(screen.queryByLabelText("Volume")).toBeNull();
 });
 
+it("tells what a voice note sent with an image says only once, in the note", () => {
+  const image = { ...note, name: "capture.png", mime: "image/png", path: "capture" };
+  render(<MessageBubble {...props} side="own" item={{ ...message, kind: "user", attachments: [image, note] }} />);
+  expect(screen.getByText(message.text).closest("details")).toBeTruthy();
+  expect(screen.getByAltText("capture.png").closest(".bubble")?.textContent).not.toContain(message.text);
+});
+
 it("keeps a caption with the photo, gives each audio and file its own bubble and opens a PDF from its row", async () => {
   props.onOpenImage.mockClear();
   const { container } = render(

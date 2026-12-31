@@ -4,6 +4,7 @@ import { useI18n } from "../../i18n";
 import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
 import { Segmented } from "./Segmented";
+import { PlanUsage } from "./usage/PlanUsage";
 import { UsageDays, UsageSplit } from "./usage/UsageBars";
 import { UsageLead } from "./usage/UsageLead";
 import { UsageModelDetail } from "./usage/UsageModelDetail";
@@ -15,10 +16,13 @@ type Period = "7" | "30" | "all";
 
 export function UsageSettings({
   activeId,
+  visible = true,
   telemetryEnabled,
   onTelemetryUpdated,
 }: {
   activeId: string | null;
+  /** Plans are only asked while this is on screen, since each answer starts its official app. */
+  visible?: boolean;
   telemetryEnabled: boolean | null;
   onTelemetryUpdated: (settings: ServerSettings) => void;
 }) {
@@ -96,8 +100,10 @@ export function UsageSettings({
 
   return (
     <div className="usage-settings">
+      <h2 className="settings-section-title">{t("settings.sectionUsage")}</h2>
+      {activeId && visible && <PlanUsage activeId={activeId} />}
       <div className="usage-head">
-        <h2 className="settings-section-title">{t("settings.sectionUsage")}</h2>
+        <h3 className="settings-heading">{t("usage.spending")}</h3>
         <Segmented
           name="settings-usage-period"
           label={t("settings.usagePeriod")}

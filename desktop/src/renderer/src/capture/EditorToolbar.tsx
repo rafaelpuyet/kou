@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { MessageKey } from "../i18n";
 import { useI18n } from "../i18n";
 import { Icon } from "../components/Icon";
@@ -21,14 +22,17 @@ interface EditorToolbarProps {
   onClear: () => void;
 }
 
-const TOOLS: { id: CaptureTool; key: MessageKey }[] = [
+const MAIN: { id: CaptureTool; key: MessageKey }[] = [
   { id: "pen", key: "capture.tool.pen" },
-  { id: "highlighter", key: "capture.tool.highlighter" },
-  { id: "line", key: "capture.tool.line" },
   { id: "arrow", key: "capture.tool.arrow" },
   { id: "rect", key: "capture.tool.rect" },
-  { id: "ellipse", key: "capture.tool.ellipse" },
   { id: "text", key: "capture.tool.text" },
+];
+const ALL: typeof MAIN = [
+  ...MAIN,
+  { id: "highlighter", key: "capture.tool.highlighter" },
+  { id: "line", key: "capture.tool.line" },
+  { id: "ellipse", key: "capture.tool.ellipse" },
   { id: "eraser", key: "capture.tool.eraser" },
 ];
 
@@ -50,10 +54,12 @@ export function EditorToolbar({
   onClear,
 }: EditorToolbarProps) {
   const { t } = useI18n();
+  const [more, setMore] = useState(false);
+  const tools = more ? ALL : MAIN;
   return (
     <div className="capture-toolbar" role="toolbar" aria-label={t("capture.tools")}>
       <div className="capture-tool-group capture-tools">
-        {TOOLS.map((item) => (
+        {tools.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -66,8 +72,8 @@ export function EditorToolbar({
             onKeyDown={(event) => {
               if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
               event.preventDefault();
-              const index = TOOLS.indexOf(item);
-              const next = (index + (event.key === "ArrowRight" ? 1 : -1) + TOOLS.length) % TOOLS.length;
+              const index = tools.indexOf(item);
+              const next = (index + (event.key === "ArrowRight" ? 1 : -1) + tools.length) % tools.length;
               const button = event.currentTarget.parentElement?.querySelectorAll("button")[next];
               button?.focus();
               button?.click();
@@ -79,7 +85,6 @@ export function EditorToolbar({
       </div>
       <div className="capture-tool-group">
         <label className="capture-control">
-          <span className="capture-control-label">{t("capture.color")}</span>
           <input
             className="capture-color"
             type="color"
@@ -90,48 +95,52 @@ export function EditorToolbar({
           />
         </label>
       </div>
-      <div className="capture-tool-group">
-        <label className="capture-control">
-          <span className="capture-control-label">{t("capture.thickness")}</span>
-          <input
-            type="range"
-            className="capture-range"
-            min={1}
-            max={24}
-            step={1}
-            value={thickness}
-            aria-label={t("capture.thickness")}
-            disabled={disabled}
-            onChange={(event) => onThickness(Number(event.target.value))}
-          />
-          <span className="capture-control-value">{thickness}</span>
-          <span className="capture-ink-sample" aria-hidden="true">
-            <span style={{
-              width: thickness,
-              height: thickness,
-              background: tool === "eraser" ? "var(--text)" : color,
-              opacity: tool === "highlighter" ? opacity * 0.45 : tool === "eraser" ? 1 : opacity,
-            }} />
-          </span>
-        </label>
-      </div>
-      <div className="capture-tool-group">
-        <label className="capture-control">
-          <span className="capture-control-label">{t("capture.opacity")}</span>
-          <input
-            type="range"
-            className="capture-range"
-            min={0.1}
-            max={1}
-            step={0.05}
-            value={opacity}
-            aria-label={t("capture.opacity")}
-            disabled={disabled || tool === "eraser"}
-            onChange={(event) => onOpacity(Number(event.target.value))}
-          />
-          <span className="capture-control-value">{Math.round(opacity * 100)}%</span>
-        </label>
-      </div>
+      {more && (
+        <>
+          <div className="capture-tool-group">
+            <label className="capture-control">
+              <span className="capture-control-label">{t("capture.thickness")}</span>
+              <input
+                type="range"
+                className="capture-range"
+                min={1}
+                max={24}
+                step={1}
+                value={thickness}
+                aria-label={t("capture.thickness")}
+                disabled={disabled}
+                onChange={(event) => onThickness(Number(event.target.value))}
+              />
+              <span className="capture-control-value">{thickness}</span>
+              <span className="capture-ink-sample" aria-hidden="true">
+                <span style={{
+                  width: thickness,
+                  height: thickness,
+                  background: tool === "eraser" ? "var(--text)" : color,
+                  opacity: tool === "highlighter" ? opacity * 0.45 : tool === "eraser" ? 1 : opacity,
+                }} />
+              </span>
+            </label>
+          </div>
+          <div className="capture-tool-group">
+            <label className="capture-control">
+              <span className="capture-control-label">{t("capture.opacity")}</span>
+              <input
+                type="range"
+                className="capture-range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={opacity}
+                aria-label={t("capture.opacity")}
+                disabled={disabled || tool === "eraser"}
+                onChange={(event) => onOpacity(Number(event.target.value))}
+              />
+              <span className="capture-control-value">{Math.round(opacity * 100)}%</span>
+            </label>
+          </div>
+        </>
+      )}
       <div className="capture-tool-group capture-tool-actions">
         <button
           type="button"
@@ -144,26 +153,44 @@ export function EditorToolbar({
         >
           <Icon name="undo" />
         </button>
+        {more && (
+          <>
+            <button
+              type="button"
+              className="capture-tool-btn"
+              aria-label={t("capture.redo")}
+              aria-keyshortcuts="Control+Y"
+              title={`${t("capture.redo")} · Ctrl+Y`}
+              disabled={disabled || !canRedo}
+              onClick={onRedo}
+            >
+              <Icon name="redo" />
+            </button>
+            <button
+              type="button"
+              className="capture-tool-btn"
+              aria-label={t("capture.clear")}
+              title={t("capture.clear")}
+              disabled={disabled || !hasShapes}
+              onClick={onClear}
+            >
+              <Icon name="trash" size={16} />
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="capture-tool-btn"
-          aria-label={t("capture.redo")}
-          aria-keyshortcuts="Control+Y"
-          title={`${t("capture.redo")} · Ctrl+Y`}
-          disabled={disabled || !canRedo}
-          onClick={onRedo}
+          aria-label={t("capture.more")}
+          title={t("capture.more")}
+          aria-expanded={more}
+          disabled={disabled}
+          onClick={() => {
+            if (more && !MAIN.some((item) => item.id === tool)) onTool("pen");
+            setMore(!more);
+          }}
         >
-          <Icon name="redo" />
-        </button>
-        <button
-          type="button"
-          className="capture-tool-btn"
-          aria-label={t("capture.clear")}
-          title={t("capture.clear")}
-          disabled={disabled || !hasShapes}
-          onClick={onClear}
-        >
-          <Icon name="trash" size={16} />
+          <Icon name="more" />
         </button>
       </div>
       {tool === "text" ? (

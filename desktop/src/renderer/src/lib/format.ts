@@ -154,3 +154,13 @@ export function formatDueDate(due: string | null | undefined, locale: "en" | "es
   const at = parseDueDate(due);
   return at === null ? due : formatShortDate(at, locale);
 }
+
+export function formatMoney(amount: number, currency: string, locale: "en" | "es"): string {
+  // The computer's own region writes its currency as the person sees it in shops.
+  const region = typeof navigator !== "undefined" && navigator.language?.startsWith(`${locale}-`) ? navigator.language : intlLocale(locale);
+  try {
+    return new Intl.NumberFormat(region, { style: "currency", currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : undefined }).format(amount);
+  } catch {
+    return `${amount} ${currency}`.trim();
+  }
+}

@@ -1,11 +1,11 @@
 import { mediaOf, parseAgentError, parseQuestion, parseView, toEpoch } from "../../api/models";
 import type { CallInvitation, PushEvent, QuestionResult } from "../../api/models";
 import { resolveLocale, translate, type MessageKey } from "../../i18n";
-import { approvalReasonText, localizedError, noticeText } from "../../lib/serverText";
+import { approvalText, localizedError, noticeText } from "../../lib/serverText";
 import { activityKey, isSilentToolProgress, toolDisplayName } from "../../lib/tools";
 import { useAppStore } from "../app";
 import { matchOptimisticUser, upsertItem } from "./history";
-import { eventKey, isRoutineNotice, noticeFailure } from "./types";
+import { eventKey, isRoutineNotice, noticeFailure, noticeUse, paymentState } from "./types";
 import type { ApprovalItem, InstanceChat, UserMessageItem } from "./types";
 
 function currentTranslate(key: MessageKey): string {
@@ -84,6 +84,7 @@ export function applyServerEvent(
         replyTo: event.replyTo,
         notice: event.kind === "notice" && !isRoutineNotice(event.kind, event.text, event.noticeCode),
         ...noticeFailure(event.noticeCode, event.noticeParams),
+        ...noticeUse(event.noticeCode, event.noticeParams),
       });
       effects.messageId = event.id;
       if (event.noticeCode !== "routine.retry" && event.noticeCode !== "routine.exhausted") {
@@ -138,7 +139,7 @@ export function applyServerEvent(
     case "retry": {
       if (event.errorId !== null) {
         const errorId = event.errorId;
-        items = items.filter((item) => !(item.kind === "error" && item.id === errorId));
+        items = items.filter((item) => !(item.kind === "error" && item.id <= errorId));
       }
       break;
     }
@@ -192,11 +193,17 @@ export function applyServerEvent(
         effects.notify = {
           kind: "approval",
           action: true,
-          text: event.reasonCode
-            ? approvalReasonText(event.reasonCode, event.reasonParams, fallback)
-            : fallback,
+          text: approvalText(event, fallback),
         };
       }
+      break;
+    }
+    case "approval-design": {
+      approvals = approvals.map((approval) =>
+        approval.requestId === event.requestId
+          ? { ...approval, event: { ...approval.event, designing: false, card: event.card } }
+          : approval,
+      );
       break;
     }
     case "approval-done": {
@@ -289,6 +296,12 @@ export function applyServerEvent(
           ? { ...item, handoff: { ...item.handoff, closed: true, status } }
           : item,
       );
+      break;
+    }
+    case "payment": {
+      items = items.map((item) => item.kind === "assistant" && item.use && item.id === event.noticeId
+        ? { ...item, use: { ...item.use, payment: paymentState(event.result, event.reason) } }
+        : item);
       break;
     }
     case "reaction": {

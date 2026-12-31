@@ -56,7 +56,13 @@ export interface HostConfig {
   fallback?: string;
 }
 
-export type ProviderSummary = Pick<HostConfig, "provider" | "name" | "model" | "baseUrl" | "fallback">;
+/** A provider with its own key: a hosted one, or an address of any compatible service. */
+export interface AddProviderInput {
+  kind: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+}
 
 export type HostState = "stopped" | "starting" | "running" | "failed" | "unavailable";
 
@@ -161,12 +167,12 @@ export interface KouBridge {
     restart(): Promise<HostStatus>;
     refresh(): Promise<HostStatus>;
     setEnabled(enabled: boolean): Promise<HostStatus>;
-    providers(): Promise<ProviderSummary[]>;
-    switchProvider(next: HostConfig | number, current: Pick<HostConfig, "model" | "fallback">): Promise<ProviderSummary>;
     config(): Promise<HostConfig | null>;
     saveConfig(config: HostConfig): Promise<void>;
-    removeProvider(slot: number): Promise<void>;
-    clearActiveProvider(): Promise<void>;
+    /** Applies it live and returns the id profiles use for it. */
+    addProvider(input: AddProviderInput): Promise<string>;
+    /** Drops its key or account from this computer. */
+    forgetProvider(provider: string): Promise<void>;
     waitForPairCode(timeoutMs?: number): Promise<string | null>;
   };
   mcp: {

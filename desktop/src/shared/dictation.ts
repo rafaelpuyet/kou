@@ -1,4 +1,4 @@
-export type DictationCommand = "start" | "stop" | "retry";
+export type DictationCommand = "start" | "stop" | "retry" | "recover";
 
 export type DictationPhase =
   | "idle"

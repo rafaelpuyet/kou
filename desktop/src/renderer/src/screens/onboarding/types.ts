@@ -1,18 +1,12 @@
-import { PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
-import type { ProviderSummary, HostConfig, HostStatus, KouBridge } from "../../../../shared/types";
+import { HOSTED_BASE_URLS } from "../../../../shared/providers";
+import type { HostConfig, HostStatus, KouBridge } from "../../../../shared/types";
 import type { KouApi } from "../../api/client";
 
 export const DEFAULT_HOST_CONFIG: HostConfig = {
   provider: "oc-go",
-  baseUrl: "https://opencode.ai/zen/go/v1",
+  baseUrl: HOSTED_BASE_URLS["oc-go"] ?? "",
   model: "",
   apiKey: "",
-};
-
-/** The fixed address of each hosted provider offered by hand. */
-export const HOSTED_BASE_URLS: Record<string, string> = {
-  "oc-go": DEFAULT_HOST_CONFIG.baseUrl,
-  [PAY_PER_USE_PROVIDER]: "https://opencode.ai/inference/openai/v1",
 };
 
 export type Step = "remote" | "local" | "providers" | "sync" | "models" | "manual" | "test" | "talk" | "session";
@@ -34,14 +28,6 @@ export interface LocalContext {
   instanceName: string;
 }
 
-export interface SyncResult {
-  sourceId: string;
-  label: string;
-  provider: string;
-  ok: boolean;
-  reason: string | null;
-}
-
 export async function waitForHostRunning(host: KouBridge["host"], timeoutMs = 65000): Promise<HostStatus> {
   const deadline = Date.now() + timeoutMs;
   let status = await host.status();
@@ -57,11 +43,3 @@ export async function waitForHostRunning(host: KouBridge["host"], timeoutMs = 65
   }
   return status;
 }
-
-export interface ProviderSetup {
-  api: KouApi;
-  current: ProviderSummary;
-  saved: (ProviderSummary & { slot: number })[];
-  finish: (changed: boolean) => void;
-}
-

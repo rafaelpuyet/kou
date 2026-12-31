@@ -104,3 +104,55 @@ export function parseConnectorImport(raw: unknown): ConnectorImport {
         : null,
   };
 }
+
+/** An official app installed where the server runs, which lends the person's plan. */
+export interface OfficialClient {
+  id: "claude" | "chatgpt" | "antigravity" | "grok";
+  installed: boolean;
+  signedIn: boolean;
+  enabled: boolean;
+}
+
+export function parseOfficialClient(raw: unknown): OfficialClient | null {
+  const json = asObject(raw);
+  if (json.id !== "claude" && json.id !== "chatgpt" && json.id !== "antigravity" && json.id !== "grok") return null;
+  return {
+    id: json.id,
+    installed: json.installed === true,
+    signedIn: json.signedIn === true,
+    enabled: json.enabled === true,
+  };
+}
+
+/** One of the periods a plan is limited by. */
+export interface PlanWindow {
+  minutes: number | null;
+  name: string | null;
+  usedPercent: number;
+  resetsAt: number | null;
+}
+
+export interface PlanLimits {
+  id: OfficialClient["id"];
+  plan: string | null;
+  /** `null` when the official app could not say. */
+  windows: PlanWindow[] | null;
+}
+
+export function parsePlanLimits(raw: unknown): PlanLimits | null {
+  const json = asObject(raw);
+  const client = parseOfficialClient(raw);
+  return client && {
+    id: client.id,
+    plan: str(json.plan) || null,
+    windows: Array.isArray(json.windows) ? json.windows.map(asObject).map((window) => {
+      const resetsAt = Date.parse(str(window.resetsAt));
+      return {
+        minutes: typeof window.minutes === "number" ? window.minutes : null,
+        name: str(window.name) || null,
+        usedPercent: num(window.usedPercent),
+        resetsAt: Number.isNaN(resetsAt) ? null : resetsAt,
+      };
+    }) : null,
+  };
+}

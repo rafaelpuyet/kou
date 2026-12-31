@@ -1,5 +1,6 @@
 import { asObject, bool, cleanFileName, instantString, list, num, numOrNull, parseParams, str, toEpoch } from "./parse";
 import type { Json, TextParams } from "./parse";
+import { parseVaultUse, type VaultUse } from "./vault";
 import { parseCallReference, parseCallTurn } from "./call";
 import type { CallReference, CallTurn } from "./call";
 
@@ -97,6 +98,19 @@ export function parseOutcome(value: unknown): { outcome?: ProgressOutcome } {
   return typeof value === "string" && PROGRESS_OUTCOMES.has(value) ? { outcome: value as ProgressOutcome } : {};
 }
 
+export interface ApprovalDesign {
+  html: string;
+  go: string;
+  ok: string;
+  no: string;
+}
+
+function parseApprovalDesign(value: unknown): ApprovalDesign | null {
+  const json = asObject(value);
+  const [html, go, ok, no] = [str(json.html), str(json.go), str(json.ok), str(json.no)];
+  return html && go && ok && no ? { html, go, ok, no } : null;
+}
+
 export interface PushEvent {
   outcome?: ProgressOutcome;
   id: number;
@@ -118,6 +132,8 @@ export interface PushEvent {
   recipientsShortened: boolean;
   noticeCode: string;
   noticeParams: TextParams;
+  noticeId: number;
+  result: string;
   requestId: string;
   side: string;
   expiresAt: string;
@@ -125,6 +141,10 @@ export interface PushEvent {
   challenge: string;
   requiresSignature: boolean;
   requiresVaultUnlock: boolean;
+  /** Its card is being drawn. */
+  designing: boolean;
+  card: ApprovalDesign | null;
+  vault: VaultUse | null;
   attachment: PushAttachment | null;
   attachments: PushAttachment[];
   at: number;
@@ -296,6 +316,8 @@ export function parsePushEvent(raw: unknown): PushEvent {
     recipientsShortened: json.recipientsShortened === true,
     noticeCode: kind === "notice" ? str(json.code) : "",
     noticeParams: kind === "notice" ? parseParams(json.params) : {},
+    noticeId: num(json.noticeId),
+    result: str(json.result),
     requestId: str(json.requestId),
     side: str(json.side),
     expiresAt: instantString(json.expiresAt),
@@ -303,6 +325,9 @@ export function parsePushEvent(raw: unknown): PushEvent {
     challenge: str(json.challenge),
     requiresSignature: json.requiresSignature === true,
     requiresVaultUnlock: json.requiresVaultUnlock === true,
+    designing: json.designing === true,
+    card: parseApprovalDesign(json.card),
+    vault: parseVaultUse(json.vault),
     attachment: parseAttachment(json.attachment),
     attachments: parseAttachments(json.attachments),
     at: toEpoch(json.at),

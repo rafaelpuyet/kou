@@ -1,10 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import type {
-  HostConfig,
-  HostState,
-  HostStatus,
-  ProviderSummary,
-} from "../shared/types";
+import type { HostConfig, HostState, HostStatus } from "../shared/types";
 
 export interface Launch {
   executable: string;
@@ -45,6 +40,10 @@ export interface HostRuntime {
   supervisor: Supervisor;
   savedProviders: HostConfig[];
   config: HostConfig | null;
+  /** Keys removed since the app opened: a server that restarts by itself still has them in its environment. */
+  readonly forgottenKeys: Set<string>;
+  /** Token of the server run that already has the current keys. */
+  syncedRun: string;
   quitting: boolean;
   status(): HostStatus;
   getConfig(): HostConfig | null;
@@ -62,14 +61,7 @@ export interface HostRuntime {
   onOutput(line: string): void;
   waitForPairCode(timeoutMs?: number): Promise<string | null>;
   setEnabled(enabled: boolean): Promise<HostStatus>;
-  providers(): ProviderSummary[];
-  switchProvider(
-    next: HostConfig | number,
-    current: Pick<HostConfig, "model" | "fallback">,
-  ): Promise<ProviderSummary>;
   saveConfig(config: HostConfig): Promise<void>;
-  removeProvider(slot: number): Promise<void>;
-  clearActiveProvider(): Promise<void>;
   start(): Promise<HostStatus>;
   launch(manual: boolean): Promise<void>;
   failStartup(manual: boolean, code: string): void;

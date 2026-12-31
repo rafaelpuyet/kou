@@ -1,0 +1,30 @@
+[package]
+name = "kou-local-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Local ONNX model runtime for embeddings, reranking and voice activity detection"
+publish = false
+
+[features]
+default = []
+onnx = ["dep:ort", "dep:tokenizers"]
+# Windows builds enable DirectML automatically with `onnx`; CUDA is opt-in on Linux.
+cuda = ["onnx", "ort/cuda"]
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "2"
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-31", "directml"], optional = true }
+
+# Elsewhere the official library sits next to the server: it runs on older systems and processors.
+[target.'cfg(not(windows))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

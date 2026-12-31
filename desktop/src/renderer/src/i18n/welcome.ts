@@ -1,5 +1,5 @@
 export const welcomeEn = {
-  "welcome.choose": "Use an account from this computer or continue with an API key.",
+  "welcome.choose": "Use a plan you already pay for, an account from this computer or an API key.",
   "welcome.change": "Change",
   "welcome.pair": "Link a device",
   "welcome.provider": "Provider",
@@ -52,7 +52,7 @@ export const welcomeEn = {
 };
 
 export const welcomeEs: typeof welcomeEn = {
-  "welcome.choose": "Usa una cuenta de este equipo o continúa con una clave de API.",
+  "welcome.choose": "Usa un plan que ya tengas, una cuenta de este equipo o una clave de API.",
   "welcome.change": "Cambiar",
   "welcome.pair": "Vincular un dispositivo",
   "welcome.provider": "Proveedor",

@@ -310,16 +310,12 @@
 .capture-dock {
   position: absolute;
   z-index: 5;
-  left: 50%;
-  bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(880px, calc(100vw - 24px));
   max-height: min(46vh, 380px);
   overflow: auto;
   padding: 12px;
-  transform: translateX(-50%);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--capture-glass);

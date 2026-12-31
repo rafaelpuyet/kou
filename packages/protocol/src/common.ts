@@ -66,8 +66,12 @@ export const TextParamsSchema = z.record(z.string(), z.union([z.string(), z.numb
 export type TextParams = z.infer<typeof TextParamsSchema>;
 
 /** Stable keys for system notices; clients resolve them to localized copy. */
-export const NoticeCodeSchema = z.enum(["model.unavailable", "routine.retry", "routine.exhausted", "approval.expired", "approval.failed", "call.started"]);
+export const NoticeCodeSchema = z.enum(["model.unavailable", "routine.retry", "routine.exhausted", "approval.expired", "approval.failed", "call.started", "vault.login", "vault.card"]);
 export type NoticeCode = z.infer<typeof NoticeCodeSchema>;
+
+/** What the shop's page said about a payment. Until it is told, it is not confirmed. */
+export const PaymentResultSchema = z.enum(["paid", "rejected"]);
+export type PaymentResult = z.infer<typeof PaymentResultSchema>;
 
 /** Why an approval was requested; the client renders the localized sentence. */
 export const ApprovalReasonCodeSchema = z.enum([

@@ -1,9 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { app } from "electron";
 import type { HostConfig, McpAccess, McpAddInput } from "../../shared/types";
-import { LOCAL_SERVER_URL } from "../host";
 import { localizeMainErrorFor, mainMessages, mcpAccessDetail, resolveMainLanguage } from "../i18n";
+import { callAsHost } from "../local-server";
 import {
   DEFAULT_MCP_ACCESS,
   parseMcpAccess,
@@ -13,52 +11,9 @@ import {
 import { handle, mcpError } from "./ipc-support";
 import type { IpcContext } from "./ipc-types";
 
-/** Revokes a device through the local server's host admin token; the token never leaves main. */
-export async function revokeLocalDevice(
-  dataDir: string | null,
-  id: string,
-  baseUrl = LOCAL_SERVER_URL,
-): Promise<void> {
-  if (!dataDir) throw new Error("Local server data folder is not available.");
-  let token = "";
-  try {
-    token = (await readFile(join(dataDir, "push", "host-admin.token"), "utf8")).trim();
-  } catch {
-    throw new Error("Local server admin token is not available.");
-  }
-  if (!token) throw new Error("Local server admin token is not available.");
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}/devices/revoke`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-kou-host-token": token,
-      },
-      body: JSON.stringify({ id }),
-    });
-  } catch {
-    throw new Error("Could not reach the local server.");
-  }
-  if (response.status === 200) return;
-  let detail = "";
-  try {
-    const text = (await response.text()).trim();
-    if (text) {
-      try {
-        const body = JSON.parse(text) as { error?: unknown; message?: unknown };
-        if (typeof body.error === "string" && body.error.trim()) detail = body.error.trim();
-        else if (typeof body.message === "string" && body.message.trim()) {
-          detail = body.message.trim();
-        }
-      } catch {
-        detail = text.slice(0, 200);
-      }
-    }
-  } catch {
-    // Keep the generic message when the body cannot be read.
-  }
-  throw new Error(detail || `Could not revoke the device (HTTP ${response.status}).`);
+export async function revokeLocalDevice(dataDir: string | null, id: string, baseUrl?: string): Promise<void> {
+  const { status, detail } = await callAsHost(dataDir, { method: "POST", path: "/devices/revoke", body: { id } }, baseUrl);
+  if (status !== 200) throw new Error(detail || `Could not revoke the device (HTTP ${status}).`);
 }
 
 export function registerHostHandlers(ctx: IpcContext): void {
@@ -83,17 +38,10 @@ export function registerHostHandlers(ctx: IpcContext): void {
   handle("host:restart", wrapped(() => host.restart()));
   handle("host:refresh", wrapped(() => host.refresh()));
   handle("host:setEnabled", wrapped((_event: unknown, enabled: unknown) => host.setEnabled(enabled === true)));
-  handle("host:providers", () => host.providers());
-  handle(
-    "host:switchProvider",
-    wrapped((_event: unknown, next: HostConfig | number, current: Pick<HostConfig, "model" | "fallback">) =>
-      host.switchProvider(next, current),
-    ),
-  );
   handle("host:config", () => host.getConfig());
   handle("host:saveConfig", trusted(wrapped((_event: unknown, config: HostConfig) => host.saveConfig(config))));
-  handle("host:removeProvider", trusted(wrapped((_event: unknown, slot: number) => host.removeProvider(slot))));
-  handle("host:clearActiveProvider", trusted(wrapped(() => host.clearActiveProvider())));
+  handle("host:addProvider", trusted(wrapped((_event: unknown, input: unknown) => host.addProvider(input))));
+  handle("host:forgetProvider", trusted(wrapped((_event: unknown, provider: unknown) => host.forgetProvider(provider))));
   handle("host:waitForPairCode", (_event, timeoutMs: unknown) =>
     host.waitForPairCode(typeof timeoutMs === "number" ? timeoutMs : undefined),
   );

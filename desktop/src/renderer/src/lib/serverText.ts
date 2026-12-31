@@ -1,5 +1,6 @@
-import type { AgentError } from "../api/models";
-import { type MessageKey, translateNow } from "../i18n";
+import type { AgentError, PushEvent, VaultUse } from "../api/models";
+import { currentLocale, type MessageKey, translateNow } from "../i18n";
+import { formatMoney } from "./format";
 import { toolDisplayName } from "./tools";
 
 type Params = Record<string, string | number>;
@@ -33,7 +34,7 @@ function readableName(name: string): string {
   return name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
 }
 
-export function approvalReasonText(code: string, params: Params, fallback: string): string {
+function approvalReasonText(code: string, params: Params, fallback: string): string {
   switch (code) {
     case "tool.ask": {
       const tool = param(params, "tool");
@@ -64,6 +65,52 @@ export function approvalReasonText(code: string, params: Params, fallback: strin
     default:
       return fallback;
   }
+}
+
+export function isVaultApproval(event: PushEvent): boolean {
+  return event.tool === "vault" || event.requiresVaultUnlock || event.reasonCode.startsWith("vault.") || event.text.startsWith("vault:");
+}
+
+/**
+ * The saved item, by its owner's name for it, the open site and, when it is another one, the site that receives a card;
+ * null when the server does not name the first two.
+ */
+export function vaultUse(event: PushEvent): { card: boolean; title: string; site: string; receiver: string } | null {
+  if (event.reasonCode !== "vault.login" && event.reasonCode !== "vault.card") return null;
+  try {
+    const named = JSON.parse(event.details || event.preview) as Record<string, unknown> | null;
+    const [title = "", site = "", receiver = ""] = [named?.title, named?.site, named?.receiver].map((value) => (typeof value === "string" ? value.trim() : ""));
+    return title && site ? { card: event.reasonCode === "vault.card", title, site, receiver } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Who is paid, by its name when the agent gave one. */
+export function purchaseShop(use: VaultUse): string {
+  return use.purchase?.shop || use.purchase?.site || use.site;
+}
+
+function sayUse(use: VaultUse, login: MessageKey, card: MessageKey): string {
+  const { purchase, site } = use;
+  return purchase
+    ? translateNow(card, { amount: formatMoney(purchase.amount, purchase.currency, currentLocale()), shop: purchaseShop(use) })
+    : translateNow(login, { site });
+}
+
+export function vaultOutcome(use: VaultUse, allowed: boolean): string {
+  return allowed ? sayUse(use, "approval.entered", "approval.paid") : sayUse(use, "approval.notEntered", "approval.notPaid");
+}
+
+/** The request in one sentence. The arguments of a saved password or card are never part of it. */
+export function approvalText(event: PushEvent, fallback: string): string {
+  if (!isVaultApproval(event)) {
+    return event.reasonCode ? approvalReasonText(event.reasonCode, event.reasonParams, fallback) : fallback;
+  }
+  if (event.vault) return sayUse(event.vault, "approval.enterSite", "approval.payShop");
+  const use = vaultUse(event);
+  if (use) return translateNow(use.card ? "approval.vaultCard" : "approval.vaultLogin", { title: use.title, site: use.site });
+  return approvalReasonText(event.reasonCode, {}, translateNow("approval.reason.vaultAsk"));
 }
 
 const APPROVAL_FAILURE_KEYS: Record<string, MessageKey> = {
@@ -117,6 +164,13 @@ export function noticeText(code: string, params: Params, fallback: string): stri
       return withCause(translateNow("notice.routineRetry", { job: param(params, "job"), attempt: param(params, "attempt") }), params);
     case "routine.exhausted":
       return withCause(translateNow("notice.routineExhausted", { job: param(params, "job") }), params);
+    case "vault.login":
+      return translateNow("notice.entered", { site: param(params, "site") });
+    case "vault.card":
+      return translateNow("notice.paid", {
+        shop: param(params, "shop"),
+        amount: formatMoney(Number(params.amount), param(params, "currency"), currentLocale()),
+      });
     case "approval.expired":
       return translateNow("notice.approvalExpired", { requestId: param(params, "requestId") });
     case "approval.failed":

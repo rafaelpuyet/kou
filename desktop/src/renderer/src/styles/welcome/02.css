@@ -26,7 +26,6 @@
   }
 }
 
-.provider-change { margin-left: auto; flex: none; }
 .provider-dialog {
   margin: auto;
   padding: 0;
@@ -43,39 +42,6 @@
 .provider-dialog .onboarding-back { position: static; margin-bottom: -12px; }
 .provider-dialog .onboarding-title { padding-right: 40px; font-size: 26px; }
 .provider-dialog .provider-close { position: absolute; top: 0; right: 0; z-index: 1; }
-.provider-saved { margin: 14px 0 24px; }
-.provider-saved .provider-row { display: flex; align-items: center; gap: 14px; }
-.provider-saved .provider-row + .provider-row { border-top: 1px solid var(--hair); }
-.provider-activate {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  min-height: 58px;
-  color: var(--accent);
-  font-weight: 500;
-  text-align: left;
-}
-.provider-activate:disabled { opacity: 1; }
-.provider-activate:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
-.provider-remove { min-height: 36px; color: var(--text-2); }
-.provider-remove:is(:hover, .is-confirming) { color: var(--risk); }
-.provider-summary { display: grid; flex: 1; gap: 1px; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
-.provider-summary strong { font-weight: 500; }
-.provider-summary small { color: var(--text-2); font-size: 13px; font-weight: 400; }
-
-.provider-dialog [data-step="providers"] .onboarding-card { gap: 16px; }
-.provider-dialog [data-step="providers"] .onboarding-actions {
-  position: sticky;
-  bottom: -28px;
-  padding: 12px 0 18px;
-  margin-bottom: -18px;
-  background: var(--paper-canvas);
-}
-.provider-dialog .onboarding-subtitle { font-size: 14px; line-height: 1.45; }
-/* The list opens inside the dialog, which grows instead of cutting it. */
-.provider-dialog .picker-popover { position: static; margin-top: 6px; }
 .link-dialog { width: min(560px, 95vw); }
 .link-dialog .onboarding-actions { justify-content: flex-end; }
 .link-dialog .provider-close { top: -6px; }

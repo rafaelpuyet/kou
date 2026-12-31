@@ -19,8 +19,10 @@ export function CaptureEditor() {
     color,
     commitShape,
     delivered,
+    dockStyle,
     dragCss,
     dragRegion,
+    drawing,
     editing,
     finishSelectDrag,
     handleSelectPointerDown,
@@ -33,6 +35,7 @@ export function CaptureEditor() {
     region,
     regionCss,
     reselect,
+    reselecting,
     retake,
     retaking,
     selectFullScreen,
@@ -41,6 +44,7 @@ export function CaptureEditor() {
     sending,
     setAudio,
     setColor,
+    setDrawing,
     setHidden,
     setHistory,
     setMessage,
@@ -130,6 +134,12 @@ export function CaptureEditor() {
                     {t("capture.fullScreen")}
                     <kbd>↵</kbd>
                   </button>
+                  {reselecting && (
+                    <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void retake()}>
+                      <Icon name="camera" size={15} />
+                      {t(retaking ? "common.loading" : "capture.retake")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="icon-btn icon-btn-sm"
@@ -162,7 +172,7 @@ export function CaptureEditor() {
                   color={color}
                   thickness={thickness}
                   opacity={opacity}
-                  disabled={busy}
+                  disabled={busy || !drawing}
                   onCommit={commitShape}
                 />
               </div>
@@ -176,7 +186,7 @@ export function CaptureEditor() {
                 }}
                 aria-hidden="true"
               />
-              {toolbarStyle ? (
+              {drawing && toolbarStyle ? (
                 <div className="capture-toolbar-wrap" style={toolbarStyle}>
                   <EditorToolbar
                     tool={tool}
@@ -197,7 +207,7 @@ export function CaptureEditor() {
                   />
                 </div>
               ) : null}
-              <button
+              {(drawing || hidden) && <button
                 type="button"
                 className="capture-hide"
                 disabled={busy || voiceRecording}
@@ -208,13 +218,15 @@ export function CaptureEditor() {
               >
                 <Icon name="chevronDown" size={16} />
                 <kbd>H</kbd>
-              </button>
-              <section className="capture-dock" aria-label={t("capture.panelTitle")}>
+              </button>}
+              <section className="capture-dock" style={dockStyle} aria-label={t("capture.panelTitle")}>
                 <div className="capture-dock-compose">
                   <textarea
                     id="capture-message"
                     className="textarea capture-message"
                     rows={1}
+                    // biome-ignore lint/a11y/noAutofocus: the capture is framed and writing is the next step
+                    autoFocus
                     value={message}
                     placeholder={t("capture.messagePlaceholder")}
                     aria-label={t("capture.message")}
@@ -230,7 +242,7 @@ export function CaptureEditor() {
                   <button
                     type="button"
                     className="btn btn-primary capture-send-btn"
-                    aria-keyshortcuts="Control+Enter"
+                    aria-keyshortcuts="Enter"
                     disabled={busy || voiceRecording || !target}
                     onClick={() => void send()}
                   >
@@ -243,30 +255,20 @@ export function CaptureEditor() {
                     setTarget(next);
                     setSendError(null);
                   }} />
-                  <span className="capture-size">{region.width} × {region.height}</span>
-                  <span className="capture-hint">{t("capture.sendHint")}</span>
                   <div className="capture-dock-actions">
                     <button
                       type="button"
-                      className="btn btn-soft btn-sm"
-                      disabled={busy || voiceRecording}
-                      title={t("capture.reselect")}
-                      aria-label={t("capture.reselect")}
-                      onClick={reselect}
+                      className={`btn btn-sm ${drawing ? "btn-soft" : "btn-ghost"}`}
+                      disabled={busy}
+                      aria-pressed={drawing}
+                      onClick={() => setDrawing(!drawing)}
                     >
-                      <Icon name="image" size={14} />
-                      <span>{t("capture.reselect")}</span>
+                      <Icon name="pen" size={15} />
+                      <span>{t("capture.draw")}</span>
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-soft btn-sm"
-                      disabled={busy || voiceRecording}
-                      title={t("capture.retake")}
-                      aria-label={t("capture.retake")}
-                      onClick={() => void retake()}
-                    >
-                      <Icon name="camera" size={14} />
-                      <span>{retaking ? t("common.loading") : t("capture.retake")}</span>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy || voiceRecording} onClick={reselect}>
+                      <Icon name="rect" size={15} />
+                      <span>{t("capture.reselect")}</span>
                     </button>
                     <button
                       type="button"

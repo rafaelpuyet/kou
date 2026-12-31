@@ -9,9 +9,9 @@ import type { SettingsState } from "./useSettingsScreen";
 import { ErrorState } from "../../components/ErrorState";
 
 export function SettingsVoiceMemorySections({ state }: { state: SettingsState }) {
-  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setProviderRevision, setVoiceDraft, setVoiceError, settings, settingsFailure, t, voiceDraft, voiceError } = state;
+  const { activeId, activeSection, addEngine, agentLoading, changeMemoryDraft, changeVoiceDraft, changedMemory, changedVoice, engineDraft, engineError, engineOpen, memoryDraft, memoryError, prepareMemory, prepareVoice, saveMemory, saveVoice, savingEngine, savingMemory, savingVoice, setEngineDraft, setMemoryDraft, setMemoryError, setSettingsRevision, setVoiceDraft, setVoiceError, settings, settingsFailure, t, voiceDraft, voiceError } = state;
   const unavailable = settingsFailure ? (
-    <ErrorState title={t("settings.loadError")} cause={settingsFailure} onRetry={() => setProviderRevision((revision) => revision + 1)} />
+    <ErrorState title={t("settings.loadError")} cause={settingsFailure} onRetry={() => setSettingsRevision((revision) => revision + 1)} />
   ) : (
     <p className="empty-note">{t("settings.agentUnavailable")}</p>
   );

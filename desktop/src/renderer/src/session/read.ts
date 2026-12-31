@@ -23,6 +23,8 @@ export function isViewing(instanceId: string, sessionId: string): boolean {
 /** Clears what is pending in a session, here and on every other device. */
 export function markSessionRead(instanceId: string, sessionId: string): void {
   const key = keyOf(instanceId, sessionId);
+  const count = useSessionsStore.getState().unread[key] ?? 0;
+  if (count > 0) useSessionsStore.setState(({ arrived }) => ({ arrived: { ...arrived, [key]: count } }));
   dropUnread(instanceId, sessionId);
   const runtime = runtimes.get(instanceId);
   if (!runtime?.synced) return;

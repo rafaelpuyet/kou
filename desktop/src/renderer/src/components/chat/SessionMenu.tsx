@@ -15,7 +15,7 @@ export function SessionMenu({ instanceId, session, only }: { instanceId: string;
         <Icon name="image" />
         {t("profile.session")}
       </button>
-      <button type="button" role="menuitem" className="menu-item" onClick={() => setView("tasks")}>
+      <button type="button" role="menuitem" className="menu-item" onClick={() => setView("chat-tasks")}>
         <Icon name="task" />
         {t("chat.menuTasks")}
       </button>

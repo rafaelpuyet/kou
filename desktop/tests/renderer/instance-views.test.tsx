@@ -7,7 +7,6 @@ import { useSessionsStore } from "../../src/renderer/src/store/sessions";
 
 const modelProfiles = vi.fn();
 const setModelProfiles = vi.fn();
-const removeProvider = vi.fn();
 const devices = vi.fn();
 const revokeSelf = vi.fn();
 
@@ -25,10 +24,9 @@ vi.mock("../../src/renderer/src/session/voice-drafts", async (original) => ({
 }));
 vi.mock("../../src/renderer/src/session/manager", () => ({
   apiFor: async () => ({
-    connectors: async () => [],
     modelProfiles,
     setModelProfiles,
-    removeProvider,
+    models: async () => ({ providers: [{ name: "custom-studio", label: "Studio", baseURL: "", models: [] }], levels: [] }),
     devices,
     routines: async () => [],
     todos: async () => [
@@ -78,142 +76,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  removeProvider.mockReset();
 });
 
-it.each(["manual", "saved", "rollback"])(
-  "changes the local provider without pairing again (%s)",
-  async (mode) => {
-    const saved = { provider: "example", name: "Custom", model: "example/chat", fallback: "backup", baseUrl: "" };
-    const switchProvider = vi.fn(async (next) => (typeof next === "number" ? saved : next));
-    vi.stubGlobal("kou", {
-      host: { providers: async () => [saved], switchProvider, config: async () => null },
-    });
-    const original = HTMLDialogElement.prototype.showModal;
-    const close = HTMLDialogElement.prototype.close;
-    HTMLDialogElement.prototype.showModal = function () {
-      this.open = true;
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.open = false;
-    };
-    try {
-      render(<ProfileScreen />);
-      fireEvent.click(await screen.findByText("Change or add"));
-      if (mode === "manual") {
-        fireEvent.click(await screen.findByText("Set up a provider manually"));
-        fireEvent.click(await screen.findByText("Another provider"));
-        fireEvent.change(document.querySelector("#onboarding-provider-name")!, {
-          target: { value: "Local test" },
-        });
-        fireEvent.change(document.querySelector("#onboarding-base-url")!, {
-          target: { value: "http://localhost:1234/v1" },
-        });
-        fireEvent.change(document.querySelector("#onboarding-model")!, {
-          target: { value: "custom-model" },
-        });
-        fireEvent.click(screen.getByText("Save and use"));
-        await waitFor(() =>
-          expect(setModelProfiles).toHaveBeenCalledWith([
-            {
-              id: "default",
-              name: "Default",
-              primary: {
-                provider: "openai-compatible",
-                model: "custom-model",
-                reasoning: "provider-default",
-                contextWindow: null,
-              },
-              fallback: null,
-            },
-          ]),
-        );
-        expect(switchProvider).toHaveBeenCalledWith(
-          expect.objectContaining({
-            provider: "openai-compatible",
-            name: "Local test",
-            model: "custom-model",
-          }),
-          { model: "example/chat", fallback: "" },
-        );
-      } else {
-        const use = await screen.findByText("Use");
-        if (mode === "rollback") setModelProfiles.mockRejectedValueOnce(new Error("invalid model"));
-        fireEvent.click(use);
-        await waitFor(() =>
-          expect(setModelProfiles).toHaveBeenCalledWith([
-            {
-              id: "default",
-              name: "Default",
-              primary: {
-                provider: "example",
-                model: "chat",
-                reasoning: "provider-default",
-                contextWindow: null,
-              },
-              fallback: {
-                provider: "example",
-                model: "backup",
-                reasoning: "provider-default",
-                contextWindow: null,
-              },
-            },
-          ]),
-        );
-        expect(switchProvider).toHaveBeenCalledTimes(mode === "rollback" ? 2 : 1);
-      }
-    } finally {
-      HTMLDialogElement.prototype.showModal = original;
-      HTMLDialogElement.prototype.close = close;
-    }
-  },
-);
-
-it.each(["saved", "active"])(
-  "removes a provider only after confirming (%s)",
-  async (mode) => {
-    const saved = { provider: "example", name: "Custom", model: "example/chat", fallback: "", baseUrl: "" };
-    const removeSaved = vi.fn(async () => undefined);
-    const clearActive = vi.fn(async () => undefined);
-    vi.stubGlobal("kou", {
-      host: {
-        providers: async () => [saved],
-        switchProvider: vi.fn(),
-        config: async () => null,
-        removeProvider: removeSaved,
-        clearActiveProvider: clearActive,
-      },
-    });
-    const original = HTMLDialogElement.prototype.showModal;
-    const close = HTMLDialogElement.prototype.close;
-    HTMLDialogElement.prototype.showModal = function () {
-      this.open = true;
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.open = false;
-    };
-    try {
-      render(<ProfileScreen />);
-      fireEvent.click(await screen.findByText("Change or add"));
-      const removes = await screen.findAllByRole("button", { name: "Remove" });
-      fireEvent.click(mode === "saved" ? removes[1]! : removes[0]!);
-      expect(removeProvider).not.toHaveBeenCalled();
-      fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
-      if (mode === "saved") {
-        await waitFor(() => expect(removeProvider).toHaveBeenCalledWith("example"));
-        await waitFor(() => expect(removeSaved).toHaveBeenCalledWith(0));
-        expect(clearActive).not.toHaveBeenCalled();
-      } else {
-        await waitFor(() => expect(removeProvider).toHaveBeenCalledWith("example"));
-        await waitFor(() => expect(clearActive).toHaveBeenCalledTimes(1));
-        expect(removeSaved).not.toHaveBeenCalled();
-      }
-    } finally {
-      HTMLDialogElement.prototype.showModal = original;
-      HTMLDialogElement.prototype.close = close;
-    }
-  },
-);
+it("lists the linked providers and leads to where they are managed", async () => {
+  render(<ProfileScreen />);
+  expect(await screen.findByText("Studio")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Manage providers" }));
+  expect(useAppStore.getState()).toMatchObject({
+    view: "settings",
+    settingsSection: "agent",
+    settingsFocus: "settings-providers",
+  });
+});
 
 it("finds a connected tool and protects the local profile", async () => {
   render(<ProfileScreen />);
@@ -235,7 +109,6 @@ it("confirms the selected remote profile before unlinking", async () => {
   });
   render(<ProfileScreen />);
   await screen.findByText("Unlink instance");
-  expect(screen.queryByText("Change or add")).toBeNull();
   fireEvent.click(screen.getByText("Unlink instance"));
   expect(screen.getByRole("dialog", { name: "Unlink Home?" })).toBeTruthy();
   fireEvent.keyDown(window, { key: "Escape" });
@@ -262,7 +135,7 @@ it("lets a local profile revoke another device but not itself", async () => {
     .mockResolvedValueOnce({ devices: [self, other, old], selfId: "self" })
     .mockResolvedValue({ devices: [self, old], selfId: "self" });
   const revoke = vi.fn(async () => undefined);
-  vi.stubGlobal("kou", { devices: { revoke }, host: { providers: async () => [], config: async () => null } });
+  vi.stubGlobal("kou", { devices: { revoke } });
 
   render(<ProfileScreen />);
   expect(await screen.findByText("Phone")).toBeTruthy();

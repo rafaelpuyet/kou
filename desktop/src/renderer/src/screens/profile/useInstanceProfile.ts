@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ModelProfile } from "../../api/models";
 import { useI18n } from "../../i18n";
-import { getBridge } from "../../lib/bridge";
 import { apiFor } from "../../session/manager";
 import { useAppStore } from "../../store/app";
 import { useSessionsStore } from "../../store/sessions";
@@ -16,12 +14,6 @@ export function useInstanceProfile() {
   const setView = useAppStore((state) => state.setView);
   const toast = useAppStore((state) => state.toast);
   const activeId = activeInstance?.id ?? null;
-
-  const [defaultProfile, setDefaultProfile] = useState<ModelProfile | null | undefined>(undefined);
-  const [providerName, setProviderName] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const [nameDraft, setNameDraft] = useState(activeInstance?.name ?? "");
   const [renaming, setRenaming] = useState(false);
@@ -44,55 +36,6 @@ export function useInstanceProfile() {
   useEffect(() => {
     setNameDraft(activeInstance?.name ?? "");
   }, [activeInstance?.id, activeInstance?.name]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!activeId) {
-      setDefaultProfile(null);
-      setProviderName(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError(false);
-    setDefaultProfile(undefined);
-    setProviderName(null);
-    void (async () => {
-      try {
-        const api = await apiFor(activeId);
-        const bridge = getBridge();
-        const hostConfigPromise =
-          activeInstance?.mode === "local" && bridge && typeof bridge.host.config === "function"
-            ? bridge.host.config().catch(() => null)
-            : Promise.resolve(null);
-        const [profilesResult, hostConfigResult] = await Promise.allSettled([
-          typeof api.modelProfiles === "function" ? api.modelProfiles() : Promise.resolve(null),
-          hostConfigPromise,
-        ]);
-        if (cancelled) return;
-        const nextProfiles = profilesResult.status === "fulfilled" ? profilesResult.value : null;
-        const hostConfig = hostConfigResult.status === "fulfilled" ? hostConfigResult.value : null;
-        const profile = nextProfiles?.find((item) => item.id === "default") ?? nextProfiles?.[0] ?? null;
-        setDefaultProfile(profile);
-        setProviderName(
-          hostConfig && profile && hostConfig.provider === profile.primary.provider
-            ? hostConfig.name?.trim() || null
-            : null,
-        );
-        if (profilesResult.status === "rejected") setLoadError(true);
-      } catch {
-        if (cancelled) return;
-        setDefaultProfile(null);
-        setProviderName(null);
-        setLoadError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeId, reloadKey]);
 
   useEffect(() => {
     if (!confirmUnlink) return;
@@ -157,20 +100,15 @@ export function useInstanceProfile() {
     cancelButton,
     cancelRename,
     confirmUnlink,
-    defaultProfile,
     editing,
-    loadError,
-    loading,
     nameDraft,
     nameInput,
     offline,
-    providerName,
     renameError,
     renaming,
     saveName,
     setEditing,
     setNameDraft,
-    setReloadKey,
     setRenameError,
     setUnlinkId,
     status,

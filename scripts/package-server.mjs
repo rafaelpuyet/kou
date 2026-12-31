@@ -1,6 +1,7 @@
 // Builds the server self-update package: kou-server-<version>.tar.gz.
 // Layout inside the tarball (what src/update/server-install.ts verifies and swaps):
-//   src/** (no tests), packages/protocol/{package.json,dist/**}, package.json, package-lock.json.
+//   src/{index.ts,cli.ts,bin/linux-<arch>/{kou,libonnxruntime.so}}, packages/protocol/{package.json,dist/**},
+//   package.json, package-lock.json.
 // Assets that stay in the installation (skills, providers.json) are not carried: the
 // server keeps running from the same base folder with the new code.
 import { spawnSync } from "node:child_process";
@@ -15,8 +16,9 @@ import {
   statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fetchOnnxRuntime } from "./onnxruntime.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const kouRoot = resolve(scriptDir, "..");
@@ -24,10 +26,11 @@ const productPkg = JSON.parse(readFileSync(join(kouRoot, "package.json"), "utf8"
 const version = productPkg.version;
 
 function parseArgs(argv) {
-  const options = { out: null, keepStage: false };
+  const options = { out: null, bin: null, keepStage: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--out") options.out = argv[++index];
+    else if (arg === "--bin") options.bin = argv[++index];
     else if (arg === "--keep-stage") options.keepStage = true;
   }
   return options;
@@ -35,6 +38,18 @@ function parseArgs(argv) {
 
 const options = parseArgs(process.argv.slice(2));
 const outFile = resolve(options.out ?? join(kouRoot, "..", `kou-server-${version}.tar.gz`));
+// Folder with the native servers, named kou-linux-<arch> as Node names the architectures.
+if (options.bin === null) throw new Error("--bin <folder with kou-linux-x64 and kou-linux-arm64> is required");
+const ARCHS = ["x64", "arm64"];
+const REQUIRED = [
+  "src/index.ts",
+  "src/cli.ts",
+  ...ARCHS.flatMap((arch) => ["kou", "libonnxruntime.so"].map((file) => `src/bin/linux-${arch}/${file}`)),
+  "packages/protocol/package.json",
+  "packages/protocol/dist/index.js",
+  "package.json",
+  "package-lock.json",
+];
 let keepStage = options.keepStage;
 const workRoot = mkdtempSync(join(tmpdir(), "kou-server-pack-"));
 const stage = join(workRoot, "stage");
@@ -62,16 +77,13 @@ try {
   );
 
   console.log("[package-server] staging server package");
-  mkdirSync(stage, { recursive: true });
-  cpSync(join(kouRoot, "src"), join(stage, "src"), {
-    recursive: true,
-    filter: (source) => {
-      const rel = relative(kouRoot, source).split(sep).join("/");
-      if (rel.endsWith(".test.ts")) return false;
-      if (rel === "src/testing" || rel.startsWith("src/testing/")) return false;
-      return true;
-    },
-  });
+  mkdirSync(join(stage, "src"), { recursive: true });
+  for (const file of ["index.ts", "cli.ts"]) cpSync(join(kouRoot, "src", file), join(stage, "src", file));
+  for (const arch of ARCHS) {
+    const folder = join(stage, "src", "bin", `linux-${arch}`);
+    await fetchOnnxRuntime(folder, arch);
+    cpSync(resolve(options.bin, `kou-linux-${arch}`), join(folder, "kou"));
+  }
   mkdirSync(join(stage, "packages", "protocol"), { recursive: true });
   cpSync(
     join(kouRoot, "packages", "protocol", "package.json"),
@@ -86,13 +98,7 @@ try {
     cpSync(join(kouRoot, file), join(stage, file));
   }
 
-  for (const required of [
-    "src/index.ts",
-    "packages/protocol/package.json",
-    "packages/protocol/dist/index.js",
-    "package.json",
-    "package-lock.json",
-  ]) {
+  for (const required of REQUIRED) {
     if (!existsSync(join(stage, required))) throw new Error(`staged file missing: ${required}`);
   }
 
@@ -115,17 +121,9 @@ try {
     .split(/\r?\n/)
     .filter(Boolean)
     .map((name) => name.replace(/^\.\//, "").replace(/\/$/, ""));
-  for (const required of [
-    "src/index.ts",
-    "packages/protocol/package.json",
-    "packages/protocol/dist/index.js",
-    "package.json",
-    "package-lock.json",
-  ]) {
+  for (const required of REQUIRED) {
     if (!names.includes(required)) throw new Error(`tarball entry missing: ${required}`);
   }
-  const bad = names.filter((name) => name.endsWith(".test.ts") || name.startsWith("src/testing/"));
-  if (bad.length > 0) throw new Error(`tarball contains test files: ${bad.slice(0, 5).join(", ")}`);
 
   const bytes = readFileSync(outFile);
   const hash = createHash("sha256").update(bytes).digest("hex");

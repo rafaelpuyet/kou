@@ -1,10 +1,5 @@
 import { join } from "node:path";
-import type {
-  HostConfig,
-  HostState,
-  HostStatus,
-  ProviderSummary,
-} from "../shared/types";
+import type { HostConfig, HostState, HostStatus } from "../shared/types";
 import {
   LOCAL_SERVER_URL,
   POLL_STEP_MS,
@@ -136,90 +131,8 @@ export async function hostSetEnabled(host: HostRuntime, enabled: boolean): Promi
   return host.status();
 }
 
-export function hostProviders(host: HostRuntime): ProviderSummary[] {
-  return host.savedProviders.map(({ provider, name, model, baseUrl, fallback }) => ({
-    provider, name, model, baseUrl, fallback,
-  }));
-}
-
-export async function hostSwitchProvider(
-  host: HostRuntime,
-  next: HostConfig | number,
-  current: Pick<HostConfig, "model" | "fallback">,
-): Promise<ProviderSummary> {
-  const rawChosen = typeof next === "number" ? host.savedProviders[next] : next;
-  if (!host.config || !rawChosen) throw new Error("Local provider unavailable");
-  const chosen = normalizeHostConfig(rawChosen);
-  const previous = normalizeHostConfig({
-    ...host.config,
-    model: current.model || host.config.model,
-    fallback: current.fallback,
-  });
-  const saved = host.savedProviders;
-  host.savedProviders = [
-    previous,
-    ...saved
-      .map(normalizeHostConfig)
-      .filter((_, index) => (typeof next === "number" ? index !== next : true)),
-  ];
-  try {
-    host.config = chosen;
-    persistHostConfig(host, chosen);
-    host.notify();
-    if (!host.enabled) throw new Error("Local server is disabled");
-    if (host.ownsProcess && (host.state === "running" || host.state === "starting")) {
-      await host.restart();
-    } else if (host.state === "running") {
-      throw new Error("Local server is managed outside Kou");
-    } else {
-      if (host.state === "starting") await host.stop();
-      await host.start();
-    }
-    if (host.state !== "running") throw new Error("Provider startup failed");
-  } catch (error) {
-    host.savedProviders = saved;
-    host.config = previous;
-    persistHostConfig(host, previous);
-    try {
-      if (host.enabled) {
-        if (host.ownsProcess && (host.state === "running" || host.state === "starting")) {
-          await host.restart();
-        } else if (host.state !== "running") {
-          if (host.state === "starting") await host.stop();
-          await host.start();
-        }
-      }
-    } catch {
-      // Keep the original failure.
-    }
-    throw error;
-  }
-  const { provider, name, model, baseUrl, fallback } = chosen;
-  return { provider, name, model, baseUrl, fallback };
-}
-
 export async function hostSaveConfig(host: HostRuntime, config: HostConfig): Promise<void> {
   host.config = normalizeHostConfig(config);
-  persistHostConfig(host, host.config);
-  host.notify();
-  if (!host.enabled || !host.ownsProcess) return;
-  if (host.state !== "running" && host.state !== "starting") return;
-  await host.restart();
-}
-
-/** Removes a saved provider from kou: its connector files are not touched. */
-export async function hostRemoveProvider(host: HostRuntime, slot: number): Promise<void> {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= host.savedProviders.length) {
-    throw new Error("Local provider unavailable");
-  }
-  host.savedProviders = host.savedProviders.filter((_, index) => index !== slot);
-  if (host.config) persistHostConfig(host, host.config);
-  host.notify();
-}
-
-/** Leaves the local server with no provider configured; another one is not picked automatically. */
-export async function hostClearActiveProvider(host: HostRuntime): Promise<void> {
-  host.config = normalizeHostConfig({ provider: "", baseUrl: "", model: "", apiKey: "" });
   persistHostConfig(host, host.config);
   host.notify();
   if (!host.enabled || !host.ownsProcess) return;

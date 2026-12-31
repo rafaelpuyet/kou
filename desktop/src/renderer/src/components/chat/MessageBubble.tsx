@@ -47,7 +47,6 @@ export function MessageBubble(props: MessageBubbleProps) {
   const visuals = item.attachments.filter((attachment) => !files.includes(attachment));
   const transcript =
     item.kind === "user" &&
-    !visuals.length &&
     (upload?.voiceDuration !== undefined ||
       (upload && mediaKind(upload.mime, upload.name) === "audio") ||
       files.some((file) => mediaKind(file.mime, file.name) === "audio"));
@@ -58,6 +57,7 @@ export function MessageBubble(props: MessageBubbleProps) {
     parts.push({
       ...item,
       attachments: visuals,
+      text: transcript ? "" : item.text,
       ...(item.kind === "user" && standaloneUpload ? { localUpload: null } : {}),
     });
   }
@@ -168,18 +168,6 @@ function MessagePart({
     "bubble",
     side === "own" ? "bubble-own" : "bubble-other",
     "bubble-arrival",
-    !quoted &&
-    !replyMissing &&
-    !user?.todo &&
-    !localUpload &&
-    !item.attachments.length &&
-    !failed &&
-    !pending &&
-    displayText.length <= 48 &&
-    !displayText.includes("\n") &&
-    isPlainMessage(displayText)
-      ? "is-brief"
-      : null,
     hasAudio ? "is-audio" : null,
     rich ? "is-rich" : null,
     pending ? "is-pending" : null,
@@ -297,17 +285,7 @@ function MessagePart({
         </div>
       )}
 
-      {last && (clock || statusLabel) && (
-        <div className="bubble-meta">
-          {statusLabel && <span className="bubble-status">{statusLabel}</span>}
-          {clock && <span className="bubble-clock">{clock}</span>}
-          {isUser && !pending && !failed && (
-            <span className="bubble-tick" aria-hidden="true">
-              <Icon name="checkDouble" size={13} />
-            </span>
-          )}
-        </div>
-      )}
+      {last && statusLabel && <div className="bubble-meta">{statusLabel}</div>}
 
       {last && reaction && (
         <span className="reaction-pill" title={t("chat.reaction")}>
@@ -315,8 +293,9 @@ function MessagePart({
         </span>
       )}
 
-      {(copyValue || onReply) && (
+      {(copyValue || onReply || clock) && (
         <div className={`bubble-actions${showActions ? " is-visible" : ""}`}>
+          {clock && <span className="bubble-actions-clock">{clock}</span>}
           {onReply && (
             <button
               type="button"

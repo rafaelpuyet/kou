@@ -4,7 +4,6 @@
     "includes": [
       "src/**/*.ts",
       "packages/**/*.ts",
-      "!src/**/*.test.ts",
       "!packages/**/dist/**"
     ],
     "maxSize": 2000000

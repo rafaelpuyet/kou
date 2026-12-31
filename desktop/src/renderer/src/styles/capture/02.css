@@ -115,10 +115,6 @@
   height: 24px;
 }
 
-.capture-dock .capture-voice-idle .btn {
-  height: 42px;
-}
-
 .capture-empty {
   position: absolute;
   inset: 0;
@@ -180,13 +176,6 @@
   text-overflow: ellipsis;
 }
 
-.capture-size {
-  white-space: nowrap;
-  color: var(--text-3);
-  font-size: var(--text-meta);
-  font-variant-numeric: tabular-nums;
-}
-
 .capture-ink-sample {
   display: grid;
   place-items: center;
@@ -244,7 +233,6 @@
   }
 
   .capture-control-label,
-  .capture-hint,
   .capture-hide kbd {
     display: none;
   }
@@ -258,8 +246,7 @@
     padding: 0;
   }
 
-  .capture-dock-actions .btn span,
-  .capture-size {
+  .capture-dock-actions .btn span {
     display: none;
   }
 
@@ -294,16 +281,6 @@
   .capture-tool-actions {
     width: 100%;
     justify-content: center;
-  }
-
-  .capture-dock .capture-voice-idle .btn {
-    font-size: 0;
-    gap: 0;
-  }
-
-  .capture-dock .capture-voice-idle span {
-    position: absolute;
-    clip-path: inset(50%);
   }
 
   .capture-select-hint {

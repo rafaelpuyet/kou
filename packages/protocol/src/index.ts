@@ -3,6 +3,7 @@ export * from "./pairing.js";
 export * from "./events.js";
 export * from "./messages.js";
 export * from "./call.js";
+export * from "./card.js";
 export * from "./config.js";
 export * from "./setup.js";
 export * from "./tunnel.js";

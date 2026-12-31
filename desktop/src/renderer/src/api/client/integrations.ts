@@ -1,6 +1,6 @@
 import { KouApiDictation } from "./dictation";
-import { parseConnectorImport, parseConnectorReport, parseModelCatalog, parseServerDevice } from "../models";
-import type { ConnectorImport, ConnectorReport, ModelCatalog, ServerDevice } from "../models";
+import { parseConnectorImport, parseConnectorReport, parseModelCatalog, parseOfficialClient, parsePlanLimits, parseServerDevice } from "../models";
+import type { ConnectorImport, ConnectorReport, ModelCatalog, OfficialClient, PlanLimits, ServerDevice } from "../models";
 
 export class KouApiIntegrations extends KouApiDictation {
   async models(): Promise<ModelCatalog | null> {
@@ -12,6 +12,16 @@ export class KouApiIntegrations extends KouApiDictation {
 
   async removeProvider(name: string): Promise<void> {
     const response = await this.request("DELETE", "/providers", { json: { name } });
+    if (!response.ok) await this.fail(response);
+  }
+
+  async addCustomModel(provider: string, model: string): Promise<void> {
+    const response = await this.request("POST", "/providers/custom-models", { json: { provider, model } });
+    if (!response.ok) await this.fail(response);
+  }
+
+  async removeCustomModel(provider: string, model: string): Promise<void> {
+    const response = await this.request("DELETE", "/providers/custom-models", { json: { provider, model } });
     if (!response.ok) await this.fail(response);
   }
 
@@ -27,6 +37,34 @@ export class KouApiIntegrations extends KouApiDictation {
     const response = await this.request("POST", "/connectors/import", { json: { connector, source } });
     if (!response.ok) await this.fail(response);
     return parseConnectorImport(await response.json());
+  }
+
+  /** Empty on a server that does not know them. */
+  async clients(): Promise<OfficialClient[]> {
+    const response = await this.request("GET", "/clients");
+    if (response.status === 404) return [];
+    if (!response.ok) await this.fail(response);
+    const body = (await response.json()) as { clients?: unknown };
+    return (Array.isArray(body.clients) ? body.clients : [])
+      .map(parseOfficialClient)
+      .filter((client) => client !== null);
+  }
+
+  async setClient(id: OfficialClient["id"], next: { enabled: boolean }): Promise<OfficialClient> {
+    const response = await this.request("PUT", `/clients/${id}`, { json: next });
+    if (!response.ok) await this.fail(response);
+    const client = parseOfficialClient(await response.json());
+    if (!client) throw new Error("unexpected client");
+    return client;
+  }
+
+  /** What is left of the plans in use; empty on a server that does not know it. */
+  async planLimits(): Promise<PlanLimits[]> {
+    const response = await this.request("GET", "/clients/limits", { timeoutMs: 30_000 });
+    if (response.status === 404) return [];
+    if (!response.ok) await this.fail(response);
+    const body = (await response.json()) as { clients?: unknown };
+    return (Array.isArray(body.clients) ? body.clients : []).map(parsePlanLimits).filter((plan) => plan !== null);
   }
 
   async providerModels(baseUrl: string, apiKey = ""): Promise<string[]> {

@@ -1,0 +1,67 @@
+//! Tool names and actions shown in the permissions snapshot.
+pub(super) fn actions_for(name: &str) -> Vec<&'static str> {
+    match name {
+        "memory" | "manual" => vec!["search", "list", "read", "write", "move", "delete"],
+        "routine" => vec![
+            "create",
+            "list",
+            "pause",
+            "resume",
+            "run",
+            "delete",
+            "edit",
+            "log",
+            "get_state",
+            "clear_state",
+            "repair_path",
+            "undo_repair",
+        ],
+        "todo" => vec!["add", "list", "get", "update", "delete", "notify"],
+        "sessions" => vec!["list", "create", "rename"],
+        "record" => vec![
+            "set_save", "set_list", "save", "get", "search", "link", "unlink",
+        ],
+        "browser" => vec![
+            "search", "open", "read", "ask", "find", "act", "tabs", "shot", "eval", "handoff",
+        ],
+        "codemode" => vec!["list", "describe", "run"],
+        "widget" => vec!["show"],
+        "vault" => vec!["list", "fill"],
+        "process_manage" => vec![
+            "list", "poll", "log", "wait", "kill", "write", "submit", "close",
+        ],
+        "delegate_task" => vec!["start", "send", "tail", "list", "finish"],
+        "skill" => vec!["view", "list", "reset"],
+        "gmail" => vec!["search", "read"],
+        "calendar" => vec!["events"],
+        _ => Vec::new(),
+    }
+}
+
+pub(super) const KNOWN_TOOLS: &[&str] = &[
+    "bash",
+    "browser",
+    "call",
+    "clarify",
+    "codemode",
+    "computer",
+    "delegate_task",
+    "edit",
+    "manual",
+    "memory",
+    "process_manage",
+    "read",
+    "record",
+    "routine",
+    "search_files",
+    "search_history",
+    "send_message",
+    "sessions",
+    "skill",
+    "speak",
+    "todo",
+    "transcribe",
+    "vault",
+    "widget",
+    "write",
+];

@@ -199,6 +199,10 @@ describe("DictationApp", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     await waitFor(() => expect(document.querySelector(".dictation-app.is-done")).toBeTruthy());
+    emit("recover");
+    await waitFor(() => expect(reviewInput().value).toBe("hola mundo!"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.querySelector(".dictation-app")).toBeNull());
     expect(voice.stopCalls).toBe(1);
     expect(requestBodies(requests, "/dictation/transcribe")).toHaveLength(1);
     expect(requestBodies(requests, "/dictation/type")).toEqual([

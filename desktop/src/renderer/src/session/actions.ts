@@ -12,6 +12,8 @@ export async function answerApproval(
   requestId: string,
   side: string,
   pin?: string,
+  credentialId?: string,
+  automatic?: boolean,
 ): Promise<void> {
   const runtime = runtimes.get(instanceId);
   if (!runtime) return;
@@ -40,7 +42,7 @@ export async function answerApproval(
       if (!kou) throw new Error(translateNow("error.bridgeUnavailable"));
       signature = await kou.deviceKey.sign(approval.event.challenge);
     }
-    await runtime.api.answer(requestId, side, signature);
+    await runtime.api.answer(requestId, side, signature, credentialId, automatic);
     updateChat(instanceId, sessionId, (chat) => ({
       ...chat,
       approvals: chat.approvals.map((item) =>
@@ -60,6 +62,11 @@ export async function answerApproval(
   } catch (error) {
     const message = error instanceof Error ? error.message : translateNow("error.requestFailed");
     const errorCode = error instanceof ApiError ? error.code || null : null;
+    // Whoever keeps missing the PIN is not the person: the request goes with it.
+    if (pin !== undefined && errorCode === "locked_out") {
+      await answerApproval(instanceId, sessionId, requestId, "no");
+      return;
+    }
     const closed = errorCode === "approval_not_found" || errorCode === "approval_expired";
     const retryAfterSeconds = error instanceof ApiError ? (error.retryAfterSeconds ?? null) : null;
     const lockoutUntil =

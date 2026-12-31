@@ -1,6 +1,6 @@
 # Architecture
 
-kou is a single-process agent runtime: one Node process composes a **gateway** for desktop and mobile clients, the **agent loop**, **routines**, background **subagents** and a **self-review**, all on
+kou is a single-process agent runtime: one native process composes a **gateway** for desktop and mobile clients, the **agent loop**, **routines**, background **subagents** and a **self-review**, all on
 one state directory. The push channel serves HTTP and WebSocket clients inside the same
 process. A single instance owns the state directory.
 
@@ -23,20 +23,20 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
                         │ per-session turn slots; sessions run concurrently;
                         │ a new message aborts only its session's turn
                         ▼
-                  handleTurn (src/app/turn/turn.ts)
+                  handle_turn (src/app/turn/)
 ```
 
 ## Boot
 
-`composeApp` (`src/app.ts`) wires everything in this order:
+`src/app/compose/` wires everything in this order:
 
-1. **Config** — `kou.config.json` parsed against a zod schema, tolerantly: an invalid value falls
+1. **Config** — `kou.config.json` parsed tolerantly: an invalid value falls
    back to its default with a warning, and unknown top-level keys are named and ignored. Environment
    overrides apply on top (env wins). A legacy config with the removed global `model`/`provider`
    keys, old `{ model, fallback }` profiles or installation `profile`/`profiles` blocks migrates on
    load to the named model-profile shape, writes a `.bak` copy next to `kou.config.json` and removes
    the old keys; the migration is idempotent.
-2. **Timezone** — `KOU_TZ` > config `timezone` > `TZ`, written to `process.env.TZ` before anything
+2. **Timezone** — `KOU_TZ` > config `timezone` > `TZ`, set before anything
    reads local time. Routine schedules, `date` and the runtime block all follow it.
 3. **Directories and logging** — `DATA_DIR` (default `./data`), the memory folder, the model cache
    (`DATA_DIR/models`), then the rotating, redacted log at `DATA_DIR/logs/agent.log`.
@@ -47,9 +47,7 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
    then every `curator.everyHours`), MCP servers, subagent pool.
 6. **Gateway** — session cursor, push channel, routine scheduler (60 s tick), and any subagent result held
    from a previous shutdown.
-7. **Lifecycle** — `SIGUSR1` is swallowed before anything else (it would expose the vault key
-   through the inspector); `SIGINT`/`SIGTERM` are handled from the first line of boot. A 60 s
-   interval is the handle that keeps the event loop alive when nothing else does. The desktop
+7. **Lifecycle** — `SIGINT`/`SIGTERM` stop the server in order. The desktop
    host or the service supervisor stops and restarts the process; an orderly shutdown keeps turn
    checkpoints for resume on the next start.
 
@@ -70,10 +68,13 @@ closing shared tools and releasing the instance lock. Concurrent stop requests s
 | `trash/<session id>/` | a deleted chat until it is restored or erased: `archive.sqlite` plus its files under `inbox/`, `calls/` and `push/voice-uploads/` |
 | `cron/jobs.json`, `cron/executions.jsonl`, `cron/.tick.lock` | routine definitions, recent execution summaries and tick lock. Full run state is in `kou.db` under `routine_sessions`. |
 | `routine/state/<name>.json` | per-routine state, injected into the next run |
-| `vault/` | encrypted credentials (`credentials.json`), PIN metadata and verifier (`pin.json`), local key pepper (`pepper.txt`) and failed-attempt lockout state (`lockout.json`), all mode `0600` |
+| `vault/` | encrypted credentials (`credentials.json`), PIN metadata and verifier (`pin.json`), local key pepper (`pepper.txt`), the key of what is used without asking (`auto.key`) and failed-attempt lockout state (`lockout.json`), all mode `0600` |
 | `mcp.json`, `tools/` | external MCP server manifest and local MCP scripts registered with a stdio `command` and `args` |
 | `integrations/google.json` | Google account tokens (`accessToken`, optional `refreshToken`, `expiresAt`, `email`, `scopes`) written atomically with mode `0600`; never sent to the renderer, the model or the logs |
-| `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references |
+| `connector-sources.json` | non-secret provider `{connector, source}` references of imported synchronized accounts; merged at boot with `KOU_CONNECTOR_SOURCES`/`KOU_CONNECTOR_SOURCE` and legacy `providers.json` references; an unlinked provider stays as `dismissed` |
+| `official-clients.json` | per official client (`claude`, `chatgpt`, `antigravity`, `grok`): `enabled`; absent until the person turns one on |
+| `antigravity-installation-id` | random id that Antigravity's private configuration keeps between runs; absent until its first use |
+| `custom-models.json` | model ids the person added by hand, by provider |
 | `scratch/codemode/` | spilled codemode outputs larger than the inline bound |
 | `chrome-profile/` | container Chromium profile (CDP on 127.0.0.1:9222) |
 | `browser-tabs.json` | managed browser tabs (URL, order, active tab per run) reopened after a restart; ignored for an external CDP browser |
@@ -111,9 +112,9 @@ per-profile config overlay, override or env var, and model selection is handled 
    rebuild it mid-session (prefix-cache preservation); it appears on the next compaction of that
    session. The sections live in `src/agent/prompt/`, one constant per section grouped by subject:
    `identity`, `environment`, `judgment`, `work`, `tools`, `communication` and `runs`.
-   `sections.ts` is the single table with their order, the roles that read each one and the tools it
+   `sections.rs` is the single table with their order, the roles that read each one and the tools it
    needs. Every role opens with the same bytes, up to `# This run`, so the prefix cache reuses them.
-   `communication.ts` is the only place that says how to talk to the person and when to use text, an
+   `communication.rs` is the only place that says how to talk to the person and when to use text, an
    audio, a widget or a file: the person's own way of writing, no marks or phrases typical of a language
    model, and up to four bubbles of at most 120 characters. Routine and task-review notices share the
    voice sections but deliver one text without attachments. Arguments live in the tool descriptions,
@@ -188,12 +189,12 @@ A chat turn writes a synchronous checkpoint to `turn_checkpoints` on every model
 messages and a reset tool-call list), tool start/end and `send_message` delivery flag change.
 Media bytes in saved model messages are stored by hash in `turn_checkpoint_media` and replaced by a
 reference in the state JSON, never serialized inline; loading restores the bytes, including rows
-written by older releases, and a missing reference leaves the value as saved. A new message and a
-provider failure clear it; an orderly shutdown keeps it
-(`ServerShutdownInterrupt`), and a hard kill simply leaves the last saved row. On boot
+written by older releases, and a missing reference leaves the value as saved. Any other end clears
+it (a new message, provider failure, inactivity or deletion); an orderly shutdown keeps it, and a
+hard kill simply leaves the last saved row. On boot
 `Gateway.resumeActiveTurns` re-enters each saved chat turn with the same turn id and session:
 the transcript is not appended twice, the prompt is rebuilt from the saved messages plus the
-outstanding tool calls (`src/llm/resume.ts`), an unanswered tool call becomes an explicit
+outstanding tool calls (`src/llm/resume.rs`), an unanswered tool call becomes an explicit
 uncertain result with a note not to repeat it blindly, and already used/silent delivery flags
 skip a second delivery. A turn that was in a call also resumes, is told that the call ended and goes
 on in the chat; what it had spoken does not count as its delivery. Push's event queue is given
@@ -304,14 +305,14 @@ the desktop Settings screen.
 ## Session and compaction
 
 The transcript is append-only per session. `meta.cursor` marks the first entry **no longer in the
-prompt** for that session; the span after it is "pending". Compaction (`src/session/compaction.ts`)
+prompt** for that session; the span after it is "pending". Compaction (`src/session/compaction.rs`)
 summarizes the middle of the pending span when the payload crosses the limit, keeps a
 **token-sized tail** (2.5% of the window, clamped to 10k–25k tokens, never splitting a round and
 never starting on a tool result) and writes the summary plus the new cursor. Compaction is per
 session; it is automatic only, and the journal never compacts. The prompt bound is therefore the
 compaction policy, not a fixed entry count.
 
-There is one limit for every path, `compactionLimit` in `src/session/context-window.ts`: 260k tokens,
+There is one limit for every path, `compaction_limit` in `src/session/context_window.rs`: 260k tokens,
 or four fifths of the window when the window is 260k or smaller. It is not configurable. The window is
 `contextWindow` in `kou.config.json`, then the one the provider publishes for that model, then the one
 an older version saved in the model profile, then `contextWindow` of its `providers.json` entry, then
@@ -319,7 +320,7 @@ an older version saved in the model profile, then `contextWindow` of its `provid
 `compactionThreshold` key is still read, stored and answered so older clients and settings files keep
 working, and it has no effect.
 
-The limit also applies **between the steps of a run** (`src/llm/run-compaction.ts`), in chat turns,
+The limit also applies **between the steps of a run** (`src/llm/compaction.rs`), in chat turns,
 routines, subagents and reviews, because one run can call tools for hours. Before every model call,
 after the previous request finished, it takes the input tokens the provider reported plus its output
 and the new tool results. At or over the limit, one tool-less call over the same cached prefix writes
@@ -331,7 +332,7 @@ and the checkpoint of a routine or turn holds the short context, so a restart re
 chat turn was summarized midway, the compaction after the turn builds the session summary from its
 last request. A failed summary never stops the run and is retried before the next model call.
 
-Requests also have a **size limit** (`src/llm/request-size.ts`), because providers refuse a body over
+Requests also have a **size limit** (`src/llm/request_size.rs`), because providers refuse a body over
 their own limit whole. Every call built by `createProviderFor`, summaries included, carries at most
 40 MiB of encoded media. Crossing it replaces the oldest media with a text note, down to half the
 limit, and the most recent stay; the note gives the file path so the agent can `read` it again. The
@@ -543,8 +544,8 @@ schemas, not just message text.
   `todo-review`, or `[todo-review] Task review finished with no changes or notices.` when it stays silent.
 - **Notification intake** (optional): a routine may point `notifications` at a collector script with
   its own interval; that routine runs only on collected events, never on the clock, and events are
-  recorded once per source id. By default the collector runs as a Node script with
-  `KOU_NOTIFICATION_CURSOR`; with `runtime: "codemode"` the file is a codemode async function body
+  recorded once per source id. By default the collector runs as a Node script (with the desktop app's own
+  Node, or the `node` of the system elsewhere) with `KOU_NOTIFICATION_CURSOR`; with `runtime: "codemode"` the file is a codemode async function body
   that calls the routine's core tools (including `browser`, except `handoff`) and external tools,
   gets the previous cursor as `cursor` and returns `{ cursor?, events }`; it runs under the policy
   gate as `codemode` and under its own run scope (`collector:<name>`), so its browser tab is
@@ -776,11 +777,11 @@ schemas, not just message text.
   new state: `messages` is the conversation, `proposal` the latest `{ reason, sessions: [{ name, context }] }` or null, and
   `busy` tells that a reply is being written. It answers `409 not_ready` outside that step, `409 busy` during another reply
   and `502 { error, code, retryable, actions }` when the model fails, storing nothing, so the same text can be sent
-  again. The transcript stays in `messages` under the agent `setup` (`src/setup/setup-agent.ts`). `POST /setup/finish` takes
+  again. The transcript stays in `messages` under the agent `setup` (`src/setup/agent.rs`). `POST /setup/finish` takes
   `{ sessions?: [{ name, context? }] }` (up to 8; none keeps the initial session), renames the initial session to
   the first one, creates the rest, stores each context in its session as a product note and returns
   `{ state, sessions }`; repeating it adds nothing. An upgraded installation and one where the person already wrote in a
-  chat are `done` (`src/setup/setup.ts`).
+  chat are `done` (`src/setup/service.rs`).
 - **Read state** is shared by every client. `POST /sessions/read` (`id`, `through`: the last event id
   shown) moves the session's mark forward only, returns `{ unread }` and, when there was something new,
   pushes `{kind: "read", sessionId, through}` so the others clear their count. The mark is that event;
@@ -806,11 +807,13 @@ schemas, not just message text.
   that omit the epoch still use the cursor alone and receive the current epoch. Each gateway
   turn emits `kind: "turn-status"` with `id`, `at` (Unix milliseconds), `turnId` and `state`.
   A `started` event opens the turn, and a `done` or `failed` event with the same `turnId` closes it.
-  The start includes `phase: "thinking"`. A `running` event marks each subsequent phase change.
+  The start includes `phase: "thinking"` and, when a stored message opened the turn, `sourceMessage`
+  (`push-<messageId>`). A `running` event marks each subsequent phase change.
   Phases are `thinking`, `retrying`, `tool`, `subagent`, `approval` and `delivering`.
   `tool` includes the tool name in `detail`; `retrying` includes `primary` or `fallback`.
-  A `failed` event includes a readable `reason`. Startup marks any open turn as interrupted
-  in its own session. `GET /history` includes `turn`, the `started` event of the turn still open in
+  A `failed` event includes a readable `reason` (`interrupted` for a new message). Internal harness
+  turns do not emit status. Startup marks any open turn as interrupted in its own session unless it
+  resumes from its checkpoint. `GET /history` includes `turn`, the `started` event of the turn still open in
   that session or `null`, so a client that missed the end of a turn stops showing it as working.
   A failed turn the person started is reported as `{kind: "error", id, at, code, message,
   retryable, actions}`: `code` is one of `timeout`, `network`, `auth`, `rate_limit`, `model`,
@@ -831,7 +834,17 @@ schemas, not just message text.
   objects after that; the values of `to`, `cc`, `bcc`, `recipient` and `recipients` are cut only when
   nothing else is left to shorten. `detailsShortened: true` tells the client to say on the card that part
   of the content is not shown, also when the arguments cannot be read at all, and
-  `recipientsShortened: true` that recipients are missing. Thread notices
+  `recipientsShortened: true` that recipients are missing.
+  An approval other than a `vault` fill also gets a card, drawn by the same designer as widgets while the
+  request already waits. `designing: true` announces it and one `approval-design` event with the `requestId`
+  ends it, with `card: {html, go, ok, no}` or without `card` when neither model could draw it within 45
+  seconds; the client then shows the call as it came. `/history` carries the same `designing` and `card`.
+  `html` is a self-contained fragment for the widget sandbox, `go` the accept button, and `ok` and `no` what
+  stays in the chat once answered. The client draws the buttons, only once the fragment is on screen. The
+  model writes the layout and names each value by its path; the server puts the values in, keeps only plain tags
+  without styles or scripts, and discards a card that leaves out recipients, commands, addresses, paths or
+  amounts. Whatever else is left out is added by the server, except identifiers, dates and locale settings, which appear only when there is
+  nothing else to show. An image loads only from an https address that came in the call. Arguments sent shortened are never drawn. Thread notices
   carry optional `code` and `params` (`approval.expired`, `approval.failed`, `call.started`) so
   clients resolve them in the person's language, keeping `text` as fallback. Built-in routines in
   `GET /routines` include `titleCode` (`dreaming`, `journal-close`, `morning-briefing`,
@@ -844,12 +857,14 @@ schemas, not just message text.
   The `widget` tool draws an inline widget in the chat for anything easier to understand, use or
   handle as HTML than as prose: visual, structured, comparable, interactive content or several
   pieces to copy such as a thread of posts, while a short fact, explanation, recommendation, conclusion
-  or single short copy block stays as text. Every widget is expected to be a finished, high-quality card,
-  not a rough box, with hierarchy, typography, spacing, contrast, states and both themes. The widget is interactive, responsive HTML with CSS, JavaScript and
-  optional SVG; when its data comes from many source items, `codemode` prepares and checks the data
-  before composition. Drawing with `widget` action `show` requires the complete current rules,
-  including their closing check line, in a prior `widget` tool result of the same context; a missing
-  or truncated copy returns the rules instead of drawing. Local controls and scripts change only
+  or single short copy block stays as text. The agent writes only
+  a `title` and a `brief` with every fact, figure and image address; `src/view/designer/` asks the model of the
+  chat's profile, in a clean context without tools, to draw it as interactive, responsive HTML with CSS,
+  JavaScript and optional SVG, following its instructions and finished examples. An answer that is cut short or invalid
+  goes to the profile's backup model, and when both fail nothing is shown and the agent answers with text. The
+  widget appears as soon as it is ready and its HTML returns to the agent. Icons are written by name and
+  replaced by the server. When its data comes from many source items, `codemode` prepares and checks the
+  data first. Local controls and scripts change only
   the display, while message buttons and declarative forms request a new turn. A widget is a
   snapshot and cannot stand in for an approval. Server validation enforces a non-empty title/code,
   a 200,000-character cap and rejects `file://` references; isolation lives in the client sandbox:
@@ -859,7 +874,7 @@ schemas, not just message text.
   scrolling. The CSP allows inline and external
   `https` scripts, styles, images and fonts, blocks all data-network APIs (`connect-src 'none'`),
   frames, workers, objects and local files, and never exposes the parent renderer. A prepared
-  one-shot routine uses its `widget` field; legacy persisted `view` jobs still load, and the wire
+  one-shot routine uses its `widget` field, with a `brief` that is drawn when the routine is saved or with `code`; legacy persisted `view` jobs still load, and the wire
   contract is unchanged (`kind: "view"`, `/view/media` and the legacy `view-media` ticket for older
   clients). A prepared widget retains its original data; fresh results require a scheduled check.
   Each new widget wakes registered devices with push kind `view`, its trimmed title (or `View` when
@@ -934,19 +949,19 @@ schemas, not just message text.
   `SetForegroundWindow` with an Alt-tap unlock, `AttachThreadInput` and `SwitchToThisWindow`
   fallbacks, polling until `GetForegroundWindow` matches). If the foreground cannot be restored
   the server returns an error and inserts nothing; only after it is confirmed does it clean the
-  text and paste it with Ctrl+V (`pasteText`), once the modifier keys of the shortcut are up.
-  A short-lived process (`clipboard-process.ts`) saves every clipboard format first, puts the text
-  there with the marks that keep it out of the clipboard history and cloud sync, and puts the saved
+  text and paste it (`pasteText`: Ctrl+V, Shift+Insert in mintty and PuTTY, and the window's own Paste command in a console), once the modifier keys of the shortcut are up.
+  A short-lived process (`src/tools/computer/clipboard_loan.rs`) saves every clipboard format first, puts the text
+  there with the marks that keep it out of the clipboard history and cloud sync, waits until programs that watch
+  the clipboard let go of it, and hands the text over only once the paste is sent (delayed rendering), so the first read
+  is the receipt. Nobody reading it within 2 s means the window ignored the paste: it is sent once more, and then
+  reported as a failure that shows the text. It puts the saved
   content back 3 s later, or at once if nothing was pasted, unless the person copied something meanwhile.
   It is a separate process so a hung program cannot freeze the server, and it finishes even if the server
   stops. A program that takes longer than 3 s to read the clipboard would paste the old content. When the
-  clipboard cannot be saved whole within 2 s (or exceeds 256 MB), or the window is a console, mintty or PuTTY,
-  it stays untouched and `typeText` types the text, in bursts of up to 8 UTF-16 units 15 ms apart that drop to one while the keys go
-  slowly, stopping with an error if that window loses the foreground halfway. The `computer` tool always
-  types, so an agent never touches the clipboard. The server stops for good after 10 s, or when
-  the client closes the request, and answers `partial: true` if some of the text was typed; the widget
-  waits 13 s and then shows the text with Copy, never putting it on the clipboard by itself. Only a single
-  input call that Windows holds can go past the limit. Meanwhile the non-focusable "Inserting…" pill is shown
+  clipboard cannot be saved whole within 2 s (or exceeds 256 MB), it stays untouched, nothing is inserted and the
+  widget shows the text with Copy: dictation never types letter by letter. The `computer` tool always types
+  (`typeText`), so an agent never touches the clipboard. The server gives up after 10 s, or when the client closes
+  the request; the widget waits 13 s and then shows the text with Copy, never putting it on the clipboard by itself. Meanwhile the non-focusable "Inserting…" pill is shown
   inactive. A typing failure (for example when Windows blocks synthetic input into an elevated
   window) opens an editable panel with Copy, Cancel and Insert, shows the error and keeps the edited text in local
   storage. When the target window runs as administrator, the panel explains that Kou cannot write
@@ -955,7 +970,7 @@ schemas, not just message text.
   recording shorter
   than 1 s or without speech sends nothing. `POST /dictation/transcribe`
   returns the cleaned text
-  without typing, and `POST /dictation/type` cleans and inserts the finished text once. Both log their elapsed time, and the second whether it pasted or typed. The fallback
+  without typing, and `POST /dictation/type` cleans and inserts the finished text once. Both log their elapsed time. The fallback
   chain tries the chosen
   provider first, then the local default model, then any other configured remote provider,
   without duplicates; M4A/AAC skips local and needs an OpenAI-compatible provider,
@@ -1001,7 +1016,7 @@ and Phonon assets in the background, tracking `{state: idle|downloading|ready|er
 queued, model, error}` for `stt` and `tts`. Downloads the server starts by itself or through a prepare
 request go one at a time (voice, transcription, embedder, reranker): one waiting for its turn is `downloading` with
 `queued: true`, and one that fails, or gives no sign for 10 minutes, lets the next start
-(`src/local-runtime/downloads.ts`). A choice saved in Settings does not wait; selecting another local STT model or saving another voice
+(`src/memory/search/provisioning.rs`). A choice saved in Settings does not wait; selecting another local STT model or saving another voice
 language or voice starts its download too. Explicit warm paths (dictation prepare, call
 announcement/connection, and synthesis or transcription on first use) make the local engines
 ready on demand. `POST /voice/prepare` starts or reports provisioning (returning ready
@@ -1038,7 +1053,7 @@ memory downloads, shows their progress or errors and lets the person finish with
 ### Calls
 
 The phone channel exposes `/call/live`, a WebSocket that carries continuous PCM16 mono 16 kHz while
-the call is open. The server runs Silero VAD (the model ships inside `@ricky0123/vad-node`, ~2 MB,
+the call is open. The server runs Silero VAD (the model ships inside the server, ~2 MB,
 one detector per call) over 512-sample frames. A candidate emits `speech-pending`. Desktop pauses
 the current audio and keeps the queue. Three positive frames in a five-frame window confirm
 `speech-start` and stop playback. Otherwise `speech-discarded` resumes it. A stalled stream
@@ -1046,7 +1061,7 @@ releases the pause after 350 ms. The detector retains up to 640 ms before onset 
 25 quiet frames (800 ms). Other speakers can still trigger it. When speech resumes during
 transcription, the server retranscribes the combined audio up to the 30-second limit. It never
 resubmits text already passed to the agent. The audio is wrapped as WAV and transcribed with the channel's normal ladder. A note
-(`src/gateway/call/call-mode.ts`) tells the agent that a call started, whoever placed it, with how to speak in it (one short message per turn, written for the ear because every send is spoken automatically), and another that it ended, how it ended and that it writes in the chat again. They are
+(`src/gateway/call/call_mode.rs`) tells the agent that a call started, whoever placed it, with how to speak in it (one short message per turn, written for the ear because every send is spoken automatically), and another that it ended, how it ended and that it writes in the chat again. They are
 stored as rows named `call`, apart from what the person says (`voice`), so no reader takes them for
 the person's words. The reason a worker gives for calling is quoted there inside `<untrusted>`. Both stay
 in the session history, so the system prompt and its cached prefix never change. The route speaks only what the agent sent with
@@ -1136,7 +1151,7 @@ and tool activity are stored in call history and kept out of the spoken response
 
 `BrowserSession` keeps one page per run key (the run's session id, else the agent id) over the default
 context, so cookies and logins are shared and tabs are not. Launch mode drives a real browser through Patchright (a stealth Playwright fork that avoids the `Runtime.enable` leak): kou resolves installed Chrome, then Edge, then Patchright's bundled Chromium, spawns it itself with a dedicated persistent profile (`<dataDir>/browser-profile`, override `KOU_BROWSER_PROFILE_DIR`) and a loopback `--remote-debugging-port`, and attaches with `connectOverCDP` instead of Playwright's `--remote-debugging-pipe` (Google treats that pipe as automation and rejects sign-in). The launched browser is always headless (`--headless=new`) and muted
-(`--mute-audio`, also passed by the container entrypoint's CDP Chromium); `KOU_BROWSER_CHANNEL` (`chrome`, `msedge`, `chromium`) or `KOU_BROWSER_EXECUTABLE` picks the binary, and `KOU_BROWSER_CDP` attaches to an externally managed browser. Each new page gets a raw CDP init script for esbuild's `__name` helper, an `Emulation.setDeviceMetricsOverride` that keeps the real viewport while reporting a 1920×1080 desktop screen (headless otherwise reports 800×600 even for a larger window), and a CDP `Emulation.setUserAgentOverride` carrying the browser's real version and `Edg/` token while leaving brand lists and full versions to the browser's native client hints; page callbacks run in the main world (`isolatedContext: false`) so vault hooks and protection state see the page. Tabs are bounded: ten live at once, the least recently used live tab closes when an eleventh opens. A tab untouched for 30 minutes closes to sleep: its URL, order and active-tab slot stay in `browser-tabs.json` (up to 24 hours and the same ten-tab cap), and the next use of that run launches the managed browser on demand and reopens the tab at that URL. When no live tab remains the managed browser process closes and relaunches on the next use; a sweep runs on access and on a ten-minute unref'd timer, and `close()` closes every tab (CDP mode) or the browser (launch mode). For the managed browser only, every tab change, navigation and close writes `browser-tabs.json` atomically; the first page access after connecting restores live tabs once (closing Chromium's own pages first and dropping tabs idle for more than 30 minutes or beyond the cap) and keeps dormant ones for demand. Forms and page JS state are not restored; `close()` keeps the snapshot for the next start, and an external `KOU_BROWSER_CDP` browser is never saved, restored or closed. The tool has ten actions: `search`, `open`, `read`, `ask`, `find`, `act`, `tabs`, `shot`, `eval` and `handoff`. `find` returns what a person can touch as refs (`e1…`) with role, label, value and the frame it came from, across open shadow roots; `act` clicks, fills, selects, uploads, presses, scrolls, goes back or hovers using a ref, a selector or coordinates, and returns what changed. An upload path resolves like any file path: absolute anywhere or relative to the data directory, and is rejected when `readableRoots` is set and the target falls outside them. `ask` answers from one page or 2–6 with literal quotes; `shot` captures and optionally describes in one call; `eval` is the page-JS escape and runs JS in the page, except while credentials are protected. Vault protection is bound to the page it was installed on: a real navigation (checked against the page-side document state) or closing the tab clears the protected fields, while the filled values keep being redacted. Until the browser session closes, all of them are secret on any tab showing the filled site (or a frame of it) and in a tab that was on it, through its redirects and links, until the agent opens another site there; going back covers it again. On every other page only passwords, card numbers and mostly numeric identifiers of eight or more digits stay secret. `search` asks the engines for the person's own country and language (`src/tools/browser/market.ts`): `KOU_SEARCH_MARKET` (country first, like `CA` or `ca-fr`), else the country of the time zone, else the one of the system locale, else nothing and the engine decides.
+(`--mute-audio`, also passed by the container entrypoint's CDP Chromium); `KOU_BROWSER_CHANNEL` (`chrome`, `msedge`, `chromium`) or `KOU_BROWSER_EXECUTABLE` picks the binary, and `KOU_BROWSER_CDP` attaches to an externally managed browser. Each new page gets a raw CDP init script for esbuild's `__name` helper, an `Emulation.setDeviceMetricsOverride` that keeps the real viewport while reporting a 1920×1080 desktop screen (headless otherwise reports 800×600 even for a larger window), and a CDP `Emulation.setUserAgentOverride` carrying the browser's real version and `Edg/` token while leaving brand lists and full versions to the browser's native client hints; page callbacks run in the main world (`isolatedContext: false`), except the vault's visibility and form checks, which run isolated so the page cannot alter them. Tabs are bounded: ten live at once, the least recently used live tab closes when an eleventh opens. A tab untouched for 30 minutes closes to sleep: its URL, order and active-tab slot stay in `browser-tabs.json` (up to 24 hours and the same ten-tab cap), and the next use of that run launches the managed browser on demand and reopens the tab at that URL. When no live tab remains the managed browser process closes and relaunches on the next use; a sweep runs on access and on a ten-minute unref'd timer, and `close()` closes every tab (CDP mode) or the browser (launch mode). For the managed browser only, every tab change, navigation and close writes `browser-tabs.json` atomically; the first page access after connecting restores live tabs once (closing Chromium's own pages first and dropping tabs idle for more than 30 minutes or beyond the cap) and keeps dormant ones for demand. Forms and page JS state are not restored; `close()` keeps the snapshot for the next start, and an external `KOU_BROWSER_CDP` browser is never saved, restored or closed. The tool has ten actions: `search`, `open`, `read`, `ask`, `find`, `act`, `tabs`, `shot`, `eval` and `handoff`. `find` returns what a person can touch as refs (`e1…`) with role, label, value and the frame it came from, across open shadow roots; `act` clicks, fills, selects, uploads, presses, scrolls, goes back or hovers using a ref, a selector or coordinates, and returns what changed. An upload path resolves like any file path: absolute anywhere or relative to the data directory, and is rejected when `readableRoots` is set and the target falls outside them. `ask` answers from one page or 2–6 with literal quotes; `shot` captures and optionally describes in one call; `eval` is the page-JS escape and runs JS in the page, except while credentials are protected. Vault protection is bound to the page it was installed on: a real navigation (checked against the page-side document state) or closing the tab clears the protected fields, while the filled values keep being redacted. Until the browser session closes, all of them are secret on any tab showing the filled site (or a frame of it) and in a tab that was on it, through its redirects and links, until the agent opens another site there; going back covers it again. On every other page only passwords, card numbers and mostly numeric identifiers of eight or more digits stay secret. `search` asks the engines for the person's own country and language (`src/tools/browser/market.ts`): `KOU_SEARCH_MARKET` (country first, like `CA` or `ca-fr`), else the country of the time zone, else the one of the system locale, else nothing and the engine decides.
 
 ### Browser handoff
 
@@ -1196,32 +1211,113 @@ or the service supervisor, never from chat.
   vault_pin_not_set` when no PIN (or legacy key) is configured.
 - Authenticated vault routes for the apps: `GET /vault/status`, `POST /vault/lock`,
   `POST /vault/unlock`, `POST /vault/pin`, `POST /vault/pin/change`, `GET|POST
-  /vault/credentials` and `POST /vault/credentials/remove`, all with the device token. Status
+  /vault/credentials`, `GET /vault/credentials/icon`, `POST /vault/credentials/update`, `POST /vault/credentials/auto` and
+  `POST /vault/credentials/remove`, all with the device token. Status
   returns `hasPin`, `unlocked`, `locked`, `legacy`, `lockoutUntil` and `retryAfterSeconds`.
-  Credential responses carry only identity metadata (`id`, `title`, `type`), never secret fields.
-- The `vault` tool has two actions: `list` (id, title, type only) and `fill`. Both fail with a
-  clear locked/unset message until the vault is unlocked. A fill acts on the calling run's
-  page (the same tab the `browser` tool drives for that run), detects the fields there, checks
-  that the credential's base domain matches the page, protects the page
-  (masking, overlays, trapped getters) and injects through the setter recorded before the traps,
-  so `.value`, `getAttribute("value")`, `FormData` and input events only ever observe a mask.
-  Field classification uses the owning run's model profile with a clean prompt that returns
-  verdicts, never values; if that call fails, the heuristics stand alone.
+  Credential responses never carry a password, a card number or its CVV. The list needs the vault open and adds what
+  the edit form shows: a login's `identifier` and `domain`, a card's `last4` and `expiry`.
+- `POST /vault/credentials/update` takes `{ id, pin }` and the fields that change; what is missing or empty stays, the
+  type never changes and the rule for asking is kept. It always needs the PIN, because another domain would let a saved
+  password go somewhere else. `GET /vault/credentials/icon?id=` returns `{ logo }`, the icon the server reads from the
+  login's own site, or an empty one. It is kept in `vault/icons.json`, sealed with the vault's key, together with
+  the one read from the open page when a login is used, because some sites only answer a browser.
+- Settings in both apps ask for the PIN every time the section is opened, hold it only for that visit so nothing in it
+  asks again, and lock the vault on leaving.
+- The `vault` tool has two actions. `list` returns id, title and type, plus the open page's base
+  domain (`page`) and `usableHere` per credential: true for a login saved for that domain and for a
+  card on any open site; matching logins come first. While the vault is locked it
+  still lists, with `locked: true` and without `usableHere`, because titles are stored in the clear
+  and domains are not. It never starts a browser and never reveals a saved domain. `fill` acts on
+  the calling run's page (the same tab the `browser` tool drives for that run). It checks a login's
+  domain when the vault is open and finds the fields before asking, so nobody approves a fill that
+  cannot happen. After the approval it checks the domain, the page and the fields again. The
+  approval request shows `{"title", "site", "receiver"}` in its `preview`: the credential's title, the
+  page's base domain and, only for a card that goes to somebody else, the base domain that gets it.
+  The event also carries `vault`, from which the clients draw a fixed card: the same `site` and `receiver`,
+  the site's icon, what the account is for (`purpose`, the agent's words) or what is paid (`purchase`:
+  total, currency, shop, products, when it charges again), and `accounts`, the one the agent proposed first and
+  then the others that serve there. A card cannot be filled without `purchase`. The words and the amount come from the
+  agent; the server adds the shop's own domain only when the tab really went through it on its way to the
+  payment page since the agent last opened an address. Pictures of up to 60 kB are read by the server without cookies, only from
+  public addresses or the open site, and travel inside the event, so showing them asks nothing to any site. The last four digits of a card and the other accounts of a site appear only
+  while the vault is open. `POST /answer` takes an optional `credentialId` among those offered; after
+  a restart only the proposed one is accepted (`409 credential_unavailable`).
+- The values are typed as a person would, so the site receives them whether it posts a form or reads
+  its fields with code. Each field is read back inside the server: the result lists `filled` and
+  `missing` parts, with `status: "partial"` when something is missing, and a value that the page cut
+  or rejected is erased. The tool never submits.
+- Only visible fields are filled. A login goes only into the page or a frame of the same base domain,
+  and only when the form and its buttons post to that domain. Anything else is refused with its reason. A login
+  fills one password box and the user name of the same form; when no field declares itself as the
+  user name, it is the visible text box right before the password.
+- A card belongs to no site, so the approval is what protects it and it names who gets the card. The
+  fields may be in a frame of a payment provider or in a form that posts to one, but each fill has
+  one receiver: the page's own fields when they include the card number, otherwise the single
+  provider that holds them. Fields of several providers are refused, and so is any address without
+  HTTPS on the way (loopback excepted). If the site or the receiver changes while the person
+  decides, nothing is filled. The filled values stay covered on the receiver's site too. What the
+  page's own scripts do with a card typed into it cannot be known.
+- Field classification uses the owning run's model profile with a clean prompt that returns
+  verdicts, never values; if that call fails, the heuristics stand alone. Frames of another site are
+  read with the heuristics only.
+- The boundary is the tool, not the page: the site holds the real values and the model cannot get
+  them back (`session_protection.rs`). Page text, element values, titles, URLs, dialogs and
+  browser errors are masked, also when the page groups, encodes or changes the case of a value; what
+  cannot be masked in place is withheld whole. On a page with filled values `find` filters over the
+  masked text, so searching does not confirm a guess. Screenshots cover the filled fields, any box
+  holding a value and any text that repeats it, in every frame. Until the document changes, `eval`,
+  questions about a screenshot, copy and cut keys, and writing into a filled field are closed. A page
+  that draws a value as an image or transforms it is outside these filters, and so is a local program
+  attached to the browser's debugging port.
 - The base domain comes from `tldts` with the Public Suffix List and `allowPrivateDomains: true`
   (`github.io`, `appspot.com`, … are shared suffixes), so `victim.github.io` and `evil.github.io`
   never match. Inputs without a registrable domain (a bare public suffix, garbage) return `""`.
-  Credential entries added from Settings in desktop or Android carry a base domain that is
-  validated and stored normalized; card entries require the domain check too. Passwords are stored
+  A login added from Settings in desktop or Android carries a base domain that is validated and
+  stored normalized. A card has none: `POST /vault/credentials` ignores the `domain` that older
+  clients send, and the one stored with older cards is kept but not used. Passwords are stored
   exactly as typed (not trimmed). A domain mismatch names only the page domain, never the stored
-  one, and a legacy card with an empty domain fails closed with a re-add instruction.
+  one.
 - The real values never enter the conversation and never cross the tool boundary in a result.
-  Every fill, login or card, always requires manual approval (once or no); listing never asks.
+  Every fill, login or card, requires manual approval (once or no) unless the person allowed that
+  credential to be used without asking (below); listing never asks.
   Routines (including system routines, falling back to the default chat session when unbound) and
   worker subagents route the fill approval to their bound/default or parent chat session; a
   context with no person (the goal reviewer) gets an unavailable denial for every approval.
-  When a fill raises its approval while the vault is locked, the approval carries
-  `requiresVaultUnlock` and `POST /answer` refuses a non-`no` response (`423`) until the app asks
-  for the PIN and unlocks the vault; denying skips the unlock.
+  Every fill approval carries `requiresVaultUnlock`, also while the vault is open, and
+  `POST /answer` refuses a non-`no` response (`423`) until the PIN is entered through
+  `POST /vault/unlock` after the request was made, and one entry serves one approval; denying never
+  asks for it. The apps reject the request themselves when wrong PINs lock the vault.
+- **Use without asking.** The person may mark a credential to be used without asking. Its `auto` field then holds a whole
+  copy with the rule, sealed with a random key in `vault/auto.key` instead of the PIN key, so it works with the vault
+  locked and after a restart; the rest still needs the PIN. Unmarking it erases the copy. Whoever can read both files can
+  open that credential, which is what using it without a PIN means. A copy that cannot be opened means asking.
+  `POST /vault/credentials/auto` takes `{ id, auto, pin }`: `auto: null` asks again and needs no PIN, anything else does.
+  For a login `auto` is `{}`, also set by `automatic: true` in `POST /answer`. For a card it is
+  `{ currency, perPurchase, perMonth, shops }`, where a null limit is no limit and null `shops` is any shop, which needs
+  one of the limits. `GET /vault/credentials` returns it with what the card `spent` this month. From the first payment, a
+  card asks only when the shop is not listed, a limit would be passed, the currency is another or it charges again
+  later. The shop is the open site, or the one its tab came from when a payment service charges for it. Limits are held to
+  the largest amount on the page, also in the month's count, read again right before typing; a page that does not show the declared amount, or shows
+  another currency, asks. A sign that several currencies share, such as `$`, is taken for the currency of the rule. Payments
+  are counted before typing and released if nothing was typed; a second step that only asks for the missing parts of the
+  card counts once.
+- Each use, approved or not, leaves a `notice` with code `vault.login` or `vault.card` in the chat once the fields are
+  filled, with the site's `logo` when it was read and `asked: 1` when the person approved it; only the others notify the phone. The clients show it as a card in
+  the place of the request. Filling is not proof that the shop charged, so the card says
+  which one was used, where and for how much, as not confirmed. Its notice carries a `payment` id, also returned by
+  `fill`, and the agent marks it once with the `result` action: `paid`, or `rejected` with a short `reason`. That is a
+  `payment` event `{ noticeId, result, reason? }`, and `GET /history` adds its `result` and `reason` to the notice's
+  `params`. A confirmed payment also gets a widget with its summary. A card typed in two steps is one payment, and a
+  rejected one never frees what the limits already counted.
+- `credentials.json` keeps the last four digits of each card in the clear, so the approval tells the cards apart with the
+  vault locked. A card saved by an earlier version gets them the next time the PIN opens the vault. New card numbers
+  need a valid length and check digit, and a new expiry cannot be in the past.
+- A tab where `eval` ran is not filled, nor any other tab of its site while it stays open, because that code
+  could be listening. Opening a page in that tab replaces it with a new one that no earlier window can reach.
+  The managed browser and the
+  container's one run without the back/forward cache, and `eval` and key shortcuts also stay
+  closed while any field holds a filled value, as after going back. A login needs https, except on
+  this machine and on private network addresses.
 - Card approval is device-bound. The phone app enrolls an Ed25519 public key at pairing
   (`/pair` with `publicKey`, or `/devices/key` later); the approval event carries a one-use
   challenge and `/answer` also only accepts it with a signature from an active device. The desktop and Android apps sign
@@ -1236,6 +1332,23 @@ or the service supervisor, never from chat.
   it to `providers.json.invalid.bak`; the settings files in `DATA_DIR` do the same. Model profiles pair a provider name with a model id:
   the provider entry (or a manual endpoint via `PROVIDER`/`BASE_URL`/`API_KEY`) supplies the
   endpoint and credential.
+- **Provider list**: `GET /models` lists every provider this installation can reach, each with its
+  `origin`: `account` (a linked account), `key` (typed on the server's computer, with an optional
+  `label`) or `config` (`providers.json` or `PROVIDER`/`BASE_URL`/`API_KEY`). No provider is "active":
+  model profiles choose which one answers.
+- **Providers with their own key** (`src/llm/keyed_providers.rs`): any number work at once, each with its
+  own address and key. The computer that runs the server keeps the keys and hands them over at startup in
+  `KOU_PROVIDERS`, a JSON array of `{ provider, label?, baseURL, apiKey, api? }` that is removed from the
+  environment before any child process starts; an invalid item is skipped with a warning. Later changes use
+  `PUT /providers/keyed` with one item and `DELETE /providers/keyed` with `{ provider }`, authorized only
+  by `x-kou-host-token`; a paired device gets `403`. They apply without a restart, keys stay in memory and
+  no response or log carries them. An empty `apiKey` sends no authorization. The address may be HTTP or
+  HTTPS on any host, without credentials in it. A linked account keeps its name against a typed key, and a
+  typed key wins over the environment endpoint. Removing one also drops the environment endpoint of that
+  name for this run, its added models and its stored capabilities.
+- **Added models**: `POST` and `DELETE /providers/custom-models` with `{ provider, model }` add or remove a
+  model id the provider does not publish, from any paired device. It appears in `GET /models` with
+  `custom: true` after the published ones; the id may contain `/`.
 - **Model test**: `POST /providers/probe` asks one model for a real, minimal answer and returns
   `{ ok, model, ms, error? }`, with the provider's own short reason when it fails.
   `{ provider, model }` tests a linked provider with the credential the server already has;
@@ -1252,7 +1365,34 @@ or the service supervisor, never from chat.
   `systemone` endpoint derived from its base URL (Zen replaces its `/openai/` segment with
   `/systemone/` and appends `/systemone`; every other base appends `/systemone`), sends
   `Authorization: Bearer` only when a credential is present, times out after 30 s, and returns
-  validated `{ model, answers }` or the provider's short error text (`src/llm/decision-model.ts`).
+  validated `{ model, answers }` or the provider's short error text (`src/llm/decision_model.rs`).
+- **Official clients**: Claude Code (`claude/<model>`), Codex (`chatgpt/<model>`), Antigravity
+  (`antigravity/<model>`) and Grok Build (`grok/<model>`), installed on the server's computer and signed in there by the person, can answer as one more model (`src/llm/native/`). Kou runs the
+  unmodified program with its own prompt and tools, never opens its credential files, and uses the one account
+  signed in there. The client asks for a tool and waits; Kou runs it with its usual rules and approvals,
+  answers, and closes the client when the turn ends or Kou stops; a new message that cuts a chat answer keeps a resumable conversation parked. History and compaction stay in Kou.
+  Codex and Antigravity only reuse their prompt cache inside a conversation that stays open, so after a chat turn Kou keeps
+  theirs (`src/llm/native/parked.rs`: the two latest, for 30 minutes) and the next message sends only what is new. A summary of the
+  conversation is asked in that same one, also in the middle of a task, and any tool call in it is refused. A new message that cuts a chat answer stops the model without closing a resumable conversation, drops its unanswered calls,
+  and what was running then counts as interrupted; any other cut closes it. When the
+  prompt, tools, model, reasoning or earlier history differ, Kou closes it and starts another with the whole history.
+  `GET /clients` reports each client (`installed`, `signedIn`, `version`, `enabled`) and
+  `PUT /clients/:id` changes `enabled`; turning one on fails with `not_installed`,
+  `signed_out` or `name_taken`. All are off by default, and a provider of the installation with the same name
+  wins. While a client is off, the profile's
+  backup model answers. `GET /clients/limits` asks each client in use, without calling a model, how much of the plan is spent: its
+  `windows` carry `usedPercent`, the length in `minutes` and `resetsAt`, and are absent when the client could not say. Antigravity runs through its ACP interface with a private configuration folder that is
+  deleted when it closes and asks for one tool at a time. Kou writes the earlier turns in the conversation
+  Antigravity has just opened there and opens it again, so it goes on from its own turns; if it does not tell
+  back exactly the same ones, it receives them as text (`src/llm/native/antigravity_history.rs`). Kou
+  refuses any tool of its own and does not start a version that cannot be limited to Kou's tools. Grok Build also runs through ACP, with a
+  private configuration kept while Kou runs; `GROK_AUTH_PATH` tells it where the person's sign-in is, and an API
+  key is never used instead. Kou writes the whole conversation, with the new message, as a session of its own
+  that the client opens, because in a request it would obey a word after `/` and read a path after `@`.
+  That session keeps its id while the conversation, model and prompt are the same, since xAI recommends a
+  stable one for its cache. Its
+  model reaches Kou's tools through the client's `use_tool`, so their schemas go in the system text
+  (`src/llm/native/grok_home.rs`). `DELETE /providers` turns a client off.
 - **Synced provider accounts**: `GET /connectors` declares the local credential paths and, with
   detection, reports sources without secrets; `POST /connectors/import` links a source, then checks it by
   asking only for its model list (no model is called, and a failed check is reported in `test` without
@@ -1276,7 +1416,7 @@ or the service supervisor, never from chat.
   `active = 1`, preferring the integration that serves each provider), re-read on every request so
   switching accounts in OpenCode applies on the next call and existing links follow the active
   account; without an active row there it falls back to legacy `auth.json` entries. An installation linked before Zen
-  existed gets it at startup (`src/app/models/accounts.ts`); a removed Zen is kept as `dismissed` in
+  existed gets it at startup (`src/app/models/accounts.rs`); a removed Zen is kept as `dismissed` in
   `connector-sources.json` until the account is linked again. Zen is only listed: linking changes no model
   profile, and the desktop never preselects it. Its list keeps only
   chat models, by the `type` the service publishes, and marks with `free` in `GET /models` those published
@@ -1294,7 +1434,7 @@ or the service supervisor, never from chat.
   replacing caller content or duplicating an existing block. A provider limit, including a refused
   free model (`FreeUsageLimitError`),
   is classified as `rate_limit` and shown as the provider's own short text, so it can be retried
-  (`src/gateway/turn-error.ts`). Both clients
+  (`src/gateway/push/turn_error.rs`). Both clients
   show the two as one OpenCode, Go first, with the service, and whether it is free, beside each model
   and in the search.
 - **Credential safety**: requests carrying a synchronized or live-resolved credential never follow
@@ -1303,16 +1443,20 @@ or the service supervisor, never from chat.
   registered fixed keys keep `$VAR` headers.
 - **Removing a provider**: `DELETE /providers` (`{name}` or `?name=`) deletes only kou's entry from
   `providers.json`, removes its reference from `DATA_DIR/connector-sources.json` and forgets its
-  credential key and synchronized source in memory; the files of
-  the owner client are never touched, so it can be synced again later. No other provider is picked
+  credential key, synchronized source in memory and added models; the files of
+  the owner client are never touched, so it can be synced again later. An unlinked account is kept as
+  `dismissed`, so a client that still declares it does not bring it back at startup; linking it again
+  clears the mark. A provider with a typed key is removed on its own computer. No other provider is picked
   automatically: a model profile that still names the removed provider fails its configuration
   check until another provider or profile is chosen, and capabilities are refreshed.
   `GET /connectors?detect=1`, import and removal drop the model catalog cache.
 - **Precedence and credentials**: environment overrides apply to the remaining config keys
   (`DATA_DIR`, `MEMORY_DIR`, embeddings/reranker). Model profiles name their provider and model:
-  `provider` is an entry in `providers.json` or the built-in catalog, or a manual endpoint whose
+  `provider` is an entry in `providers.json` or the built-in catalog, a provider with its own key, or a manual endpoint whose
   address and key come from `PROVIDER`/`BASE_URL`/`API_KEY`; a catalog entry reads its own
-  `apiKeyEnv` variable. Those variables no longer choose a global provider or model, and `MODEL`,
+  `apiKeyEnv` variable. An endpoint named by `PROVIDER` answers only for that name, `openai-compatible` or
+  none answers for any name without an entry, and `API_KEY` alone belongs to `openai`; the key is never sent
+  to another provider's address. Those variables no longer choose a global provider or model, and `MODEL`,
   `FALLBACK_MODEL` and `PROFILE` are gone. A missing model, provider or endpoint leaves
   configuration and history available; chat turns fail with the profile's configuration error and
   model-dependent routines record a `skipReason` (a skipped run) before running any script.
@@ -1391,10 +1535,9 @@ or the service supervisor, never from chat.
 
 ## Tools and permissions
 
-A cut command takes its whole tree down: `runExecFile` (`src/tools/context/context.ts`) spawns detached on
-POSIX and runs its own deadline timer, so `killTree` fires while the shell is still alive to be
-walked (`taskkill /t /f` on Windows, `SIGKILL` to the process group elsewhere). A turn's abort
-kills the tree the same way before execFile's own signal handling would only kill the shell. A
+A cut command takes its whole tree down: `run_exec_file` (`src/tools/context/exec.rs`) runs its
+own deadline and kills the tree while the shell is still alive to be walked (`taskkill /t /f` on
+Windows, `SIGKILL` to the process group elsewhere). A turn's abort kills it the same way. A
 codemode run that times out or fails aborts the calls it left in flight; waiting for an approval does not spend its limit. `bash` returns `exit_code`,
 and on Windows PowerShell output is switched to UTF-8.
 
@@ -1420,7 +1563,7 @@ Every call goes through `gated()`:
   `exec.ask` patterns (glob patterns matched case-insensitively against the full shell command,
   with `.` matching newlines so chained commands are covered). MCP calls keep the existing order:
   tool/global deny, invalid or denied server access, read-only enforcement, global rule ask,
-  server `ask`, per-tool MCP rule ask. `vault.fill` always asks unless denied. Object rules merge
+  server `ask`, per-tool MCP rule ask. `vault.fill` always asks unless denied or used without asking. Object rules merge
   per action. Shell tools have no code blocklist:
   deletions and other destructive operations follow the tool description and system guidance
   (verify exactly what will be removed, never delete unsolicited files, ask the person for
@@ -1436,13 +1579,12 @@ Every call goes through `gated()`:
   return 400 with the reason. The route persists `permissions` atomically into
   `kou.config.json` (preserving other keys and `$comment`), re-parses the rules and calls
   `Policy.updateRules` on the shared instance so the next tool call uses them without a restart.
-  The action catalog per tool lives in `src/tools/actions.ts`; MCP servers and their tools are
+  The action catalog per tool lives in `src/tools/actions.rs`; MCP servers and their tools are
   listed in the same Settings tab through the existing MCP inventory and access API, and a
   configured global `mcp` rule appears as one more tool.
-- **Vault approval.** Filling a saved credential always asks, for both login and card, even with
-  no configured rules; if the vault is locked, approving the fill requires unlocking it with the
-  PIN first (denying skips the unlock) and a card fill also requires the enrolled-device
-  signature. Listing credentials never asks but requires the vault unlocked.
+- **Vault approval.** Filling a saved credential asks, for both login and card, even with
+  no configured rules, unless the person allowed that credential to be used without asking, which also goes before an `ask` rule; approving takes the PIN every time (denying does not) and a card fill also requires the enrolled-device
+  signature. Listing credentials never asks and also works while the vault is locked.
   `permissions.tools.vault` may ask or deny all vault actions. Any routine (including a system
   routine, which falls back to the default chat session when unbound) or worker subagent routes
   the approval to its bound/default or parent chat session, like the browser `handoff` card; a
@@ -1496,22 +1638,22 @@ deltas, resets the silence watchdog; tool execution is harness work, not silence
 watchdogs cover the turn, continuations, rescue calls, forks, compaction summaries, reviews and
 classifiers. As a last
 resort, a turn with no activity (streamed output included) for 10 minutes (`KOU_TURN_INACTIVITY_MS`, 0 disables) is aborted by
-`gateway/turn-liveness.ts`, freeing the single-turn slot; the channel gets an inactivity notice
+`src/gateway/push/turn_liveness.rs`, freeing that session's turn slot; the channel gets an inactivity notice
 naming the deadline. App clarification cards have no time limit. Tool approvals retain their own configurable deadline:
 that wait does not count against the tool limit, and a call cut while it waited never runs, even if
 it is approved later.
 
 ## Extension points
 
-- **External tools (MCP) through `codemode`** — a real client (`@modelcontextprotocol/sdk`)
+- **External tools (MCP) through `codemode`** — a client (`src/mcp/`)
   connects over stdio (`command`+`args`) or streamable HTTP (`url`+`headers`), configured through
   `MCP_SERVERS` (JSON), `mcp`/`mcpServers`, or `<dataDir>/mcp.json`. Native `mcp_*` tools do not
   exist: external tools are reached only through the single `codemode` meta-tool, whose actions are
   `list` (servers and tools with server/query filters and pagination), `describe` (input and output
-  schemas for chosen tools or a whole server) and `run` (JavaScript in a QuickJS WASM sandbox).
+  schemas for chosen tools or a whole server) and `run` (JavaScript in a QuickJS sandbox).
   Server and tool names are normalized to `snake_case` identifiers with numeric suffixes on
   collision; the original names are kept for the real MCP call. Prompt/resource tools are
-  filtered. `run` executes the body of an async function in a fresh worker thread per call:
+  filtered. `run` executes the body of an async function in a fresh runtime per call:
   external tools are called as `await tools.<server>.<tool>(args)`, core tools from the allowlist
   (`read`, `write`, `edit`, `bash`, `browser`, `search_files`, `search_history`, `memory`, `manual`, `todo`,
   `sessions`, `record`, `transcribe`, `process_manage`, `skill`, `classify`) as
@@ -1552,7 +1694,7 @@ it is approved later.
 
 ## Google integrations
 
-`src/integrations/google.ts` owns the read-only Google connection for Gmail and Calendar.
+`src/integrations/google/` owns the read-only Google connection for Gmail and Calendar.
 Configuration comes from the environment: `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET`
 and optional `GOOGLE_REDIRECT_URI` (default
 `http://127.0.0.1:8788/integrations/google/callback`). Without `GOOGLE_CLIENT_ID` the service
@@ -1577,7 +1719,7 @@ the device bearer like the other authenticated routes. The callback is public be
 browser arrives without a device token. Tokens, the refresh token and the client secret never
 reach the renderer, the model or the logs.
 
-The agent tools live in `src/integrations/tools.ts` and are registered in `createBaseTools`
+The agent tools live in `src/integrations/tools/` and are registered in `createBaseTools`
 when the Google service is configured: `gmail` with actions `search` and `read` (snippet and headers
 for search, plain-text body capped at 8000 characters for read) and `calendar` with action
 `events` (default now to seven days ahead, bare dates are local midnight, `calendarId` default
@@ -1589,17 +1731,14 @@ managed instance.
 
 ## Search
 
-`search_files` goes through `runSearch` (`src/tools/search/search-engine.ts`). ripgrep — bundled as
-`@vscode/ripgrep` and resolved lazily per platform — walks the tree with the product's own pruned
-dirs and size cap and reads no `.gitignore`, exactly like the fallback. A pattern ripgrep cannot
-compile (JavaScript lookarounds) or a platform without the binary falls back to the in-process
-walk, which runs inside a worker thread (`search-worker.ts`). Both paths carry a deadline: 60 s
-by default, `timeoutMs` per call, `KOU_SEARCH_TIMEOUT_MS` as the seam. A cut search returns what
-it reached with `timed_out: true`, so a runaway regex costs the worker, never the agent.
+`search_files` (`src/tools/base/search.rs`) walks the tree in process with the product's own pruned
+dirs and size cap, and reads no `.gitignore`. Patterns accept lookarounds and backreferences. A
+search carries a deadline, 60 s by default and `timeoutMs` per call; a cut one returns what it
+reached with `timed_out: true`.
 
 ## Edit tool
 
-`applyFuzzyEdit` (`src/tools/fuzzy-edit.ts`) tries nine strategies in order, strict to loose:
+`apply_fuzzy_edit` (`src/tools/base/fuzzy_edit/`) tries nine strategies in order, strict to loose:
 `exact`, `line_trimmed`, `whitespace_normalized`, `indentation_flexible`, `escape_normalized`,
 `trimmed_boundary`, `unicode_normalized`, `block_anchor`, `context_aware`. It stops at the first
 strategy with exactly one match; more than one region is an error. If every strategy misses but the
@@ -1693,7 +1832,7 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
 - **Packaging**: `scripts/package-desktop.mjs` builds `Kou-Setup-<version>.exe`, a per-user
   one-click NSIS installer (electron-builder, default folder
   `%LOCALAPPDATA%\Programs\kou-desktop`) with the Electron runtime, `resources/app` and
-  `resources/server` (compiled harness + `node.exe` renamed to `KouServer.exe`). It extracts
+  `resources/server` (`KouServer.exe`, the libraries it loads, `kou-phonon.exe` and the skills). It extracts
   the embedded 7z payload with the bundled multi-threaded `7za.exe` (a few seconds) instead of
   electron-builder's single-threaded `Nsis7z` plugin; `scripts/package-desktop.mjs` patches the
   NSIS extractor macro at package time and verifies the template shape so an electron-builder
@@ -1710,11 +1849,7 @@ notes, tasks, approvals, questions, search, selection), session list (create, re
   `%LOCALAPPDATA%\kou\server\kou.config.json` when missing while keeping `data/` and config
   outside the install folder, so reinstalling or uninstalling preserves them. The script also
   builds `Kou-<version>-windows-x64-update.zip` (`app/` and `server/` only) for the in-app
-  updater. The staged server keeps only Windows x64 binaries and drops browser-only and duplicate
-  runtime files so the installer stays small; the local model packages move to a separate signed
-  runtime archive downloaded on first use, and the staged server carries `runtime-packages.json`
-  so the same packages can instead be installed from the npm registry with their lockfile
-  integrity when the release feed is unreachable. `DesktopUpdater` reads `kou-update.json`, verifies the payload, swaps both folders
+  updater. `DesktopUpdater` reads `kou-update.json`, verifies the payload, swaps both folders
   with rollback once no turn is running, replaces the main code and reloads the window; `scripts/serve.mjs` supervises the server so
   Docker/Linux/app-folder updates restart the new code in place. See `desktop/README.md` for
   commands, tests and storage paths.

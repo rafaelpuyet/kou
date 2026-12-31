@@ -1,5 +1,6 @@
 import type { TimelineItem } from "../../../store/chat";
 import { messageText } from "../../../store/chat";
+import { currentItems } from "./timeline";
 
 export const ACCENTS: Record<string, string> = {
   á: "a",
@@ -53,7 +54,7 @@ export function searchableText(item: TimelineItem): string {
 export function searchMatchKeys(items: TimelineItem[], query: string): string[] {
   const needle = normalizeSearch(query.trim());
   if (!needle) return [];
-  return items
+  return currentItems(items)
     .filter((item) => normalizeSearch(searchableText(item)).includes(needle))
     .map((item) => item.key);
 }

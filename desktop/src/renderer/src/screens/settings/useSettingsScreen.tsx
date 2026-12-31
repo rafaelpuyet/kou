@@ -12,7 +12,7 @@ import type { SectionId } from "./types";
 
 export function useSettingsScreen() {
   const core = useSettingsCore();
-  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, decisionDirty, savingEngine, savingMemory, savingVoice, selectSection, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, toast, tunnelBusy, voiceDraft } = core;
+  const { activeId, activeInstance, engineDraft, hostBusy, localModelsDownloading, memoryDraft, profilesDirty, savingEngine, savingMemory, savingVoice, selectSection, setCaptureShortcutError, setDictationShortcutError, setEngineDraft, setEngineError, setEngineOpen, setHostBusy, setHostError, setHostStatus, setMemoryDraft, setMemoryError, setPairingVisible, setPrefs, setSavingEngine, setSavingMemory, setSavingVoice, setSettings, setTunnel, setTunnelBusy, setTunnelBusyText, setTunnelError, setVoiceDraft, setVoiceError, settings, t, toast, tunnelBusy, voiceDraft } = core;
   function goToSection(id: SectionId) {
     selectSection(id);
   }
@@ -224,7 +224,7 @@ export function useSettingsScreen() {
 
   const changedVoice = !!settings && voiceDirty(voiceDraft, settings);
   const changedMemory = !!settings && memoryDirty(memoryDraft, settings);
-  const changedAgent = profilesDirty || decisionDirty;
+  const changedAgent = profilesDirty;
   const changedEngine = !!(engineDraft.name || engineDraft.command || engineDraft.args || engineDraft.format !== "wav");
   const pending = changedVoice || changedMemory || changedAgent || changedEngine;
 

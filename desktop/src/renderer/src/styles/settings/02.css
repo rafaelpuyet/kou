@@ -259,3 +259,28 @@ progress::-webkit-progress-value {
     translate: 0 5px;
   }
 }
+
+.vault-inside {
+  padding: 6px 0 18px 48px;
+}
+
+.vault-row .use-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.vault-row .use-mark.is-card {
+  background: var(--touch);
+  color: var(--text-2);
+}
+
+.vault-shop {
+  display: flex;
+  gap: var(--air-sm);
+}
+
+.vault-shop .input {
+  flex: 1;
+}

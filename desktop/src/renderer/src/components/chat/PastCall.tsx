@@ -5,7 +5,7 @@ import { getBridge } from "../../lib/bridge";
 import { audioLevels, levelAt } from "../../lib/call";
 import { placeTurns } from "../../lib/call/timeline";
 import { formatClock, formatDayLabel, formatDuration } from "../../lib/format";
-import { toolDetail, toolLabel } from "../../lib/tools";
+import { toolDetail, toolDisplayName, toolLabel } from "../../lib/tools";
 import { useAudioPlayer, useReducedMotion } from "../../lib/voice";
 import { apiFor } from "../../session/manager";
 import { type CallItem, chatKey, eventKey, useChatStore } from "../../store/chat";
@@ -115,13 +115,17 @@ export function PastCall({
     );
   }
 
+  // The title of a permission is the name of its tool.
+  const titleOf = (sent: CallReference) =>
+    (sent.kind === "approval" ? toolDisplayName(sent.title, t) : sent.title) || t("call.sent");
+
   function sentLine(sent: CallReference): ReactNode {
     const shown = chatItems.find((other) => other.key === eventKey(sent.id));
     if (shown) return <SentItem item={shown} instanceId={instanceId} sessionId={sessionId} onOpenImage={setImage} />;
     return (
       <button type="button" className="link-btn" onClick={() => { onClose(); onJumpTo?.(eventKey(sent.id)); }}>
         <Icon name={ITEM_ICONS[sent.kind] ?? "file"} size={14} />
-        <HighlightedText text={sent.title || t("call.sent")} query={query.trim()} />
+        <HighlightedText text={titleOf(sent)} query={query.trim()} />
       </button>
     );
   }
@@ -142,7 +146,7 @@ export function PastCall({
       key: `item-${sent.id}`,
       at: sent.at,
       who: t("call.sent"),
-      text: sent.title || t("call.sent"),
+      text: titleOf(sent),
       show: () => sentLine(sent),
     })),
   ]

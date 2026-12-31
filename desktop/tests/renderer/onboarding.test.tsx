@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OnboardingScreen } from "../../src/renderer/src/screens/OnboardingScreen";
-import { KouApi } from "../../src/renderer/src/api/client";
 import { useAppStore } from "../../src/renderer/src/store/app";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -108,41 +107,32 @@ it("names the profile and first session and renames the profile on the server", 
   });
 });
 
-it("links a provider whose models do not answer, by hand or from an account of this computer", async () => {
-  const saved: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+it("goes on with a linked account whose models do not answer", async () => {
+  const saveConfig = vi.fn(async () => undefined);
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = String(input);
+    if (url.endsWith("/pair")) return jsonResponse({ token: "device-token", name: "kou" });
     if (url.includes("/connectors?")) {
       return jsonResponse({ connectors: [{ id: "opencode", label: "OpenCode", reads: [], found: true, sources: [{ id: "opencode:main", label: "Main", kind: "key", status: "ready", provider: "opencode" }] }] });
     }
     if (url.endsWith("/connectors/import")) return jsonResponse({ provider: "opencode", models: [], test: { ok: false, model: "", ms: 5, error: "test_failed" } });
-    if (url.endsWith("/providers/models")) return jsonResponse({ error: "quota" }, 429);
-    if (url.endsWith("/models")) return jsonResponse({ providers: [], levels: [], current: { model: "" } });
-    if (url.endsWith("/model-profiles")) saved.push(String(init?.method));
+    if (url.endsWith("/models")) return jsonResponse({ providers: [{ name: "opencode", baseURL: "", models: [] }], levels: [], current: { model: "" } });
     return jsonResponse({});
   }));
-  const switchProvider = vi.fn(async (next: { provider: string; model: string }) => next);
-  vi.stubGlobal("kou", { host: { switchProvider } });
-  const finish = vi.fn();
-  const setup = { api: new KouApi({ baseUrl: "http://127.0.0.1:9", token: "t" }), current: { provider: "", model: "", baseUrl: "" }, saved: [], finish };
+  const running = { state: "running", enabled: true, localUrl: "http://127.0.0.1:9", error: null };
+  vi.stubGlobal("kou", {
+    deviceKey: { publicKey: async () => "public-key" },
+    host: { config: async () => ({}), start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD", saveConfig },
+  });
+  useAppStore.setState({ onboardingTarget: "local", setPrefs: async () => undefined } as never);
 
-  const manual = render(<OnboardingScreen setup={setup} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Set up a provider manually" }));
-  fireEvent.change(screen.getByLabelText("API key"), { target: { value: "key" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save and use" }));
-  await waitFor(() => expect(finish).toHaveBeenCalledWith(true));
-  expect(switchProvider.mock.calls[0]?.[0]).toMatchObject({ provider: "oc-go", model: "" });
-  manual.unmount();
-
-  render(<OnboardingScreen setup={setup} />);
-  fireEvent.click(await screen.findByRole("checkbox"));
+  render(<OnboardingScreen />);
+  await screen.findByRole("checkbox");
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Linked, but its model list did not load.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Save and use" }));
-  await waitFor(() => expect(switchProvider).toHaveBeenCalledTimes(2));
-  expect(switchProvider.mock.calls[1]?.[0]).toMatchObject({ provider: "opencode", sources: ["opencode:main"] });
-  expect(saved).toEqual([]);
+  fireEvent.click(await screen.findByRole("button", { name: "Save and continue" }));
+  await waitFor(() => expect(saveConfig).toHaveBeenCalledWith(expect.objectContaining({ provider: "opencode", sources: ["opencode:main"] })));
 });
 
 it("links OpenCode once, offers Go and Zen and never preselects the one that charges per use", async () => {
@@ -208,6 +198,40 @@ it("links OpenCode once, offers Go and Zen and never preselects the one that cha
   await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
   expect(renamed).toEqual(["Work"]);
   expect(saveConfig).toHaveBeenCalledTimes(1);
+});
+
+it("answers with a plan the person already pays for, without any account or key", async () => {
+  const changed: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/pair")) return jsonResponse({ token: "device-token", name: "kou" });
+    if (url.includes("/connectors?")) return jsonResponse({ connectors: [] });
+    if (url.endsWith("/clients")) {
+      return jsonResponse({ clients: [{ id: "claude", installed: true, signedIn: true, enabled: false }, { id: "grok", installed: false, signedIn: false, enabled: false }] });
+    }
+    if (url.endsWith("/clients/claude")) {
+      changed.push(JSON.parse(String(init?.body)));
+      return jsonResponse({ id: "claude", installed: true, signedIn: true, enabled: true });
+    }
+    if (url.endsWith("/models")) return jsonResponse({ providers: [{ name: "claude", baseURL: "", models: [{ id: "claude/example" }] }], levels: [], current: { model: "" } });
+    return jsonResponse({});
+  }));
+  const running = { state: "running", enabled: true, localUrl: "http://127.0.0.1:9", error: null };
+  const saveConfig = vi.fn(async () => undefined);
+  vi.stubGlobal("kou", {
+    deviceKey: { publicKey: async () => "public-key" },
+    host: { config: async () => ({}), start: async () => running, status: async () => running, waitForPairCode: async () => "ABCD", saveConfig },
+  });
+  useAppStore.setState({ onboardingTarget: "local", setPrefs: async () => undefined } as never);
+
+  render(<OnboardingScreen />);
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Your Claude plan/ }));
+  expect(screen.getByText(/may restrict/)).toBeTruthy();
+  expect(screen.getByText("Install Grok Build on the computer where Kou runs")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Save and continue" }));
+  await waitFor(() => expect(saveConfig).toHaveBeenCalledWith(expect.objectContaining({ provider: "claude", model: "claude/example", sources: [], apiKey: "" })));
+  expect(changed).toEqual([{ enabled: true }]);
 });
 
 it("says that Kou could not start here, not that linking failed, when this computer does not answer", async () => {

@@ -31,6 +31,7 @@ else
     --no-proxy-server \
     --disable-blink-features=AutomationControlled \
     --disable-features=AutomationControlled \
+    --disable-back-forward-cache \
     --user-agent="$CHROME_UA" \
     --remote-debugging-port=9222 \
     --remote-debugging-address=127.0.0.1 \

@@ -8,6 +8,7 @@ import {
   CallTurnSchema,
   MessageButtonSchema,
   NoticeCodeSchema,
+  PaymentResultSchema,
   PushOptionSchema,
   TextParamsSchema,
   TodoAttachmentSchema,
@@ -125,6 +126,19 @@ export const ReactionEventSchema = z.looseObject({
 });
 export type ReactionEvent = z.infer<typeof ReactionEventSchema>;
 
+/** What became of the payment told by the notice `noticeId`, told only once. */
+export const PaymentEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("payment"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  noticeId: z.number(),
+  result: PaymentResultSchema,
+  /** What the page said, in the person's language. */
+  reason: z.string().optional(),
+});
+export type PaymentEvent = z.infer<typeof PaymentEventSchema>;
+
 export const ProgressOutcomeSchema = z.enum([
   "task-created",
   "task-closed",
@@ -162,6 +176,25 @@ export const TurnStatusEventSchema = z.looseObject({
 });
 export type TurnStatusEvent = z.infer<typeof TurnStatusEventSchema>;
 
+/** What a saved account or card is about to be used for. Only `site` and `receiver` are facts of the page. */
+export const VaultUseSchema = z.looseObject({
+  type: z.enum(["login", "card"]),
+  site: z.string(),
+  receiver: z.string().optional(),
+  logo: z.string().optional(),
+  purpose: z.string().optional(),
+  purchase: z.looseObject({
+    amount: z.number(),
+    currency: z.string(),
+    shop: z.string().optional(),
+    site: z.string().optional(),
+    recurring: z.string().optional(),
+    items: z.array(z.looseObject({ name: z.string(), detail: z.string().optional(), amount: z.number().optional(), image: z.string().optional() })).optional(),
+  }).optional(),
+  accounts: z.array(z.looseObject({ id: z.string(), title: z.string(), last4: z.string().optional() })),
+});
+export type VaultUse = z.infer<typeof VaultUseSchema>;
+
 export const ApprovalEventSchema = z.looseObject({
   id: z.number(),
   kind: z.literal("approval"),
@@ -184,8 +217,24 @@ export const ApprovalEventSchema = z.looseObject({
   details: z.string().optional(),
   detailsShortened: z.boolean().optional(),
   recipientsShortened: z.boolean().optional(),
+  designing: z.boolean().optional(),
+  vault: VaultUseSchema.optional(),
 });
 export type ApprovalEvent = z.infer<typeof ApprovalEventSchema>;
+
+/** A self-contained fragment that only shows; the texts are the accept button and what stays in the chat. */
+export const ApprovalCardSchema = z.object({ html: z.string(), go: z.string(), ok: z.string(), no: z.string() });
+
+export const ApprovalDesignEventSchema = z.looseObject({
+  id: z.number(),
+  kind: z.literal("approval-design"),
+  at: z.number(),
+  sessionId: z.string().optional(),
+  requestId: z.string(),
+  /** Missing when it could not be drawn: the client shows the call as it came. */
+  card: ApprovalCardSchema.optional(),
+});
+export type ApprovalDesignEvent = z.infer<typeof ApprovalDesignEventSchema>;
 
 export const ApprovalDoneEventSchema = z.looseObject({
   id: z.number(),
@@ -315,6 +364,7 @@ export const PushEventSchema = z.discriminatedUnion("kind", [
   ProgressEventSchema,
   TurnStatusEventSchema,
   ApprovalEventSchema,
+  ApprovalDesignEventSchema,
   ApprovalDoneEventSchema,
   QuestionEventSchema,
   QuestionDoneEventSchema,

@@ -1,6 +1,13 @@
 # kou — production image.
-# Node 22 (required: node:sqlite with FTS5 needs >=22.16 without the experimental flag).
-# Runs via tsx, so TypeScript sources load without a build step (no stale dist).
+# The server is native; Node 22 runs the supervisor and restores a database when an update fails.
+FROM rust:1-bookworm AS server-build
+
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY src ./src
+RUN cargo build --release --locked
+
 FROM node:22-bookworm-slim AS protocol-build
 
 WORKDIR /app
@@ -10,6 +17,8 @@ RUN npm ci
 COPY packages/protocol/tsconfig.json ./packages/protocol/
 COPY packages/protocol/src ./packages/protocol/src
 RUN npm run build -w @kou/protocol
+COPY scripts/onnxruntime.mjs ./scripts/
+RUN node scripts/onnxruntime.mjs onnxruntime
 
 FROM node:22-bookworm-slim
 
@@ -30,12 +39,13 @@ WORKDIR /app
 # Dependencies (tsx is a runtime dependency).
 COPY package.json package-lock.json ./
 COPY packages/protocol/package.json ./packages/protocol/
-# onnxruntime-node tries to download the CUDA build and fails without nvcc; the CPU build
-# is the one this image uses.
-RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 
 # Bundled Chromium for the browser tool (self-contained, reproducible image).
-RUN npx patchright install --with-deps chromium && chmod -R 755 /ms-playwright
+RUN npx --yes patchright@1.66.0 install --with-deps chromium && chmod -R 755 /ms-playwright
+
+COPY --from=server-build --chown=node:node /app/target/release/kou ./target/release/kou
+COPY --from=protocol-build --chown=node:node /app/onnxruntime ./target/release
 
 # Built shared protocol package (workspace link resolves node_modules/@kou/protocol here).
 COPY --from=protocol-build --chown=node:node /app/packages/protocol/dist ./packages/protocol/dist
@@ -48,7 +58,7 @@ COPY --from=protocol-build --chown=node:node /app/packages/protocol/dist ./packa
 # profile, channel settings) and must not be baked into the image. Compose
 # mounts it writable instead; loadConfig() tolerates a missing file.
 COPY --chown=node:node tsconfig.json providers.json ./
-COPY --chown=node:node src ./src
+COPY --chown=node:node src/index.ts src/cli.ts ./src/
 COPY --chown=node:node skills ./skills
 COPY --chown=node:node scripts/serve.mjs scripts/restore-database.mjs ./scripts/
 

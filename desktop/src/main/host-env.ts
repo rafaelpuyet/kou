@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { HostConfig } from "../shared/types";
@@ -10,6 +10,7 @@ import {
   sourceRef,
   type HostConfigRuntime,
 } from "./host-config";
+import { keyedProviders } from "./host-providers";
 import type { Launch } from "./host-runtime";
 
 export interface HostEnvSource extends HostConfigRuntime {
@@ -40,6 +41,15 @@ export function resolveDataDir(host: HostEnvSource, serverDir: string): string {
   return join(serverDir, "data");
 }
 
+/** The server executable of an install, or the newest build of a source checkout. */
+function nativeServer(dir: string): string | null {
+  const installed = join(dir, "KouServer.exe");
+  if (isFile(installed) && !isFile(join(dir, "dist", "index.js"))) return installed;
+  const name = process.platform === "win32" ? "kou.exe" : "kou";
+  const builds = ["release", "debug"].map((profile) => join(dir, "target", profile, name)).filter(isFile);
+  return builds.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+
 export function findServerDir(host: HostEnvSource): string | null {
   const candidates: string[] = [];
   const configured = process.env.KOU_SERVER_DIR?.trim();
@@ -52,7 +62,8 @@ export function findServerDir(host: HostEnvSource): string | null {
     candidates.push(resolve(host.appRoot, ".."));
   }
   for (const dir of candidates) {
-    if (isDir(dir) && (isFile(join(dir, "dist", "index.js")) || isFile(join(dir, "src", "index.ts")))) {
+    if (!isDir(dir)) continue;
+    if (nativeServer(dir) || isFile(join(dir, "dist", "index.js")) || isFile(join(dir, "src", "index.ts"))) {
       return dir;
     }
   }
@@ -61,8 +72,12 @@ export function findServerDir(host: HostEnvSource): string | null {
 
 export function resolveLaunch(host: HostEnvSource, serverDir: string | null): Launch | null {
   if (!serverDir) return null;
+  // Packaged installs keep kou.config.json and data under %LOCALAPPDATA%\kou\server,
+  // so the server runs with that folder as cwd.
+  const packagedCwd = dirname(resolveDataDir(host, serverDir));
+  const native = nativeServer(serverDir);
+  if (native) return { executable: native, args: [], cwd: host.packaged ? packagedCwd : serverDir };
   const exeDir = dirname(process.execPath);
-  const configured = process.env.KOU_NODE?.trim();
   const runtimeCandidates = [
     join(exeDir, "KouServer.exe"),
     join(serverDir, "KouServer.exe"),
@@ -70,16 +85,14 @@ export function resolveLaunch(host: HostEnvSource, serverDir: string | null): La
     join(serverDir, "node.exe"),
     join(exeDir, "node", "node.exe"),
   ];
-  const runtime = configured || runtimeCandidates.find(isFile) || "node";
+  const runtime = process.env.KOU_NODE?.trim() || runtimeCandidates.find(isFile) || "node";
   const compiled = isFile(join(serverDir, "dist", "index.js"));
   if (!compiled && !isFile(join(serverDir, "src", "index.ts"))) return null;
   if (host.packaged && compiled) {
-    // Packaged installs keep kou.config.json and data under %LOCALAPPDATA%\kou\server,
-    // so the harness runs with that folder as cwd and loads the bundled script by path.
     return {
       executable: runtime,
       args: [join(serverDir, "dist", "index.js")],
-      cwd: dirname(resolveDataDir(host, serverDir)),
+      cwd: packagedCwd,
     };
   }
   return {
@@ -170,6 +183,8 @@ export function childEnvironment(host: HostEnvSource): NodeJS.ProcessEnv {
   if (process.platform === "win32") {
     extra.KOU_DESKTOP_HOST = "1";
     extra.KOU_BROWSER_CHANNEL = "msedge";
+    // The server runs the person's Node scripts with this program, so they need no Node of their own.
+    extra.KOU_NODE = process.execPath;
   }
   if (host.config) {
     Object.assign(extra, configEnvironment(host.config));
@@ -178,6 +193,8 @@ export function childEnvironment(host: HostEnvSource): NodeJS.ProcessEnv {
   }
   const sources = connectorSources(host.config, host.savedProviders);
   if (sources.length > 0) extra.KOU_CONNECTOR_SOURCES = sources.join(",");
+  const keyed = keyedProviders(host.config, host.savedProviders);
+  if (keyed.length > 0) extra.KOU_PROVIDERS = JSON.stringify(keyed);
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
   if (process.env.KOU_DESKTOP_DATA_DIR?.trim()) {
     env.DATA_DIR = resolve(process.env.KOU_DESKTOP_DATA_DIR.trim());

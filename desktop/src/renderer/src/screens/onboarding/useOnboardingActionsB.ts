@@ -1,15 +1,15 @@
 import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingTalk } from "./useOnboardingTalk";
 import type { OnboardingActionsA } from "./useOnboardingActionsA";
-import type { ProviderSummary, HostConfig } from "../../../../shared/types";
 import { ApiError } from "../../api/client";
-import { connectorOf, normalizeHttpUrl, PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
-import { getBridge } from "../../lib/bridge";
-import { updateDefaultModelProfile } from "../../lib/modelProfiles";
-import { DEFAULT_HOST_CONFIG, HOSTED_BASE_URLS, type SyncResult, type ManualFrom } from "./types";
+import { normalizeHttpUrl, PAY_PER_USE_PROVIDER } from "../../components/screens/helpers";
+import { HOSTED_BASE_URLS } from "../../../../shared/providers";
+import { planFailure, planName } from "../../components/screens/providers/plans";
+import { linkAccounts, type SyncResult } from "../../lib/accounts";
+import { DEFAULT_HOST_CONFIG, type ManualFrom } from "./types";
 
 export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & OnboardingActionsA) {
-  const { busy, fallbackReasoning, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, probing, reasoning, reports, selected, setBusy, setCatalog, setCatalogError, setConfirmRemove, setError, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, setup, t, testReason } = ctx;
+  const { busy, localRef, lookingModels, sessionFrom, manualApiKey, manualBaseUrl, manualModel, plans, probing, reports, selected, selectedPlans, setBusy, setCatalog, setCatalogError, setError, setFallback, setFallbackReasoning, setKeyOptional, setLookingModels, setManualApiKey, setManualBaseUrl, setManualFound, setManualFrom, setManualModel, setManualModelsError, setManualName, setManualProvider, setManualTest, setPrimary, setProbing, setReasoning, setResults, setSources, setStep, t } = ctx;
   async function runSync() {
     const context = localRef.current;
     if (!context || busy) return;
@@ -18,41 +18,18 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
     setError(null);
     setResults([]);
     setSources([]);
-    const synced: SyncResult[] = [];
-    const good: string[] = [];
-    const chosen = (reports ?? []).filter((report) => selected.has(report.id));
-    for (const report of chosen) {
-      for (const source of report.sources.filter((entry) => entry.status === "ready")) {
-        const connector = connectorOf(source.id, report.id);
-        try {
-          const imported = await context.api.importConnector(connector, source.id);
-          const test = imported.test;
-          const ok = test == null || test.ok;
-          const reason = test && !test.ok ? testReason(test) : null;
-          synced.push({
-            sourceId: source.id,
-            label: source.label,
-            provider: imported.credential.provider || source.provider || report.id,
-            ok,
-            reason,
-          });
-          good.push(source.id);
-        } catch (caught) {
-          synced.push({
-            sourceId: source.id,
-            label: source.label,
-            provider: source.provider || report.id,
-            ok: false,
-            reason:
-              caught instanceof ApiError ? caught.message : t("onboarding.providerImportFailed"),
-          });
-        }
-        setResults([...synced]);
-      }
+    const started: SyncResult[] = [];
+    for (const { id, enabled } of plans.filter((plan) => selectedPlans.has(plan.id))) {
+      const failure = enabled ? null : await context.api.setClient(id, { enabled: true }).then(() => null, (caught) => planFailure(caught, id, t));
+      started.push({ sourceId: `plan:${id}`, label: planName(id, t), provider: id, linked: failure === null, ok: failure === null, reason: failure });
+      setResults([...started]);
     }
-    setSources(good);
+    const chosen = (reports ?? []).filter((report) => selected.has(report.id));
+    const linked = await linkAccounts(context.api, chosen, t, (results) => setResults([...started, ...results]));
+    const synced = [...started, ...linked];
+    setSources(linked.filter((result) => result.linked).map((result) => result.sourceId));
     setBusy(false);
-    if (good.length === 0) setError(t("onboarding.providerSyncFailed"));
+    if (!synced.some((result) => result.linked)) setError(t("onboarding.providerSyncFailed"));
     else if (synced.every((result) => result.ok)) await loadCatalog();
   }
 
@@ -66,8 +43,8 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
     setCatalog(null);
     try {
       const next = await context.api.models();
-      setCatalog(next);
-      const providers = next?.providers ?? [];
+      const providers = (next?.providers ?? []).filter((provider) => provider.models.length > 0);
+      setCatalog(next && { ...next, providers });
       const firstProvider = providers.find((provider) => provider.name !== PAY_PER_USE_PROVIDER) ?? providers[0];
       const firstModel = firstProvider?.models[0]?.id ?? "";
       const current = next?.currentModel ?? "";
@@ -209,66 +186,8 @@ export function useOnboardingActionsB(ctx: OnboardingState & OnboardingTalk & On
     }
   }
 
-  async function activate(next: HostConfig | number) {
-    const host = getBridge()?.host;
-    if (!setup || !host) return false;
-    setBusy(true);
-    setError(null);
-    setConfirmRemove(null);
-    try {
-      const { model, fallback } = setup.current;
-      const chosen = await host.switchProvider(next, { model, fallback });
-      const chosenFallback = chosen.fallback?.trim() ?? "";
-      try {
-        if (chosen.model.trim() !== "") await updateDefaultModelProfile(setup.api, {
-          provider: chosen.provider.trim(),
-          model: chosen.model,
-          fallback: chosenFallback === chosen.model.trim() ? "" : chosenFallback,
-          ...(typeof next !== "number" && reasoning.trim() ? { reasoning: reasoning.trim() } : {}),
-          ...(typeof next !== "number" && fallbackReasoning.trim()
-            ? { fallbackReasoning: fallbackReasoning.trim() }
-            : {}),
-        });
-      } catch (error) {
-        await host.switchProvider(0, { model: chosen.model, fallback: chosen.fallback });
-        throw error;
-      }
-      setup.finish(true);
-      return true;
-    } catch (caught) {
-      const detail = caught instanceof Error && caught.message ? ` ${caught.message}` : "";
-      setError(`${t("settings.providerFailed")}${detail}`);
-      setBusy(false);
-      return false;
-    }
-  }
 
-  async function removeProvider(item: ProviderSummary & { slot: number }) {
-    if (!setup || busy) return;
-    const provider = item.provider.trim();
-    if (provider === "") return;
-    const host = getBridge()?.host;
-    if (!host) {
-      setError(t("settings.providerRemoveFailed"));
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setConfirmRemove(null);
-    try {
-      await setup.api.removeProvider(provider);
-      if (item.slot < 0) await host.clearActiveProvider();
-      else await host.removeProvider(item.slot);
-      setup.finish(true);
-    } catch (caught) {
-      const detail = caught instanceof Error && caught.message ? ` ${caught.message}` : "";
-      setError(`${t("settings.providerRemoveFailed")}${detail}`);
-      setBusy(false);
-    }
-  }
-
-
-  return { activate, changeManualProvider, changeModel, fetchManualModels, loadCatalog, openManual, pasteApiKey, probeManualModel, removeProvider, runSync };
+  return { changeManualProvider, changeModel, fetchManualModels, loadCatalog, openManual, pasteApiKey, probeManualModel, runSync };
 }
 
 export type OnboardingActionsB = ReturnType<typeof useOnboardingActionsB>;

@@ -1,7 +1,6 @@
 export {
   emptyChat,
   eventKey,
-  isBackgroundFailure,
   isRoutineNotice,
   chatKey,
   splitChatKey,

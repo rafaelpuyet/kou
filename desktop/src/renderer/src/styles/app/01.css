@@ -373,6 +373,59 @@ select:is(.input, .select) {
   cursor: pointer;
 }
 
+/* The browser's own list, dressed like the other menus. */
+select:is(.input, .select, .mcp-select),
+select::picker(select) {
+  appearance: base-select;
+}
+
+select::picker-icon {
+  display: none;
+}
+
+select::picker(select) {
+  max-height: 320px;
+  margin-block: 6px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+  font-size: var(--text-ui);
+}
+
+select option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+select option:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--nav-hover);
+}
+
+select option:checked {
+  font-weight: 500;
+}
+
+select option:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+select option::checkmark {
+  order: 1;
+  margin-left: auto;
+  color: var(--accent);
+}
+
 select:is(.input, .select):focus {
   box-shadow: none;
 }

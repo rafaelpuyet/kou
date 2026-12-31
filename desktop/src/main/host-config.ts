@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { safeStorage } from "electron";
 import type { HostConfig } from "../shared/types";
+import { separateProviders } from "./host-providers";
 import { writeJsonFile } from "./storage";
 
 export const LOCAL_SERVER_URL = "http://127.0.0.1:8788";
@@ -151,14 +152,15 @@ export function loadHostConfig(runtime: HostConfigRuntime): HostConfig | null {
     if (typeof parsed !== "object" || !parsed) return null;
     const { savedProviders, ...rawConfig } = parsed as { savedProviders?: unknown };
     const config = normalizeHostConfig(rawConfig as HostConfig);
-    const saved = Array.isArray(savedProviders)
-      ? savedProviders
-          .filter(
-            (item): item is HostConfig =>
-              typeof item === "object" && item !== null && !Array.isArray(item),
-          )
-          .map(normalizeHostConfig)
-      : [];
+    const saved = separateProviders(
+      config,
+      (Array.isArray(savedProviders) ? savedProviders : [])
+        .filter(
+          (item): item is HostConfig =>
+            typeof item === "object" && item !== null && !Array.isArray(item),
+        )
+        .map(normalizeHostConfig),
+    );
     runtime.savedProviders = saved;
     if (JSON.stringify(parsed) !== JSON.stringify({ ...config, savedProviders: saved })) {
       migrateHostConfigFile(runtime, config);
@@ -189,10 +191,10 @@ export function migrateHostConfigFile(runtime: HostConfigRuntime, config: HostCo
 }
 
 export function persistHostConfig(runtime: HostConfigRuntime, config: HostConfig): void {
+  const clean = normalizeHostConfig(config);
+  runtime.savedProviders = separateProviders(clean, runtime.savedProviders.map(normalizeHostConfig));
   if (safeStorage.isEncryptionAvailable()) {
-    const clean = normalizeHostConfig(config);
-    const saved = runtime.savedProviders.map(normalizeHostConfig);
-    runtime.savedProviders = saved;
+    const saved = runtime.savedProviders;
     const encrypted = safeStorage
       .encryptString(JSON.stringify({ ...clean, savedProviders: saved }))
       .toString("base64");

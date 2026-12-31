@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostController } from "../../src/main/host";
+import { resolveLaunch } from "../../src/main/host-env";
 import type { HostConfig } from "../../src/shared/types";
 
 const secure = vi.hoisted(() => ({ available: false }));
@@ -25,6 +26,7 @@ afterEach(() => {
   secure.available = false;
   spawnMock.mockReset();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -48,6 +50,34 @@ function environmentFor(config: HostConfig | null, saved: HostConfig[] = []): No
   internals.savedProviders = saved;
   return internals.childEnvironment();
 }
+
+function environmentOf(host: HostController): NodeJS.ProcessEnv {
+  return (host as unknown as { childEnvironment(): NodeJS.ProcessEnv }).childEnvironment();
+}
+
+function storedConfig(config: unknown) {
+  const dir = mkdtempSync(join(tmpdir(), "kou-host-"));
+  dirs.push(dir);
+  const file = join(dir, "host-config.json");
+  writeFileSync(file, JSON.stringify({ data: Buffer.from(JSON.stringify(config), "utf8").toString("base64") }));
+  const open = () =>
+    new HostController({ userDataDir: dir, appRoot: dir, packaged: false, enabled: false, onStatus: () => {} });
+  return { dir, file, open };
+}
+
+describe("desktop host server program", () => {
+  it("starts the native server of an update and still starts the previous one after a rollback", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kou-host-"));
+    dirs.push(dir);
+    const executable = join(dir, "KouServer.exe");
+    writeFileSync(executable, "");
+    const host = { packaged: true, appRoot: dir } as Parameters<typeof resolveLaunch>[0];
+    expect(resolveLaunch(host, dir)).toMatchObject({ executable, args: [] });
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "dist", "index.js"), "");
+    expect(resolveLaunch(host, dir)).toMatchObject({ executable, args: [join(dir, "dist", "index.js")] });
+  });
+});
 
 describe("desktop host server environment", () => {
   it("forwards connector sources from saved providers for a cross-provider fallback", () => {
@@ -194,62 +224,151 @@ describe("desktop host server environment", () => {
     });
   });
 
-  it("removes one saved provider and clears the active one without touching the others", async () => {
+  it("adds keys and forgets providers live, without a restart and without them coming back", async () => {
     secure.available = true;
-    const dir = mkdtempSync(join(tmpdir(), "kou-host-"));
-    dirs.push(dir);
-    const stored = {
-      provider: "codex",
-      baseUrl: "",
-      model: "codex/gpt",
-      apiKey: "",
-      connector: "codex",
-      source: "codex:session",
-      sources: ["codex:session"],
-      savedProviders: [
-        {
-          provider: "opencode",
-          baseUrl: "",
-          model: "opencode/primary",
-          apiKey: "",
-          connector: "opencode",
-          source: "opencode:opencode-go",
-          sources: ["opencode:opencode-go"],
-        },
-      ],
-    };
-    writeFileSync(
-      join(dir, "host-config.json"),
-      JSON.stringify({ data: Buffer.from(JSON.stringify(stored), "utf8").toString("base64") }),
-      "utf8",
-    );
-    const host = new HostController({
-      userDataDir: dir,
-      appRoot: dir,
-      packaged: false,
-      enabled: false,
-      onStatus: () => {},
+    const linked = (provider: string, ...sources: string[]) => ({
+      provider, baseUrl: "", model: `${provider}/a-model`, apiKey: "", connector: provider, source: sources[0], sources,
     });
-    expect(host.providers().map((item) => item.provider)).toEqual(["opencode"]);
-    await host.removeProvider(0);
-    expect(host.providers()).toEqual([]);
-    await expect(host.removeProvider(0)).rejects.toThrow("Local provider unavailable");
-    await host.clearActiveProvider();
-    expect(host.getConfig()).toEqual({ provider: "", baseUrl: "", model: "", apiKey: "" });
-    const reopened = new HostController({
-      userDataDir: dir,
-      appRoot: dir,
-      packaged: false,
-      enabled: false,
-      onStatus: () => {},
+    const { dir, open } = storedConfig({
+      ...linked("codex", "codex:session"),
+      savedProviders: [linked("opencode", "opencode:opencode-go", "opencode-zen:opencode-go")],
     });
-    expect(reopened.getConfig()).toEqual({ provider: "", baseUrl: "", model: "", apiKey: "" });
-    expect(reopened.providers()).toEqual([]);
-    const internals = reopened as unknown as { childEnvironment(): NodeJS.ProcessEnv };
-    const env = internals.childEnvironment();
+    mkdirSync(join(dir, "data", "push"), { recursive: true });
+    writeFileSync(join(dir, "data", "push", "host-admin.token"), "host-token\n");
+    vi.stubEnv("KOU_DESKTOP_DATA_DIR", join(dir, "data"));
+    const calls: { method?: string; token: unknown; body: unknown }[] = [];
+    let status = 200;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      expect(url).toMatch(/\/providers\/keyed$/);
+      calls.push({
+        method: init.method,
+        token: (init.headers as Record<string, string>)["x-kou-host-token"],
+        body: JSON.parse(String(init.body)),
+      });
+      return new Response("{}", { status });
+    });
+    const host = open();
+    Object.assign(host, { state: "running", serverDir: dir });
+
+    const address = { kind: "openai-compatible", baseUrl: "http://192.0.2.10:4010/v1/", apiKey: "" };
+    expect(await host.addProvider({ ...address, name: "Casa" })).toBe("openai-compatible");
+    expect(await host.addProvider({ ...address, name: "Año 2", apiKey: "k2" })).toBe("custom-ano-2");
+    expect(calls).toEqual([
+      { method: "PUT", token: "host-token", body: { provider: "openai-compatible", label: "Casa", baseURL: "http://192.0.2.10:4010/v1", apiKey: "" } },
+      { method: "PUT", token: "host-token", body: { provider: "custom-ano-2", label: "Año 2", baseURL: "http://192.0.2.10:4010/v1", apiKey: "k2" } },
+    ]);
+    await expect(host.addProvider({ kind: "oc-go", name: "", baseUrl: "", apiKey: "" })).rejects.toThrow();
+    status = 400;
+    await expect(host.addProvider({ kind: "oc-go", name: "", baseUrl: "", apiKey: "bad" })).rejects.toThrow();
+    status = 200;
+
+    await host.forgetProvider("openai-compatible");
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", body: { provider: "openai-compatible" } });
+    const count = calls.length;
+    await host.forgetProvider("opencode");
+    await host.forgetProvider("codex");
+    // Accounts are unlinked by the server itself; here they only stop being declared.
+    expect(calls).toHaveLength(count);
+
+    const env = environmentOf(open());
     expect(env.PROVIDER).toBeUndefined();
-    expect(env.MODEL).toBeUndefined();
     expect(env.KOU_CONNECTOR_SOURCES).toBeUndefined();
+    expect(JSON.parse(env.KOU_PROVIDERS ?? "")).toEqual([calls[1]?.body]);
+  });
+
+  it("gives its current keys again to a server that restarted by itself", async () => {
+    secure.available = true;
+    const key = (provider: string) => ({ provider, baseUrl: "http://192.0.2.10:4010/v1", model: "", apiKey: provider });
+    const { dir, open } = storedConfig({ ...key("custom-a"), savedProviders: [key("custom-b")] });
+    const token = join(dir, "data", "push", "host-admin.token");
+    mkdirSync(join(dir, "data", "push"), { recursive: true });
+    writeFileSync(token, "first");
+    vi.stubEnv("KOU_DESKTOP_DATA_DIR", join(dir, "data"));
+    const calls: string[] = [];
+    let answer = (_call: string): Response => new Response("{}");
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/providers/keyed")) return new Response("{}");
+      const call = `${init?.method} ${JSON.parse(String(init?.body)).provider}`;
+      calls.push(call);
+      return answer(call);
+    });
+    const host = open();
+    Object.assign(host, { state: "running", serverDir: dir });
+    const check = () => (host as unknown as { checkHealth(run: number): Promise<void> }).checkHealth(0);
+    await check();
+    await host.forgetProvider("custom-a");
+    calls.length = 0;
+    await check();
+    expect(calls).toEqual([]);
+    writeFileSync(token, "second");
+    await check();
+    expect(calls).toEqual(["PUT custom-b", "DELETE custom-a"]);
+
+    answer = () => { throw new TypeError("fetch failed"); };
+    await host.forgetProvider("custom-b");
+    calls.length = 0;
+    answer = (call) => new Response("{}", { status: call === "DELETE custom-b" ? 500 : 200 });
+    await check();
+    answer = () => new Response("{}");
+    await check();
+    await check();
+    expect(calls).toEqual(["DELETE custom-a", "DELETE custom-b", "DELETE custom-a", "DELETE custom-b"]);
+
+    let forgetting: Promise<void> | undefined;
+    await host.addProvider({ kind: "openai-compatible", name: "", baseUrl: "http://192.0.2.10:4010/v1", apiKey: "k" });
+    writeFileSync(token, "third");
+    answer = (call) => {
+      if (call.startsWith("PUT")) forgetting ??= host.forgetProvider("openai-compatible");
+      return new Response("{}");
+    };
+    await check();
+    await forgetting;
+    calls.length = 0;
+    await check();
+    expect(calls).toContain("DELETE openai-compatible");
+  });
+
+  it("never sends the hosted service's saved key along with another address", () => {
+    secure.available = true;
+    const extra = { OPENCODE_GO_API_KEY: "go-key" };
+    const { open } = storedConfig({
+      provider: "openai-compatible", baseUrl: "http://192.0.2.10:4010/v1", model: "", apiKey: "", extra,
+      savedProviders: [{ provider: "oc-go", baseUrl: "", model: "", apiKey: "", extra }],
+    });
+    const sent = JSON.parse(environmentOf(open()).KOU_PROVIDERS ?? "") as { provider: string; apiKey: string }[];
+    expect(sent.map((item) => [item.provider, item.apiKey])).toEqual([["openai-compatible", ""], ["oc-go", "go-key"]]);
+  });
+
+  it("stops passing the active key once its provider is removed, even with the server off", async () => {
+    secure.available = true;
+    const { open } = storedConfig({
+      provider: "oc-go", baseUrl: "https://opencode.ai/zen/go/v1", model: "oc-go/a-model", apiKey: "manual-key", savedProviders: [],
+    });
+    const host = open();
+    expect(environmentOf(host)).toMatchObject({ PROVIDER: "oc-go", API_KEY: "manual-key" });
+    expect(await host.addProvider({ kind: "oc-go", name: "", baseUrl: "", apiKey: "new-key" })).toBe("oc-go");
+    expect(environmentOf(host).API_KEY).toBe("new-key");
+    await host.forgetProvider("oc-go");
+    const env = environmentOf(open());
+    for (const name of ["PROVIDER", "MODEL", "API_KEY", "OPENCODE_GO_API_KEY", "KOU_PROVIDERS"]) expect(env[name]).toBeUndefined();
+  });
+
+  it("gives every saved key its own id on upgrade, keeping the one in use and a backup", () => {
+    secure.available = true;
+    const compatible = (port: number, name?: string) => ({
+      provider: "openai-compatible", ...(name ? { name } : {}), baseUrl: `http://192.0.2.10:${port}/v1`, model: "m", apiKey: "k",
+    });
+    const { file, open } = storedConfig({
+      ...compatible(1, "Casa"),
+      savedProviders: [compatible(2, "Trabajo"), compatible(1), compatible(3), compatible(2)],
+    });
+    const before = readFileSync(file, "utf8");
+    const ids = () => (JSON.parse(environmentOf(open()).KOU_PROVIDERS ?? "") as { provider: string }[]).map((item) => item.provider);
+    expect(ids()).toEqual(["openai-compatible", "custom-trabajo", "custom-192-0-2-10-3"]);
+    expect(readFileSync(`${file}.bak`, "utf8")).toBe(before);
+    const after = readFileSync(file, "utf8");
+    expect(ids()).toHaveLength(3);
+    expect(readFileSync(file, "utf8")).toBe(after);
   });
 
   it("migrates a legacy linked config with a backup before rewriting it", () => {
@@ -303,14 +422,8 @@ describe("desktop host server environment", () => {
     expect(migrated.apiKey).toBe("");
     expect(migrated.extra).toBeUndefined();
     expect(migrated.savedProviders[0].apiKey).toBe("manual-key");
-    expect(host.providers()).toEqual([
-      {
-        provider: "custom",
-        name: undefined,
-        model: "manual",
-        baseUrl: "http://192.0.2.10:4010/v1",
-        fallback: undefined,
-      },
+    expect(JSON.parse(environmentOf(host).KOU_PROVIDERS ?? "")).toEqual([
+      { provider: "custom", baseURL: "http://192.0.2.10:4010/v1", apiKey: "manual-key" },
     ]);
   });
 });

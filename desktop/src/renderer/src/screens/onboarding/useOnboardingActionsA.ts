@@ -2,16 +2,16 @@ import type { OnboardingState } from "./useOnboardingState";
 import type { OnboardingTalk } from "./useOnboardingTalk";
 import { useEffect } from "react";
 import { ApiError, KouApi, TimeoutError } from "../../api/client";
-import type { ConnectorTest } from "../../api/models";
 import { draftFromSettings, prepareOptionsForDraft } from "../../components/screens/voice";
 import { draftFromMemorySettings, prepareOptionsForMemoryDraft } from "../../components/screens/memory";
 import { hostErrorText, normalizeHttpUrl } from "../../components/screens/helpers";
+import { accountReady } from "../../lib/accounts";
 import { getBridge } from "../../lib/bridge";
 import { normalizeSessionName, sessionErrorKey, validateSessionName } from "../../lib/sessions";
 import { DEFAULT_HOST_CONFIG, waitForHostRunning } from "./types";
 
 export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
-  const { page, addInstance, address, busy, codeInput, enterSessions, firstRun, localRef, onboardingTarget, pendingRef, profileName, refreshSetup, sessionName, setBusy, setCodeInput, setError, setLocalPhase, setLooking, setPrefs, setProfileName, setReports, setSelected, setSessionFrom, setSources, setStep, setup, startedRef, t } = ctx;
+  const { page, addInstance, address, busy, codeInput, enterSessions, firstRun, localRef, onboardingTarget, pendingRef, profileName, refreshSetup, sessionName, setBusy, setCodeInput, setError, setLocalPhase, setLooking, setPlans, setPrefs, setProfileName, setReports, setSelected, setSelectedPlans, setSessionFrom, setSources, setStep, startedRef, t } = ctx;
   /** Local voice and memory models download on the server while setup goes on. */
   async function prepareLocalModels(api: KouApi) {
     try {
@@ -123,15 +123,10 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
 
   useEffect(() => {
     if (startedRef.current) return;
-    if (setup) {
-      startedRef.current = true;
-      void loadConnectors(setup.api);
-      return;
-    }
     if (onboardingTarget === "remote") return;
     startedRef.current = true;
     void startLocal();
-  }, [onboardingTarget, setup]);
+  }, [onboardingTarget]);
 
   async function pasteCode() {
     if (busy) return;
@@ -278,13 +273,11 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
     setError(null);
     setReports(null);
     try {
-      const list = await api.connectors(true);
+      const [list, clients] = await Promise.all([api.connectors(true), api.clients().catch(() => [])]);
       setReports(list);
-      const next = new Set<string>();
-      for (const report of list) {
-        if (report.sources.some((source) => source.status === "ready")) next.add(report.id);
-      }
-      setSelected(setup ? new Set<string>() : next);
+      setPlans(clients);
+      setSelectedPlans(new Set(clients.filter((client) => client.enabled).map((client) => client.id)));
+      setSelected(new Set(list.filter(accountReady).map((report) => report.id)));
     } catch {
       setReports([]);
       setError(t("onboarding.connectorsFailed"));
@@ -293,22 +286,19 @@ export function useOnboardingActionsA(ctx: OnboardingState & OnboardingTalk) {
     }
   }
 
-  function toggleReport(id: string) {
+  function toggle(set: typeof setSelected, id: string) {
     if (busy) return;
-    setSelected((current) => {
+    set((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
   }
-
-  function testReason(test: ConnectorTest): string {
-    const model = test.model ? ` · ${test.model}` : "";
-    return `${test.error && test.error !== "test_failed" ? test.error : t("onboarding.providerTestUnknown")}${model}`;
-  }
+  const toggleReport = (id: string) => toggle(setSelected, id);
+  const togglePlan = (id: string) => toggle(setSelectedPlans, id);
 
 
-  return { connectRemote, loadConnectors, openLocalSession, pairErrorText, pasteCode, prepareLocalModels, sessionErrorText, startLocal, submitSessionName, testReason, toggleReport };
+  return { connectRemote, loadConnectors, openLocalSession, pairErrorText, pasteCode, prepareLocalModels, sessionErrorText, startLocal, submitSessionName, togglePlan, toggleReport };
 }
 
 export type OnboardingActionsA = ReturnType<typeof useOnboardingActionsA>;

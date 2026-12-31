@@ -24,8 +24,9 @@ export function bindCaptureShortcuts(deps: ShortcutDeps): () => void {
           element.tagName === "SELECT" ||
           element.isContentEditable);
       if (event.isComposing || event.defaultPrevented) return;
+      const message = element?.id === "capture-message" ? (element as HTMLTextAreaElement) : null;
       if (event.key === "Escape") {
-        if (editable) {
+        if (editable && message?.value !== "") {
           element.blur();
           return;
         }
@@ -33,7 +34,7 @@ export function bindCaptureShortcuts(deps: ShortcutDeps): () => void {
         void getBridge()?.capture.close();
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      if (event.key === "Enter" && !event.repeat && (event.ctrlKey || event.metaKey || (message && !event.shiftKey))) {
         event.preventDefault();
         if (element?.classList.contains("capture-text-input")) {
           element.blur();

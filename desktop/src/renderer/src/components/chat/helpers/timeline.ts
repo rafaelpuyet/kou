@@ -1,7 +1,7 @@
 import { messageDisplayText } from "./media";
 import { dayKey } from "../../../lib/format";
 import { localizedError } from "../../../lib/serverText";
-import type { AssistantMessageItem, InstanceChat, TimelineItem, UserMessageItem } from "../../../store/chat";
+import type { ApprovalItem, AssistantMessageItem, InstanceChat, TimelineItem, UserMessageItem } from "../../../store/chat";
 
 export type BubbleSide = "own" | "other";
 
@@ -19,7 +19,20 @@ export interface TimelineItemRow {
   joinedBottom: boolean;
 }
 
-export type TimelineRow = TimelineDayRow | TimelineItemRow;
+/** Where what arrived while the person was away begins. It says the day too. */
+export interface TimelineNewRow {
+  type: "new";
+  key: string;
+  at: number;
+}
+
+export interface TimelineApprovalRow {
+  type: "approval";
+  key: string;
+  approval: ApprovalItem;
+}
+
+export type TimelineRow = TimelineDayRow | TimelineNewRow | TimelineApprovalRow | TimelineItemRow;
 
 export interface ReplyTarget {
   id: number;
@@ -80,19 +93,54 @@ function callsFirst(items: TimelineItem[]): TimelineItem[] {
   return ordered;
 }
 
-export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
+/** A failure of the model is news until the conversation goes on: only the last one is left, and only at the end. */
+export function currentItems(items: TimelineItem[]): TimelineItem[] {
+  const isOutage = (item: TimelineItem) => item.kind === "assistant" && item.failure?.job === "";
+  // What a routine or a script reports is not a sign that the model answers again.
+  const isReport = (item: TimelineItem) =>
+    (item.kind === "assistant" && item.notice) || (item.kind === "tool" && item.outcome !== undefined);
+  const wentOn = items.findLastIndex((item) => item.kind !== "error" && !isReport(item));
+  const pending = items.slice(wentOn + 1);
+  const last = pending.findLast((item) => item.kind === "error") ?? pending.findLast(isOutage);
+  return items.filter((item) => item === last || (item.kind !== "error" && !isOutage(item)));
+}
+
+const ARRIVES = new Set<TimelineItem["kind"]>(["assistant", "view", "call", "question", "handoff"]);
+
+/** The first of the last `count` things that arrived, or null when the person already wrote after them. */
+export function firstNewKey(items: TimelineItem[], count: number): string | null {
+  let first: string | null = null;
+  let left = count;
+  for (const item of items.toReversed()) {
+    if (left === 0 || item.kind === "user") break;
+    if (!ARRIVES.has(item.kind) || (item.kind === "assistant" && (item.notice || item.failure))) continue;
+    first = item.key;
+    left -= 1;
+  }
+  return first;
+}
+
+/** Once a saved account or card was used, its record takes the place of the request. */
+export function openApprovals({ approvals, items }: Pick<InstanceChat, "approvals" | "items">): ApprovalItem[] {
+  return approvals.filter(({ event, resolvedSide }) =>
+    !(event.vault && resolvedSide === "once" && items.some((item) => item.kind === "assistant" && item.use && item.id > event.id)));
+}
+
+export function buildTimelineRows(items: TimelineItem[], newKey: string | null = null, approvals: ApprovalItem[] = []): TimelineRow[] {
   const rows: TimelineRow[] = [];
   let lastDay: string | null = null;
+  const waiting = approvals.toSorted((a, b) => a.event.id - b.event.id);
+  const place = (approval: ApprovalItem) => rows.push({ type: "approval", key: `approval-${approval.key}`, approval });
   for (const item of callsFirst(items)) {
-    if (item.at > 0) {
-      const key = dayKey(item.at);
-      if (key !== lastDay) {
-        lastDay = key;
-        rows.push({ type: "day", key: `day-${key}`, at: item.at });
-      }
-    }
+    // What this device has not sent yet has no place of its own.
+    while (waiting[0] && (item.id <= 0 || waiting[0].event.id < item.id)) place(waiting.shift() as ApprovalItem);
+    const day: string | null = item.at > 0 ? dayKey(item.at) : lastDay;
+    if (item.key === newKey) rows.push({ type: "new", key: "new", at: item.at });
+    else if (day !== lastDay) rows.push({ type: "day", key: `day-${day}`, at: item.at });
+    lastDay = day;
     rows.push({ type: "item", key: item.key, item, joinedTop: false, joinedBottom: false });
   }
+  waiting.forEach(place);
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
     if (row?.type !== "item") continue;
@@ -100,18 +148,8 @@ export function buildTimelineRows(items: TimelineItem[]): TimelineRow[] {
     if (!side) continue;
     const prev = rows[index - 1];
     const next = rows[index + 1];
-    const sameDay = (other: TimelineRow | undefined) =>
-      Boolean(
-        other &&
-          other.type === "item" &&
-          other.item.at > 0 &&
-          row.item.at > 0 &&
-          dayKey(other.item.at) === dayKey(row.item.at),
-      );
-    row.joinedTop =
-      Boolean(prev && prev.type === "item" && bubbleSide(prev.item) === side) && sameDay(prev);
-    row.joinedBottom =
-      Boolean(next && next.type === "item" && bubbleSide(next.item) === side) && sameDay(next);
+    row.joinedTop = prev?.type === "item" && bubbleSide(prev.item) === side;
+    row.joinedBottom = next?.type === "item" && bubbleSide(next.item) === side;
   }
   return rows;
 }
