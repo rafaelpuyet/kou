@@ -378,16 +378,19 @@ fn search_flow_covers_content_files_glob_limits_and_errors() {
     assert!(invalid.contains("invalid regex"), "{invalid}");
 }
 
+// PowerShell looks through every installed module before its first cmdlet, which can take half a
+// minute on a machine with many of them; .NET calls do not.
 #[cfg(windows)]
-const SHELL_EXIT: &str = "Write-Output 'hello'; exit 3";
+const SHELL_EXIT: &str = "[Console]::Out.WriteLine('hello'); exit 3";
 #[cfg(not(windows))]
 const SHELL_EXIT: &str = "echo hello; exit 3";
 #[cfg(windows)]
-const SHELL_CWD: &str = "Get-Content marker.txt";
+const SHELL_CWD: &str = "[Console]::Out.Write([IO.File]::ReadAllText(\"$PWD/marker.txt\"))";
 #[cfg(not(windows))]
 const SHELL_CWD: &str = "cat marker.txt";
 #[cfg(windows)]
-const SHELL_SLEEP: &str = "Write-Output 'partial-out'; Start-Sleep -Seconds 10";
+const SHELL_SLEEP: &str =
+    "[Console]::Out.WriteLine('partial-out'); [Threading.Thread]::Sleep(10000)";
 #[cfg(not(windows))]
 const SHELL_SLEEP: &str = "echo partial-out; sleep 10";
 

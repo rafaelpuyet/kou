@@ -513,11 +513,11 @@ fn echo_command(text: &str) -> String {
     }
 }
 fn long_command() -> String {
-    shell_command("Start-Sleep -Seconds 15", "sleep 15")
+    shell_command("[Threading.Thread]::Sleep(15000)", "sleep 15")
 }
 fn flood_command() -> String {
     if cfg!(windows) {
-        "$s = 'x' * 100; 1..2200 | ForEach-Object { Write-Output $s }".to_owned()
+        "foreach ($i in 1..2200) { [Console]::Out.WriteLine('x' * 100) }".to_owned()
     } else {
         "i=0; while [ $i -lt 2200 ]; do printf '%100s\\n' ''; i=$((i+1)); done".to_owned()
     }
@@ -570,7 +570,7 @@ async fn process_registry_runs_reads_limits_kills_and_cleans_up() {
     let interactive = registry
         .spawn(
             &shell_command(
-                "$line = [Console]::In.ReadLine(); Write-Output \"got:$line\"",
+                "$line = [Console]::In.ReadLine(); [Console]::Out.WriteLine(\"got:$line\")",
                 "read line; echo \"got:$line\"",
             ),
             SpawnOptions { cwd: cwd.clone() },

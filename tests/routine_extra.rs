@@ -330,7 +330,7 @@ async fn routine_script_runs_no_agent_fails_gates_and_times_out() {
     let slow = script_job(
         "slow",
         Some(if cfg!(windows) {
-            "Start-Sleep -Seconds 5"
+            "[Threading.Thread]::Sleep(5000)"
         } else {
             "sleep 5"
         }),
