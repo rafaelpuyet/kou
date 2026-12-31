@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something Kou should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Describe the task you want to get done. Please don't include private information."
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: The task or problem you want Kou to help with.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you handle it today?
+      description: What you do now instead, if anything.
+    validations:
+      required: false
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Kou to do?
+      description: How you imagine it working, if you have something in mind.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Kou version
+      description: The release you are using, for example 0.22.0.
+    validations:
+      required: false

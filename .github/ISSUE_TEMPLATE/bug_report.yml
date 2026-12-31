@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Kou did not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't include passwords, keys, private messages or personal files."
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what went wrong and what you saw on screen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do just before it happened?
+      placeholder: "1. Opened...\n2. Asked Kou to...\n3. Saw..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Kou version
+      description: The release you installed, for example 0.22.0.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where does it run?
+      options:
+        - Windows app
+        - Linux server
+        - Docker
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, error messages or details about your system.
+    validations:
+      required: false
